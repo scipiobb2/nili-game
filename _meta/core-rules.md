@@ -26,9 +26,10 @@ Engineering rules live in `~/.claude/CLAUDE.md` § Code and `engineering-standar
 
 ## Privacy and publication
 
-5. **The player is "the player".** No tracked file holds a child's name, age, voice, photo,
-   school or anything that identifies her. This covers code comments, test data, level
-   names and commit messages.
+5. **Name and age yes; recordings and location no** (`ADR-0006`). Records may name the
+   player and give her age where it helps explain the game. No tracked file holds a photo,
+   video or voice recording of a child, a school, or anything that locates her. Other
+   children are "player 2", "player 3".
 6. **Raw material never reaches a remote.** `.gitignore` is an allowlist, so a new
    top-level folder stays local until named there.
 7. **No push while the repo is public,** unless the owner says so for that push. Bootstrap

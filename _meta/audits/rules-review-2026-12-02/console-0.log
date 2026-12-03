@@ -1,0 +1,2 @@
+STOP: Output and root-request paths must be absolute
+rc=1

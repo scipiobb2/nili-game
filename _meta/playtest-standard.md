@@ -35,8 +35,7 @@ playing, and the evidence is what she did.
 
 ## Rules
 
-- **The player is "the player"** in every record (core-rule 5). No photos, video or voice
-  in the repository.
+- Records may name the player (core-rule 5). No photos, video or voice in the repository.
 - Session length follows her, not the plan. A session she ends early is still recorded.
 - Other children: only with their parent's agreement (core-rule 8), and recorded as
   "player 2", "player 3".

@@ -30,9 +30,9 @@ need two.
 
 ## The rules that override everything
 
-1. **Raw material and personal details never reach a remote.** `.gitignore` is an
-   allowlist. The daughter's name, age, voice, photos or school never go into a tracked file;
-   records say "the player".
+1. **Raw material and recordings never reach a remote.** `.gitignore` is an allowlist.
+   Her name and age may appear where they help explain the game; photos, video, voice
+   and her school never go into a tracked file (core-rule 5).
 2. **Nothing is pushed while the repo is public,** unless the owner says so for that push
    (core-rule 7).
 3. **The simulation is deterministic.** Same level and same program give the same run.

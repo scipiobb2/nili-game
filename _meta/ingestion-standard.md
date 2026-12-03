@@ -22,7 +22,10 @@ principle: originals stay untouched, and nothing is copied across as it was.
 
 1. **Read** the whole source (the text extract for a `.docx`).
 2. **Judge** each claim: still true, wrong, or open. Check it against the code and the
-   decisions. Where two sources disagree, record both and flag it.
+   decisions. Where two sources disagree, record both and flag it. Drop a claim only when
+   it is wrong or superseded, and name what supersedes it. A detail needed to understand
+   the vision, requirements or design survives, even if shortened: a list of commands, an
+   option weighed and rejected, a target age. When unsure, ask the owner.
 3. **Recreate** what survives, in this project's shape and words:
    - game knowledge -> `design/` (vision, curriculum, levels, telemetry events)
    - a decided fork -> `_meta/decisions/ADR-NNNN-<slug>.md`

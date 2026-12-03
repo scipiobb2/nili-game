@@ -36,5 +36,5 @@ When the owner comes back with notes:
 3. Give the verdict against the frozen criteria, unchanged.
 4. Interview the owner on the decision, then add it to the plan or a decision record.
 
-The player is "the player" throughout (core-rule 5). While the repo is public, `playtests/`
-stays out of git.
+Records may name the player; no photos, video or voice (core-rule 5). While the repo is
+public, `playtests/` stays out of git.

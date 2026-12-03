@@ -11,8 +11,8 @@ date_added: 2026-12-02
 Pages from it. Once the game has something worth playing, test builds move to itch.io,
 and that move is its own block.
 
-**Why.** Public costs nothing and keeps the working Pages deploy. Nothing in the repo
-identifies the player (core-rule 5), and raw material stays local (core-rule 6), so
+**Why.** Public costs nothing and keeps the working Pages deploy. Recordings and locating
+details stay out of the repo (core-rule 5), and raw material stays local (core-rule 6), so
 privacy does not need a private repo today.
 
 **What it means for pushing.** Core-rule 7 still holds: while the repo is public, each
