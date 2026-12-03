@@ -20,7 +20,7 @@ telemetry confirms them (core-rule 11).
 | **The player** (Nili, about 8 in December 2026; the band is 6 to 10) | Move a cute hero, solve puzzles, feel smart. "Fix my plan without feeling stupid." "Earn new powers because I want them." | Primary |
 | **The parent** (the owner) | A game that is fun, safe, works on our device, and shows she is learning, without having to teach | Primary |
 | **The builder** (the owner again) | Add and tune levels and hints fast, trust replays, ship web builds reliably | Primary |
-| **An educator** | A predictable lesson arc in 20–30 minute sessions; reset levels for shared devices | Later (`ADR-0002`) |
+| **An educator** | A predictable lesson arc in 20–30 minute sessions; reset levels for shared devices; sound off by default in classrooms | Later (`ADR-0002`) |
 
 ## Goals and their measures
 
@@ -69,17 +69,22 @@ Each requirement has the check that proves it.
 Extra checks for the requirements above, from the old backlog's stories. A block that
 builds a requirement uses these as its tests.
 
-- **R1 Manual:** a blocked move gives playful feedback, and the log still shows the
-  attempted command.
+- **R1 Manual:** arrow keys and WASD both move; one press is one move attempt, and holding
+  a key does not repeat; a blocked move gives playful feedback, and the log still shows
+  the attempted command. (Built: the golden test pins it.)
 - **R2 Recorder:** a visible switch between manual and recorder; in recorder mode the hero
   does not move on arrow keys; steps show as icons with text labels; a step can be
   removed and the queue can be cleared, and the queue stays readable.
 - **R3 and R4:** walking into a wall leaves the hero on the same tile with a "blocked"
   result that reaches the screen, never a silent failure.
+- **R6 Log:** keeps the last 6 entries in large text (`ActionLog.max_entries`).
 - **R7 Stop on failure, and Stop:** a Stop button halts a run and leaves the world
   consistent; a run past the step limit stops with a friendly message.
-- **R10 Win:** the win screen offers Next and Replay.
-- **R11 Restart:** resets to the exact start state, every time.
+- **R10 Win:** the win screen offers Next and Replay, with Replay focused. Today both
+  restart the level, and Next has no next level yet. "Replay" here means play again,
+  not R15's rewatch; the button needs a clearer name before R15 lands.
+- **R11 Restart:** the R key or the button resets to the exact start state, every time,
+  and clears the log.
 - **R12 Level select:** levels unlock in order; clicking a locked level explains what
   unlocks it.
 - **R13 Saved progress:** settings (mute, reduced motion) survive a relaunch too; the save
@@ -91,7 +96,8 @@ builds a requirement uses these as its tests.
 - **R15 Replay:** a replay is clearly labelled as a replay, not a live run, and matches the
   original run exactly.
 - **R17 Edit:** big drag targets and simple gestures; reordering can fix a broken level.
-- **R18 Repeat:** a Repeat block with a count N runs its steps N times; Repeat holds nested
+- **R18 Repeat:** a Repeat block with a count N runs its steps N times; the count is shown
+  counting down as it runs; 0 and 1 repetitions behave as expected; Repeat holds nested
   steps; a Repeat that would pass the step limit stops with a friendly message.
 - **R19 Read:** Read on a sign shows its message and records it in the log and the event
   stream; Read with no sign gives a friendly "nothing to read".
@@ -134,14 +140,22 @@ added. It keeps the command set from outgrowing the levels.
 - **Web-ready:** runs in a desktop browser with nothing to install and no heavy runtime.
 - **Private:** the rules in `design/telemetry.md` and `ADR-0003`; telemetry can be turned
   off and reset.
-- **Accessible:** a mute switch, a reduced-motion switch, readable fonts, and success and
-  failure shown visually, never by sound alone.
+- **Accessible:** a mute switch, music with its own volume, a reduced-motion switch, a clear
+  sans-serif font, and success and failure shown visually, never by sound alone.
 - **For early readers:** symbols and short words, no long instructions.
 - **Observable:** structured events for level start, program run, fail, replay and win.
 - **Maintainable:** game rules and command execution are pure, tested logic
   (`_meta/architecture.md`).
 - **Extensible:** levels are data, so new levels need no core changes.
 - **Resettable:** an in-game "reset progress" clears local data.
+
+## Needed as the game grows
+
+- **A scrolling camera** once a maze is larger than the screen.
+- **Hints that grow** after repeated failed attempts (`design/research-notes.md`).
+- **Web focus:** the canvas takes keyboard focus on start (`html/focus_canvas_on_start`);
+  a hint appears if it loses focus.
+- **Input devices:** mouse to build programs; touch and gamepad are open (plan).
 
 ## Must not become
 

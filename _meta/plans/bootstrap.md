@@ -74,6 +74,8 @@ with a use-case class and a DTO (a plain copy of state passed between layers).
   commit, suite green each time. Drop the use-case and DTO layer, and replace
   `game/src/README.md`.
 - [ ] 2.3 Name the example module in `_meta/engineering-standard.md`.
+- [ ] 2.4 A CI check that core packages never use `Node`, `SceneTree`, `Input` or a clock
+  (`_meta/architecture.md`), seen failing on a planted use. From the old sprint plans.
 
 ### Phase 3 — The event log
 
@@ -120,10 +122,13 @@ both once there is evidence:
   - When generated mazes arrive, next to hand-made levels the player can design.
   - The game's name. The source calls it "Code Crawler / Maze Coder".
 - The hero's name. The first hello-world scene in the setup notes said "Hello Momo!";
-  nothing else names the hero.
+  the reports use "Momo" and "doggy" as examples.
+- Story and characters: a mascot, who introduces each idea, worlds. None exists yet.
+- The win screen's "Replay" restarts the level; R15's replay rewatches a run. One needs
+  a new name.
 - From the requirements (`design/requirements.md`):
   - Which device she plays on: laptop browser, Chromebook, or a tablet with touch. Touch
-    changes how drag-and-drop works.
+    changes how drag-and-drop works. A gamepad matters only at the Steam gate.
   - How many levels the full tutorial has: the old spec says 8–12; block 4.1 designs 5.
   - Whether sign-reading content generation by a local model belongs in the toolchain
     now or later.
@@ -143,3 +148,7 @@ both once there is evidence:
   Steam gate (`ADR-0002`).
 - Real Python in the game (`ADR-0001`).
 - A separate `/infra` verb. Reopens if machinery work keeps crowding `/build`.
+- A developer overlay (frame rate, grid coordinates) behind a flag. Reopens when a bug
+  needs it.
+- The design ideas in `design/research-notes.md` (story, hints, sandbox, solver and
+  more). Each reopens through `/design`.

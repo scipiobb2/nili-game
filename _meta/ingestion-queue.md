@@ -12,6 +12,4 @@ logs it in `ingestion-log.md`. How each is handled is `ingestion-standard.md`.
 
 | Source | Where | Expected home |
 |---|---|---|
-| Sprint plans and task prompts (`First Sprint/`, the two task-prompt files) | `Raw/drive-2026-12-02/Nili game/Sprint pipeline/` | process, replaced by `ADR-0004`; check for missed technical decisions |
-| ChatGPT and Gemini reports, framework search | `Raw/drive-2026-12-02/Nili game/Initial planning/` | `design/` research notes |
 | `game/src/README.md` | in the code | replaced in Phase 2 |

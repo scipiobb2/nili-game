@@ -12,6 +12,11 @@ env:
   EXPORT_DIR: game/build/web
   RELEASE_VERSION: ""
 
+# Two release tags pushed close together deploy one after the other, never at once.
+concurrency:
+  group: deploy-web
+  cancel-in-progress: false
+
 permissions:
   contents: write
 

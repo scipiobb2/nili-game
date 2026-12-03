@@ -193,6 +193,11 @@ The source's order of building, for reference; the plan owns the actual blocks
 | Web builds breaking often | Medium | Pinned versions, CI checks, smoke tests |
 | Assets slowing the repo | Low | Placeholders first, Git LFS, size budgets for sound and images |
 
+## Research behind it
+
+The games to learn from, the teaching theory, and design ideas not yet adopted are in
+`design/research-notes.md`.
+
 ## Requirements
 
 The checkable list, with a success check per requirement, is `design/requirements.md`.
