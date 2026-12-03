@@ -48,8 +48,11 @@ and a recorded first playtest.
   GitHub Free publishes Pages only from public repos; the Team plan ($4 a month) allows
   private ones, and the site stays public either way. itch.io hosts web games free, with
   draft, restricted and password-protected pages. Then push.
-- [ ] 1.2 `/ingest` the old documents, in the order in `_meta/ingestion-queue.md`.
-  Vision and telemetry schema first, since Phase 3 and 4 depend on them.
+- [x] 1.2 `/ingest` the old documents, in the order in `_meta/ingestion-queue.md`.
+  Vision and telemetry schema first, since Phase 3 and 4 depend on them. Done 2026-12-02:
+  every queued source logged in `_meta/ingestion-log.md`; new `design/` files for vision,
+  requirements, telemetry and research notes; ADR-0008; the release standard. Only
+  `game/src/README.md` remains, replaced in block 2.2.
 - [x] 1.3 Decide the Godot upgrade while the code is small. Done 2026-12-02: upgraded
   4.5.1 to 4.7.2 (owner's choice); suite green with no code changes. CI runs on the next push.
 - [ ] 1.4 Decide the test framework (GUT or gdUnit4) and a formatter; replace the
