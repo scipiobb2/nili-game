@@ -11,7 +11,7 @@ date_added: 2026-12-02
 
 | | |
 |---|---|
-| Phase | 0 done on 2026-12-02. Phase 1 in progress |
+| Phase | 0–3 done on 2026-12-02, except 1.4's formatter and 3.4 (both wait for the owner). Phase 4 starts with the 4.1 design interview |
 | Working mode | The owner, 2026-12-02: go from block to block without stopping; record each decision as it is made; stop only for something important (a choice about what the player meets, money, anything hard to undo) or when the plan is done. This is the plan-wide `auto-start` of `vector-protocol.md`; each push still needs the owner's yes (core-rule 7) |
 | Where to work | `~/claude_projects/Nili game/`. Open sessions here and run `/start` |
 | Old folder | `~/PycharmProjects/nili-game` is the pre-scaffold clone. Not used any more; the owner may delete it once this folder is confirmed |
