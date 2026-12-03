@@ -19,7 +19,7 @@ land. Building it is also part of the owner's learning goal.
 
 **Shape.** One event stream per run, produced by the core (`_meta/architecture.md`, The
 event log). The same stream feeds replay, golden tests and telemetry. It is saved
-locally first; where web builds send it is decided with hosting (bootstrap Phase 1).
+locally; `ADR-0009` keeps web builds local too, until after the first playtest.
 
 **Why.** The owner's point on 2026-12-02: the game exists to teach, so how it is played
 is the main evidence for improving it, especially early. One player's notes are not

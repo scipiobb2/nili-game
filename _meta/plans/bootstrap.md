@@ -94,7 +94,8 @@ with a use-case class and a DTO (a plain copy of state passed between layers).
   `user://telemetry/session-<id>.jsonl`; checked against a real run.
 - [x] 3.3 Golden regression test on a stored run. Done 2026-12-02:
   `golden/manual_play_events.jsonl`, the event stream of the 14-step golden script.
-- [ ] 3.4 Web sink, after 1.1 settles hosting.
+- [ ] 3.4 Web sink, after 1.1 settles hosting. Parked 2026-12-03 (`ADR-0009`): telemetry stays
+  on the device until after the first playtest.
 
 ### Phase 4 — Recorder, levels, juice
 
@@ -124,7 +125,6 @@ both once there is evidence:
 ## Open decisions
 
 - Formatter (1.4).
-- Where web telemetry goes (3.4).
 - Age band beyond the first player, signs in the first campaign, session length, art and
   sound sources: listed in the old "High level goals" and never answered. `/ingest`
   surfaces them; `/design` settles them.
