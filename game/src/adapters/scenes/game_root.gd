@@ -2,7 +2,7 @@ extends Node2D
 
 const MovementService := preload("res://src/logic/movement_service.gd")
 const GridWorld := preload("res://src/entities/grid_world.gd")
-const LevelData := preload("res://src/adapters/resources/level_data.gd")
+const LevelData := preload("res://src/data/level_data.gd")
 const MoveResult := preload("res://src/entities/move_result.gd")
 
 @onready var _input_adapter: ManualInputAdapter = $ManualInputAdapter
@@ -17,7 +17,7 @@ var _has_won := false
 
 @export var level_data: LevelData
 
-const DEFAULT_LEVEL_PATH := "res://src/adapters/resources/demo_level.tres"
+const DEFAULT_LEVEL_PATH := "res://src/data/levels/demo_level.tres"
 
 func _ready() -> void:
 	_connect_input()
