@@ -48,3 +48,8 @@ so no third run.
 - One file, `_meta/engineering-standard.md`, changed by blocks 2.1, 2.3 and 2.4.
 - One "too tactical" finding: the formatter sentence scheduled a Phase 1 decision.
   Accepted: removed; the candidate (`gdformat`) is named in plan block 1.4.
+
+## Run 4, focused: the formatter rule and ADR-0009
+
+- Same pins; Codex session `01a23a71-0297-7e90-8db4-428d0c4ede77`; evidence in `run-4/`.
+- `_meta/engineering-standard.md` (the `gdformat` rule) and ADR-0009: both clean.
