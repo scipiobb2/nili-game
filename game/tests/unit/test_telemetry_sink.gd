@@ -1,0 +1,149 @@
+extends GutTest
+## The local telemetry sink (block 3.2): envelope, event mapping, IDs, allowed fields.
+
+const DIRECTORY := "user://test_telemetry"
+const ENVELOPE_KEYS := ["app_version", "consent_version", "event_id", "event_name", "platform", "player_id", "schema_version", "session_id", "t_ms", "telemetry_enabled"]
+
+
+class FakeClock:
+	var now := 1000
+
+	func now_ms() -> int:
+		return now
+
+
+class FakeIds:
+	var count := 0
+
+	func next() -> String:
+		count += 1
+		return "id-%d" % count
+
+
+var _clock: FakeClock
+var _ids: FakeIds
+
+
+func before_each():
+	_remove_directory()
+	_clock = FakeClock.new()
+	_ids = FakeIds.new()
+
+
+func after_all():
+	_remove_directory()
+
+
+func _sink() -> TelemetrySink:
+	return TelemetrySink.new(DIRECTORY, "level-1", _clock, _ids, "0.1.0", "desktop")
+
+
+func _read(sink: TelemetrySink) -> Array:
+	var records := []
+	for line in FileAccess.get_file_as_string(sink.get_session_path()).split("\n", false):
+		records.append(JSON.parse_string(line))
+	return records
+
+
+func _play() -> ManualPlay:
+	var world := GridWorld.new(3, 1, GridPos.new(0, 0), GridPos.new(2, 0), [])
+	return ManualPlay.new(world, MovementService.new())
+
+
+func _remove_directory() -> void:
+	var absolute := ProjectSettings.globalize_path(DIRECTORY)
+	if DirAccess.dir_exists_absolute(absolute):
+		for file in DirAccess.get_files_at(absolute):
+			DirAccess.remove_absolute("%s/%s" % [absolute, file])
+		DirAccess.remove_absolute(absolute)
+
+
+func test_session_start_carries_the_full_envelope():
+	var records := _read(_sink())
+	assert_eq(records.size(), 1)
+	var keys: Array = records[0].keys()
+	keys.sort()
+	var expected := ENVELOPE_KEYS.duplicate()
+	expected.append("cold_start")
+	expected.sort()
+	assert_eq(keys, expected, "envelope field names are fixed")
+	assert_eq(records[0]["event_name"], "session_start")
+	assert_eq(records[0]["t_ms"], 0, "t_ms counts from the session start")
+	assert_eq(records[0]["schema_version"], 1)
+	assert_eq(records[0]["app_version"], "0.1.0")
+
+
+func test_player_id_persists_and_session_id_changes():
+	var first: Dictionary = _read(_sink())[0]
+	var second: Dictionary = _read(_sink())[0]
+	assert_eq(first["player_id"], second["player_id"], "same install, same player_id")
+	assert_ne(first["session_id"], second["session_id"], "a new session each launch")
+
+
+func test_a_won_run_maps_to_level_start_moves_and_level_win():
+	var sink := _sink()
+	var play := _play()
+	sink.record(play.take_new_events())
+	_clock.now = 1500
+	play.try_move(Vector2i.LEFT)
+	play.try_move(Vector2i.RIGHT)
+	_clock.now = 2200
+	play.try_move(Vector2i.RIGHT)
+	sink.record(play.take_new_events())
+
+	var names := []
+	for record in _read(sink):
+		names.append(record["event_name"])
+	assert_eq(names, ["session_start", "level_start", "manual_move", "manual_move", "manual_move", "level_win"])
+
+	var records := _read(sink)
+	assert_eq(records[1]["entry"], "select")
+	assert_eq(records[2]["blocked_reason"], "bounds", "a blocked move names its reason")
+	assert_false(records[3].has("blocked_reason"), "a successful move has no reason")
+	assert_eq(records[5]["steps_taken"], 3)
+	assert_eq(records[5]["attempt_elapsed_ms"], 1200)
+	assert_eq(records[5]["t_ms"], 1200)
+	assert_eq(records[2]["attempt_id"], records[5]["attempt_id"], "one attempt")
+
+
+func test_a_restart_without_a_win_records_level_fail():
+	# Events are forwarded after each action, as the game does: the sink stamps time on arrival.
+	var sink := _sink()
+	var play := _play()
+	sink.record(play.take_new_events())
+	play.try_move(Vector2i.RIGHT)
+	sink.record(play.take_new_events())
+	_clock.now = 1800
+	play.reset()
+	sink.record(play.take_new_events())
+	var records := _read(sink)
+	assert_eq(records[3]["event_name"], "level_fail")
+	assert_eq(records[3]["reason"], "restart")
+	assert_eq(records[3]["attempt_elapsed_ms"], 800)
+	assert_eq(records[4]["event_name"], "level_start")
+	assert_eq(records[4]["entry"], "restart")
+	assert_ne(records[4]["attempt_id"], records[1]["attempt_id"], "a new attempt")
+
+
+func test_fields_outside_the_allowed_list_drop_the_event():
+	var sink := _sink()
+	sink._emit("manual_move", {"level_id": "level-1", "player_name": "x"})
+	assert_eq(_read(sink).size(), 1, "only session_start was written")
+
+
+func test_close_records_session_end():
+	var sink := _sink()
+	sink.close("quit")
+	var records := _read(sink)
+	assert_eq(records[1]["event_name"], "session_end")
+	assert_eq(records[1]["reason"], "quit")
+
+
+func test_uuid_source_makes_version_4_uuids():
+	var source := UuidSource.new()
+	var uuid := source.next()
+	var pattern := RegEx.new()
+	# 8-4-4-4-12 lowercase hex, version nibble 4, variant 8, 9, a or b (RFC 4122).
+	pattern.compile("^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$")
+	assert_not_null(pattern.search(uuid), "%s is a version-4 UUID" % uuid)
+	assert_ne(uuid, source.next(), "two calls differ")

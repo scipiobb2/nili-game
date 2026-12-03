@@ -11,6 +11,10 @@ var _level_config: LevelData
 var _has_won := false
 
 @export var level_data: LevelData
+## Off in tests, so scene tests write no telemetry files.
+@export var telemetry_enabled := true
+
+var _telemetry: TelemetrySink
 
 const DEFAULT_LEVEL_PATH := "res://src/data/levels/demo_level.tres"
 
@@ -30,6 +34,9 @@ func _initialize_world() -> void:
 	_level_config = _load_level_data()
 	var world := _build_world()
 	_manual_play = ManualPlay.new(world, MovementService.new())
+	if telemetry_enabled:
+		_telemetry = TelemetrySink.for_this_build(_level_id())
+	_forward_events()
 
 	_world_view.tile_size = _level_config.tile_size
 	_world_view.set_world(world)
@@ -57,6 +64,7 @@ func _on_move_attempted(direction: Vector2i) -> void:
 		return
 
 	var result := _manual_play.try_move(direction)
+	_forward_events()
 	_record_action_attempt(direction, result)
 	
 	if result.is_blocked():
@@ -82,6 +90,7 @@ func _reset_run() -> void:
 
 	_hide_win_overlay()
 	_manual_play.reset()
+	_forward_events()
 	_action_log.clear_entries()
 	_sync_hero_to_state()
 
@@ -117,3 +126,21 @@ func _hide_win_overlay() -> void:
 	_has_won = false
 	if _win_overlay != null:
 		_win_overlay.hide_overlay()
+
+
+## Sends new core events to telemetry right away: the sink stamps time on arrival.
+func _forward_events() -> void:
+	var events := _manual_play.take_new_events()
+	if _telemetry != null:
+		_telemetry.record(events)
+
+
+func _level_id() -> String:
+	if _level_config != null and _level_config.resource_path != "":
+		return _level_config.resource_path.get_file().get_basename()
+	return "unsaved"
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST and _telemetry != null:
+		_telemetry.close("quit")

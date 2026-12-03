@@ -10,7 +10,8 @@ source: _meta/archive/2026-01-sprint-era/docs/event_schema.md (ingested 2026-12-
 
 What the game records, in what shape, and the rules for changing it. Why it exists and its
 guardrails are `ADR-0003`; where the events come from is `_meta/architecture.md`, The event
-log. Nothing here is built yet: Phase 3 builds it.
+log. Built so far: the local sink (`game/src/data/telemetry_sink.gd`), writing one file per
+session to `user://telemetry/`.
 
 ## What it must answer
 
@@ -56,7 +57,7 @@ profile's id and a separate `install_id` is added.
 | `schema_version` | int | Starts at 1; bumped only for a breaking change |
 | `t_ms` | int | Milliseconds since `session_start`, from a steady clock, never wall-clock time. Added by the sink |
 | `player_id`, `session_id` | UUID | |
-| `app_version` | string | From the release tag (`deploy-web.yml` sets `config/version`) |
+| `app_version` | string | From the release tag (`deploy-web.yml` sets `config/version`); `dev` for a local build |
 | `platform` | string | `web` or `desktop` |
 | `telemetry_enabled` | bool | |
 | `consent_version` | string | Empty until a consent screen exists |

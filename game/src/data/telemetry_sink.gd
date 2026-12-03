@@ -1,0 +1,181 @@
+extends RefCounted
+class_name TelemetrySink
+## Turns the core's run events into telemetry events (`design/telemetry.md`) and appends
+## them, one JSON object per line, to a local file for this session.
+##
+## The one place that emits telemetry: it checks each event's fields against an allowed
+## list and a size limit. Best effort: a failure prints a debug line and never reaches the
+## player or changes the game (core-rule 10).
+
+const SCHEMA_VERSION := 1
+const MAX_EVENT_BYTES := 4096
+const PLAYER_ID_FILE := "player_id.txt"
+
+## Telemetry's name for the core's run entry (`design/telemetry.md`, Level attempt).
+const ENTRY_NAMES := {RunEvent.ENTRY_START: "select", RunEvent.ENTRY_RESTART: "restart"}
+
+## The fields each event may carry beyond the envelope.
+const ALLOWED_PROPERTIES := {
+	"session_start": ["cold_start"],
+	"session_end": ["reason"],
+	"level_start": ["level_id", "attempt_id", "entry"],
+	"level_win": ["level_id", "attempt_id", "steps_taken", "attempt_elapsed_ms"],
+	"level_fail": ["level_id", "attempt_id", "attempt_elapsed_ms", "reason"],
+	"manual_move": ["level_id", "attempt_id", "sequence_index", "direction", "outcome", "position_before", "position_after", "blocked_reason"],
+}
+
+var _directory: String
+var _level_id: String
+var _clock
+var _ids
+var _app_version: String
+var _platform: String
+var _player_id: String
+var _session_id: String
+var _session_start_ms: int
+var _session_path: String
+var _attempt_id := ""
+var _attempt_start_ms := 0
+var _attempt_won := false
+
+
+## Opens a session and records `session_start`.
+##
+## Args:
+##     directory: Where files go, e.g. "user://telemetry".
+##     level_id: The level being played.
+##     clock: An object with `now_ms() -> int` (a `SteadyClock`, or a fake in tests).
+##     ids: An object with `next() -> String` (a `UuidSource`, or a fake in tests).
+##     app_version: The build's version, from the release tag.
+##     platform: "web" or "desktop".
+func _init(directory: String, level_id: String, clock, ids, app_version: String, platform: String):
+	_directory = directory
+	_level_id = level_id
+	_clock = clock
+	_ids = ids
+	_app_version = app_version
+	_platform = platform
+	_session_start_ms = _clock.now_ms()
+	DirAccess.make_dir_recursive_absolute(_directory)
+	_player_id = _load_or_create_player_id()
+	_session_id = _ids.next()
+	_session_path = "%s/session-%s.jsonl" % [_directory, _session_id]
+	_emit("session_start", {"cold_start": true})
+
+
+## A sink wired to this build: steady clock, random IDs, the version and platform.
+static func for_this_build(level_id: String) -> TelemetrySink:
+	var version := str(ProjectSettings.get_setting("application/config/version", ""))
+	if version == "":
+		version = "dev"  # a local build; release builds get the tag's version
+	var platform := "web" if OS.has_feature("web") else "desktop"
+	return TelemetrySink.new("user://telemetry", level_id, SteadyClock.new(), UuidSource.new(), version, platform)
+
+
+## Records each core event as telemetry, in order.
+func record(events: Array[RunEvent]) -> void:
+	for event in events:
+		var fields := event.get_fields()
+		match event.kind:
+			RunEvent.KIND_RUN_STARTED:
+				_start_attempt(fields["entry"])
+			RunEvent.KIND_MOVE:
+				_record_move(fields)
+			RunEvent.KIND_GOAL_REACHED:
+				_attempt_won = true
+				_emit("level_win", _attempt_fields({"steps_taken": fields["steps_taken"], "attempt_elapsed_ms": _attempt_elapsed()}))
+
+
+## Records `session_end`, best effort.
+##
+## Args:
+##     reason: "quit", "crash", "background" or "unknown".
+func close(reason: String) -> void:
+	_emit("session_end", {"reason": reason})
+
+
+## Where this session's events are written.
+func get_session_path() -> String:
+	return _session_path
+
+
+func _start_attempt(entry: String) -> void:
+	if _attempt_id != "" and not _attempt_won and entry == RunEvent.ENTRY_RESTART:
+		_emit("level_fail", _attempt_fields({"attempt_elapsed_ms": _attempt_elapsed(), "reason": "restart"}))
+	_attempt_id = _ids.next()
+	_attempt_start_ms = _clock.now_ms()
+	_attempt_won = false
+	_emit("level_start", _attempt_fields({"entry": ENTRY_NAMES.get(entry, "select")}))
+
+
+func _record_move(fields: Dictionary) -> void:
+	var properties := _attempt_fields({
+		"sequence_index": fields["sequence_index"],
+		"direction": fields["direction"],
+		"outcome": fields["outcome"],
+		"position_before": fields["position_before"],
+		"position_after": fields["position_after"],
+	})
+	if fields["outcome"] == "blocked":
+		properties["blocked_reason"] = fields["blocked_reason"]
+	_emit("manual_move", properties)
+
+
+func _attempt_fields(extra: Dictionary) -> Dictionary:
+	var properties := {"level_id": _level_id, "attempt_id": _attempt_id}
+	properties.merge(extra)
+	return properties
+
+
+func _attempt_elapsed() -> int:
+	return _clock.now_ms() - _attempt_start_ms
+
+
+func _emit(event_name: String, properties: Dictionary) -> void:
+	var allowed: Array = ALLOWED_PROPERTIES.get(event_name, [])
+	for key in properties:
+		if not allowed.has(key):
+			print_debug("Telemetry: dropped %s, field %s is not allowed" % [event_name, key])
+			return
+	var record := {
+		"event_name": event_name,
+		"event_id": _ids.next(),
+		"schema_version": SCHEMA_VERSION,
+		"t_ms": _clock.now_ms() - _session_start_ms,
+		"player_id": _player_id,
+		"session_id": _session_id,
+		"app_version": _app_version,
+		"platform": _platform,
+		"telemetry_enabled": true,
+		"consent_version": "",
+	}
+	record.merge(properties)
+	var line := JSON.stringify(record, "", true)
+	if line.to_utf8_buffer().size() > MAX_EVENT_BYTES:
+		print_debug("Telemetry: dropped %s, over %d bytes" % [event_name, MAX_EVENT_BYTES])
+		return
+	_append_line(line)
+
+
+func _append_line(line: String) -> void:
+	var file := FileAccess.open(_session_path, FileAccess.READ_WRITE if FileAccess.file_exists(_session_path) else FileAccess.WRITE)
+	if file == null:
+		print_debug("Telemetry: could not write %s (%s)" % [_session_path, FileAccess.get_open_error()])
+		return
+	file.seek_end()
+	file.store_line(line)
+	file.close()
+
+
+func _load_or_create_player_id() -> String:
+	var path := "%s/%s" % [_directory, PLAYER_ID_FILE]
+	if FileAccess.file_exists(path):
+		var stored := FileAccess.get_file_as_string(path).strip_edges()
+		if stored != "":
+			return stored
+	var fresh: String = _ids.next()
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	if file != null:
+		file.store_string(fresh)
+		file.close()
+	return fresh
