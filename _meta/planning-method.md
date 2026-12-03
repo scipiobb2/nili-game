@@ -14,6 +14,10 @@ Two sizes: a **block** and a **plan**. `vector-protocol.md` governs how a verb p
 - A **block** for any piece of work a later session will pick up: one deliverable, one sitting.
 - A **plan** for work across several sessions, or anything that restructures the game or the
   repository. Below a block, just do it: a plan for a one-line fix trains people to skip plans.
+- A **spike** when a block depends on an unknown, such as whether a drag-and-drop editor
+  feels right on a tablet: one question, a timebox set before starting (for example two
+  hours), throwaway code in scratch space, and the answer recorded in the block. The code is
+  not kept.
 
 ## A plan
 
