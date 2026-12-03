@@ -1,0 +1,117 @@
+---
+title: Bootstrap plan, from scaffold to the first playtest
+type: plan
+status: active
+date_added: 2026-12-02
+---
+
+# Bootstrap plan
+
+## You are here
+
+| | |
+|---|---|
+| Phase | 0 done on 2026-12-02 except 0.5, the Codex review, which waits on the owner. Phase 1 is next |
+| Where to work | `~/claude_projects/Nili game/`. Open sessions here and run `/start` |
+| Old folder | `~/PycharmProjects/nili-game` is the pre-scaffold clone. Not used any more; the owner may delete it once this folder is confirmed |
+| Pushed | Nothing since the scaffold. The repo is public, so local commits wait for block 1.1 |
+| Godot | 4.5.1 installed; suite green, 20 tests |
+
+## The problem
+
+The game had one month of work behind it: manual movement on one fixed level, CI and a
+live web build, under a sprint pipeline that produced three lines of docs per line of
+code. The teaching mechanics, levels, telemetry and playtests have not started, and the
+old documents still mix live and dead decisions.
+
+## The target
+
+A build the player plays on her own: Manual and Recorder modes, five levels designed
+for what each teaches, bonk and win effects, an event log feeding replay and telemetry,
+and a recorded first playtest.
+
+## Phases and blocks
+
+### Phase 0 — Scaffold (2026-12-02; 0.5 open)
+
+- [x] 0.1 Founding review and the owner's answers (`_meta/audits/2026-12-02-founding-review.md`)
+- [x] 0.2 Godot 4.5.1 installed; old suite green
+- [x] 0.3 Fresh clone, old meta to `_meta/archive/`, Drive sources to `Raw/`
+- [x] 0.4 Router, `_meta/`, decisions ADR-0001 to ADR-0004, six verbs, dual links
+- [ ] 0.5 Codex scope review of the governance layer. Blocked: this root is not yet approved for the Codex judge (`_meta/audits/scaffold-review-2026-12-02/review.md`)
+- [x] 0.6 Local commit; registered in `~/claude_projects/PROJECTS.md`
+
+### Phase 1 — Foundation
+
+- [ ] 1.1 **Decide repo visibility and test-build hosting.** Facts checked 2026-12-02:
+  GitHub Free publishes Pages only from public repos; the Team plan ($4 a month) allows
+  private ones, and the site stays public either way. itch.io hosts web games free, with
+  draft, restricted and password-protected pages. Then push.
+- [ ] 1.2 `/ingest` the old documents, in the order in `_meta/ingestion-standard.md`.
+  Vision and telemetry schema first, since Phase 3 and 4 depend on them.
+- [ ] 1.3 Decide the Godot upgrade to 4.7.x while the code is small.
+- [ ] 1.4 Decide the test framework (GUT or gdUnit4) and a formatter; replace the
+  hand-written runner if chosen.
+- [ ] 1.5 Remove the committed git-plugin binaries from `game/addons/`; fix the leak
+  warning at test exit.
+
+### Phase 2 — Reshape the code
+
+- [ ] 2.1 Pin current behaviour with characterization tests on a fixed level.
+- [ ] 2.2 Move to the game-named packages in `_meta/architecture.md`, one package per
+  commit, suite green each time. Drop the use-case and DTO layer.
+- [ ] 2.3 Name the example module in `_meta/engineering-standard.md`.
+
+### Phase 3 — The event log
+
+- [ ] 3.1 Core produces one event stream per run (`ADR-0003`).
+- [ ] 3.2 Local sink: save each run's events to a file.
+- [ ] 3.3 Golden regression test on a stored run.
+- [ ] 3.4 Web sink, after 1.1 settles hosting.
+
+### Phase 4 — Recorder, levels, juice
+
+- [ ] 4.1 `/design` the first five levels: what each teaches, and how she meets it.
+- [ ] 4.2 Recorder: queue moves, press Go, watch them run with the current step highlighted.
+- [ ] 4.3 Levels as data, with a simple level select.
+- [ ] 4.4 Bonk, win and step effects; first sounds.
+
+### Phase 5 — First playtest
+
+- [ ] 5.1 `/playtest` with one frozen question, on a tagged web build.
+- [ ] 5.2 Decide the next milestone from what she did.
+
+### Phase 6 — Revisit the governance (opens at session 5 or on 2027-01-15, whichever comes first)
+
+The verb set and `_meta/` were chosen at scaffold time, before any work here. Re-open
+both once there is evidence:
+
+- [ ] Does each verb still describe something actually done? Cut the ones that don't.
+- [ ] Did a rule get discovered that isn't written down? Add it where it belongs.
+- [ ] Has a Tier-3 file earned its existence yet? Create the ones that have.
+- [ ] Does anything here duplicate an archetype convention? Point at it instead.
+- [ ] Run `/audit-docs`. The first run is the baseline.
+
+## Open decisions
+
+- Repo visibility and hosting (1.1).
+- Godot upgrade (1.3); test framework and formatter (1.4).
+- Where web telemetry goes (3.4, after 1.1).
+- Age band beyond the first player, signs in the first campaign, session length, art and
+  sound sources: listed in the old "High level goals" and never answered. `/ingest`
+  surfaces them; `/design` settles them.
+
+## Exit criteria
+
+- She played a tagged build and a playtest record exists (check: `playtests/` holds one record).
+- The suite is green on the pinned Godot version (check: `./game/run_tests.sh` prints `All tests passed`).
+- Every row of the not-yet-ingested table is ingested or marked dropped (check: `_meta/ingestion-log.md`).
+- Phase 6 has run.
+
+## What is deliberately not in this plan
+
+- The drag-and-drop Editor, repeat and if, signs. Reopens after the first playtest.
+- Procedural mazes. Reopens once the hand-made campaign teaches well.
+- Steam: store page, desktop export, Steamworks. Reopens at the Steam gate (`ADR-0002`).
+- Real Python in the game (`ADR-0001`).
+- A separate `/infra` verb. Reopens if machinery work keeps crowding `/build`.

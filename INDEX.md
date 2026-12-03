@@ -1,0 +1,45 @@
+# Index
+
+The longer map. `CLAUDE.md` is the short one.
+
+## Governance (`_meta/`)
+
+| File | What it holds |
+|---|---|
+| `brief.md` | The owner's words and the coverage checklist |
+| `core-rules.md` | This project's own write rules |
+| `vector-protocol.md` | How a verb enters: load, present, stop |
+| `architecture.md` | Repository folders; deterministic core and Godot views; event log; code layout |
+| `engineering-standard.md` | Godot version, commands, GDScript idioms, tests |
+| `playtest-standard.md` | The lifecycle of one playtest |
+| `planning-method.md` | Plans and blocks |
+| `ingestion-standard.md` | Sources into records; what is not yet ingested |
+| `secrets-index.md` | Where credentials live, never their values |
+| `doc-audit.md` | The `/audit-docs` manifest |
+| `decisions/` | ADR-0001 engine, ADR-0002 goal, ADR-0003 telemetry, ADR-0004 governance |
+| `plans/bootstrap.md` | The build plan and its blocks |
+| `audits/` | The founding review and the scaffold review |
+| `archive/2026-01-sprint-era/` | The old docs and agent files, superseded |
+
+Created later by the verb that first needs them: `session-state.md` (`/handoff`),
+`ingestion-log.md` (`/ingest`), `design/` files (`/ingest`, `/design`), `playtests/`
+(`/playtest`).
+
+## Game (`game/`)
+
+| Path | What it holds |
+|---|---|
+| `project.godot`, `export_presets.cfg` | Project settings and the web export preset |
+| `main.tscn`, `src/adapters/scenes/game_root.tscn` | Entry scene and the game root |
+| `src/domain/`, `src/app/`, `src/adapters/` | Today's code layers, to be reshaped in Phase 2 |
+| `src/adapters/resources/demo_level.tres` | The one level |
+| `tests/`, `run_tests.sh` | Headless tests and their runner |
+
+## Machinery
+
+| Path | What it holds |
+|---|---|
+| `.github/workflows/ci.yml` | Tests and tab check on every push and PR |
+| `.github/workflows/deploy-web.yml` | Web export to GitHub Pages on a `v*` tag |
+| `.agent-setup.json` | What is proven to work in each client |
+| `.claude/skills/`, `.agents/skills` | The six verbs, shared by Claude Code and Codex |

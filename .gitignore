@@ -1,23 +1,46 @@
-# --- Godot ---
+# An allowlist, not a blocklist. Raw/ and Input/ hold source material and stay
+# local, so a new top-level folder stays out of git until it is named here.
+/*
+!/.gitignore
+!/.gitattributes
+!/.agent-setup.json
+!/CLAUDE.md
+!/AGENTS.md
+!/INDEX.md
+!/README.md
+!/.claude/
+!/.agents/
+!/.github/
+!/_meta/
+!/design/
+!/game/
+# playtests/ is added only after the repo is private (bootstrap Phase 1).
+
+# Secrets. Never committed. See _meta/secrets-index.md.
+.env
+.env.*
+
+# Godot
 .godot/
 *.translation
-
-# Export builds
 build/
 export/
-
-# Keep export dirs in repo so Godot/CI won't fail
+# Keep export dirs in repo so Godot and CI do not fail
 !game/build/
 !game/build/web/
 !game/build/web/.gitkeep
 
-# --- OS / IDE ---
+# OS and editors
 .DS_Store
 Thumbs.db
 .vscode/
 .idea/
 
-# --- Python tooling (future tools/ folder etc) ---
+# Python tooling
 .venv/
 __pycache__/
 *.pyc
+
+# Claude Code local state
+.claude/settings.local.json
+.claude/worktrees/

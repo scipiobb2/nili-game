@@ -1,0 +1,64 @@
+---
+title: Vector protocol, present-and-confirm on entry
+type: note
+status: active
+date_added: 2026-12-02
+source: Parkside Ct house/_meta/vector-protocol.md (portable tier), adapted vectors only
+---
+
+# Vector protocol, present-and-confirm on entry
+
+The rule **every work verb's entry obeys**: a verb **loads its context, presents the
+choices, and stops.** It never picks work off a queue and just runs.
+
+- Written once here, so each `SKILL.md` points at it instead of re-deriving it.
+- It governs **entry**. `core-rules.md` governs **writes**.
+
+## The rule
+
+On entering a work verb (`/build`, `/design`, `/playtest`, `/ingest`):
+
+1. **Load** that verb's context: its `SKILL.md` "Load" step.
+2. **Present** its candidates: up to **10** items from its queue, **one line of status
+   each** (what it is, and the next obvious action), with one recommended and why.
+   The queue per verb:
+   - `/build` -> the open blocks in `plans/bootstrap.md` (or the active plan it names)
+   - `/design` -> open design questions in `design/` and the design blocks in the plan
+   - `/playtest` -> playtests planned in the plan, and the last recorded one's follow-ups
+   - `/ingest` -> files in `Input/` (**re-list it first**, it is the live truth), then the
+     not-yet-ingested sources listed in `ingestion-standard.md`
+3. **Stop** for the owner's choice. Do not frame and build until they pick. This mirrors
+   the global "don't auto-start unspecified work" rule.
+
+## Two shortcuts past the stop
+
+- **Named item.** The owner already chose, so skip the menu and do it: `/build 1.2`,
+  `/design level-3`, `/ingest event_schema`.
+  - Free text after the target is part of the instruction: `/build 2.1 keep the old tests`.
+    Fold it in; never reduce the request to the bare id.
+- **`auto-start`** (opt-in, default off). As an argument (`/build auto-start`) it means
+  "take the top item without asking". **Report which item it took**, so a pick is never silent.
+
+## Present the design before building
+
+Present-and-confirm covers *how* as well as *which*. Before a non-trivial change, lay out
+the work, its shape and the real choices, then stop. Scale it: a line for a small fix,
+the full shape for a multi-file change.
+
+- **Two stops, in order.** The entry menu (*which* item) first. The design fork (*how*)
+  only after the owner picks. A single open item still gets presented as a one-line item
+  first; never jump straight to a design question.
+- **Real choice** (rival designs, a new dependency, format or surface, breaking a
+  standard, hard to reverse) -> present it and stop.
+- **Reversible detail** (naming, internal layout) -> just do it, and report it.
+- **Two documents conflict** -> say which wins and why, and fix the other's wording.
+
+## Boundaries
+
+- **`/start`** is the switchboard one level up: it reports state and next blocks, starts no
+  work, and does not re-reference this file.
+- Present-and-stop governs **what to work on**. It relaxes no core rule and does not replace
+  a verb's own mid-work pauses (`/ingest` pauses after each source; `/playtest` stops between
+  preparing a session and recording it).
+- **No hollow menus.** Presenting means loading the actual rows with real status, not
+  "go look at the plan".
