@@ -58,7 +58,6 @@ The principle is global; this is how it reads in GDScript.
 ## Godot habits
 
 - **Indentation is tabs**, Godot's default. CI rejects spaces in leading indentation.
-  A formatter (gdtoolkit's `gdformat`) is a Phase 1 decision.
 - **Small scenes,** composed, rather than one large `.tscn`. Do not rename or reorder nodes
   without need: scene files merge badly.
 - **Cache node references** (`@onready`); do not allocate per frame in `_process`.

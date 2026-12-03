@@ -1,14 +1,19 @@
 extends RefCounted
 class_name ManualPlay
-## One manual-play run on a level: where the hero is, moving it, restarting it.
+## One manual-play run on a level: where the hero is, moving it, restarting it, and the
+## run's event stream.
 ##
 ## Holds a copy of the start position and restores it on reset (`_meta/architecture.md`,
-## Restart). Pure core: no Node, Input or clock.
+## Restart). Every action adds to the event stream (`RunEvent`); a reset starts a new run.
+## Pure core: no Node, Input or clock.
 
 var _world: GridWorld
 var _movement_service: MovementService
 var _start_position: GridPos
 var _current_position: GridPos
+var _events: Array[RunEvent] = []
+var _undelivered_from := 0
+var _moves_in_run := 0
 
 
 func _init(world: GridWorld, movement_service: MovementService):
@@ -19,6 +24,7 @@ func _init(world: GridWorld, movement_service: MovementService):
 	_start_position = GridPos.new(world.start.x, world.start.y)
 	_current_position = GridPos.new(_start_position.x, _start_position.y)
 	assert(_world.is_within_bounds(Vector2i(_start_position.x, _start_position.y)), "Start position must be within world bounds")
+	_start_run(RunEvent.ENTRY_START)
 
 
 ## Tries one move and updates the hero's position when it succeeds.
@@ -29,13 +35,19 @@ func _init(world: GridWorld, movement_service: MovementService):
 ##     The `MoveResult`, moved or blocked with its reason.
 func try_move(direction: Vector2i) -> MoveResult:
 	var result := _movement_service.try_move(_world, _current_position, direction)
+	_events.append(RunEvent.move(_moves_in_run, direction, result))
+	_moves_in_run += 1
 	if result.is_moved():
 		_current_position = GridPos.new(result.destination.x, result.destination.y)
+		if is_at_goal():
+			_events.append(RunEvent.goal_reached(_moves_in_run))
 	return result
 
 
+## Puts the hero back on the start tile and begins a new run in the event stream.
 func reset() -> void:
 	_current_position = GridPos.new(_start_position.x, _start_position.y)
+	_start_run(RunEvent.ENTRY_RESTART)
 
 
 ## Returns a copy, so a caller cannot move the hero by editing it.
@@ -45,3 +57,20 @@ func get_current_position() -> GridPos:
 
 func is_at_goal() -> bool:
 	return _world.is_goal(_current_position)
+
+
+## The whole event stream since this play began, across restarts.
+func get_events() -> Array[RunEvent]:
+	return _events.duplicate()
+
+
+## The events added since the last call, for a sink that forwards them once each.
+func take_new_events() -> Array[RunEvent]:
+	var fresh := _events.slice(_undelivered_from)
+	_undelivered_from = _events.size()
+	return fresh
+
+
+func _start_run(entry: String) -> void:
+	_moves_in_run = 0
+	_events.append(RunEvent.run_started(_world, entry))

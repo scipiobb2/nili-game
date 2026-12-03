@@ -41,3 +41,10 @@ history.
 Kept as the reviewer noted: phase pointers, ADR-0007's dated figures, ADR-0008's incident
 note, the privacy condition, the 7-day artifact window. The fixes only remove status words,
 so no third run.
+
+## Run 3, focused: the engineering standard after Phase 2
+
+- Same pins; Codex session in `console-3.log`; evidence in `run-3/`.
+- One file, `_meta/engineering-standard.md`, changed by blocks 2.1, 2.3 and 2.4.
+- One "too tactical" finding: the formatter sentence scheduled a Phase 1 decision.
+  Accepted: removed; the candidate (`gdformat`) is named in plan block 1.4.
