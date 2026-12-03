@@ -30,8 +30,9 @@ the player sees or touches lives in the **views**.
 
 - **Core.** The grid, the level, the hero's state, the program the player built, the
   interpreter that runs it, and the result of each step. Plain GDScript classes. No `Node`,
-  `SceneTree`, `Input`, frame time, wall clock or unseeded randomness. Runs headless, so
-  every rule is testable without a scene.
+  `SceneTree`, `Input`, frame time, wall clock or unseeded randomness. Randomness, when
+  needed, comes from a seeded generator the caller passes in. Runs headless, so every rule
+  is testable without a scene.
 - **Views.** Scenes, UI, input, tweens, particles, sound. They read core state and call
   core methods. A view never changes core state directly, and an animation never changes
   an outcome (the "bonk" plays after the core has already said the move was blocked).

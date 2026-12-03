@@ -12,12 +12,13 @@ The longer map. `CLAUDE.md` is the short one.
 | `architecture.md` | Repository folders; deterministic core and Godot views; event log; code layout |
 | `engineering-standard.md` | Godot version, commands, GDScript idioms, tests |
 | `playtest-standard.md` | The lifecycle of one playtest |
+| `release-standard.md` | Tagging, the web smoke test, rolling back |
 | `planning-method.md` | Plans and blocks |
 | `ingestion-standard.md` | How a source becomes a record |
 | `ingestion-queue.md` | Sources waiting for `/ingest` |
 | `secrets-index.md` | Where credentials live, never their values |
 | `doc-audit.md` | The `/audit-docs` manifest |
-| `decisions/` | ADR-0001 engine, ADR-0002 goal, ADR-0003 telemetry, ADR-0004 governance, ADR-0005 repo and hosting, ADR-0006 player details, ADR-0007 test framework |
+| `decisions/` | ADR-0001 engine, ADR-0002 goal, ADR-0003 telemetry, ADR-0004 governance, ADR-0005 repo and hosting, ADR-0006 player details, ADR-0007 test framework, ADR-0008 grid coordinates |
 | `plans/bootstrap.md` | The build plan and its blocks |
 | `audits/` | The founding review and the scaffold review |
 | `archive/2026-01-sprint-era/` | The old docs and agent files, superseded |
