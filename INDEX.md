@@ -17,7 +17,7 @@ The longer map. `CLAUDE.md` is the short one.
 | `ingestion-queue.md` | Sources waiting for `/ingest` |
 | `secrets-index.md` | Where credentials live, never their values |
 | `doc-audit.md` | The `/audit-docs` manifest |
-| `decisions/` | ADR-0001 engine, ADR-0002 goal, ADR-0003 telemetry, ADR-0004 governance, ADR-0005 repo and hosting, ADR-0006 player details |
+| `decisions/` | ADR-0001 engine, ADR-0002 goal, ADR-0003 telemetry, ADR-0004 governance, ADR-0005 repo and hosting, ADR-0006 player details, ADR-0007 test framework |
 | `plans/bootstrap.md` | The build plan and its blocks |
 | `audits/` | The founding review and the scaffold review |
 | `archive/2026-01-sprint-era/` | The old docs and agent files, superseded |
@@ -34,7 +34,8 @@ Created later by the verb that first needs them: `session-state.md` (`/handoff`)
 | `main.tscn`, `src/adapters/scenes/game_root.tscn` | Entry scene and the game root |
 | `src/` | Game code; its layout is set in `_meta/architecture.md` |
 | `src/adapters/resources/demo_level.tres` | Demo level |
-| `tests/`, `run_tests.sh` | Headless tests and their runner |
+| `tests/`, `run_tests.sh` | GUT tests and the script that runs them headless |
+| `addons/gut/` | GUT 9.7.1, unchanged from the release (`ADR-0007`) |
 
 ## Machinery
 

@@ -1,19 +1,19 @@
-extends RefCounted
+extends GutTest
 
 var counter := 0
 
-func _before():
+func before_each():
 	counter = 0
 
-func _after():
+func after_each():
 	counter = -1
 
-func test_truthiness(test):
+func test_truthiness():
 	counter += 1
-	test.assert_true(true, "sanity check true is true")
-	test.assert_equal(counter, 1, "setup hook ran per test")
+	assert_true(true, "sanity check true is true")
+	assert_eq(counter, 1, "setup hook ran per test")
 
-func test_math(test):
+func test_math():
 	counter += 2
-	test.assert_equal(2 + 2, 4, "basic arithmetic works")
-	test.assert_equal(counter, 2, "teardown resets counter before each test")
+	assert_eq(2 + 2, 4, "basic arithmetic works")
+	assert_eq(counter, 2, "teardown resets counter before each test")

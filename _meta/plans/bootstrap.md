@@ -11,7 +11,8 @@ date_added: 2026-12-02
 
 | | |
 |---|---|
-| Phase | 0 done on 2026-12-02. Phase 1 is next |
+| Phase | 0 done on 2026-12-02. Phase 1 in progress |
+| Working mode | The owner, 2026-12-02: go from block to block without stopping; record each decision as it is made; stop only for something important (a choice about what the player meets, money, anything hard to undo) or when the plan is done. This is the plan-wide `auto-start` of `vector-protocol.md`; each push still needs the owner's yes (core-rule 7) |
 | Where to work | `~/claude_projects/Nili game/`. Open sessions here and run `/start` |
 | Old folder | `~/PycharmProjects/nili-game` is the pre-scaffold clone. Not used any more; the owner may delete it once this folder is confirmed |
 | Pushed | The repo stays public (`ADR-0005`), so each push needs the owner's yes (core-rule 7) |
@@ -52,7 +53,9 @@ and a recorded first playtest.
 - [x] 1.3 Decide the Godot upgrade while the code is small. Done 2026-12-02: upgraded
   4.5.1 to 4.7.2 (owner's choice); suite green with no code changes. CI runs on the next push.
 - [ ] 1.4 Decide the test framework (GUT or gdUnit4) and a formatter; replace the
-  hand-written runner if chosen.
+  hand-written runner if chosen. Test half done 2026-12-02: GUT 9.7.1 (`ADR-0007`), old
+  runner removed, the leak check fixed for Godot 4.7's wording. Formatter open: it needs a
+  Python package installed, which waits for the owner.
 - [x] 1.5 Remove the committed git-plugin binaries from `game/addons/`; fix the leak
   warning at test exit. Done 2026-12-02: plugin, its settings and the two CI workarounds
   removed; the input-adapter tests now free their nodes, and `run_tests.sh` fails on any
@@ -101,7 +104,7 @@ both once there is evidence:
 
 ## Open decisions
 
-- Godot upgrade (1.3); test framework and formatter (1.4).
+- Formatter (1.4).
 - Where web telemetry goes (3.4).
 - Age band beyond the first player, signs in the first campaign, session length, art and
   sound sources: listed in the old "High level goals" and never answered. `/ingest`

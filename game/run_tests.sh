@@ -15,12 +15,17 @@ godot --headless --path "$SCRIPT_DIR" --recovery-mode --import
 echo "Running tests..."
 output_file="$(mktemp)"
 trap 'rm -f "$output_file"' EXIT
-godot --headless --path "$SCRIPT_DIR" -s res://tests/run_tests.gd 2>&1 | tee "$output_file"
+# GUT's command-line runner (game/addons/gut, ADR-0007). -gexit returns a non-zero code when
+# any test fails.
+godot --headless --path "$SCRIPT_DIR" -s res://addons/gut/gut_cmdln.gd \
+	-gdir=res://tests -ginclude_subdirs -gexit 2>&1 | tee "$output_file"
 
 # 3. FAIL ON LEAKS
 # Godot only warns about objects left alive at exit, so a passing suite can still leak.
-# The two patterns are Godot's own exit messages for leaked objects and resources.
-if grep -q -E 'instances leaked at exit|resources still in use at exit' "$output_file"; then
+# GUT reports orphans but still passes, so this check is what fails the run.
+# The two patterns are Godot's own exit messages for leaked objects ("instances leaked at
+# exit" in 4.5, "instances were leaked at exit" in 4.7) and for resources.
+if grep -q -E 'leaked at exit|resources still in use at exit' "$output_file"; then
 	echo "ERROR: the tests left objects alive at exit. Rerun with --verbose to see which." >&2
 	exit 1
 fi

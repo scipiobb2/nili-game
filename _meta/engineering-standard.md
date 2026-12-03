@@ -60,8 +60,9 @@ The principle is global; this is how it reads in GDScript.
 
 - Kinds: `game/tests/unit/`, `game/tests/integration/`, and `game/tests/regression/` for
   golden runs.
-- The runner is hand-written (`game/tests/test_runner_core.gd`). The global rule prefers an
-  established library; GUT or gdUnit4 is a Phase 1 decision.
+- The framework is GUT, kept in `game/addons/gut` (`ADR-0007`). A test file is
+  `test_*.gd`, `extends GutTest`, with `before_each()` and `after_each()` for setup. To
+  upgrade GUT, replace the folder with the release matching the pinned Godot version.
 - Test levels are synthetic. No test data names or describes a real child.
 
 ## The example to copy

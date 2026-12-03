@@ -1,4 +1,4 @@
-extends RefCounted
+extends GutTest
 
 const _ACTION_KEYCODES := {
 	"move_up": [Key.KEY_UP, Key.KEY_W],
@@ -33,7 +33,7 @@ func _has_event_with_key(events: Array, keycode: int) -> bool:
 
 	return false
 
-func test_emits_move_attempt_on_arrow_press(test):
+func test_emits_move_attempt_on_arrow_press():
 	_ensure_project_input_map()
 	var adapter := ManualInputAdapter.new()
 
@@ -48,11 +48,11 @@ func test_emits_move_attempt_on_arrow_press(test):
 	event.pressed = true
 	adapter._unhandled_input(event)
 
-	test.assert_equal(captured.size(), 1, "one move emitted")
-	test.assert_equal(captured[0], Vector2i(1, 0), "right arrow maps to +x movement")
+	assert_eq(captured.size(), 1, "one move emitted")
+	assert_eq(captured[0], Vector2i(1, 0), "right arrow maps to +x movement")
 	adapter.free()
 
-func test_emits_restart_on_restart_press(test):
+func test_emits_restart_on_restart_press():
 	_ensure_project_input_map()
 	var adapter := ManualInputAdapter.new()
 
@@ -67,10 +67,10 @@ func test_emits_restart_on_restart_press(test):
 	event.pressed = true
 	adapter._unhandled_input(event)
 
-	test.assert_equal(restart_events.size(), 1, "restart signal emitted once")
+	assert_eq(restart_events.size(), 1, "restart signal emitted once")
 	adapter.free()
 
-func test_ignores_echo_events(test):
+func test_ignores_echo_events():
 	_ensure_project_input_map()
 	var adapter := ManualInputAdapter.new()
 
@@ -86,5 +86,5 @@ func test_ignores_echo_events(test):
 	event.echo = true
 	adapter._unhandled_input(event)
 
-	test.assert_true(captured.is_empty(), "echo inputs are ignored")
+	assert_true(captured.is_empty(), "echo inputs are ignored")
 	adapter.free()
