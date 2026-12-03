@@ -112,6 +112,8 @@ Failure must be visible and fixable.
   separate web version or a level-authoring tool.
 - **Rejected: Godot block-coding plugins.** They save time, but need adapting to sit inside
   the game, and add a maintenance risk.
+- **Rejected: a separate web editor feeding the game.** Fastest to iterate on the editor,
+  but the two halves can drift apart in behaviour, and offline packaging gets harder.
 
 ## How programs run
 
@@ -183,6 +185,10 @@ The source's order of building, for reference; the plan owns the actual blocks
 | Educational but not fun | High | Juice and story early; collectibles; celebrate success; playful failure |
 | Python in the web build | High | Not done: Simulated Python only (`ADR-0001`) |
 | Older browsers (old Chromebooks, WebGL2 quirks) | High in the source | 2D only, light web build. `ADR-0002` dropped Chromebook support as a requirement |
+
+## Requirements
+
+The checkable list, with a success check per requirement, is `design/requirements.md`.
 
 ## Open
 

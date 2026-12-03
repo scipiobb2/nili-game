@@ -116,6 +116,12 @@ both once there is evidence:
     source's first command set includes Turn.
   - When generated mazes arrive, next to hand-made levels the player can design.
   - The game's name. The source calls it "Code Crawler / Maze Coder".
+- From the requirements (`design/requirements.md`):
+  - Which device she plays on: laptop browser, Chromebook, or a tablet with touch. Touch
+    changes how drag-and-drop works.
+  - How many levels the full tutorial has: the old spec says 8–12; block 4.1 designs 5.
+  - Whether sign-reading content generation by a local model belongs in the toolchain
+    now or later.
 
 ## Exit criteria
 
