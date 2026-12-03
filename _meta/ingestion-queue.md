@@ -12,4 +12,3 @@ logs it in `ingestion-log.md`. How each is handled is `ingestion-standard.md`.
 
 | Source | Where | Expected home |
 |---|---|---|
-| `game/src/README.md` | in the code | replaced in Phase 2 |

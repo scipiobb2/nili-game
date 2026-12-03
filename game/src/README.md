@@ -1,11 +1,11 @@
-# Source layout
+# game/src
 
-This folder holds the gameplay code split into three layers to keep deterministic logic testable:
+The game's code, in packages named for the game:
 
-- `domain/` — pure logic and value objects (no Node/SceneTree/Input references). Use this for deterministic rules and services.
-- `app/` — orchestrates domain logic for a given flow/use-case; keeps side effects at the edges.
-- `adapters/` — Godot-facing scripts (scenes, UI, input). Translate signals and inputs into calls to `app`/`domain`.
-  - `adapters/` also owns side effects like telemetry emission (domain remains deterministic and telemetry-agnostic).
-- `shared/` — tiny deterministic helpers reused across layers.
+- `entities/`: values and things with fields, such as `GridPos` and `GridWorld`
+- `logic/`: rules and services over them, such as `MovementService` and `ManualPlay`
+- `data/`: level resources and their loaders
+- `views/`: scenes, UI, drawing and input
 
-See `docs/conventions.md` for the full conventions, examples, and testing expectations.
+`entities/` and `logic/` are the deterministic core: no `Node`, `SceneTree`, `Input` or
+clock. The rules for each package are in `_meta/architecture.md`, Code layout.

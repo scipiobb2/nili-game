@@ -73,9 +73,11 @@ with a use-case class and a DTO (a plain copy of state passed between layers).
   2026-12-02: `tests/regression/test_manual_play_golden.gd` plays 14 steps on a fixed 4x3
   level through the entry scene and compares core position, view position, win screen and
   log text with `golden/manual_play.txt`.
-- [ ] 2.2 Move to the game-named packages in `_meta/architecture.md`, one package per
+- [x] 2.2 Move to the game-named packages in `_meta/architecture.md`, one package per
   commit, suite green each time. Drop the use-case and DTO layer, and replace
-  `game/src/README.md`.
+  `game/src/README.md`. Done 2026-12-02: `entities/`, `logic/` (`ManualPlay` replaces the use
+  case and DTO), `data/`, `views/`, four commits, golden test green at each. `config/` and
+  `utils/` wait until something needs them.
 - [ ] 2.3 Name the example module in `_meta/engineering-standard.md`.
 - [ ] 2.4 A CI check that core packages never use `Node`, `SceneTree`, `Input` or a clock
   (`_meta/architecture.md`), seen failing on a planted use. From the old sprint plans.
