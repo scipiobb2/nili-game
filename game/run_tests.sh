@@ -4,6 +4,10 @@ set -euo pipefail
 # Get the directory of the script
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 
+# 0. CORE BOUNDARY
+# The deterministic core must not touch the scene tree, input or a clock.
+"$SCRIPT_DIR/../tools/check_core_boundary.sh"
+
 # 1. IMPORT ASSETS (Safe Mode)
 # --recovery-mode: disables editor plugins and GDExtensions to avoid crashes
 # --import: runs the editor import process and automatically quits

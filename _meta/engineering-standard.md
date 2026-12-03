@@ -33,6 +33,8 @@ and here is a finding.
   cache and starts the game. Its log is `~/.local/state/nili-game/play.log`. The shortcut
   is installed by `./tools/install_shortcut.sh`.
 - Editor: `~/.local/bin/godot --path game -e` from the repository root.
+- Core boundary: `./tools/check_core_boundary.sh` fails if `entities/` or `logic/` use the
+  scene tree, input, a clock, unseeded randomness or `await`. `run_tests.sh` runs it first.
 - Tests: `./game/run_tests.sh` from the repository root. It imports the project, then runs
   every `test_*.gd` under `game/tests/`. Green means the whole suite and the line
   `All tests passed`.
