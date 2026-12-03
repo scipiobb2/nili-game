@@ -10,13 +10,13 @@ defaults:
     shell: bash
     
 env:
-  GODOT_VERSION: 4.5.1
+  GODOT_VERSION: 4.7.2
   PROJECT_PATH: game
 
 jobs:
   tests:
     runs-on: ubuntu-latest
-    container: barichello/godot-ci:4.5.1
+    container: barichello/godot-ci:4.7.2
 
     steps:
       - name: Checkout repo (with LFS)

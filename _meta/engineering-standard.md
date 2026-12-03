@@ -13,11 +13,11 @@ and here is a finding.
 
 ## Environment
 
-- **Godot 4.5.1**, the same version CI uses (`barichello/godot-ci:4.5.1` in
+- **Godot 4.7.2**, the same version CI uses (`barichello/godot-ci:4.7.2` in
   `.github/workflows/`). Locally at `~/.local/bin/godot`.
 - The version is written in three places: the two workflow files and `game/project.godot`
   (`config/features`). A mismatch is a finding.
-- Changing the version is a decision; bootstrap block 1.3 owns the current one.
+- Changing the version is a decision; `ADR-0001` (Version) records the current one.
 
 ## Commands
 

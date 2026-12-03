@@ -15,7 +15,7 @@ date_added: 2026-12-02
 | Where to work | `~/claude_projects/Nili game/`. Open sessions here and run `/start` |
 | Old folder | `~/PycharmProjects/nili-game` is the pre-scaffold clone. Not used any more; the owner may delete it once this folder is confirmed |
 | Pushed | The repo stays public (`ADR-0005`), so each push needs the owner's yes (core-rule 7) |
-| Godot | 4.5.1 installed; suite green, 21 tests |
+| Godot | 4.7.2 installed (4.5.1 kept in `~/.local/opt/godot/`); suite green, 21 tests |
 
 ## The problem
 
@@ -49,8 +49,8 @@ and a recorded first playtest.
   draft, restricted and password-protected pages. Then push.
 - [ ] 1.2 `/ingest` the old documents, in the order in `_meta/ingestion-queue.md`.
   Vision and telemetry schema first, since Phase 3 and 4 depend on them.
-- [ ] 1.3 Decide the Godot upgrade while the code is small. Pinned: 4.5.1. Newest on
-  2026-12-02: 4.7.2.
+- [x] 1.3 Decide the Godot upgrade while the code is small. Done 2026-12-02: upgraded
+  4.5.1 to 4.7.2 (owner's choice); suite green with no code changes. CI runs on the next push.
 - [ ] 1.4 Decide the test framework (GUT or gdUnit4) and a formatter; replace the
   hand-written runner if chosen.
 - [x] 1.5 Remove the committed git-plugin binaries from `game/addons/`; fix the leak

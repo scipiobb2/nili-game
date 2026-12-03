@@ -31,8 +31,8 @@ light and lets the game pause, highlight and replay each step.
 **Reversible?** Engine: only at great cost once content exists. Simulated Python: yes,
 it is our own format.
 
-**Version.** Pinned to 4.5.1, matching CI. Upgrading (4.7.2 was newest on 2026-12-02) is
-a Phase 1 block.
+**Version.** Pinned to 4.7.2, matching CI. Upgraded from 4.5.1 on 2026-12-02, while the
+code was small (bootstrap block 1.3, the owner's choice). The suite passed unchanged.
 
 **Source.** Founding review, `_meta/audits/2026-12-02-founding-review.md` finding 2;
 approved by the owner on 2026-12-02.

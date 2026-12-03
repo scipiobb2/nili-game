@@ -11,4 +11,4 @@ Built with Godot 4 and GDScript. Early development.
 ./game/run_tests.sh
 ```
 
-Needs Godot 4.5.1 on the `PATH` as `godot`.
+Needs Godot 4.7.2 on the `PATH` as `godot`.
