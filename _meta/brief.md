@@ -36,7 +36,7 @@ can try.
 |---|---|---|---|
 | B1 | Deep review of technology, structure, strategy, requirements, clarity | `_meta/audits/2026-12-02-founding-review.md` | done |
 | B2 | Decide what to keep and change | Review answers; `_meta/decisions/ADR-0001` to `ADR-0004` | done |
-| B3 | A standard dual project (Claude Code and Codex) | This scaffold; `.agent-setup.json` | done, native checks pending |
+| B3 | A standard dual project (Claude Code and Codex) | This scaffold; `.agent-setup.json`; Codex scope review closed | done, native checks pending |
 | B4 | Old meta layer re-evaluated and recreated, not copied | core-rule 2; `ingestion-standard.md`; bootstrap Phase 1 | open |
 | B5 | Room to ingest references | `/ingest`, `Input/`, `Raw/` | done |
 | B6 | Install Godot | Godot 4.5.1 at `~/.local/bin/godot` | done |

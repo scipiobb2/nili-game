@@ -10,14 +10,15 @@ disable-model-invocation: true
 
 ## Load
 
-1. `_meta/ingestion-standard.md`: the steps and the not-yet-ingested table
-2. `_meta/core-rules.md`, rules 1–5
-3. `_meta/ingestion-log.md`, if it exists
+1. `_meta/ingestion-standard.md`: the steps
+2. `_meta/ingestion-queue.md`: the sources waiting, in order
+3. `_meta/core-rules.md`, rules 1–5
+4. `_meta/ingestion-log.md`, if it exists
 
 ## Present
 
-Follow `_meta/vector-protocol.md`. Re-list `Input/` first, then the table rows with no log
-entry. Recommend one, stop. A named source skips the list.
+Follow `_meta/vector-protocol.md`. Re-list `Input/` first, then the queue rows in `ingestion-queue.md`.
+Recommend one, stop. A named source skips the list.
 
 ## Work, one source at a time
 
@@ -29,8 +30,8 @@ entry. Recommend one, stop. A named source skips the list.
    words. Nothing is copied across as it was (core-rule 2).
 4. Pause: show the owner what was kept, what was dropped and why, and the flags. Real forks
    are interviewed.
-5. Log the row; file the original (`ingestion-standard.md` steps 4–5). The first run creates
-   `_meta/ingestion-log.md`.
+5. Log the row and drop it from `ingestion-queue.md`; file the original
+   (`ingestion-standard.md` steps 4–5). The first run creates `_meta/ingestion-log.md`.
 
 ## Close
 

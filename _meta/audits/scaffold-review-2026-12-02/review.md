@@ -1,31 +1,59 @@
 # Scaffold review, 2026-12-02
 
-**Status: blocked, waiting on the owner.**
+**Status:** closed. Run 1 and the focused run 2 are done; every finding was accepted and applied.
 
-## What was asked
+## Run 1
 
-A scope review of the new governance layer by Codex, as `~/.claude/CLAUDE.md`
-§ Independent governance reviews requires for Claude-authored standing instructions.
-Target Codex, model `gpt-6.1-sol`, effort `high`, kind `scope`, level `PROJECT`, over 22 whole
-files: `CLAUDE.md`, `INDEX.md`, the ten `_meta/*.md` standards and records, ADR-0001 to
-ADR-0004, and the six `SKILL.md` files.
+- Target Codex, model `gpt-6.1-sol` (verified by `review.py`), effort `high` (configured;
+  applied effort is not independently reported). Kind `scope`, level `PROJECT`.
+- Codex session `01a2399e-5c88-7eb3-9bfb-daf4ec54b40f`. Evidence in `run-1/`: request,
+  file snapshots with hashes, reads, result.
+- 22 whole files: `CLAUDE.md`, `INDEX.md`, ten `_meta/*.md`, ADR-0001 to ADR-0004, six `SKILL.md`.
+- An earlier attempt stopped before launch, "Project is outside the approved roots"
+  (`console.log`). The owner approved this root on 2026-12-02; the approval is
+  `Agent compatibility/_meta/evidence/codex-judge-nili-game-2026-12-02/approval.json`.
 
-## What happened
+Verdict: 16 files clean; 10 findings, all "too tactical": current state written inside
+standing rules.
 
-`review.py` stopped before launching: "Project is outside the approved roots"
-(`console.log`). The Codex judge runs only for project roots the owner approved explicitly;
-the current approval (2026-10-31) lists five projects, not this one.
+| # | Finding | Disposition |
+|---|---|---|
+| 1 | `CLAUDE.md`: "repo is public today" in a lasting rule | Accepted. Rule now reads "while the repo is public"; state lives in `session-state.md` |
+| 2 | `ingestion-standard.md` holds the pending-source queue | Accepted. Moved to new `_meta/ingestion-queue.md`; skills, protocol, plan, router, manifest repointed |
+| 3 | Migration baseline and pending removal in `INDEX.md` and `architecture.md` | Accepted. Moved to bootstrap Phase 2 |
+| 4 | One test run's count and warning in `engineering-standard.md` | Accepted. Recorded below; leak warning stays in block 1.5 |
+| 5 | "target" status labels in `architecture.md` | Accepted. One line now says the plan tracks implementation |
+| 6 | Missing desktop preset and open hosting in `architecture.md` | Accepted. Moved to the plan (not-in-plan Steam item; block 1.1) |
+| 7 | Godot installation record in `engineering-standard.md` | Accepted. Recorded below |
+| 8 | Dated 4.7.2 comparison in `engineering-standard.md` | Accepted. Moved to block 1.3 |
+| 9 | "None yet" for the example module | Accepted. Now points at Phase 2 |
+| 10 | Counts in `INDEX.md` ("the one level", "the six verbs") | Accepted. Reworded |
 
-## What unblocks it
+Kept as the reviewer noted: the visibility pointer in core-rules, the version-locations check,
+the never-ingested exclusion, the brief's status column, and the ADRs' dated reasoning.
 
-The owner approves adding `/home/boris/claude_projects/Nili game` to the Codex judge's roots,
-on the same guarded read-only terms. That approval is recorded as a new evidence file that
-extends the 2026-10-31 one, `~/.claude/tools/agent_interop/config.json` points at it, and the
-change is committed in `~/.claude`. Then the review runs and its dispositions are written here.
+## Checks that ran, 2026-12-02
 
-## Checks that did run
-
-- Exemplar test: `survey.py exemplar` PASS on router slots and conventions of record.
+- Godot 4.5.1 installed at `~/.local/opt/godot/4.5.1/`, linked as `~/.local/bin/godot`, from the
+  official GitHub release, SHA-512 checked against the release's `SHA512-SUMS.txt`.
+- Test suite in the new clone: `All tests passed (8 files)`, 20 tests, with an ObjectDB leak
+  warning at exit.
+- `survey.py exemplar`: PASS on router slots and conventions of record.
 - Dual links: `AGENTS.md -> CLAUDE.md`, `.agents/skills -> ../.claude/skills`, and
   `agents/openai.yaml` with `allow_implicit_invocation: false` in all six skills.
-- Test suite in the new clone: `All tests passed (8 files)`, Godot 4.5.1.
+
+## Run 2, focused follow-up
+
+- Same pins; Codex session `01a239a2-1fda-7102-ba46-6f16b66d7ba7`; evidence in `run-2/`.
+- The nine files changed after run 1. Six clean; three more "too tactical" findings.
+
+| # | Finding | Disposition |
+|---|---|---|
+| 1 | `architecture.md`: "once ingested", "today", "later" qualifiers | Accepted. Removed; timing stays in the plan |
+| 2 | `engineering-standard.md`: "once the event log exists" | Accepted. Shortened to "golden runs" |
+| 3 | `doc-audit.md`: "No mechanical checker exists yet" | Accepted. Replaced with the reviewer's wording |
+
+All three only remove status words, so no third run was made (`~/.claude/CLAUDE.md`
+§ Independent governance reviews: a focused follow-up, not an automatic loop).
+
+**Status: closed.** Block 0.5 is done.

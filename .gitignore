@@ -44,3 +44,6 @@ __pycache__/
 # Claude Code local state
 .claude/settings.local.json
 .claude/worktrees/
+
+# Review ledgers keep JSON evidence; their locks are transient
+_meta/audits/**/*.lock

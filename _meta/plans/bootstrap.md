@@ -11,7 +11,7 @@ date_added: 2026-12-02
 
 | | |
 |---|---|
-| Phase | 0 done on 2026-12-02 except 0.5, the Codex review, which waits on the owner. Phase 1 is next |
+| Phase | 0 done on 2026-12-02. Phase 1 is next |
 | Where to work | `~/claude_projects/Nili game/`. Open sessions here and run `/start` |
 | Old folder | `~/PycharmProjects/nili-game` is the pre-scaffold clone. Not used any more; the owner may delete it once this folder is confirmed |
 | Pushed | Nothing since the scaffold. The repo is public, so local commits wait for block 1.1 |
@@ -32,13 +32,13 @@ and a recorded first playtest.
 
 ## Phases and blocks
 
-### Phase 0 — Scaffold (2026-12-02; 0.5 open)
+### Phase 0 — Scaffold (done 2026-12-02)
 
 - [x] 0.1 Founding review and the owner's answers (`_meta/audits/2026-12-02-founding-review.md`)
 - [x] 0.2 Godot 4.5.1 installed; old suite green
 - [x] 0.3 Fresh clone, old meta to `_meta/archive/`, Drive sources to `Raw/`
 - [x] 0.4 Router, `_meta/`, decisions ADR-0001 to ADR-0004, six verbs, dual links
-- [ ] 0.5 Codex scope review of the governance layer. Blocked: this root is not yet approved for the Codex judge (`_meta/audits/scaffold-review-2026-12-02/review.md`)
+- [x] 0.5 Codex scope review of the governance layer: 13 findings, all applied (`_meta/audits/scaffold-review-2026-12-02/review.md`)
 - [x] 0.6 Local commit; registered in `~/claude_projects/PROJECTS.md`
 
 ### Phase 1 — Foundation
@@ -47,9 +47,10 @@ and a recorded first playtest.
   GitHub Free publishes Pages only from public repos; the Team plan ($4 a month) allows
   private ones, and the site stays public either way. itch.io hosts web games free, with
   draft, restricted and password-protected pages. Then push.
-- [ ] 1.2 `/ingest` the old documents, in the order in `_meta/ingestion-standard.md`.
+- [ ] 1.2 `/ingest` the old documents, in the order in `_meta/ingestion-queue.md`.
   Vision and telemetry schema first, since Phase 3 and 4 depend on them.
-- [ ] 1.3 Decide the Godot upgrade to 4.7.x while the code is small.
+- [ ] 1.3 Decide the Godot upgrade while the code is small. Pinned: 4.5.1. Newest on
+  2026-12-02: 4.7.2.
 - [ ] 1.4 Decide the test framework (GUT or gdUnit4) and a formatter; replace the
   hand-written runner if chosen.
 - [ ] 1.5 Remove the committed git-plugin binaries from `game/addons/`; fix the leak
@@ -57,9 +58,13 @@ and a recorded first playtest.
 
 ### Phase 2 — Reshape the code
 
+Baseline on 2026-12-02: about 550 lines in `game/src/domain/`, `app/` and `adapters/`,
+with a use-case class and a DTO (a plain copy of state passed between layers).
+
 - [ ] 2.1 Pin current behaviour with characterization tests on a fixed level.
 - [ ] 2.2 Move to the game-named packages in `_meta/architecture.md`, one package per
-  commit, suite green each time. Drop the use-case and DTO layer.
+  commit, suite green each time. Drop the use-case and DTO layer, and replace
+  `game/src/README.md`.
 - [ ] 2.3 Name the example module in `_meta/engineering-standard.md`.
 
 ### Phase 3 — The event log
@@ -105,13 +110,14 @@ both once there is evidence:
 
 - She played a tagged build and a playtest record exists (check: `playtests/` holds one record).
 - The suite is green on the pinned Godot version (check: `./game/run_tests.sh` prints `All tests passed`).
-- Every row of the not-yet-ingested table is ingested or marked dropped (check: `_meta/ingestion-log.md`).
+- `_meta/ingestion-queue.md` is empty: every source is ingested or marked dropped (check: `_meta/ingestion-log.md`).
 - Phase 6 has run.
 
 ## What is deliberately not in this plan
 
 - The drag-and-drop Editor, repeat and if, signs. Reopens after the first playtest.
 - Procedural mazes. Reopens once the hand-made campaign teaches well.
-- Steam: store page, desktop export, Steamworks. Reopens at the Steam gate (`ADR-0002`).
+- Steam: store page, a desktop export preset (none exists yet), Steamworks. Reopens at the
+  Steam gate (`ADR-0002`).
 - Real Python in the game (`ADR-0001`).
 - A separate `/infra` verb. Reopens if machinery work keeps crowding `/build`.

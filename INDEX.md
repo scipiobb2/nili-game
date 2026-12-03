@@ -13,7 +13,8 @@ The longer map. `CLAUDE.md` is the short one.
 | `engineering-standard.md` | Godot version, commands, GDScript idioms, tests |
 | `playtest-standard.md` | The lifecycle of one playtest |
 | `planning-method.md` | Plans and blocks |
-| `ingestion-standard.md` | Sources into records; what is not yet ingested |
+| `ingestion-standard.md` | How a source becomes a record |
+| `ingestion-queue.md` | Sources waiting for `/ingest` |
 | `secrets-index.md` | Where credentials live, never their values |
 | `doc-audit.md` | The `/audit-docs` manifest |
 | `decisions/` | ADR-0001 engine, ADR-0002 goal, ADR-0003 telemetry, ADR-0004 governance |
@@ -31,8 +32,8 @@ Created later by the verb that first needs them: `session-state.md` (`/handoff`)
 |---|---|
 | `project.godot`, `export_presets.cfg` | Project settings and the web export preset |
 | `main.tscn`, `src/adapters/scenes/game_root.tscn` | Entry scene and the game root |
-| `src/domain/`, `src/app/`, `src/adapters/` | Today's code layers, to be reshaped in Phase 2 |
-| `src/adapters/resources/demo_level.tres` | The one level |
+| `src/` | Game code; its layout is set in `_meta/architecture.md` |
+| `src/adapters/resources/demo_level.tres` | Demo level |
 | `tests/`, `run_tests.sh` | Headless tests and their runner |
 
 ## Machinery
@@ -42,4 +43,4 @@ Created later by the verb that first needs them: `session-state.md` (`/handoff`)
 | `.github/workflows/ci.yml` | Tests and tab check on every push and PR |
 | `.github/workflows/deploy-web.yml` | Web export to GitHub Pages on a `v*` tag |
 | `.agent-setup.json` | What is proven to work in each client |
-| `.claude/skills/`, `.agents/skills` | The six verbs, shared by Claude Code and Codex |
+| `.claude/skills/`, `.agents/skills` | Work verbs, shared by Claude Code and Codex |

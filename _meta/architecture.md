@@ -9,7 +9,7 @@ date_added: 2026-12-02
 
 How the game is built and where each kind of thing lives. Engineering standards are
 cited from `~/.claude/CLAUDE.md` § Code and `engineering-standard.md`, never restated.
-Parts marked **target** are decided but not built yet; `plans/bootstrap.md` schedules them.
+This file defines the intended architecture; `plans/bootstrap.md` tracks implementation.
 
 ## The repository
 
@@ -38,24 +38,21 @@ the player sees or touches lives in the **views**.
 Why it matters here: replay, step-through debugging, tests and telemetry all need the same
 level and program to give the same run.
 
-## The event log (target)
+## The event log
 
 One stream of events per run, made by the core as plain data: the program as it was when
 Go was pressed, each step taken, each blocked move, each sign read, the end result.
 
 - The **replay and step-through** views read it.
-- The **telemetry sink** sends or saves it (`ADR-0003`, event list in `design/telemetry.md`
-  once ingested).
+- The **telemetry sink** sends or saves it (`ADR-0003`; the event list is `design/telemetry.md`).
 - **Golden tests** compare a run's events with a stored expected stream.
 
 The core only produces events. Sending, saving and showing them are view or data concerns.
 
-## Code layout under `game/src/` (target)
+## Code layout under `game/src/`
 
-Today the code uses `domain/`, `app/` and `adapters/`, with a use-case class and a DTO
-(a data-transfer object, a plain copy of state passed between layers) around 550 lines.
-The owner approved on 2026-12-02 replacing that with packages named for the game, per
-`~/.claude/CLAUDE.md` § Code:
+Packages are named for the game, per `~/.claude/CLAUDE.md` § Code (approved by the owner
+on 2026-12-02):
 
 | Package | Holds | Example |
 |---|---|---|
@@ -66,19 +63,16 @@ The owner approved on 2026-12-02 replacing that with packages named for the game
 | `config/` | Tunables a person adjusts | tile size, step speed, step limit |
 | `utils/` | Small single-theme helpers, only when reused | — |
 
-The use-case and DTO layer goes. Tests are pinned before anything moves
-(`~/.claude/CLAUDE.md` § Refactoring).
+Moving code into this layout follows `~/.claude/CLAUDE.md` § Refactoring: behaviour is
+pinned by tests before anything moves.
 
 ## Levels are data
 
-A level is a Godot `Resource` (`game/src/adapters/resources/demo_level.tres` today): size,
-walls, start, goal, later signs and allowed blocks. Levels stay data so they can be made
-without code, by the owner or by the player.
+A level is a Godot `Resource`: size, walls, start, goal, signs and allowed blocks. Levels
+stay data so they can be made without code, by the owner or by the player.
 
 ## Platforms
 
 - **Web** is the playtest channel. It uses the Compatibility renderer with thread support
   off (`game/export_presets.cfg`), so it needs no special server headers.
-- **Desktop** is the release target for Steam. No desktop export preset exists yet; it
-  arrives with the Steam gate.
-- Hosting for test builds is open (bootstrap Phase 1).
+- **Desktop** is the release target for Steam, behind the Steam gate (`ADR-0002`).

@@ -33,6 +33,7 @@ conventions_of_record:
 state_signals:
   - _meta/session-state.md
   - _meta/plans/bootstrap.md
+  - _meta/ingestion-queue.md
   - _meta/ingestion-log.md
   - .agent-setup.json
   - git log
@@ -47,7 +48,7 @@ last_audited:
 
 What `/audit-docs` reviews here, and what it measures against. It points at the rules and
 state signals and restates neither. The skill's `references/manifest-template.md` explains
-the fields. No mechanical checker exists yet.
+the fields. The `mechanical_checker` field identifies the configured checker.
 
 ## Waivers: findings reviewed and intentionally kept
 

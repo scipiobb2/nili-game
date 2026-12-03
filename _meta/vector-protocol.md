@@ -26,7 +26,7 @@ On entering a work verb (`/build`, `/design`, `/playtest`, `/ingest`):
    - `/design` -> open design questions in `design/` and the design blocks in the plan
    - `/playtest` -> playtests planned in the plan, and the last recorded one's follow-ups
    - `/ingest` -> files in `Input/` (**re-list it first**, it is the live truth), then the
-     not-yet-ingested sources listed in `ingestion-standard.md`
+     sources in `ingestion-queue.md`, in order
 3. **Stop** for the owner's choice. Do not frame and build until they pick. This mirrors
    the global "don't auto-start unspecified work" rule.
 

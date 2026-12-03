@@ -33,8 +33,8 @@ need two.
 1. **Raw material and personal details never reach a remote.** `.gitignore` is an
    allowlist. The daughter's name, age, voice, photos or school never go into a tracked file;
    records say "the player".
-2. **Nothing is pushed until the repo is private,** or the owner decides otherwise. The
-   GitHub repo is public today; bootstrap Phase 1 settles it.
+2. **Nothing is pushed while the repo is public,** unless the owner says so for that push
+   (core-rule 7).
 3. **The simulation is deterministic.** Same level and same program give the same run.
    Replay, tests and telemetry all depend on it.
 4. **Telemetry serves learning and carries no personal data:** random IDs, no names, no
@@ -79,6 +79,7 @@ disagrees with the disk, the disk is right. `/handoff` closes the session.
 - `_meta/engineering-standard.md` — Godot version, GDScript habits, tests
 - `_meta/playtest-standard.md` — how one playtest runs and is recorded
 - `_meta/planning-method.md`, `_meta/ingestion-standard.md` — plans; sources into records
+- `_meta/ingestion-queue.md` — sources waiting for `/ingest`
 - `_meta/decisions/` — decision records
 - `_meta/plans/bootstrap.md` — the build plan and the current blocks
 - `_meta/audits/` — reviews, with their evidence

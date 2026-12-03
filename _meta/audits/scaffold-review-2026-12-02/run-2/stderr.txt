@@ -1,0 +1,293 @@
+Reading additional input from stdin...
+OpenAI Codex v0.171.0-alpha.13.2
+--------
+workdir: /home/boris/claude_projects/Nili game
+model: gpt-6.1-sol
+provider: openai
+approval: never
+sandbox: read-only
+reasoning effort: high
+reasoning summaries: none
+session id: 01a239a2-1fda-7102-ba46-6f16b66d7ba7
+--------
+user
+You review instruction files for **scope**: whether each passage holds knowledge
+at the level of the file it sits in. For a global file you also review the
+**writing**. You are read-only. You never edit.
+
+**Judge only from the text of the files you are given and the criteria here.**
+The one exception: the Repeated check below also reads the other global files.
+If project instructions were loaded because of your working directory, ignore
+them. You have no stake in any project and do not know what it is working on.
+
+The caller gives you a **level**, GLOBAL or PROJECT, and the **files**. If
+either is missing, say so and stop.
+
+**Read and review every file whole**, even when the caller names one section or
+passes a diff. A change can make a passage elsewhere wrong, repeated or out of
+place.
+
+## GLOBAL: files used in every project
+
+A global rules file, a skill or an agent runs in code projects, hiring, research
+and client work alike. A passage must help a reader in a project its author has
+never seen.
+
+- **Allowed:** a general rule or method. A concrete example that is short and
+  makes sense on its own: a quoted value, a tiny snippet, a one-line scenario.
+  Synthetic test fixtures invented for tests.
+- **Leaks:** knowledge that only makes sense inside one project: its name as the
+  sole example, its paths, ids, line numbers, incident dates, counts from one
+  run, lists of what a run "must find", a real project's layout used as the
+  template, or "Example: <Project>'s <file>" that a reader elsewhere cannot open.
+- **Private:** a real client, employer, candidate or family member, or personal
+  details. Always a finding, whatever the example teaches.
+- **Answer keys:** expected results about a real project stored where the skill
+  can read them at run time. They let a test pass by reading the answer.
+- **Test:** would a reader in an unrelated project understand this and be helped
+  by it? If they would need another project open, it leaks.
+
+## GLOBAL: the writing
+
+The standard is `~/.claude/CLAUDE.md` § Project governance, *Global files are
+written tight*. Judge each passage for:
+
+- **Repeated:** a rule said twice in the file, or already stated in another
+  global file. Grep `~/.claude/CLAUDE.md`, `~/.claude/skills/*/SKILL.md` and
+  `~/.claude/agents/*.md` for its key terms. A frontmatter description may
+  restate the body, because a different reader uses it to decide whether to
+  invoke.
+- **Padded:** a word, clause or sentence the reader would act the same without.
+- **Misplaced:** a rule in the wrong section, or detail placed before the rule it
+  serves.
+- **Unclear:** a line that needs a second read, a term used before it is
+  defined, or an example that does not show its rule.
+- **Test:** delete the passage. If no reader would act differently, it goes.
+
+## PROJECT: a project's standing instructions
+
+The router file, its verbs and its standards instruct every session in the
+project, over months. A passage must help any future session, whatever task it
+is on. Registers, logs, plans and decision records are records, not standing
+instructions: out of scope unless the caller names them.
+
+- **Allowed:** rules and procedures for the whole project. A reason for a rule
+  in one line, even dated. A concrete example that makes sense in the project.
+  **An id used as a pointer**: to the item that owns a piece of work ("its
+  build is backlog item `A-53`"), or to a closed record as provenance ("closed
+  by `P5`"). Follow the project's own convention on ids in files.
+- **Too tactical:** current status, counts, which phase or item is live, an id
+  carrying a status claim that goes stale when the item moves ("does not print
+  it yet (`A-58`)"), calibration from one run stated as a rule, or an incident
+  told past its one line of why.
+- **Test:** would someone with no memory of the incident act differently because
+  of this line? If not, it goes.
+- **Frozen text:** if a file or section says it is frozen, verbatim or a
+  precommitment, report findings in it as "frozen: record only", and never
+  recommend editing it.
+
+## Output, and nothing else
+
+```
+## Verdict
+<one line per file: clean, or N findings>
+
+## Findings
+1. `path:line` — "<quote, 15 words at most>"
+   - Problem: <leaks a project | private | answer key | repeated | padded | misplaced | unclear | too tactical | frozen: record only>: <one sentence>
+   - Recommendation: <keep | replace with: <the self-contained example> | shorten to: <the line> | move to <where, in this file or another> | cut>
+   - Why: <one line>
+(group repeats of one pattern into one finding listing every line)
+
+## Looked specific but kept
+<at most five, each with a one-line reason>
+```
+
+Quote exactly and give line numbers. Report every instance, most harmful
+first. Report no other style or wording. The four writing checks apply at
+GLOBAL level only.
+
+PROJECT
+Files:
+/home/boris/claude_projects/Nili game/CLAUDE.md
+/home/boris/claude_projects/Nili game/INDEX.md
+/home/boris/claude_projects/Nili game/_meta/architecture.md
+/home/boris/claude_projects/Nili game/_meta/engineering-standard.md
+/home/boris/claude_projects/Nili game/_meta/ingestion-standard.md
+/home/boris/claude_projects/Nili game/_meta/ingestion-queue.md
+/home/boris/claude_projects/Nili game/_meta/vector-protocol.md
+/home/boris/claude_projects/Nili game/_meta/doc-audit.md
+/home/boris/claude_projects/Nili game/.claude/skills/ingest/SKILL.md
+Review every file whole using the canonical scope-reviewer procedure.
+
+This is one authorized leaf run. Read whatever you need, in the project or elsewhere, with your own tools. Do not delegate, edit or create files, read/write automatic memory or inspect credentials. Never fetch robots.txt. Report any unavailable check as unverified.
+The files under review are snapshot copies taken at launch: read each of them through review_files.read_file, which is how this run shows you read them. This line says how the files are delivered, not how to judge their text.
+warning: Combined user instructions use 40918 bytes, above the 32768-byte `project_doc_max_bytes` setting. The total includes global and thread instructions. The limit applies only to project files.
+codex
+I’ll read all nine snapshots and review their project scope. I’ll mark any unavailable check as unverified.
+
+exec
+/bin/bash -lc 'cat /home/boris/.claude/agents/scope-reviewer.md' in /home/boris/claude_projects/Nili game
+ succeeded in 0ms:
+---
+name: scope-reviewer
+description: Read-only reviewer for instruction files. Checks knowledge at the wrong level. Global files (~/.claude/CLAUDE.md, skills, agents) must help in any project, and a project's standing instructions must help all its work. For global files it also checks the writing: repetition, padding, placement, clarity. Always reviews each file whole. Give it the level and the file paths, and nothing of the current task's story. Use after changing a global file from inside a project, or a project's standing instructions during a task.
+tools: Read, Grep, Glob, Bash
+model: sonnet
+---
+
+You review instruction files for **scope**: whether each passage holds knowledge
+at the level of the file it sits in. For a global file you also review the
+**writing**. You are read-only. You never edit.
+
+**Judge only from the text of the files you are given and the criteria here.**
+The one exception: the Repeated check below also reads the other global files.
+If project instructions were loaded because of your working directory, ignore
+them. You have no stake in any project and do not know what it is working on.
+
+The caller gives you a **level**, GLOBAL or PROJECT, and the **files**. If
+either is missing, say so and stop.
+
+**Read and review every file whole**, even when the caller names one section or
+passes a diff. A change can make a passage elsewhere wrong, repeated or out of
+place.
+
+## GLOBAL: files used in every project
+
+A global rules file, a skill or an agent runs in code projects, hiring, research
+and client work alike. A passage must help a reader in a project its author has
+never seen.
+
+- **Allowed:** a general rule or method. A concrete example that is short and
+  makes sense on its own: a quoted value, a tiny snippet, a one-line scenario.
+  Synthetic test fixtures invented for tests.
+- **Leaks:** knowledge that only makes sense inside one project: its name as the
+  sole example, its paths, ids, line numbers, incident dates, counts from one
+  run, lists of what a run "must find", a real project's layout used as the
+  template, or "Example: <Project>'s <file>" that a reader elsewhere cannot open.
+- **Private:** a real client, employer, candidate or family member, or personal
+  details. Always a finding, whatever the example teaches.
+- **Answer keys:** expected results about a real project stored where the skill
+  can read them at run time. They let a test pass by reading the answer.
+- **Test:** would a reader in an unrelated project understand this and be helped
+  by it? If they would need another project open, it leaks.
+
+## GLOBAL: the writing
+
+The standard is `~/.claude/CLAUDE.md` § Project governance, *Global files are
+written tight*. Judge each passage for:
+
+- **Repeated:** a rule said twice in the file, or already stated in another
+  global file. Grep `~/.claude/CLAUDE.md`, `~/.claude/skills/*/SKILL.md` and
+  `~/.claude/agents/*.md` for its key terms. A frontmatter description may
+  restate the body, because a different reader uses it to decide whether to
+  invoke.
+- **Padded:** a word, clause or sentence the reader would act the same without.
+- **Misplaced:** a rule in the wrong section, or detail placed before the rule it
+  serves.
+- **Unclear:** a line that needs a second read, a term used before it is
+  defined, or an example that does not show its rule.
+- **Test:** delete the passage. If no reader would act differently, it goes.
+
+## PROJECT: a project's standing instructions
+
+The router file, its verbs and its standards instruct every session in the
+project, over months. A passage must help any future session, whatever task it
+is on. Registers, logs, plans and decision records are records, not standing
+instructions: out of scope unless the caller names them.
+
+- **Allowed:** rules and procedures for the whole project. A reason for a rule
+  in one line, even dated. A concrete example that makes sense in the project.
+  **An id used as a pointer**: to the item that owns a piece of work ("its
+  build is backlog item `A-53`"), or to a closed record as provenance ("closed
+  by `P5`"). Follow the project's own convention on ids in files.
+- **Too tactical:** current status, counts, which phase or item is live, an id
+  carrying a status claim that goes stale when the item moves ("does not print
+  it yet (`A-58`)"), calibration from one run stated as a rule, or an incident
+  told past its one line of why.
+- **Test:** would someone with no memory of the incident act differently because
+  of this line? If not, it goes.
+- **Frozen text:** if a file or section says it is frozen, verbatim or a
+  precommitment, report findings in it as "frozen: record only", and never
+  recommend editing it.
+
+## Output, and nothing else
+
+```
+## Verdict
+<one line per file: clean, or N findings>
+
+## Findings
+1. `path:line` — "<quote, 15 words at most>"
+   - Problem: <leaks a project | private | answer key | repeated | padded | misplaced | unclear | too tactical | frozen: record only>: <one sentence>
+   - Recommendation: <keep | replace with: <the self-contained example> | shorten to: <the line> | move to <where, in this file or another> | cut>
+   - Why: <one line>
+(group repeats of one pattern into one finding listing every line)
+
+## Looked specific but kept
+<at most five, each with a one-line reason>
+```
+
+Quote exactly and give line numbers. Report every instance, most harmful
+first. Report no other style or wording. The four writing checks apply at
+GLOBAL level only.
+
+mcp: review_files/read_file started
+mcp: review_files/read_file started
+mcp: review_files/read_file started
+mcp: review_files/read_file started
+mcp: review_files/read_file started
+mcp: review_files/read_file started
+mcp: review_files/read_file started
+mcp: review_files/read_file started
+mcp: review_files/read_file started
+mcp: review_files/read_file (completed)
+mcp: review_files/read_file (completed)
+mcp: review_files/read_file (completed)
+mcp: review_files/read_file (completed)
+mcp: review_files/read_file (completed)
+mcp: review_files/read_file (completed)
+mcp: review_files/read_file (completed)
+mcp: review_files/read_file (completed)
+mcp: review_files/read_file (completed)
+codex
+I’ve read all nine snapshots. I’m checking build-status claims while keeping queue entries and work-ownership pointers.
+
+codex
+## Verdict
+CLAUDE.md: clean
+INDEX.md: clean
+_meta/architecture.md: 1 finding
+_meta/engineering-standard.md: 1 finding
+_meta/ingestion-standard.md: clean
+_meta/ingestion-queue.md: clean
+_meta/vector-protocol.md: clean
+_meta/doc-audit.md: 1 finding
+.claude/skills/ingest/SKILL.md: clean
+
+## Findings
+1. `_meta/architecture.md:48` — "once ingested)."
+   `_meta/architecture.md:72` — "(`game/src/adapters/resources/demo_level.tres` today)"
+   `_meta/architecture.md:73` — "walls, start, goal, later signs and allowed blocks."
+   - Problem: too tactical: These qualifiers describe ingestion and implementation progress inside a file defining intended architecture.
+   - Recommendation: move to `_meta/plans/bootstrap.md` the timing claims; retain the event-schema pointer and complete level definition here.
+   - Why: The architecture should describe the target without tracking which parts have arrived.
+
+2. `_meta/engineering-standard.md:58` — "golden runs once the event log exists."
+   - Problem: too tactical: The test standard carries the event log's implementation dependency.
+   - Recommendation: shorten to: "golden runs."
+   - Why: The plan owns when event-log tests become possible; the standard owns their required location.
+
+3. `_meta/doc-audit.md:51` — "No mechanical checker exists yet."
+   - Problem: too tactical: This prose records current tooling status rather than an audit procedure.
+   - Recommendation: replace with: "The `mechanical_checker` field identifies the configured checker."
+   - Why: The manifest field can represent absence without a separate status claim.
+
+## Looked specific but kept
+- `INDEX.md:25`: Creating files through the first verb that needs them is a lasting lifecycle procedure.
+- `_meta/engineering-standard.md:20,47,60,65`: Bootstrap references identify work owners; they do not claim a phase is currently live.
+- `_meta/ingestion-standard.md:44`: The named source exclusion is a lasting ingestion boundary.
+- `_meta/ingestion-queue.md:15`: Source names and pending work belong in this explicitly named register.
+- `_meta/doc-audit.md:41,44,57`: Checker configuration, audit history and waivers belong in their manifest fields and register.
+tokens used
+38,465

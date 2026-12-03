@@ -14,18 +14,16 @@ and here is a finding.
 ## Environment
 
 - **Godot 4.5.1**, the same version CI uses (`barichello/godot-ci:4.5.1` in
-  `.github/workflows/`). Locally at `~/.local/bin/godot`, installed 2026-12-02 from the
-  official release with its SHA-512 checked.
+  `.github/workflows/`). Locally at `~/.local/bin/godot`.
 - The version is written in three places: the two workflow files and `game/project.godot`
   (`config/features`). A mismatch is a finding.
-- The newest release on 2026-12-02 was 4.7.2. Upgrading is a Phase 1 decision.
+- Changing the version is a decision; bootstrap block 1.3 owns the current one.
 
 ## Commands
 
 - Tests: `./game/run_tests.sh` from the repository root. It imports the project, then runs
   every `test_*.gd` under `game/tests/`. Green means the whole suite and the line
   `All tests passed`.
-- Baseline on 2026-12-02: 20 tests pass, with an ObjectDB leak warning at exit (Phase 1).
 
 ## GDScript idioms for the global rules
 
@@ -57,11 +55,11 @@ The principle is global; this is how it reads in GDScript.
 ## Tests
 
 - Kinds: `game/tests/unit/`, `game/tests/integration/`, and `game/tests/regression/` for
-  golden runs once the event log exists.
+  golden runs.
 - The runner is hand-written (`game/tests/test_runner_core.gd`). The global rule prefers an
   established library; GUT or gdUnit4 is a Phase 1 decision.
 - Test levels are synthetic. No test data names or describes a real child.
 
 ## The example to copy
 
-None yet. Phase 2 names one once the code is reshaped, and keeps it compliant.
+Bootstrap Phase 2 owns selecting the compliant example module.
