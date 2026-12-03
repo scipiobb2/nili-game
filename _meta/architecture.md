@@ -17,6 +17,7 @@ This file defines the intended architecture; `plans/bootstrap.md` tracks impleme
 |---|---|---|
 | `game/` | The Godot project: code, scenes, levels, tests, export presets | yes |
 | `.github/workflows/` | CI (tests on every push and PR) and the web deploy | yes |
+| `tools/` | Developer scripts, such as the desktop shortcut installer | yes |
 | `design/` | Game knowledge: vision, curriculum, levels, telemetry events | yes |
 | `playtests/` | One dated record per playtest | after the repo is private |
 | `_meta/` | Governance: rules, standards, plans, decisions, audits, archive | yes |

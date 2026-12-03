@@ -21,6 +21,8 @@ and here is a finding.
 
 ## Commands
 
+- Editor: the "Nili game" dock shortcut, installed by `./tools/install_shortcut.sh`.
+  Right-click it for "Play the game".
 - Tests: `./game/run_tests.sh` from the repository root. It imports the project, then runs
   every `test_*.gd` under `game/tests/`. Green means the whole suite and the line
   `All tests passed`.
