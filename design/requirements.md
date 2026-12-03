@@ -64,6 +64,69 @@ Each requirement has the check that proves it.
 | R19 | **Signs and Read** | At least one level has a sign with a readable message |
 | R20 | **A simple `if`** ("if the sign says X") | A program behaves differently depending on the sign |
 
+## Acceptance details
+
+Extra checks for the requirements above, from the old backlog's stories. A block that
+builds a requirement uses these as its tests.
+
+- **R1 Manual:** a blocked move gives playful feedback, and the log still shows the
+  attempted command.
+- **R2 Recorder:** a visible switch between manual and recorder; in recorder mode the hero
+  does not move on arrow keys; steps show as icons with text labels; a step can be
+  removed and the queue can be cleared, and the queue stays readable.
+- **R3 and R4:** walking into a wall leaves the hero on the same tile with a "blocked"
+  result that reaches the screen, never a silent failure.
+- **R7 Stop on failure, and Stop:** a Stop button halts a run and leaves the world
+  consistent; a run past the step limit stops with a friendly message.
+- **R10 Win:** the win screen offers Next and Replay.
+- **R11 Restart:** resets to the exact start state, every time.
+- **R12 Level select:** levels unlock in order; clicking a locked level explains what
+  unlocks it.
+- **R13 Saved progress:** settings (mute, reduced motion) survive a relaunch too; the save
+  format has a version number; a corrupt save falls back to defaults.
+- **R14 Tutorial:** each of levels 1–3 adds exactly one new mechanic and takes a
+  first-time player under 3 minutes; tutorial text is short and supported by icons.
+- **Levels as data:** a level's size, start, goal and walls match its file; a malformed
+  level file gives a developer error, not a crash; at least 3 levels load from data.
+- **R15 Replay:** a replay is clearly labelled as a replay, not a live run, and matches the
+  original run exactly.
+- **R17 Edit:** big drag targets and simple gestures; reordering can fix a broken level.
+- **R18 Repeat:** a Repeat block with a count N runs its steps N times; Repeat holds nested
+  steps; a Repeat that would pass the step limit stops with a friendly message.
+- **R19 Read:** Read on a sign shows its message and records it in the log and the event
+  stream; Read with no sign gives a friendly "nothing to read".
+- **R20 `if`:** the condition is "the last sign read says X"; the log says, in friendly
+  words, whether it was true.
+- **Generated mazes (later):** a seed always gives the same maze; every generated maze is
+  solvable, checked across many seeds; the imperfection setting adds loops without
+  breaking solvability; a level is marked as generated or hand-made.
+- **Juice and settings:** footsteps and animation on each move, unless muted or reduced;
+  the bonk is never scary.
+
+## Milestones and why in this order
+
+The old spec's order, kept as reasoning for the plan:
+
+1. **Toy, recorder and debugging basics:** manual mode, recorder, the deterministic run,
+   highlight, log, stop on failure, step-through and replay, the tutorial, saves, web
+   builds.
+2. **Editing is programming:** reorder, delete, insert; more fix-the-program levels.
+3. **Loops as a power-up:** Repeat, with levels whose tedium makes it welcome.
+4. **Automation:** signs, Read, a simple `if`; sensors if needed.
+
+Why: manual play and a deterministic grid come first because the recorder, replay and
+debugging all rest on them. The recorder comes before the editor because "plan, then run"
+is the key leap and shows what is special about the game. Debugging comes early because
+it is the curriculum, not polish. Juice comes early because "educational but not fun" is
+the usual way such games fail. Editing, loops and conditions wait until the core loop is
+proven fun.
+
+A demo that proves the recorder works: record 6 moves, press Go, watch the steps light
+up, bump and stop, edit or clear, retry, win; progress is still there after a reload.
+
+**Rule for content:** every new mechanic gets at least two levels before the next one is
+added. It keeps the command set from outgrowing the levels.
+
 ## Quality needs
 
 - **Responsive:** see the frame-rate goal.

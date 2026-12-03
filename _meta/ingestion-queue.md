@@ -12,7 +12,7 @@ logs it in `ingestion-log.md`. How each is handled is `ingestion-standard.md`.
 
 | Source | Where | Expected home |
 |---|---|---|
-| High-level goals, upstream spec, TPM spec, backlog YAML | `Raw/drive-2026-12-02/Nili game/Sprint pipeline/` | `design/`, open decisions |
+| Sprint plans and task prompts (`First Sprint/`, the two task-prompt files) | `Raw/drive-2026-12-02/Nili game/Sprint pipeline/` | process, replaced by `ADR-0004`; check for missed technical decisions |
 | ADR-001 grid coordinates | `_meta/archive/2026-01-sprint-era/docs/adr/` | `_meta/decisions/` |
 | Release process and checklist | `_meta/archive/2026-01-sprint-era/docs/release_*.md` | `engineering-standard.md` or a release standard |
 | Conventions, system status, sprint docs | `_meta/archive/2026-01-sprint-era/docs/` | mostly superseded; check for anything missed |

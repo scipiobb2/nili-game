@@ -185,6 +185,13 @@ The source's order of building, for reference; the plan owns the actual blocks
 | Educational but not fun | High | Juice and story early; collectibles; celebrate success; playful failure |
 | Python in the web build | High | Not done: Simulated Python only (`ADR-0001`) |
 | Older browsers (old Chromebooks, WebGL2 quirks) | High in the source | 2D only, light web build. `ADR-0002` dropped Chromebook support as a requirement |
+| A difficulty curve that is off | High | Watch for drop-off at levels 2–3; playtest and instrument completion; change levels fast |
+| Replays that differ from the run | High | Deterministic steps, fixed seeds, determinism tests (core-rule 9) |
+| Drag and drop too fiddly | Medium | Big targets, simple gestures, maybe a tap-to-move editing mode |
+| Signs too wordy for early readers | Medium | Icons and short words; read-aloud later |
+| Generated mazes boring or too hard | Medium | Start hand-made; add the generator later, with limits |
+| Web builds breaking often | Medium | Pinned versions, CI checks, smoke tests |
+| Assets slowing the repo | Low | Placeholders first, Git LFS, size budgets for sound and images |
 
 ## Requirements
 

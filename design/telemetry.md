@@ -98,6 +98,19 @@ the program as it was when Go was pressed, each step, each blocked move, each si
 and the result (`_meta/architecture.md`). Their telemetry events and fields are defined
 when Phase 3 builds the stream, and added here.
 
+### Candidates from the old backlog
+
+Event names the old stories proposed. None is adopted yet; each is checked against "What
+it must answer" when its feature is built. Recorder: `record_mode_enter`,
+`queue_step_added`, `queue_step_removed`, `queue_cleared`, `program_run_start`,
+`program_run_stop`, `program_run_complete`, `program_run_step_limit_hit`. Debugging:
+`execution_failed_wall`, `debug_step`, `replay_start`, `replay_end`. Editing and loops:
+`queue_step_reordered`, `queue_step_inserted`, `repeat_added`, `repeat_limit_hit`. Signs:
+`sign_read`, `read_nothing`, `if_evaluated`. Levels and progress: `level_loaded`,
+`level_load_error`, `level_select_open`, `level_locked_clicked`, `progress_reset`,
+`tutorial_hint_used`. Settings: `settings_changed`, `telemetry_enabled`,
+`telemetry_disabled`. Generation: `maze_generated`, `maze_generation_failed`.
+
 ### Errors
 
 | Event | When | Fields |
