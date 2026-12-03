@@ -106,6 +106,13 @@ both once there is evidence:
 - Age band beyond the first player, signs in the first campaign, session length, art and
   sound sources: listed in the old "High level goals" and never answered. `/ingest`
   surfaces them; `/design` settles them.
+- From the vision (`design/vision.md`), for `/design`:
+  - Repeat before `if`, or the other way? The source says both: its roadmap and concept
+    order put loops first, its stage list puts `if` first.
+  - Absolute moves (`move_left()`, as the code does today) or turn-and-forward? The
+    source's first command set includes Turn.
+  - When generated mazes arrive, next to hand-made levels the player can design.
+  - The game's name. The source calls it "Code Crawler / Maze Coder".
 
 ## Exit criteria
 
