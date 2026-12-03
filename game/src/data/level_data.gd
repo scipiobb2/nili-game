@@ -8,6 +8,7 @@ class_name LevelData
 @export var walls: Array[Vector2i] = []
 @export var tile_size: float = 64.0
 
+
 func create_world() -> GridWorld:
 	var start_pos := GridPos.new(start.x, start.y)
 	var goal_pos := GridPos.new(goal.x, goal.y)

@@ -1,5 +1,6 @@
 extends GutTest
 
+
 class GridWorldTestBuilder:
 	var size := Vector2i.ONE
 	var start := GridPos.new(0, 0)
@@ -25,20 +26,25 @@ class GridWorldTestBuilder:
 	func build() -> GridWorld:
 		return GridWorld.new(size.x, size.y, start, goal, walls)
 
+
 func grid_world_builder() -> GridWorldTestBuilder:
 	return GridWorldTestBuilder.new()
+
 
 func test_try_move_table_driven_cases():
 	var cases := [
 		{
 			"name": "moves_into_open_tile",
-			"world_builder": func() -> GridWorld:
-				return grid_world_builder() \
-					.with_size(3, 3) \
-					.with_start(GridPos.new(1, 1)) \
-					.with_goal(GridPos.new(2, 2)) \
-					.with_walls([Vector2i(2, 1)]) \
-					.build(),
+			"world_builder":
+			func() -> GridWorld:
+				return (
+					grid_world_builder()
+					. with_size(3, 3)
+					. with_start(GridPos.new(1, 1))
+					. with_goal(GridPos.new(2, 2))
+					. with_walls([Vector2i(2, 1)])
+					. build()
+				),
 			"start": GridPos.new(1, 1),
 			"direction": Vector2i.LEFT,
 			"expected_outcome": MoveResult.Outcome.MOVED,
@@ -47,13 +53,16 @@ func test_try_move_table_driven_cases():
 		},
 		{
 			"name": "blocks_on_wall",
-			"world_builder": func() -> GridWorld:
-				return grid_world_builder() \
-					.with_size(4, 4) \
-					.with_start(GridPos.new(0, 0)) \
-					.with_goal(GridPos.new(3, 3)) \
-					.with_walls([Vector2i(1, 0)]) \
-					.build(),
+			"world_builder":
+			func() -> GridWorld:
+				return (
+					grid_world_builder()
+					. with_size(4, 4)
+					. with_start(GridPos.new(0, 0))
+					. with_goal(GridPos.new(3, 3))
+					. with_walls([Vector2i(1, 0)])
+					. build()
+				),
 			"start": GridPos.new(0, 0),
 			"direction": Vector2i.RIGHT,
 			"expected_outcome": MoveResult.Outcome.BLOCKED,
@@ -62,12 +71,15 @@ func test_try_move_table_driven_cases():
 		},
 		{
 			"name": "blocks_out_of_bounds",
-			"world_builder": func() -> GridWorld:
-				return grid_world_builder() \
-					.with_size(2, 2) \
-					.with_start(GridPos.new(0, 0)) \
-					.with_goal(GridPos.new(1, 1)) \
-					.build(),
+			"world_builder":
+			func() -> GridWorld:
+				return (
+					grid_world_builder()
+					. with_size(2, 2)
+					. with_start(GridPos.new(0, 0))
+					. with_goal(GridPos.new(1, 1))
+					. build()
+				),
 			"start": GridPos.new(0, 0),
 			"direction": Vector2i.LEFT,
 			"expected_outcome": MoveResult.Outcome.BLOCKED,
@@ -90,11 +102,13 @@ func test_try_move_table_driven_cases():
 
 func test_try_move_is_deterministic_for_repeated_attempts():
 	var world_builder := func() -> GridWorld:
-		return grid_world_builder() \
-			.with_size(3, 3) \
-			.with_start(GridPos.new(1, 1)) \
-			.with_goal(GridPos.new(2, 2)) \
-			.build()
+		return (
+			grid_world_builder()
+			. with_size(3, 3)
+			. with_start(GridPos.new(1, 1))
+			. with_goal(GridPos.new(2, 2))
+			. build()
+		)
 
 	var start := GridPos.new(1, 1)
 	var direction := Vector2i.DOWN
@@ -103,7 +117,13 @@ func test_try_move_is_deterministic_for_repeated_attempts():
 	var second_result := service.try_move(world_builder.call(), start, direction)
 
 	_assert_results_match(first_result, second_result, "results should match across attempts")
-	_assert_move_result_properties(first_result, start, MoveResult.Outcome.MOVED, GridPos.new(1, 2), MoveResult.BlockReason.NONE)
+	_assert_move_result_properties(
+		first_result,
+		start,
+		MoveResult.Outcome.MOVED,
+		GridPos.new(1, 2),
+		MoveResult.BlockReason.NONE
+	)
 
 
 func _assert_move_outcome(
@@ -120,7 +140,9 @@ func _assert_move_outcome(
 	var result := service.try_move(world, start, direction)
 
 	assert_true(start.equals(original_start), "%s: original position is not mutated" % name)
-	_assert_move_result_properties(result, start, expected_outcome, expected_destination, expected_block_reason, name)
+	_assert_move_result_properties(
+		result, start, expected_outcome, expected_destination, expected_block_reason, name
+	)
 
 
 func _assert_move_result_properties(
@@ -150,17 +172,23 @@ func _assert_results_match(left: MoveResult, right: MoveResult, message: String)
 
 
 func test_try_move_refuses_anything_but_one_orthogonal_step():
-	var world := grid_world_builder() \
-		.with_size(5, 5) \
-		.with_start(GridPos.new(1, 1)) \
-		.with_goal(GridPos.new(4, 4)) \
-		.with_walls([Vector2i(2, 1)]) \
-		.build()
+	var world := (
+		grid_world_builder()
+		. with_size(5, 5)
+		. with_start(GridPos.new(1, 1))
+		. with_goal(GridPos.new(4, 4))
+		. with_walls([Vector2i(2, 1)])
+		. build()
+	)
 	var start := GridPos.new(1, 1)
 	var service := MovementService.new()
 
 	for direction in [Vector2i(1, 1), Vector2i(2, 0), Vector2i(0, 0), Vector2i(-3, 0)]:
 		var result := service.try_move(world, start, direction)
 		assert_true(result.is_blocked(), "%s is blocked" % direction)
-		assert_eq(result.block_reason, MoveResult.BlockReason.INVALID_DIRECTION, "%s: reason is invalid direction" % direction)
+		assert_eq(
+			result.block_reason,
+			MoveResult.BlockReason.INVALID_DIRECTION,
+			"%s: reason is invalid direction" % direction
+		)
 		assert_true(result.destination.equals(start), "%s: hero stays on its tile" % direction)

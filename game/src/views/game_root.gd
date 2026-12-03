@@ -18,10 +18,12 @@ var _telemetry: TelemetrySink
 
 const DEFAULT_LEVEL_PATH := "res://src/data/levels/demo_level.tres"
 
+
 func _ready() -> void:
 	_connect_input()
 	_initialize_world()
 	_sync_hero_to_state()
+
 
 func _connect_input() -> void:
 	_input_adapter.move_attempted.connect(_on_move_attempted)
@@ -29,6 +31,7 @@ func _connect_input() -> void:
 	if _win_overlay != null:
 		_win_overlay.replay_pressed.connect(_on_replay_requested)
 		_win_overlay.next_pressed.connect(_on_next_requested)
+
 
 func _initialize_world() -> void:
 	_level_config = _load_level_data()
@@ -43,8 +46,10 @@ func _initialize_world() -> void:
 
 	_hero_view.tile_size = _level_config.tile_size
 
+
 func _build_world() -> GridWorld:
 	return _level_config.create_world()
+
 
 func _load_level_data() -> LevelData:
 	if level_data != null:
@@ -57,6 +62,7 @@ func _load_level_data() -> LevelData:
 
 	return loaded_level
 
+
 func _on_move_attempted(direction: Vector2i) -> void:
 	if _manual_play == null:
 		return
@@ -66,7 +72,7 @@ func _on_move_attempted(direction: Vector2i) -> void:
 	var result := _manual_play.try_move(direction)
 	_forward_events()
 	_record_action_attempt(direction, result)
-	
+
 	if result.is_blocked():
 		_hero_view.play_bonk(direction)
 	elif result.is_moved():
@@ -75,14 +81,18 @@ func _on_move_attempted(direction: Vector2i) -> void:
 			_show_win_overlay()
 		_sync_hero_to_state()
 
+
 func _on_restart_requested() -> void:
 	_reset_run()
+
 
 func _on_replay_requested() -> void:
 	_reset_run()
 
+
 func _on_next_requested() -> void:
 	_reset_run()
+
 
 func _reset_run() -> void:
 	if _manual_play == null:
@@ -94,14 +104,17 @@ func _reset_run() -> void:
 	_action_log.clear_entries()
 	_sync_hero_to_state()
 
+
 func _sync_hero_to_state() -> void:
 	var _position := _manual_play.get_current_position()
 	_hero_view.set_grid_position(_position)
+
 
 func get_current_grid_position() -> GridPos:
 	if _manual_play == null:
 		return GridPos.new()
 	return _manual_play.get_current_position()
+
 
 func _record_action_attempt(direction: Vector2i, result: MoveResult) -> void:
 	if _action_log == null:
@@ -109,11 +122,13 @@ func _record_action_attempt(direction: Vector2i, result: MoveResult) -> void:
 
 	_action_log.add_entry(direction, result)
 
+
 func _record_goal_reached() -> void:
 	if _action_log == null:
 		return
 
 	_action_log.add_goal_entry()
+
 
 func _show_win_overlay() -> void:
 	if _win_overlay == null:
@@ -121,6 +136,7 @@ func _show_win_overlay() -> void:
 
 	_has_won = true
 	_win_overlay.show_overlay()
+
 
 func _hide_win_overlay() -> void:
 	_has_won = false

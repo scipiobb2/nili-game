@@ -2,7 +2,18 @@ extends GutTest
 ## The local telemetry sink (block 3.2): envelope, event mapping, IDs, allowed fields.
 
 const DIRECTORY := "user://test_telemetry"
-const ENVELOPE_KEYS := ["app_version", "consent_version", "event_id", "event_name", "platform", "player_id", "schema_version", "session_id", "t_ms", "telemetry_enabled"]
+const ENVELOPE_KEYS := [
+	"app_version",
+	"consent_version",
+	"event_id",
+	"event_name",
+	"platform",
+	"player_id",
+	"schema_version",
+	"session_id",
+	"t_ms",
+	"telemetry_enabled"
+]
 
 
 class FakeClock:
@@ -94,7 +105,10 @@ func test_a_won_run_maps_to_level_start_moves_and_level_win():
 	var names := []
 	for record in _read(sink):
 		names.append(record["event_name"])
-	assert_eq(names, ["session_start", "level_start", "manual_move", "manual_move", "manual_move", "level_win"])
+	assert_eq(
+		names,
+		["session_start", "level_start", "manual_move", "manual_move", "manual_move", "level_win"]
+	)
 
 	var records := _read(sink)
 	assert_eq(records[1]["entry"], "select")

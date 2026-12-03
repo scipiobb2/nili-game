@@ -2,6 +2,7 @@ extends GutTest
 ## The core's event stream (block 3.1): what ManualPlay records, and the field names that
 ## cross into telemetry (`design/telemetry.md`).
 
+
 ## 3x3, start (0,0), goal (2,0), a wall at (1,1).
 func _play() -> ManualPlay:
 	var world := GridWorld.new(3, 3, GridPos.new(0, 0), GridPos.new(2, 0), [Vector2i(1, 1)])
@@ -97,7 +98,17 @@ func test_field_names_are_fixed():
 	play.try_move(Vector2i.RIGHT)
 	var events := play.get_events()
 	assert_eq(_sorted_keys(events[0]), ["entry", "goal", "level_height", "level_width", "start"])
-	assert_eq(_sorted_keys(events[1]), ["blocked_reason", "direction", "outcome", "position_after", "position_before", "sequence_index"])
+	assert_eq(
+		_sorted_keys(events[1]),
+		[
+			"blocked_reason",
+			"direction",
+			"outcome",
+			"position_after",
+			"position_before",
+			"sequence_index"
+		]
+	)
 	assert_eq(_sorted_keys(events[4]), ["steps_taken"])
 
 

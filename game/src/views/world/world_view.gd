@@ -10,10 +10,12 @@ class_name WorldView
 var _world: GridWorld
 var _walls: Array[Vector2i] = []
 
+
 func set_world(world: GridWorld) -> void:
 	_world = world
 	_walls = world.get_walls()
 	queue_redraw()
+
 
 func _draw() -> void:
 	if _world == null:
@@ -22,6 +24,7 @@ func _draw() -> void:
 	_draw_tiles()
 	_draw_walls()
 	_draw_goal()
+
 
 func _draw_tiles() -> void:
 	var full_width := _world.width * tile_size
@@ -45,12 +48,18 @@ func _draw_tiles() -> void:
 	if not lines.is_empty():
 		draw_multiline(lines, grid_line_color)
 
+
 func _draw_walls() -> void:
 	for wall in _walls:
-		var rect := Rect2(Vector2(wall.x * tile_size, wall.y * tile_size), Vector2(tile_size, tile_size))
+		var rect := Rect2(
+			Vector2(wall.x * tile_size, wall.y * tile_size), Vector2(tile_size, tile_size)
+		)
 		draw_rect(rect, wall_color, true)
+
 
 func _draw_goal() -> void:
 	var goal := _world.goal
-	var rect := Rect2(Vector2(goal.x * tile_size, goal.y * tile_size), Vector2(tile_size, tile_size))
+	var rect := Rect2(
+		Vector2(goal.x * tile_size, goal.y * tile_size), Vector2(tile_size, tile_size)
+	)
 	draw_rect(rect, goal_color, true)

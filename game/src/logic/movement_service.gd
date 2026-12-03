@@ -1,6 +1,7 @@
 extends RefCounted
 class_name MovementService
 
+
 func try_move(world: GridWorld, position: GridPos, direction: Vector2i) -> MoveResult:
 	assert(world != null, "MovementService.try_move requires a world")
 	assert(position != null, "MovementService.try_move requires a position")

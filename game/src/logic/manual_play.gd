@@ -23,7 +23,10 @@ func _init(world: GridWorld, movement_service: MovementService):
 	_movement_service = movement_service
 	_start_position = GridPos.new(world.start.x, world.start.y)
 	_current_position = GridPos.new(_start_position.x, _start_position.y)
-	assert(_world.is_within_bounds(Vector2i(_start_position.x, _start_position.y)), "Start position must be within world bounds")
+	assert(
+		_world.is_within_bounds(Vector2i(_start_position.x, _start_position.y)),
+		"Start position must be within world bounds"
+	)
 	_start_run(RunEvent.ENTRY_START)
 
 

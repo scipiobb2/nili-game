@@ -8,6 +8,7 @@ const _ACTION_KEYCODES := {
 	"restart": [Key.KEY_R],
 }
 
+
 func _ensure_project_input_map():
 	InputMap.load_from_project_settings()
 
@@ -23,6 +24,7 @@ func _ensure_project_input_map():
 				event.physical_keycode = keycode
 				InputMap.action_add_event(action, event)
 
+
 func _has_event_with_key(events: Array, keycode: int) -> bool:
 	for event in events:
 		if not (event is InputEventKey):
@@ -33,14 +35,13 @@ func _has_event_with_key(events: Array, keycode: int) -> bool:
 
 	return false
 
+
 func test_emits_move_attempt_on_arrow_press():
 	_ensure_project_input_map()
 	var adapter := ManualInputAdapter.new()
 
 	var captured := []
-	adapter.move_attempted.connect(func(direction: Vector2i):
-		captured.append(direction)
-		)
+	adapter.move_attempted.connect(func(direction: Vector2i): captured.append(direction))
 
 	var event := InputEventKey.new()
 	event.keycode = Key.KEY_RIGHT
@@ -52,14 +53,13 @@ func test_emits_move_attempt_on_arrow_press():
 	assert_eq(captured[0], Vector2i(1, 0), "right arrow maps to +x movement")
 	adapter.free()
 
+
 func test_emits_restart_on_restart_press():
 	_ensure_project_input_map()
 	var adapter := ManualInputAdapter.new()
 
 	var restart_events := []
-	adapter.restart_requested.connect(func():
-		restart_events.append(true)
-		)
+	adapter.restart_requested.connect(func(): restart_events.append(true))
 
 	var event := InputEventKey.new()
 	event.keycode = Key.KEY_R
@@ -70,14 +70,13 @@ func test_emits_restart_on_restart_press():
 	assert_eq(restart_events.size(), 1, "restart signal emitted once")
 	adapter.free()
 
+
 func test_ignores_echo_events():
 	_ensure_project_input_map()
 	var adapter := ManualInputAdapter.new()
 
 	var captured := []
-	adapter.move_attempted.connect(func(direction: Vector2i):
-		captured.append(direction)
-			)
+	adapter.move_attempted.connect(func(direction: Vector2i): captured.append(direction))
 
 	var event := InputEventKey.new()
 	event.keycode = Key.KEY_UP

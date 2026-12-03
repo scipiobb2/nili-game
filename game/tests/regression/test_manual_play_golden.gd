@@ -32,11 +32,26 @@ const LEVEL_WALLS: Array[Vector2i] = [Vector2i(1, 0), Vector2i(1, 1)]
 ## Covers: out of bounds, a wall, plain moves, the goal, a move after winning, restart,
 ## and more than six log entries (the log keeps the last six).
 const SCRIPT := [
-	"left", "right", "down", "down", "right", "right", "up", "up",
-	"right", "down", "down", "right", "restart", "down",
+	"left",
+	"right",
+	"down",
+	"down",
+	"right",
+	"right",
+	"up",
+	"up",
+	"right",
+	"down",
+	"down",
+	"right",
+	"restart",
+	"down",
 ]
 const DIRECTIONS := {
-	"left": Vector2i.LEFT, "right": Vector2i.RIGHT, "up": Vector2i.UP, "down": Vector2i.DOWN,
+	"left": Vector2i.LEFT,
+	"right": Vector2i.RIGHT,
+	"up": Vector2i.UP,
+	"down": Vector2i.DOWN,
 }
 
 
@@ -53,7 +68,9 @@ func _compare_with_golden(actual: String, golden_path: String) -> void:
 
 	if OS.get_environment(REGENERATE_ENV) == "1":
 		_write_text(golden_file, actual)
-		fail_test("Regenerated %s. Rerun without %s and review the diff." % [golden_path, REGENERATE_ENV])
+		fail_test(
+			"Regenerated %s. Rerun without %s and review the diff." % [golden_path, REGENERATE_ENV]
+		)
 		return
 
 	if not FileAccess.file_exists(golden_file):
@@ -101,9 +118,19 @@ func _describe(game_root: Node2D, step_index: int, step: String) -> String:
 	var view: GridPos = game_root.get_node("WorldView/HeroView").get_grid_position()
 	var won: bool = game_root.get_node("HUD/WinOverlay").visible
 	var log_text: String = game_root.get_node(LOG_LABEL_PATH).text
-	return "%02d %-7s core=(%d,%d) view=(%d,%d) won=%s log=[%s]" % [
-		step_index, step, core.x, core.y, view.x, view.y, won, log_text.replace("\n", " | "),
-	]
+	return (
+		"%02d %-7s core=(%d,%d) view=(%d,%d) won=%s log=[%s]"
+		% [
+			step_index,
+			step,
+			core.x,
+			core.y,
+			view.x,
+			view.y,
+			won,
+			log_text.replace("\n", " | "),
+		]
+	)
 
 
 func _write_text(path: String, text: String) -> void:

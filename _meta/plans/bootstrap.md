@@ -55,10 +55,10 @@ and a recorded first playtest.
   `game/src/README.md` remains, replaced in block 2.2.
 - [x] 1.3 Decide the Godot upgrade while the code is small. Done 2026-12-02: upgraded
   4.5.1 to 4.7.2 (owner's choice); suite green with no code changes. CI runs on the next push.
-- [ ] 1.4 Decide the test framework (GUT or gdUnit4) and a formatter; replace the
+- [x] 1.4 Decide the test framework (GUT or gdUnit4) and a formatter; replace the
   hand-written runner if chosen. Test half done 2026-12-02: GUT 9.7.1 (`ADR-0007`), old
-  runner removed, the leak check fixed for Godot 4.7's wording. Formatter open: the
-  candidate is gdtoolkit's `gdformat`, a Python package whose install waits for the owner.
+  runner removed, the leak check fixed for Godot 4.7's wording. Formatter done 2026-12-03:
+  gdtoolkit 4.5.0's `gdformat`, owner-approved; all our code formatted, CI checks it.
 - [x] 1.5 Remove the committed git-plugin binaries from `game/addons/`; fix the leak
   warning at test exit. Done 2026-12-02: plugin, its settings and the two CI workarounds
   removed; the input-adapter tests now free their nodes, and `run_tests.sh` fails on any
@@ -124,7 +124,6 @@ both once there is evidence:
 
 ## Open decisions
 
-- Formatter (1.4).
 - Age band beyond the first player, signs in the first campaign, session length, art and
   sound sources: listed in the old "High level goals" and never answered. `/ingest`
   surfaces them; `/design` settles them.

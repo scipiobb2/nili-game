@@ -12,4 +12,13 @@ func next() -> String:
 	bytes[6] = (bytes[6] & 0x0f) | 0x40  # version 4
 	bytes[8] = (bytes[8] & 0x3f) | 0x80  # RFC 4122 variant
 	var hex := bytes.hex_encode()
-	return "%s-%s-%s-%s-%s" % [hex.substr(0, 8), hex.substr(8, 4), hex.substr(12, 4), hex.substr(16, 4), hex.substr(20, 12)]
+	return (
+		"%s-%s-%s-%s-%s"
+		% [
+			hex.substr(0, 8),
+			hex.substr(8, 4),
+			hex.substr(12, 4),
+			hex.substr(16, 4),
+			hex.substr(20, 12)
+		]
+	)

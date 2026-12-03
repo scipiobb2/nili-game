@@ -58,6 +58,10 @@ The principle is global; this is how it reads in GDScript.
 ## Godot habits
 
 - **Indentation is tabs**, Godot's default. CI rejects spaces in leading indentation.
+- **`gdformat` formats our code** (gdtoolkit, pinned in `requirements.txt`, installed in
+  `.venv`): `.venv/bin/gdformat game/src game/tests`. CI's format job checks it, and
+  `run_tests.sh` does when `.venv` exists. `game/addons/` is vendored and skipped by both
+  checks.
 - **Small scenes,** composed, rather than one large `.tscn`. Do not rename or reorder nodes
   without need: scene files merge badly.
 - **Cache node references** (`@onready`); do not allocate per frame in `_process`.

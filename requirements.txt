@@ -1,0 +1,6 @@
+# Python tools for developing the game; the game itself has no Python (ADR-0001).
+# Install: /usr/bin/python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
+
+# gdformat and gdlint for GDScript (block 1.4). The only maintained GDScript formatter;
+# Godot's editor has no command-line formatter. Weighed: no formatter, tabs check only.
+gdtoolkit==4.5.0

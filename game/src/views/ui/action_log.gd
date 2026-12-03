@@ -8,9 +8,11 @@ class_name ActionLog
 
 var _entries: Array[String] = []
 
+
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	clear_entries()
+
 
 func add_entry(direction: Vector2i, result: MoveResult) -> void:
 	if _log_label == null:
@@ -25,6 +27,7 @@ func add_entry(direction: Vector2i, result: MoveResult) -> void:
 	_trim_to_limit()
 	_render_entries()
 
+
 func add_goal_entry() -> void:
 	if _log_label == null:
 		return
@@ -33,9 +36,11 @@ func add_goal_entry() -> void:
 	_trim_to_limit()
 	_render_entries()
 
+
 func clear_entries() -> void:
 	_entries.clear()
 	_render_entries()
+
 
 func _render_entries() -> void:
 	if _log_label == null:
@@ -44,9 +49,11 @@ func _render_entries() -> void:
 	_log_label.text = "\n".join(_entries)
 	_log_label.add_theme_font_size_override("font_size", entry_font_size)
 
+
 func _trim_to_limit() -> void:
 	while _entries.size() > max_entries:
 		_entries.pop_front()
+
 
 func _direction_to_command_name(direction: Vector2i) -> String:
 	if direction == Vector2i.LEFT:
@@ -58,6 +65,7 @@ func _direction_to_command_name(direction: Vector2i) -> String:
 	if direction == Vector2i.DOWN:
 		return "move_down()"
 	return "move()"
+
 
 func _block_reason_text(reason: MoveResult.BlockReason) -> String:
 	match reason:

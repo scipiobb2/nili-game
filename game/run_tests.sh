@@ -8,6 +8,16 @@ SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 # The deterministic core must not touch the scene tree, input or a clock.
 "$SCRIPT_DIR/../tools/check_core_boundary.sh"
 
+# 0b. FORMATTING
+# gdformat checks our code (not addons/). CI's format job enforces it; locally it runs when
+# the project's .venv exists and otherwise says it skipped.
+GDFORMAT="$SCRIPT_DIR/../.venv/bin/gdformat"
+if [ -x "$GDFORMAT" ]; then
+	"$GDFORMAT" --check "$SCRIPT_DIR/src" "$SCRIPT_DIR/tests"
+else
+	echo "Formatting check skipped: no .venv (see requirements.txt)."
+fi
+
 # 1. IMPORT ASSETS (Safe Mode)
 # --recovery-mode: disables editor plugins and GDExtensions to avoid crashes
 # --import: runs the editor import process and automatically quits

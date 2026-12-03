@@ -30,7 +30,8 @@ jobs:
           # Match any NON-empty line whose leading indentation contains at least one space.
           # (Tabs are allowed; spaces in the indentation prefix are not.)
           pattern=$'^[\t ]* [\t ]*[^ \t]'
-          offenders=$(grep -nR --include='*.gd' --include='*.gdshader' -E "$pattern" "${PROJECT_PATH}" || true)
+          # addons/ is vendored third-party code kept unchanged (ADR-0007), so it is not checked.
+          offenders=$(grep -nR --include='*.gd' --include='*.gdshader' --exclude-dir=addons -E "$pattern" "${PROJECT_PATH}" || true)
           if [ -n "$offenders" ]; then
             echo "ERROR: Found space characters in leading indentation in GDScript. Use tabs only."
             echo
@@ -57,3 +58,19 @@ jobs:
       - name: Run headless tests
         working-directory: ${{ env.PROJECT_PATH }}
         run: ./run_tests.sh
+
+  format:
+    # gdformat (gdtoolkit, pinned in requirements.txt) must leave our code unchanged.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install gdtoolkit
+        run: pip install -r requirements.txt
+
+      - name: Check GDScript formatting
+        run: gdformat --check game/src game/tests

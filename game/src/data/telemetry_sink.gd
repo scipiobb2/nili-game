@@ -21,7 +21,17 @@ const ALLOWED_PROPERTIES := {
 	"level_start": ["level_id", "attempt_id", "entry"],
 	"level_win": ["level_id", "attempt_id", "steps_taken", "attempt_elapsed_ms"],
 	"level_fail": ["level_id", "attempt_id", "attempt_elapsed_ms", "reason"],
-	"manual_move": ["level_id", "attempt_id", "sequence_index", "direction", "outcome", "position_before", "position_after", "blocked_reason"],
+	"manual_move":
+	[
+		"level_id",
+		"attempt_id",
+		"sequence_index",
+		"direction",
+		"outcome",
+		"position_before",
+		"position_after",
+		"blocked_reason"
+	],
 }
 
 var _directory: String
@@ -69,7 +79,9 @@ static func for_this_build(level_id: String) -> TelemetrySink:
 	if version == "":
 		version = "dev"  # a local build; release builds get the tag's version
 	var platform := "web" if OS.has_feature("web") else "desktop"
-	return TelemetrySink.new("user://telemetry", level_id, SteadyClock.new(), UuidSource.new(), version, platform)
+	return TelemetrySink.new(
+		"user://telemetry", level_id, SteadyClock.new(), UuidSource.new(), version, platform
+	)
 
 
 ## Records each core event as telemetry, in order.
@@ -83,7 +95,15 @@ func record(events: Array[RunEvent]) -> void:
 				_record_move(fields)
 			RunEvent.KIND_GOAL_REACHED:
 				_attempt_won = true
-				_emit("level_win", _attempt_fields({"steps_taken": fields["steps_taken"], "attempt_elapsed_ms": _attempt_elapsed()}))
+				_emit(
+					"level_win",
+					_attempt_fields(
+						{
+							"steps_taken": fields["steps_taken"],
+							"attempt_elapsed_ms": _attempt_elapsed()
+						}
+					)
+				)
 
 
 ## Records `session_end`, best effort.
@@ -101,7 +121,10 @@ func get_session_path() -> String:
 
 func _start_attempt(entry: String) -> void:
 	if _attempt_id != "" and not _attempt_won and entry == RunEvent.ENTRY_RESTART:
-		_emit("level_fail", _attempt_fields({"attempt_elapsed_ms": _attempt_elapsed(), "reason": "restart"}))
+		_emit(
+			"level_fail",
+			_attempt_fields({"attempt_elapsed_ms": _attempt_elapsed(), "reason": "restart"})
+		)
 	_attempt_id = _ids.next()
 	_attempt_start_ms = _clock.now_ms()
 	_attempt_won = false
@@ -109,13 +132,15 @@ func _start_attempt(entry: String) -> void:
 
 
 func _record_move(fields: Dictionary) -> void:
-	var properties := _attempt_fields({
-		"sequence_index": fields["sequence_index"],
-		"direction": fields["direction"],
-		"outcome": fields["outcome"],
-		"position_before": fields["position_before"],
-		"position_after": fields["position_after"],
-	})
+	var properties := _attempt_fields(
+		{
+			"sequence_index": fields["sequence_index"],
+			"direction": fields["direction"],
+			"outcome": fields["outcome"],
+			"position_before": fields["position_before"],
+			"position_after": fields["position_after"],
+		}
+	)
 	if fields["outcome"] == "blocked":
 		properties["blocked_reason"] = fields["blocked_reason"]
 	_emit("manual_move", properties)
@@ -158,9 +183,14 @@ func _emit(event_name: String, properties: Dictionary) -> void:
 
 
 func _append_line(line: String) -> void:
-	var file := FileAccess.open(_session_path, FileAccess.READ_WRITE if FileAccess.file_exists(_session_path) else FileAccess.WRITE)
+	var file := FileAccess.open(
+		_session_path,
+		FileAccess.READ_WRITE if FileAccess.file_exists(_session_path) else FileAccess.WRITE
+	)
 	if file == null:
-		print_debug("Telemetry: could not write %s (%s)" % [_session_path, FileAccess.get_open_error()])
+		print_debug(
+			"Telemetry: could not write %s (%s)" % [_session_path, FileAccess.get_open_error()]
+		)
 		return
 	file.seek_end()
 	file.store_line(line)

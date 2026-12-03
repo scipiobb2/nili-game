@@ -15,6 +15,7 @@
 !/design/
 !/game/
 !/tools/
+!/requirements.txt
 # playtests/ is added only after the repo is private (bootstrap Phase 1).
 
 # Secrets. Never committed. See _meta/secrets-index.md.

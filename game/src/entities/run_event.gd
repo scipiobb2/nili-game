@@ -39,13 +39,19 @@ func _init(event_kind: String, fields: Dictionary):
 ## Returns:
 ##     A `run_started` event with the level's size, start and goal.
 static func run_started(world: GridWorld, entry: String) -> RunEvent:
-	return RunEvent.new(KIND_RUN_STARTED, {
-		"entry": entry,
-		"level_width": world.width,
-		"level_height": world.height,
-		"start": _position(world.start),
-		"goal": _position(world.goal),
-	})
+	return (
+		RunEvent
+		. new(
+			KIND_RUN_STARTED,
+			{
+				"entry": entry,
+				"level_width": world.width,
+				"level_height": world.height,
+				"start": _position(world.start),
+				"goal": _position(world.goal),
+			}
+		)
+	)
 
 
 ## Builds the event for one move attempt.
@@ -57,14 +63,20 @@ static func run_started(world: GridWorld, entry: String) -> RunEvent:
 ## Returns:
 ##     A `move` event with both positions, so a run can be rebuilt from any event.
 static func move(sequence_index: int, direction: Vector2i, result: MoveResult) -> RunEvent:
-	return RunEvent.new(KIND_MOVE, {
-		"sequence_index": sequence_index,
-		"direction": direction_name(direction),
-		"outcome": "moved" if result.is_moved() else "blocked",
-		"position_before": _position(result.start),
-		"position_after": _position(result.destination),
-		"blocked_reason": BLOCK_REASON_NAMES[result.block_reason],
-	})
+	return (
+		RunEvent
+		. new(
+			KIND_MOVE,
+			{
+				"sequence_index": sequence_index,
+				"direction": direction_name(direction),
+				"outcome": "moved" if result.is_moved() else "blocked",
+				"position_before": _position(result.start),
+				"position_after": _position(result.destination),
+				"blocked_reason": BLOCK_REASON_NAMES[result.block_reason],
+			}
+		)
+	)
 
 
 static func goal_reached(steps_taken: int) -> RunEvent:

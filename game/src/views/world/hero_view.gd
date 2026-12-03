@@ -11,6 +11,7 @@ var _grid_position := GridPos.new(0, 0)
 var _base_position := Vector2.ZERO
 var _bonk_tween: Tween
 
+
 func set_grid_position(_position: GridPos) -> void:
 	_grid_position = GridPos.new(_position.x, _position.y)
 	_base_position = _grid_to_local(_grid_position)
@@ -18,11 +19,14 @@ func set_grid_position(_position: GridPos) -> void:
 	self.position = _base_position
 	queue_redraw()
 
+
 func get_grid_position() -> GridPos:
 	return GridPos.new(_grid_position.x, _grid_position.y)
 
+
 func _grid_to_local(pos: GridPos) -> Vector2:
 	return Vector2((pos.x + 0.5) * tile_size, (pos.y + 0.5) * tile_size)
+
 
 func play_bonk(direction: Vector2i) -> void:
 	if direction == Vector2i.ZERO:
@@ -39,14 +43,17 @@ func play_bonk(direction: Vector2i) -> void:
 	_bonk_tween.tween_property(self, "position", _base_position, bonk_return_duration)
 	_bonk_tween.finished.connect(_on_bonk_finished)
 
+
 func _cancel_bonk() -> void:
 	if _bonk_tween != null and _bonk_tween.is_running():
 		_bonk_tween.kill()
 	_bonk_tween = null
 
+
 func _on_bonk_finished() -> void:
 	_bonk_tween = null
 	self.position = _base_position
+
 
 func _draw() -> void:
 	var radius := tile_size * 0.3
