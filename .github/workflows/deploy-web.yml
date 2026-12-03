@@ -96,20 +96,6 @@ jobs:
         run: |
           mkdir -p "${EXPORT_DIR}"
 
-      # Disable the git plugin in project.godot to prevent "nullptr VCS" errors during export.
-      # This is safer than just ignoring the folder.
-      - name: Disable Git Plugin for CI
-        run: |
-          if [ -f "${PROJECT_PATH}/project.godot" ]; then
-            sed -i 's/godot-git-plugin=true/godot-git-plugin=false/' "${PROJECT_PATH}/project.godot" || true
-          fi
-
-      - name: Exclude editor-only git plugin from export (CI only)
-        run: |
-          if [ -d "${PROJECT_PATH}/addons/godot-git-plugin" ]; then
-            touch "${PROJECT_PATH}/addons/godot-git-plugin/.gdignore"
-          fi
-
       - name: Set project version from tag
         run: |
           if [ -z "${RELEASE_VERSION}" ]; then

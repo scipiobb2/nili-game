@@ -15,7 +15,7 @@ date_added: 2026-12-02
 | Where to work | `~/claude_projects/Nili game/`. Open sessions here and run `/start` |
 | Old folder | `~/PycharmProjects/nili-game` is the pre-scaffold clone. Not used any more; the owner may delete it once this folder is confirmed |
 | Pushed | The repo stays public (`ADR-0005`), so each push needs the owner's yes (core-rule 7) |
-| Godot | 4.5.1 installed; suite green, 20 tests |
+| Godot | 4.5.1 installed; suite green, 21 tests |
 
 ## The problem
 
@@ -53,8 +53,10 @@ and a recorded first playtest.
   2026-12-02: 4.7.2.
 - [ ] 1.4 Decide the test framework (GUT or gdUnit4) and a formatter; replace the
   hand-written runner if chosen.
-- [ ] 1.5 Remove the committed git-plugin binaries from `game/addons/`; fix the leak
-  warning at test exit.
+- [x] 1.5 Remove the committed git-plugin binaries from `game/addons/`; fix the leak
+  warning at test exit. Done 2026-12-02: plugin, its settings and the two CI workarounds
+  removed; the input-adapter tests now free their nodes, and `run_tests.sh` fails on any
+  leak at exit. The web export change is unchecked until the next deploy.
 
 ### Phase 2 — Reshape the code
 

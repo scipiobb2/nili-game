@@ -50,6 +50,7 @@ func test_emits_move_attempt_on_arrow_press(test):
 
 	test.assert_equal(captured.size(), 1, "one move emitted")
 	test.assert_equal(captured[0], Vector2i(1, 0), "right arrow maps to +x movement")
+	adapter.free()
 
 func test_emits_restart_on_restart_press(test):
 	_ensure_project_input_map()
@@ -67,6 +68,7 @@ func test_emits_restart_on_restart_press(test):
 	adapter._unhandled_input(event)
 
 	test.assert_equal(restart_events.size(), 1, "restart signal emitted once")
+	adapter.free()
 
 func test_ignores_echo_events(test):
 	_ensure_project_input_map()
@@ -85,3 +87,4 @@ func test_ignores_echo_events(test):
 	adapter._unhandled_input(event)
 
 	test.assert_true(captured.is_empty(), "echo inputs are ignored")
+	adapter.free()
