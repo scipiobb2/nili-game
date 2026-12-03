@@ -87,9 +87,11 @@ with a use-case class and a DTO (a plain copy of state passed between layers).
 
 ### Phase 3 — The event log
 
-- [ ] 3.1 Core produces one event stream per run (`ADR-0003`).
+- [x] 3.1 Core produces one event stream per run (`ADR-0003`). Done 2026-12-02: `RunEvent`
+  (`run_started`, `move`, `goal_reached`), recorded by `ManualPlay`; a restart opens a new run.
 - [ ] 3.2 Local sink: save each run's events to a file.
-- [ ] 3.3 Golden regression test on a stored run.
+- [x] 3.3 Golden regression test on a stored run. Done 2026-12-02:
+  `golden/manual_play_events.jsonl`, the event stream of the 14-step golden script.
 - [ ] 3.4 Web sink, after 1.1 settles hosting.
 
 ### Phase 4 — Recorder, levels, juice
