@@ -32,5 +32,5 @@ step by step, and give the owner no experience of building telemetry.
 such as COPPA in the US, against the event list. Not verified on 2026-12-02.
 
 **Source.** Founding review finding 4, reversed on the owner's answer of 2026-12-02. The
-original schema is `_meta/archive/2026-01-sprint-era/docs/event_schema.md`, waiting for
-`/ingest` into `design/telemetry.md`.
+original schema is `_meta/archive/2026-01-sprint-era/docs/event_schema.md`, ingested into
+`design/telemetry.md` on 2026-12-02.

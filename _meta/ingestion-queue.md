@@ -12,7 +12,6 @@ logs it in `ingestion-log.md`. How each is handled is `ingestion-standard.md`.
 
 | Source | Where | Expected home |
 |---|---|---|
-| Telemetry event schema | `_meta/archive/2026-01-sprint-era/docs/event_schema.md` | `design/telemetry.md` |
 | Old repo vision (TPM spec) | `_meta/archive/2026-01-sprint-era/docs/product/vision.md` | `design/vision.md`, open decisions |
 | High-level goals, upstream spec, TPM spec, backlog YAML | `Raw/drive-2026-12-02/Nili game/Sprint pipeline/` | `design/`, open decisions |
 | ADR-001 grid coordinates | `_meta/archive/2026-01-sprint-era/docs/adr/` | `_meta/decisions/` |

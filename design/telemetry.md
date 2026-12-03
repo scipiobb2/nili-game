@@ -1,0 +1,120 @@
+---
+title: Telemetry, the event list and its rules
+type: design
+status: active
+date_added: 2026-12-02
+source: _meta/archive/2026-01-sprint-era/docs/event_schema.md (ingested 2026-12-02)
+---
+
+# Telemetry
+
+What the game records, in what shape, and the rules for changing it. Why it exists and its
+guardrails are `ADR-0003`; where the events come from is `_meta/architecture.md`, The event
+log. Nothing here is built yet: Phase 3 builds it.
+
+## What it must answer
+
+From `ADR-0003`: which programs children build, where they get stuck, and which ideas land.
+Also: enough of each run to replay a bug. An event earns its place if it helps one of
+those; nothing is recorded "just in case" for a public product.
+
+## Rules
+
+1. **No names, no free text, no fingerprints.** No names, emails, addresses, photos, voice,
+   or text typed by the player. No raw user-agent strings or device-derived values.
+2. **Random IDs only,** made by the game, never derived from the device.
+3. **Never changes the game, never blocks it.** Sending is best effort; a lost event is a
+   debug line, not an error the player sees (core-rule 10).
+4. **Built from the deterministic run.** Run events come from the core's event stream:
+   the same stream feeds replay and golden tests. The core does not read a clock, so the
+   sink adds the timing field `t_ms` when it writes an event (core-rule 9).
+5. **Room for consent.** Every event carries `telemetry_enabled`, and `consent_version` is
+   reserved, so an on/off switch and a consent screen can come later without a schema
+   change. Before any public release, children's privacy law (such as COPPA) is checked
+   against this list (`ADR-0003`, Open).
+6. **One place emits.** A single telemetry service enforces allowed fields, allowed enum
+   values and a payload size limit.
+
+## Identifiers
+
+| Field | Lives for | Meaning |
+|---|---|---|
+| `player_id` | the install | Random UUID stored locally; changes only on "reset all data" |
+| `session_id` | one launch | Groups the events of one play session |
+| `attempt_id` | one level attempt | New on every level start or restart |
+| `event_id` | one event | For removing duplicates |
+
+If profiles arrive (several children on one device), `player_id` becomes the active
+profile's id and a separate `install_id` is added.
+
+## The envelope, on every event
+
+| Field | Type | Notes |
+|---|---|---|
+| `event_name` | string | e.g. `manual_move` |
+| `event_id` | UUID | |
+| `schema_version` | int | Starts at 1; bumped only for a breaking change |
+| `t_ms` | int | Milliseconds since `session_start`, from a steady clock, never wall-clock time. Added by the sink |
+| `player_id`, `session_id` | UUID | |
+| `app_version` | string | From the release tag (`deploy-web.yml` sets `config/version`) |
+| `platform` | string | `web` or `desktop` |
+| `telemetry_enabled` | bool | |
+| `consent_version` | string | Empty until a consent screen exists |
+
+Optional, for debugging: `build_sha` (short commit), `content_version` (level pack),
+`locale` (coarse language code).
+
+## Events
+
+### Session
+
+| Event | When | Fields |
+|---|---|---|
+| `session_start` | The game starts | `cold_start` (bool) |
+| `session_end` | Quit or close, best effort | `reason`: `quit`, `crash`, `background`, `unknown` |
+
+### Level attempt
+
+| Event | When | Fields |
+|---|---|---|
+| `level_start` | A level begins or restarts | `level_id`, `attempt_id`, `entry`: `select`, `restart`, `next` |
+| `level_win` | The hero reaches the goal | `level_id`, `attempt_id`, `steps_taken`, `attempt_elapsed_ms` |
+| `level_fail` | An attempt ends without a win | `level_id`, `attempt_id`, `attempt_elapsed_ms`, `reason`: `restart`, `quit`, `blocked_cap`, `other` |
+
+### Manual moves (high volume)
+
+| Event | When | Fields |
+|---|---|---|
+| `manual_move` | Every arrow-key move attempt | `level_id`, `attempt_id`, `sequence_index`, `direction`: `up`, `down`, `left`, `right`; `outcome`: `moved`, `blocked`; `position_before` and `position_after` as `{x, y}`; `blocked_reason`: `wall`, `bounds`, `rule`, `unknown` |
+
+Both positions are sent so a run can be rebuilt even when an event is lost.
+`blocked_reason` maps from the code's `MoveResult.BlockReason`: `WALL` is `wall`,
+`OUT_OF_BOUNDS` is `bounds`. `rule` is reserved for later blocking rules.
+
+### Program runs (to define with Phase 3 and the recorder)
+
+The source predates the recorder. The core's event stream already names what a run holds:
+the program as it was when Go was pressed, each step, each blocked move, each sign read,
+and the result (`_meta/architecture.md`). Their telemetry events and fields are defined
+when Phase 3 builds the stream, and added here.
+
+### Errors
+
+| Event | When | Fields |
+|---|---|---|
+| `error` | A handled, non-fatal error | `code` and `context` from fixed lists; `details` only from allowed fields |
+| `crash` | Once crash reporting exists | Defined then; no personal data, no free text |
+
+## Example measures
+
+- **Time to first win:** first `level_win.t_ms` minus first `level_start.t_ms` for a level.
+- **Completion rate:** `level_win` count over `level_start` count, per level.
+- **Bump rate:** blocked `manual_move` events over all `manual_move` events, per level or
+  attempt.
+
+## Changing the schema
+
+- Prefer adding new optional fields.
+- Never rename an event. If its meaning changes, add a new event name.
+- Never reuse an enum value with a different meaning.
+- A breaking change bumps `schema_version`, and both versions are read during the move.
