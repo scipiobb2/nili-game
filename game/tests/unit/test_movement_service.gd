@@ -147,3 +147,20 @@ func _assert_results_match(left: MoveResult, right: MoveResult, message: String)
 	assert_true(left.start.equals(right.start), message)
 	assert_true(left.destination.equals(right.destination), message)
 	assert_eq(left.block_reason, right.block_reason, message)
+
+
+func test_try_move_refuses_anything_but_one_orthogonal_step():
+	var world := grid_world_builder() \
+		.with_size(5, 5) \
+		.with_start(GridPos.new(1, 1)) \
+		.with_goal(GridPos.new(4, 4)) \
+		.with_walls([Vector2i(2, 1)]) \
+		.build()
+	var start := GridPos.new(1, 1)
+	var service := MovementService.new()
+
+	for direction in [Vector2i(1, 1), Vector2i(2, 0), Vector2i(0, 0), Vector2i(-3, 0)]:
+		var result := service.try_move(world, start, direction)
+		assert_true(result.is_blocked(), "%s is blocked" % direction)
+		assert_eq(result.block_reason, MoveResult.BlockReason.INVALID_DIRECTION, "%s: reason is invalid direction" % direction)
+		assert_true(result.destination.equals(start), "%s: hero stays on its tile" % direction)

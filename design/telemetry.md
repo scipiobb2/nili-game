@@ -89,7 +89,9 @@ Optional, for debugging: `build_sha` (short commit), `content_version` (level pa
 
 Both positions are sent so a run can be rebuilt even when an event is lost.
 `blocked_reason` maps from the code's `MoveResult.BlockReason`: `WALL` is `wall`,
-`OUT_OF_BOUNDS` is `bounds`. `rule` is reserved for later blocking rules.
+`OUT_OF_BOUNDS` is `bounds`; `INVALID_DIRECTION` (an offset that is not one step, a
+programming error player input cannot cause) is `unknown`. `rule` is reserved for later
+blocking rules.
 
 ### Program runs (to define with Phase 3 and the recorder)
 

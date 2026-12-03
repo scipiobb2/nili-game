@@ -5,6 +5,10 @@ func try_move(world: GridWorld, position: GridPos, direction: Vector2i) -> MoveR
 		assert(world != null, "MovementService.try_move requires a world")
 		assert(position != null, "MovementService.try_move requires a position")
 
+		# One command is one tile (ADR-0008): only the four unit offsets are moves.
+		if absi(direction.x) + absi(direction.y) != 1:
+				return MoveResult.blocked(position, MoveResult.BlockReason.INVALID_DIRECTION)
+
 		var destination := position.translated(direction)
 		var destination_vector := Vector2i(destination.x, destination.y)
 

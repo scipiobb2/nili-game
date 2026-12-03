@@ -16,6 +16,9 @@ source: _meta/archive/2026-01-sprint-era/docs/adr/ADR-001-grid-coordinates.md (a
   `move_right` is `(1, 0)`.
 - A grid of width 5 and height 4 has valid tiles `x` 0–4 and `y` 0–3. A move outside is
   blocked with the reason `OUT_OF_BOUNDS`, never wrapped or clamped.
+- Any other offset, such as `(1, 1)` or `(2, 0)`, is not a move: the core blocks it with the
+  reason `INVALID_DIRECTION` and the hero stays put. Added 2026-12-02, after a review found
+  the core accepted diagonals and jumps; only the input layer had limited them.
 
 **Examples.** The top-left tile is `(0, 0)`; its right neighbour is `(1, 0)`; the tile
 below is `(0, 1)`. From `(2, 3)`, `move_left` then `move_up` lands on `(1, 2)`. A wall at

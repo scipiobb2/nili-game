@@ -2,7 +2,7 @@ extends RefCounted
 class_name MoveResult
 
 enum Outcome { MOVED, BLOCKED }
-enum BlockReason { NONE, WALL, OUT_OF_BOUNDS }
+enum BlockReason { NONE, WALL, OUT_OF_BOUNDS, INVALID_DIRECTION }
 
 var outcome: Outcome
 var start: GridPos

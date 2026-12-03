@@ -20,7 +20,15 @@ trap 'rm -f "$output_file"' EXIT
 godot --headless --path "$SCRIPT_DIR" -s res://addons/gut/gut_cmdln.gd \
 	-gdir=res://tests -ginclude_subdirs -gexit 2>&1 | tee "$output_file"
 
-# 3. FAIL ON LEAKS
+# 3. FAIL ON SCRIPTS THAT DID NOT LOAD
+# GUT skips a test script that fails to parse and still reports a green run, so a typo
+# could silently remove a whole test file. These are Godot's own messages for that.
+if grep -q -E 'SCRIPT ERROR|Parse Error|Failed to load script' "$output_file"; then
+	echo "ERROR: a script failed to load, so its tests did not run. See the errors above." >&2
+	exit 1
+fi
+
+# 4. FAIL ON LEAKS
 # Godot only warns about objects left alive at exit, so a passing suite can still leak.
 # GUT reports orphans but still passes, so this check is what fails the run.
 # The two patterns are Godot's own exit messages for leaked objects ("instances leaked at
