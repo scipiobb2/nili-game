@@ -78,4 +78,8 @@ The principle is global; this is how it reads in GDScript.
 
 ## The example to copy
 
-Bootstrap Phase 2 owns selecting the compliant example module.
+`game/src/logic/manual_play.gd` (`ManualPlay`) is the module new code copies: one
+`class_name` per file named like it, collaborators passed to `_init`, typed signatures,
+`##` doc comments with Args and Returns on the non-trivial method, copies returned so
+callers cannot change core state, and no `Node`, `Input` or clock. A change that makes it
+drift is fixed first.

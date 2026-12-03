@@ -78,7 +78,8 @@ with a use-case class and a DTO (a plain copy of state passed between layers).
   `game/src/README.md`. Done 2026-12-02: `entities/`, `logic/` (`ManualPlay` replaces the use
   case and DTO), `data/`, `views/`, four commits, golden test green at each. `config/` and
   `utils/` wait until something needs them.
-- [ ] 2.3 Name the example module in `_meta/engineering-standard.md`.
+- [x] 2.3 Name the example module in `_meta/engineering-standard.md`. Done 2026-12-02:
+  `game/src/logic/manual_play.gd`.
 - [ ] 2.4 A CI check that core packages never use `Node`, `SceneTree`, `Input` or a clock
   (`_meta/architecture.md`), seen failing on a planted use. From the old sprint plans.
 
