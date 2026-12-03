@@ -1,7 +1,7 @@
 extends Control
 class_name ActionLog
 
-const MoveResult := preload("res://src/domain/grid/move_result.gd")
+const MoveResult := preload("res://src/entities/move_result.gd")
 
 @export_range(1, 50) var max_entries := 6
 @export var entry_font_size: int = 20

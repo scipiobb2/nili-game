@@ -2,9 +2,9 @@ extends Node2D
 
 const ManualPlayUseCase := preload("res://src/app/manual_play_use_case.gd")
 const MovementService := preload("res://src/domain/grid/movement_service.gd")
-const GridWorld := preload("res://src/domain/grid/grid_world.gd")
+const GridWorld := preload("res://src/entities/grid_world.gd")
 const LevelData := preload("res://src/adapters/resources/level_data.gd")
-const MoveResult := preload("res://src/domain/grid/move_result.gd")
+const MoveResult := preload("res://src/entities/move_result.gd")
 
 @onready var _input_adapter: ManualInputAdapter = $ManualInputAdapter
 @onready var _world_view: WorldView = $WorldView

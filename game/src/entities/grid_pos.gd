@@ -1,6 +1,9 @@
 extends RefCounted
 class_name GridPos
 
+## Distance reported to a missing position: the largest int.
+const UNREACHABLE_DISTANCE := int(0x7fffffffffffffff)
+
 var x: int
 var y: int
 
@@ -18,7 +21,7 @@ func equals(other: GridPos) -> bool:
 
 func manhattan_distance_to(other: GridPos) -> int:
 	if other == null:
-		return MathConstants.MAX_INT
+		return UNREACHABLE_DISTANCE
 	return abs(other.x - x) + abs(other.y - y)
 
 func as_string() -> String:
