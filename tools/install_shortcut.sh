@@ -1,7 +1,6 @@
 #!/bin/bash
-# Installs a desktop shortcut that opens this project in the Godot editor, and pins it
-# to the GNOME dock. Right-click the icon for "Play the game", which runs it without
-# the editor. Safe to re-run: it rewrites the shortcut and pins it only once.
+# Installs a desktop shortcut that plays the game (through tools/play.sh), and pins it
+# to the GNOME dock. Safe to re-run: it rewrites the shortcut and pins it only once.
 #
 # Usage: ./tools/install_shortcut.sh   (from anywhere)
 set -euo pipefail
@@ -23,17 +22,12 @@ cat >"$TARGET" <<DESKTOP
 [Desktop Entry]
 Type=Application
 Name=Nili game
-Comment=Open the Nili game project in the Godot editor
-Exec="$GODOT_BIN" --path "$GAME_DIR" -e
-Path=$GAME_DIR
+Comment=Rebuild and play the Nili game
+Exec="$REPO_DIR/tools/play.sh"
+Path=$REPO_DIR
 Icon=$GAME_DIR/icon.svg
 Terminal=false
-Categories=Development;
-Actions=play;
-
-[Desktop Action play]
-Name=Play the game
-Exec="$GODOT_BIN" --path "$GAME_DIR"
+Categories=Game;
 DESKTOP
 echo "Wrote $TARGET"
 

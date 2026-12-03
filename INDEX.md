@@ -42,6 +42,6 @@ Created later by the verb that first needs them: `session-state.md` (`/handoff`)
 |---|---|
 | `.github/workflows/ci.yml` | Tests and tab check on every push and PR |
 | `.github/workflows/deploy-web.yml` | Web export to GitHub Pages on a `v*` tag |
-| `tools/install_shortcut.sh` | Dock shortcut: opens the Godot editor; right-click to play |
+| `tools/play.sh`, `tools/install_shortcut.sh` | Rebuild and play the game; the dock shortcut that runs it |
 | `.agent-setup.json` | What is proven to work in each client |
 | `.claude/skills/`, `.agents/skills` | Work verbs, shared by Claude Code and Codex |

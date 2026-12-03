@@ -21,8 +21,10 @@ and here is a finding.
 
 ## Commands
 
-- Editor: the "Nili game" dock shortcut, installed by `./tools/install_shortcut.sh`.
-  Right-click it for "Play the game".
+- Play: the "Nili game" dock shortcut runs `./tools/play.sh`, which rebuilds the import
+  cache and starts the game. Its log is `~/.local/state/nili-game/play.log`. The shortcut
+  is installed by `./tools/install_shortcut.sh`.
+- Editor: `~/.local/bin/godot --path game -e` from the repository root.
 - Tests: `./game/run_tests.sh` from the repository root. It imports the project, then runs
   every `test_*.gd` under `game/tests/`. Green means the whole suite and the line
   `All tests passed`.
