@@ -1,11 +1,11 @@
 [gd_scene load_steps=7 format=3 uid="uid://gamerootscene"]
 
-[ext_resource type="Script" path="res://src/adapters/scenes/game_root.gd" id="1_uo7jo"]
-[ext_resource type="Script" path="res://src/adapters/input/manual_input_adapter.gd" id="2_3h0ew"]
-[ext_resource type="Script" path="res://src/adapters/view/world_view.gd" id="3_jmoxa"]
-[ext_resource type="Script" path="res://src/adapters/view/hero_view.gd" id="4_t86v0"]
+[ext_resource type="Script" path="res://src/views/game_root.gd" id="1_uo7jo"]
+[ext_resource type="Script" path="res://src/views/input/manual_input_adapter.gd" id="2_3h0ew"]
+[ext_resource type="Script" path="res://src/views/world/world_view.gd" id="3_jmoxa"]
+[ext_resource type="Script" path="res://src/views/world/hero_view.gd" id="4_t86v0"]
 [ext_resource type="Resource" path="res://src/data/levels/demo_level.tres" id="5_v0jya"]
-[ext_resource type="PackedScene" path="res://src/adapters/ui/hud.tscn" id="6_w80op"]
+[ext_resource type="PackedScene" path="res://src/views/ui/hud.tscn" id="6_w80op"]
 
 [node name="GameRoot" type="Node2D"]
 script = ExtResource("1_uo7jo")

@@ -1,10 +1,5 @@
 extends Node2D
 
-const MovementService := preload("res://src/logic/movement_service.gd")
-const GridWorld := preload("res://src/entities/grid_world.gd")
-const LevelData := preload("res://src/data/level_data.gd")
-const MoveResult := preload("res://src/entities/move_result.gd")
-
 @onready var _input_adapter: ManualInputAdapter = $ManualInputAdapter
 @onready var _world_view: WorldView = $WorldView
 @onready var _hero_view: HeroView = $WorldView/HeroView

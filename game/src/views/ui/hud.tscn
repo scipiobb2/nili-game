@@ -1,7 +1,7 @@
 [gd_scene load_steps=3 format=3 uid="uid://hudscene"]
 
-[ext_resource type="Script" path="res://src/adapters/ui/action_log.gd" id="1_ilcbr"]
-[ext_resource type="PackedScene" path="res://src/adapters/ui/win_overlay.tscn" id="2_84gwt"]
+[ext_resource type="Script" path="res://src/views/ui/action_log.gd" id="1_ilcbr"]
+[ext_resource type="PackedScene" path="res://src/views/ui/win_overlay.tscn" id="2_84gwt"]
 
 [node name="HUD" type="CanvasLayer"]
 
