@@ -62,5 +62,5 @@ check here.
 
 ## Desktop
 
-No desktop export exists yet. It arrives with the Steam gate (`ADR-0002`), and its tag
-pattern and steps are added here then.
+Desktop releases require the Steam gate (`ADR-0002`); add their tag pattern and release
+steps here when it opens.

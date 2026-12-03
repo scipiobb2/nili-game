@@ -24,3 +24,20 @@ new `tools/` folder.
 Verdict: all 10 files clean. Kept as the reviewer noted: phase references that name
 owners, the never-ingested exclusion, the layout's approval date, and the ADRs' dated
 history.
+
+## Run 2, the standards changed by the ingests and block 1.4
+
+- Same pins; Codex session `01a23a0b-a264-71e0-9dab-20b151ea1110`; evidence in `run-2/`.
+- 6 whole files: `_meta/architecture.md`, `_meta/engineering-standard.md`,
+  `_meta/planning-method.md`, the new `_meta/release-standard.md`, ADR-0007, ADR-0008.
+- Three clean; three "too tactical" findings, all accepted and applied as recommended.
+
+| # | Finding | Disposition |
+|---|---|---|
+| 1 | `architecture.md`: the interim rectangle renderer and its replacement | Accepted. Moved to plan block 4.4 |
+| 2 | `engineering-standard.md`: "this machine does not yet" | Accepted. Shortened to the prerequisite |
+| 3 | `release-standard.md`: "No desktop export exists yet" | Accepted. Reworded to the Steam-gate condition |
+
+Kept as the reviewer noted: phase pointers, ADR-0007's dated figures, ADR-0008's incident
+note, the privacy condition, the 7-day artifact window. The fixes only remove status words,
+so no third run.

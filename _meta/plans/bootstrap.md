@@ -92,7 +92,9 @@ with a use-case class and a DTO (a plain copy of state passed between layers).
 - [ ] 4.1 `/design` the first five levels: what each teaches, and how she meets it.
 - [ ] 4.2 Recorder: queue moves, press Go, watch them run with the current step highlighted.
 - [ ] 4.3 Levels as data, with a simple level select.
-- [ ] 4.4 Bonk, win and step effects; first sounds.
+- [ ] 4.4 Bonk, win and step effects; first sounds. The world is drawn with rectangles
+  (`WorldView._draw`); tile art and a `TileMapLayer` replace them here or when levels get
+  art.
 
 ### Phase 5 — First playtest
 

@@ -36,8 +36,6 @@ the player sees or touches lives in the **views**.
 - **Views.** Scenes, UI, input, tweens, particles, sound. They read core state and call
   core methods. A view never changes core state directly, and an animation never changes
   an outcome (the "bonk" plays after the core has already said the move was blocked).
-  The world is drawn with simple rectangles (`WorldView._draw`); tile art and a
-  `TileMapLayer` replace them when levels get art.
 - **Restart** restores a stored copy of the level's start state, so new state, such as an
   inventory, resets with it.
 
