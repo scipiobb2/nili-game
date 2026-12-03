@@ -71,6 +71,9 @@ The principle is global; this is how it reads in GDScript.
 - The framework is GUT, kept in `game/addons/gut` (`ADR-0007`). A test file is
   `test_*.gd`, `extends GutTest`, with `before_each()` and `after_each()` for setup. To
   upgrade GUT, replace the folder with the release matching the pinned Godot version.
+- Golden runs live in `game/tests/regression/` with their expected output in `golden/`.
+  After an intended change, regenerate with `NILI_REGENERATE_GOLDEN=1 ./game/run_tests.sh`;
+  the run fails on purpose, then rerun without it and review the diff.
 - Test levels are synthetic. No test data names or describes a real child.
 
 ## The example to copy

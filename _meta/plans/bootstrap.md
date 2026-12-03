@@ -66,7 +66,10 @@ and a recorded first playtest.
 Baseline on 2026-12-02: about 550 lines in `game/src/domain/`, `app/` and `adapters/`,
 with a use-case class and a DTO (a plain copy of state passed between layers).
 
-- [ ] 2.1 Pin current behaviour with characterization tests on a fixed level.
+- [x] 2.1 Pin current behaviour with characterization tests on a fixed level. Done
+  2026-12-02: `tests/regression/test_manual_play_golden.gd` plays 14 steps on a fixed 4x3
+  level through the entry scene and compares core position, view position, win screen and
+  log text with `golden/manual_play.txt`.
 - [ ] 2.2 Move to the game-named packages in `_meta/architecture.md`, one package per
   commit, suite green each time. Drop the use-case and DTO layer, and replace
   `game/src/README.md`.
