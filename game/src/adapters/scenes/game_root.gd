@@ -1,7 +1,6 @@
 extends Node2D
 
-const ManualPlayUseCase := preload("res://src/app/manual_play_use_case.gd")
-const MovementService := preload("res://src/domain/grid/movement_service.gd")
+const MovementService := preload("res://src/logic/movement_service.gd")
 const GridWorld := preload("res://src/entities/grid_world.gd")
 const LevelData := preload("res://src/adapters/resources/level_data.gd")
 const MoveResult := preload("res://src/entities/move_result.gd")
@@ -12,7 +11,7 @@ const MoveResult := preload("res://src/entities/move_result.gd")
 @onready var _action_log: ActionLog = $HUD/ActionLog
 @onready var _win_overlay: WinOverlay = $HUD/WinOverlay
 
-var _manual_play: ManualPlayUseCase
+var _manual_play: ManualPlay
 var _level_config: LevelData
 var _has_won := false
 
@@ -35,7 +34,7 @@ func _connect_input() -> void:
 func _initialize_world() -> void:
 	_level_config = _load_level_data()
 	var world := _build_world()
-	_manual_play = ManualPlayUseCase.new(world, MovementService.new())
+	_manual_play = ManualPlay.new(world, MovementService.new())
 
 	_world_view.tile_size = _level_config.tile_size
 	_world_view.set_world(world)
