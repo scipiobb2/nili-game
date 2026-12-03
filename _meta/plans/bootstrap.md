@@ -116,6 +116,8 @@ both once there is evidence:
     source's first command set includes Turn.
   - When generated mazes arrive, next to hand-made levels the player can design.
   - The game's name. The source calls it "Code Crawler / Maze Coder".
+- The hero's name. The first hello-world scene in the setup notes said "Hello Momo!";
+  nothing else names the hero.
 - From the requirements (`design/requirements.md`):
   - Which device she plays on: laptop browser, Chromebook, or a tablet with touch. Touch
     changes how drag-and-drop works.

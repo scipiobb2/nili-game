@@ -14,6 +14,5 @@ logs it in `ingestion-log.md`. How each is handled is `ingestion-standard.md`.
 |---|---|---|
 | Sprint plans and task prompts (`First Sprint/`, the two task-prompt files) | `Raw/drive-2026-12-02/Nili game/Sprint pipeline/` | process, replaced by `ADR-0004`; check for missed technical decisions |
 | ChatGPT and Gemini reports, framework search | `Raw/drive-2026-12-02/Nili game/Initial planning/` | `design/` research notes |
-| Setup notes (environment, release, bash) | `Raw/drive-2026-12-02/Nili game/Setup/` | `engineering-standard.md` |
 | `game/src/README.md` | in the code | replaced in Phase 2 |
 | Planning-agent and coding-agent prompt libraries | `Raw/drive-2026-12-02/Planning agent/`, `Coding Agent/` | reference only; five ideas noted in the founding review |

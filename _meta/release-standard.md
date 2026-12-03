@@ -25,10 +25,11 @@ mechanics; this file says how to use them.
 1. CI is green on the commit (`gh run list --limit 3`). If anything changed since, run
    `./game/run_tests.sh` locally too.
 2. The working tree is clean, on the commit to release.
-3. Tag it with the next version: `git tag vX.Y.Z`. Versions follow SemVer: patch for
-   fixes, minor for new levels or features, major only after the Steam gate.
-4. Push the tag: `git push origin vX.Y.Z`. A tag push is a push, so it needs the owner's yes
-   while the repo is public (core-rule 7).
+3. Tag it with the next version: `git tag vX.Y.Z`. Versions follow SemVer, starting at
+   `v0.1.0` for the first playable build: patch for fixes, minor for new levels or
+   features, `v1.0.0` when the game is finished (the Steam gate, `ADR-0002`).
+4. Push the tag: `git push origin vX.Y.Z`. A plain `git push` does not send tags. A tag push
+   is a push, so it needs the owner's yes while the repo is public (core-rule 7).
 5. Watch the run (`gh run watch`) until the export and deploy steps pass.
 6. Smoke-test the live build (below), then note the version, date and run link in the
    session record.

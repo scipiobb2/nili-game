@@ -18,6 +18,14 @@ and here is a finding.
 - The version is written in three places: the two workflow files and `game/project.godot`
   (`config/features`). A mismatch is a finding.
 - Changing the version is a decision; `ADR-0001` (Version) records the current one.
+- Each version installs side by side in `~/.local/opt/godot/<version>/`, from the official
+  release with its SHA-512 sum checked; `~/.local/bin/godot` is a link to the one in use.
+  Upgrading or rolling back is repointing the link.
+- Exporting locally needs the export templates for the same version (Editor, Manage
+  Export Templates). CI's image has them; this machine does not yet.
+- The web export preset is named exactly `Web`, matching `EXPORT_PRESET` in
+  `deploy-web.yml`. `export_presets.cfg` is committed; export secrets would go in
+  `.godot/export_credentials.cfg`, which `.gitignore` keeps out.
 
 ## Commands
 
