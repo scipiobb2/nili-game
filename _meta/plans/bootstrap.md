@@ -14,7 +14,7 @@ date_added: 2026-12-02
 | Phase | 0 done on 2026-12-02. Phase 1 is next |
 | Where to work | `~/claude_projects/Nili game/`. Open sessions here and run `/start` |
 | Old folder | `~/PycharmProjects/nili-game` is the pre-scaffold clone. Not used any more; the owner may delete it once this folder is confirmed |
-| Pushed | Nothing since the scaffold. The repo is public, so local commits wait for block 1.1 |
+| Pushed | The repo stays public (`ADR-0005`), so each push needs the owner's yes (core-rule 7) |
 | Godot | 4.5.1 installed; suite green, 20 tests |
 
 ## The problem
@@ -43,7 +43,7 @@ and a recorded first playtest.
 
 ### Phase 1 — Foundation
 
-- [ ] 1.1 **Decide repo visibility and test-build hosting.** Facts checked 2026-12-02:
+- [x] 1.1 (done 2026-12-02, `ADR-0005`: stays public, itch.io later) **Decide repo visibility and test-build hosting.** Facts checked 2026-12-02:
   GitHub Free publishes Pages only from public repos; the Team plan ($4 a month) allows
   private ones, and the site stays public either way. itch.io hosts web games free, with
   draft, restricted and password-protected pages. Then push.
@@ -99,9 +99,8 @@ both once there is evidence:
 
 ## Open decisions
 
-- Repo visibility and hosting (1.1).
 - Godot upgrade (1.3); test framework and formatter (1.4).
-- Where web telemetry goes (3.4, after 1.1).
+- Where web telemetry goes (3.4).
 - Age band beyond the first player, signs in the first campaign, session length, art and
   sound sources: listed in the old "High level goals" and never answered. `/ingest`
   surfaces them; `/design` settles them.

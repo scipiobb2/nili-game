@@ -40,7 +40,7 @@ can try.
 | B4 | Old meta layer re-evaluated and recreated, not copied | core-rule 2; `ingestion-standard.md`; bootstrap Phase 1 | open |
 | B5 | Room to ingest references | `/ingest`, `Input/`, `Raw/` | done |
 | B6 | Install Godot | Godot 4.5.1 at `~/.local/bin/godot` | done |
-| B7 | Repo visibility and hosting, a few dollars acceptable | bootstrap Phase 1 | open |
+| B7 | Repo visibility and hosting, a few dollars acceptable | `_meta/decisions/ADR-0005` | done |
 | B8 | The daughter learns programming by playing | Phases 3–5; `/design`, `/playtest` | open |
 | B9 | Telemetry to learn how the game is played | `ADR-0003`; bootstrap Phase 3 | open |
 | B10 | Maybe Steam, as an indie example | `ADR-0002`: a later gate | parked |
