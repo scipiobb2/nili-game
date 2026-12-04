@@ -32,6 +32,17 @@ const ALLOWED_PROPERTIES := {
 		"position_after",
 		"blocked_reason"
 	],
+	"auto_move":
+	[
+		"level_id",
+		"attempt_id",
+		"sequence_index",
+		"direction",
+		"outcome",
+		"position_before",
+		"position_after",
+		"blocked_reason"
+	],
 }
 
 var _directory: String
@@ -150,7 +161,8 @@ func _record_move(fields: Dictionary) -> void:
 	)
 	if fields["outcome"] == "blocked":
 		properties["blocked_reason"] = fields["blocked_reason"]
-	_emit("manual_move", properties)
+	var is_auto: bool = fields.get("source") == RunEvent.SOURCE_AUTO
+	_emit("auto_move" if is_auto else "manual_move", properties)
 
 
 func _attempt_fields(extra: Dictionary) -> Dictionary:

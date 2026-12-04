@@ -88,7 +88,11 @@ Optional, for debugging: `build_sha` (short commit), `content_version` (level pa
 |---|---|---|
 | `manual_move` | Every arrow-key move attempt | `level_id`, `attempt_id`, `sequence_index`, `direction`: `up`, `down`, `left`, `right`; `outcome`: `moved`, `blocked`; `position_before` and `position_after` as `{x, y}`; `blocked_reason`: `wall`, `bounds`, `rule`, `unknown` |
 
+| `auto_move` | Every move the corridor reflex makes (experiment E2), with no key press | The same fields as `manual_move` |
+
 Both positions are sent so a run can be rebuilt even when an event is lost.
+In the core's event stream both are `move` events; the field `source` (`manual` or `auto`)
+tells them apart, and the sink names them.
 `blocked_reason` maps from the code's `MoveResult.BlockReason`: `WALL` is `wall`,
 `OUT_OF_BOUNDS` is `bounds`; `INVALID_DIRECTION` (an offset that is not one step, a
 programming error player input cannot cause) is `unknown`. `rule` is reserved for later

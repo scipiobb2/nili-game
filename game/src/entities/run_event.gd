@@ -11,6 +11,9 @@ const KIND_RUN_STARTED := "run_started"
 const KIND_MOVE := "move"
 const KIND_GOAL_REACHED := "goal_reached"
 
+const SOURCE_MANUAL := "manual"
+const SOURCE_AUTO := "auto"
+
 const ENTRY_START := "start"
 const ENTRY_RESTART := "restart"
 
@@ -60,9 +63,12 @@ static func run_started(world: GridWorld, entry: String) -> RunEvent:
 ##     sequence_index: The attempt's place in the run, counting from 0.
 ##     direction: The offset that was tried.
 ##     result: What the core decided.
+##     source: `SOURCE_MANUAL` for a key press, `SOURCE_AUTO` for a reflex move.
 ## Returns:
 ##     A `move` event with both positions, so a run can be rebuilt from any event.
-static func move(sequence_index: int, direction: Vector2i, result: MoveResult) -> RunEvent:
+static func move(
+	sequence_index: int, direction: Vector2i, result: MoveResult, source: String = SOURCE_MANUAL
+) -> RunEvent:
 	return (
 		RunEvent
 		. new(
@@ -74,6 +80,7 @@ static func move(sequence_index: int, direction: Vector2i, result: MoveResult) -
 				"position_before": _position(result.start),
 				"position_after": _position(result.destination),
 				"blocked_reason": BLOCK_REASON_NAMES[result.block_reason],
+				"source": source,
 			}
 		)
 	)

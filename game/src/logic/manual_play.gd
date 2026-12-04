@@ -1,7 +1,8 @@
 extends RefCounted
 class_name ManualPlay
-## One manual-play run on a level: where the hero is, moving it, restarting it, and the
-## run's event stream.
+## One manual-play run on a level: where the hero is and faces, moving it, restarting it,
+## and the run's event stream. With a reflex set (experiment E2), each manual move may be
+## followed by automatic ones.
 ##
 ## Holds a copy of the start position and restores it on reset (`_meta/architecture.md`,
 ## Restart). Every action adds to the event stream (`RunEvent`); a reset starts a new run.
@@ -14,6 +15,9 @@ var _current_position: GridPos
 var _events: Array[RunEvent] = []
 var _undelivered_from := 0
 var _moves_in_run := 0
+## The way the hero faces: the last direction it tried, even when blocked (`ADR-0010`).
+var _facing := Vector2i.ZERO
+var _reflex: CorridorReflex
 
 
 func _init(world: GridWorld, movement_service: MovementService):
@@ -37,8 +41,31 @@ func _init(world: GridWorld, movement_service: MovementService):
 ## Returns:
 ##     The `MoveResult`, moved or blocked with its reason.
 func try_move(direction: Vector2i) -> MoveResult:
+	var result := _apply_move(direction, RunEvent.SOURCE_MANUAL)
+	if result.is_moved() and _reflex != null:
+		_run_reflex()
+	return result
+
+
+## Turns the automatic reflex on (a `CorridorReflex`) or off (`null`).
+func set_reflex(reflex: CorridorReflex) -> void:
+	_reflex = reflex
+
+
+func has_reflex() -> bool:
+	return _reflex != null
+
+
+## The way the hero faces; `Vector2i.ZERO` before its first move.
+func get_facing() -> Vector2i:
+	return _facing
+
+
+func _apply_move(direction: Vector2i, source: String) -> MoveResult:
 	var result := _movement_service.try_move(_world, _current_position, direction)
-	_events.append(RunEvent.move(_moves_in_run, direction, result))
+	if absi(direction.x) + absi(direction.y) == 1:
+		_facing = direction
+	_events.append(RunEvent.move(_moves_in_run, direction, result, source))
 	_moves_in_run += 1
 	if result.is_moved():
 		_current_position = GridPos.new(result.destination.x, result.destination.y)
@@ -47,9 +74,18 @@ func try_move(direction: Vector2i) -> MoveResult:
 	return result
 
 
+func _run_reflex() -> void:
+	for _step in _reflex.max_steps:
+		var direction := _reflex.next_direction(_world, _current_position, _facing)
+		if direction == Vector2i.ZERO:
+			return
+		_apply_move(direction, RunEvent.SOURCE_AUTO)
+
+
 ## Puts the hero back on the start tile and begins a new run in the event stream.
 func reset() -> void:
 	_current_position = GridPos.new(_start_position.x, _start_position.y)
+	_facing = Vector2i.ZERO
 	_start_run(RunEvent.ENTRY_RESTART)
 
 

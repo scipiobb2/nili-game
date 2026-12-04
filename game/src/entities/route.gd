@@ -11,12 +11,17 @@ class Action:
 	var moved: bool
 	var from: GridPos
 	var to: GridPos
+	## A reflex move: no key press.
+	var automatic: bool
 
-	func _init(_direction: Vector2i, _moved: bool, _from: GridPos, _to: GridPos):
+	func _init(
+		_direction: Vector2i, _moved: bool, _from: GridPos, _to: GridPos, _automatic: bool = false
+	):
 		direction = _direction
 		moved = _moved
 		from = _from
 		to = _to
+		automatic = _automatic
 
 
 var _start := GridPos.new()
@@ -43,7 +48,8 @@ static func from_events(events: Array[RunEvent]) -> Route:
 						RunEvent.direction_vector(fields["direction"]),
 						fields["outcome"] == "moved",
 						_to_pos(fields["position_before"]),
-						_to_pos(fields["position_after"])
+						_to_pos(fields["position_after"]),
+						fields.get("source", RunEvent.SOURCE_MANUAL) == RunEvent.SOURCE_AUTO
 					)
 				)
 	return route
@@ -63,9 +69,18 @@ func action_count() -> int:
 	return _actions.size()
 
 
-## Key presses: in manual play, one per action. Automatic moves will make these differ.
+## Key presses: actions that were not automatic.
 func press_count() -> int:
-	return _actions.size()
+	var presses := 0
+	for action in _actions:
+		if not action.automatic:
+			presses += 1
+	return presses
+
+
+## Moves the reflex made, with no key press.
+func automatic_count() -> int:
+	return _actions.size() - press_count()
 
 
 func bump_count() -> int:

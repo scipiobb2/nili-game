@@ -106,7 +106,8 @@ func test_field_names_are_fixed():
 			"outcome",
 			"position_after",
 			"position_before",
-			"sequence_index"
+			"sequence_index",
+			"source"
 		]
 	)
 	assert_eq(_sorted_keys(events[4]), ["steps_taken"])
@@ -118,3 +119,9 @@ func test_invalid_offsets_are_named_invalid():
 	var fields: Dictionary = play.get_events()[1].get_fields()
 	assert_eq(fields["direction"], "invalid")
 	assert_eq(fields["blocked_reason"], "unknown")
+
+
+func test_moves_record_their_source():
+	var play := _play()
+	play.try_move(Vector2i.RIGHT)
+	assert_eq(play.get_events()[1].get_fields()["source"], RunEvent.SOURCE_MANUAL)

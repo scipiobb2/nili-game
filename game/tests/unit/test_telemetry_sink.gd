@@ -175,3 +175,15 @@ func test_change_level_tags_the_next_attempt_with_the_new_level():
 	assert_eq(records[2]["event_name"], "level_start")
 	assert_eq(records[2]["level_id"], "level-2")
 	assert_eq(records.size(), 3, "no level_fail when moving on")
+
+
+func test_reflex_moves_are_recorded_as_auto_move():
+	var sink := _sink()
+	var play := _play()
+	play.set_reflex(CorridorReflex.new())
+	play.try_move(Vector2i.RIGHT)
+	sink.record(play.take_new_events())
+	var names := []
+	for record in _read(sink):
+		names.append(record["event_name"])
+	assert_eq(names, ["session_start", "level_start", "manual_move", "auto_move", "level_win"])
