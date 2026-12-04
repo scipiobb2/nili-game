@@ -1,8 +1,8 @@
 extends Control
 class_name ActionLog
 
-@export_range(1, 50) var max_entries := 6
-@export var entry_font_size: int = 20
+@export_range(1, 50) var max_entries := 16
+@export var entry_font_size: int = 24
 
 @onready var _log_label: RichTextLabel = $PanelContainer/MarginContainer/Content/LogLabel
 

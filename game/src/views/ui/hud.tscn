@@ -9,10 +9,11 @@
 mouse_filter = 2
 anchor_left = 1.0
 anchor_right = 1.0
-offset_left = -280.0
+anchor_bottom = 1.0
+offset_left = -360.0
 offset_top = 16.0
 offset_right = -16.0
-offset_bottom = 236.0
+offset_bottom = -112.0
 script = ExtResource("1_ilcbr")
 
 [node name="PanelContainer" type="PanelContainer" parent="ActionLog"]
@@ -47,7 +48,7 @@ theme_override_constants/separation = 6
 [node name="Title" type="Label" parent="ActionLog/PanelContainer/MarginContainer/Content"]
 mouse_filter = 2
 text = "Action Log"
-theme_override_font_sizes/font_size = 22
+theme_override_font_sizes/font_size = 30
 horizontal_alignment = 0
 vertical_alignment = 1
 

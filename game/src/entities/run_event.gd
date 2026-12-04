@@ -97,6 +97,20 @@ static func direction_name(direction: Vector2i) -> String:
 	return "invalid"
 
 
+## The offset for a telemetry direction name; `Vector2i.ZERO` for "invalid".
+static func direction_vector(name: String) -> Vector2i:
+	match name:
+		"up":
+			return Vector2i.UP
+		"down":
+			return Vector2i.DOWN
+		"left":
+			return Vector2i.LEFT
+		"right":
+			return Vector2i.RIGHT
+	return Vector2i.ZERO
+
+
 ## Returns a copy of the event's fields, so a reader cannot change the stream.
 func get_fields() -> Dictionary:
 	return _fields.duplicate(true)

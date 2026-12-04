@@ -93,14 +93,19 @@ func test_route_counts_steps_not_bumps_and_keeps_the_latest_run():
 	play.try_move(Vector2i.DOWN)
 	var route := Route.from_events(play.get_events())
 	assert_eq(route.press_count(), 6, "every attempt is a press")
-	assert_eq(route.step_count(), 5, "the bump is not a step; the detour down and up is")
-	assert_true(route.get_tiles()[0].equals(GridPos.new(0, 0)), "starts at the start")
-	assert_true(route.get_tiles()[5].equals(GridPos.new(2, 1)), "ends at the goal")
+	assert_eq(route.action_count(), 6, "the bear repeats every action, the bump too")
+	assert_eq(route.bump_count(), 1)
+	var actions := route.get_actions()
+	assert_false(actions[1].moved, "the second action is the bump")
+	assert_eq(actions[1].direction, Vector2i.RIGHT)
+	assert_true(actions[1].to.equals(GridPos.new(0, 1)), "a bump stays put")
+	assert_true(route.get_start().equals(GridPos.new(0, 0)), "starts at the start")
+	assert_true(actions[5].to.equals(GridPos.new(2, 1)), "ends at the goal")
 
 	play.reset()
 	play.try_move(Vector2i.RIGHT)
 	var after_reset := Route.from_events(play.get_events())
-	assert_eq(after_reset.step_count(), 1, "only the latest run")
+	assert_eq(after_reset.action_count(), 1, "only the latest run")
 	assert_eq(after_reset.press_count(), 1)
 
 
@@ -110,7 +115,9 @@ func test_stars_follow_the_bears_steps():
 	for _i in 3:
 		direct.try_move(Vector2i.RIGHT)
 	var best := HandOverScore.score(Route.from_events(direct.get_events()), 3, 1.5)
-	assert_eq([best.presses, best.bear_steps, best.best_steps, best.stars], [3, 3, 3, 3])
+	assert_eq(
+		[best.presses, best.bear_actions, best.bumps, best.best_steps, best.stars], [3, 3, 0, 3, 3]
+	)
 
 	var wobbly := ManualPlay.new(world, MovementService.new())
 	for direction in [
@@ -118,7 +125,7 @@ func test_stars_follow_the_bears_steps():
 	]:
 		wobbly.try_move(direction)
 	var two := HandOverScore.score(Route.from_events(wobbly.get_events()), 3, 1.5)
-	assert_eq([two.bear_steps, two.stars], [5, 1], "5 steps is over 1.5 x 3")
+	assert_eq([two.bear_actions, two.stars], [5, 1], "5 actions is over 1.5 x 3")
 	var lenient := HandOverScore.score(Route.from_events(wobbly.get_events()), 3, 2.0)
 	assert_eq(lenient.stars, 2, "within 2 x 3")
 
@@ -141,4 +148,13 @@ func test_exactly_the_two_star_limit_still_earns_two_stars():
 	]:
 		play.try_move(direction)
 	var score := HandOverScore.score(Route.from_events(play.get_events()), 4, 1.5)
-	assert_eq([score.bear_steps, score.stars], [6, 2], "6 = 1.5 x 4, on the limit")
+	assert_eq([score.bear_actions, score.stars], [6, 2], "6 = 1.5 x 4, on the limit")
+
+
+func test_bumps_count_against_the_bear():
+	var world := GridWorld.new(4, 1, GridPos.new(0, 0), GridPos.new(3, 0), [])
+	var play := ManualPlay.new(world, MovementService.new())
+	for direction in [Vector2i.UP, Vector2i.RIGHT, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.RIGHT]:
+		play.try_move(direction)
+	var score := HandOverScore.score(Route.from_events(play.get_events()), 3, 1.5)
+	assert_eq([score.presses, score.bear_actions, score.bumps, score.stars], [5, 5, 2, 1])

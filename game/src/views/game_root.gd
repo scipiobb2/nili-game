@@ -10,8 +10,9 @@ const LEVEL_PATHS: Array[String] = [
 	"res://src/data/levels/e1_maze_3.tres",
 ]
 const SCORING_PATH := "res://src/config/scoring.tres"
+const CONTROLS_PATH := "res://src/config/controls.tres"
 ## Screen space kept free for the log panel on the right, and the margin round the maze.
-const SIDE_PANEL_WIDTH := 300.0
+const SIDE_PANEL_WIDTH := 376.0
 const MARGIN := 16.0
 const MIN_TILE_SIZE := 8.0
 ## Used before the scene is in a tree (some tests call `_ready` directly).
@@ -21,8 +22,9 @@ const FALLBACK_VIEWPORT := Vector2(1152, 648)
 @export var level_data: LevelData
 ## Off in tests, so scene tests write no telemetry files.
 @export var telemetry_enabled := true
-## How long the bear takes per tile; 0 finishes the walk at once (tests).
-@export var bear_seconds_per_step := 0.12
+## How long the bear takes per action at 1x; 0 finishes the walk at once (tests). Below 0
+## means "from config/controls.tres".
+@export var bear_seconds_per_step := -1.0
 
 var _manual_play: ManualPlay
 var _level_config: LevelData
@@ -31,6 +33,10 @@ var _has_won := false
 var _telemetry: TelemetrySink
 var _bear_view: BearView
 var _bear_route: Route
+var _controls: ControlsConfig
+var _speed_index := 1
+var _speed_label: Label
+var _speed_panel: PanelContainer
 
 @onready var _input_adapter: ManualInputAdapter = $ManualInputAdapter
 @onready var _world_view: WorldView = $WorldView
@@ -40,11 +46,17 @@ var _bear_route: Route
 
 
 func _ready() -> void:
+	_controls = load(CONTROLS_PATH)
+	if bear_seconds_per_step < 0.0:
+		bear_seconds_per_step = _controls.bear_seconds_per_action
 	_bear_view = BearView.new()
 	_bear_view.visible = false
 	_world_view.add_child(_bear_view)
-	_bear_view.stepped.connect(_on_bear_stepped)
+	_bear_view.acted.connect(_on_bear_acted)
 	_bear_view.walk_finished.connect(_on_bear_finished)
+	_build_speed_control()
+	if is_inside_tree():
+		get_viewport().size_changed.connect(_fit_to_screen)
 	_connect_input()
 	_initialize_world()
 	_sync_hero_to_state()
@@ -69,16 +81,26 @@ func _initialize_world() -> void:
 			_telemetry.change_level(_level_id())
 	_forward_events()
 
+	_world_view.set_world(world)
+	_fit_to_screen()
+	_bear_view.hide_bear()
+	_action_log.clear_entries()
+
+
+## Sizes the maze to the screen (levels with tile size 0), also after a window resize.
+func _fit_to_screen() -> void:
+	var world := _level_config.create_world()
 	var tile := _level_config.tile_size
 	if tile <= 0.0:
 		tile = _fitted_tile_size(world)
 		_world_view.position = Vector2(MARGIN, MARGIN)
 	_world_view.tile_size = tile
-	_world_view.set_world(world)
+	_world_view.queue_redraw()
 	_hero_view.tile_size = tile
 	_bear_view.tile_size = tile
-	_bear_view.hide_bear()
-	_action_log.clear_entries()
+	_bear_view.queue_redraw()
+	if _manual_play != null:
+		_sync_hero_to_state()
 
 
 func _fitted_tile_size(world: GridWorld) -> float:
@@ -140,6 +162,7 @@ func _reset_run() -> void:
 
 	_hide_win_overlay()
 	_bear_view.hide_bear()
+	_speed_panel.visible = false
 	_manual_play.reset()
 	_forward_events()
 	_action_log.clear_entries()
@@ -151,17 +174,20 @@ func _reset_run() -> void:
 func _hand_over_to_bear() -> void:
 	_has_won = true
 	_bear_route = Route.from_events(_manual_play.get_events())
-	_action_log.add_line("The bear follows your map:")
-	_bear_view.walk(_bear_route.get_tiles(), bear_seconds_per_step)
+	_action_log.clear_entries()
+	_action_log.add_line("The bear repeats your moves:")
+	_speed_panel.visible = true
+	_bear_view.walk(_bear_route.get_start(), _bear_route.get_actions(), bear_seconds_per_step)
 
 
-func _on_bear_stepped(index: int) -> void:
-	var tiles := _bear_route.get_tiles()
-	var step := Vector2i(tiles[index].x - tiles[index - 1].x, tiles[index].y - tiles[index - 1].y)
-	_action_log.add_line("bear: %s()" % ("move_" + RunEvent.direction_name(step)))
+func _on_bear_acted(index: int) -> void:
+	var action: Route.Action = _bear_route.get_actions()[index]
+	var command := "bear: move_%s()" % RunEvent.direction_name(action.direction)
+	_action_log.add_line(command if action.moved else command + " - BONK!")
 
 
 func _on_bear_finished() -> void:
+	_speed_panel.visible = false
 	var world := _level_config.create_world()
 	var shortest := PathFinder.new().shortest_steps(world, world.start, world.goal)
 	var config: ScoringConfig = load(SCORING_PATH)
@@ -172,8 +198,8 @@ func _on_bear_finished() -> void:
 	_win_overlay.set_result(
 		"%s  (%d of 3 stars)" % [titles[score.stars], score.stars],
 		(
-			"Your key presses: %d\nBear's steps: %d   Best possible: %d"
-			% [score.presses, score.bear_steps, score.best_steps]
+			"Your key presses: %d\nBear's moves: %d (bumps: %d)   Best possible: %d"
+			% [score.presses, score.bear_actions, score.bumps, score.best_steps]
 		)
 	)
 	_win_overlay.show_overlay()
@@ -211,3 +237,51 @@ func _level_id() -> String:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST and _telemetry != null:
 		_telemetry.close("quit")
+
+
+## The bear's speed control: "Slower" and "Faster" buttons, or the - and + keys, shown
+## while the bear walks.
+func _build_speed_control() -> void:
+	_speed_panel = PanelContainer.new()
+	_speed_panel.visible = false
+	_speed_panel.anchor_left = 1.0
+	_speed_panel.anchor_right = 1.0
+	_speed_panel.anchor_top = 1.0
+	_speed_panel.anchor_bottom = 1.0
+	_speed_panel.offset_left = -360
+	_speed_panel.offset_right = -16
+	_speed_panel.offset_top = -100
+	_speed_panel.offset_bottom = -16
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	var slower := Button.new()
+	slower.text = "Slower -"
+	slower.pressed.connect(_change_speed.bind(-1))
+	var faster := Button.new()
+	faster.text = "+ Faster"
+	faster.pressed.connect(_change_speed.bind(1))
+	_speed_label = Label.new()
+	_speed_label.add_theme_font_size_override("font_size", 24)
+	_speed_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_speed_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	for child in [slower, _speed_label, faster]:
+		row.add_child(child)
+	_speed_panel.add_child(row)
+	$HUD.add_child(_speed_panel)
+	_change_speed(0)
+
+
+func _change_speed(step: int) -> void:
+	var speeds := _controls.bear_speeds
+	_speed_index = clampi(_speed_index + step, 0, speeds.size() - 1)
+	_bear_view.set_speed(speeds[_speed_index])
+	_speed_label.text = "Bear %sx" % String.num(speeds[_speed_index], 1).trim_suffix(".0")
+
+
+func _unhandled_key_input(event: InputEvent) -> void:
+	if not (_speed_panel.visible and event is InputEventKey and event.pressed and not event.echo):
+		return
+	if event.keycode in [KEY_MINUS, KEY_KP_SUBTRACT]:
+		_change_speed(-1)
+	elif event.keycode in [KEY_EQUAL, KEY_PLUS, KEY_KP_ADD]:
+		_change_speed(1)

@@ -87,3 +87,54 @@ func test_ignores_echo_events():
 
 	assert_true(captured.is_empty(), "echo inputs are ignored")
 	adapter.free()
+
+
+func _key(keycode: Key, pressed: bool) -> InputEventKey:
+	var event := InputEventKey.new()
+	event.keycode = keycode
+	event.physical_keycode = keycode
+	event.pressed = pressed
+	return event
+
+
+func test_holding_a_key_repeats_at_a_steady_pace():
+	_ensure_project_input_map()
+	var adapter := ManualInputAdapter.new()
+	adapter.repeat_delay = 0.25
+	adapter.repeat_interval = 0.1
+	var captured := []
+	adapter.move_attempted.connect(func(direction: Vector2i): captured.append(direction))
+
+	adapter._unhandled_input(_key(Key.KEY_RIGHT, true))
+	assert_eq(captured.size(), 1, "the press moves once")
+	adapter.tick_repeat(0.2)
+	assert_eq(captured.size(), 1, "no repeat before the delay")
+	adapter.tick_repeat(0.05)
+	assert_eq(captured.size(), 2, "the first repeat at the delay")
+	adapter.tick_repeat(0.1)
+	assert_eq(captured.size(), 3, "one per interval")
+	adapter.tick_repeat(0.25)
+	assert_eq(captured.size(), 5, "a long frame catches up, no more")
+	assert_eq(captured[4], Vector2i(1, 0), "the held direction")
+
+	adapter._unhandled_input(_key(Key.KEY_RIGHT, false))
+	adapter.tick_repeat(1.0)
+	assert_eq(captured.size(), 5, "releasing stops the repeats")
+	adapter.free()
+
+
+func test_a_new_press_restarts_the_hold():
+	_ensure_project_input_map()
+	var adapter := ManualInputAdapter.new()
+	adapter.repeat_delay = 0.25
+	adapter.repeat_interval = 0.1
+	var captured := []
+	adapter.move_attempted.connect(func(direction: Vector2i): captured.append(direction))
+	adapter._unhandled_input(_key(Key.KEY_RIGHT, true))
+	adapter.tick_repeat(0.3)
+	adapter._unhandled_input(_key(Key.KEY_DOWN, true))
+	adapter.tick_repeat(0.2)
+	assert_eq(
+		captured, [Vector2i(1, 0), Vector2i(1, 0), Vector2i(0, 1)], "down waits its own delay"
+	)
+	adapter.free()

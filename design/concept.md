@@ -79,3 +79,19 @@ settles it (core-rule 11). Decisions move to `design/vision.md` or a decision re
   and does she connect the log with the bear's walk?
 - **E2, the corridor reflex:** the same mazes with one built-in reflex she can switch on.
   Question: does saving key presses make her want more rules?
+
+## E1, the owner's first play, 2026-12-03
+
+The owner played maze 1 (52 key presses; the bear's 48 steps equalled the best route) and
+asked for:
+
+1. **The bear repeats exactly what you did,** bumps included. It skipped bumps, so it looked
+   as if it took the best route rather than yours.
+2. **A much bigger maze and window** on a large screen.
+3. **Holding a key keeps moving,** one move after another.
+4. **A much bigger action log.**
+5. **Speed control for the bear's replay.**
+6. **The bear's bump is much bigger** than the hero's: a real crash.
+
+All six were built the same day. Point 3 reverses the old rule "holding a key does not
+repeat" (`design/requirements.md`, R1).

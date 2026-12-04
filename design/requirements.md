@@ -70,14 +70,15 @@ Extra checks for the requirements above, from the old backlog's stories. A block
 builds a requirement uses these as its tests.
 
 - **R1 Manual:** arrow keys and WASD both move; one press is one move attempt, and holding
-  a key does not repeat; a blocked move gives playful feedback, and the log still shows
+  a key repeats the move at a steady pace (`config/controls.tres`; the owner's E1 feedback
+  reversed the old no-repeat rule); a blocked move gives playful feedback, and the log still shows
   the attempted command. (Built: the golden test pins it.)
 - **R2 Recorder:** a visible switch between manual and recorder; in recorder mode the hero
   does not move on arrow keys; steps show as icons with text labels; a step can be
   removed and the queue can be cleared, and the queue stays readable.
 - **R3 and R4:** walking into a wall leaves the hero on the same tile with a "blocked"
   result that reaches the screen, never a silent failure.
-- **R6 Log:** keeps the last 6 entries in large text (`ActionLog.max_entries`).
+- **R6 Log:** keeps the last 16 entries in large text, in a tall panel (`ActionLog.max_entries`).
 - **R7 Stop on failure, and Stop:** a Stop button halts a run and leaves the world
   consistent; a run past the step limit stops with a friendly message.
 - **R10 Win:** the win screen offers Next and Replay, with Replay focused. Today both
