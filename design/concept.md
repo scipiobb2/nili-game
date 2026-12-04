@@ -1,0 +1,81 @@
+---
+title: Concept, the game loop the programming grows out of
+type: design
+status: draft
+date_added: 2026-12-03
+---
+
+# Concept
+
+Working notes from the owner's brainstorm of 2026-12-03 and the proposals that answered
+it. Nothing here is decided; each idea is a hypothesis until an experiment or playtest
+settles it (core-rule 11). Decisions move to `design/vision.md` or a decision record.
+
+## The owner's brief, 2026-12-03
+
+- **Fun first.** Not a pure educational game: fun, challenging and interesting on its own.
+  Programming must come out of the game's needs.
+- **Reference: Soda Dungeon** (an idle dungeon crawler): combat runs by itself, you can take
+  control, and you can set a few rules. It has no maze and allows few rules; a reference
+  only.
+- **Early levels are real, hard mazes,** like those in maze books, solved by hand. Each
+  one a little harder.
+- **Scoring** by steps, or by time, or both; undecided.
+- **Hand the map over.** At the exit you give the route you walked to a character (for
+  example a bear going home to its honey), who walks it back. The fewer steps it needs, the
+  happier it is. This ties the log to the game: every move is an action the bear repeats.
+- **Manual and automatic moves cost differently.** A key press is a full action; an
+  automatic move is a lighter one. Rules that save key presses earn points. First example:
+  at a corner with one way on, the hero turns by itself ("if right and ahead are blocked,
+  go left").
+- **The hard part:** a branch whose dead end is far down the line. Automating that needs
+  memory: knowing a tile was visited, and marking it as a dead branch.
+- **Later:** traps, doors, buttons, enemies; loops, control flow, memory and data
+  structures; inheritance (a barbarian that extends a warrior and overrides a behaviour).
+- **Two presentations:** visual for younger players (blocks like Lego, memory as visible
+  cubes in an array), a console for older ones.
+- **A world that scales,** interesting for adult players too, where better programs, not
+  more `if`s, are what the game rewards.
+- **Step by step, with experiments.**
+
+## Proposals in answer (untested)
+
+1. **The player sees the whole maze; the hero sees only its neighbours.** Solving by eye
+   is the maze-book fun. Programming is teaching a short-sighted hero what you can see
+   from above. This is also why rules need memory: the hero cannot see that a branch dead-
+   ends five tiles on.
+2. **Two scores, two skills.** *Effort:* how many keys you pressed (rules lower it).
+   *Route:* how many steps the bear walks (a clean route raises it). No timer at first: a
+   clock rewards rushing, the opposite of planning.
+3. **The bear's walk is the first program.** Your log is the route. Detours into dead ends
+   show in the log as moves there and back. Removing them before handing over the map is
+   the first editing and debugging, with no new concepts.
+4. **Rules are reflexes.** When you press nothing, the hero follows its rules; when no rule
+   fits, it stops and waits for you. First reflex: keep walking down a corridor. Second:
+   turn round at a dead end. Each rule means fewer stops and fewer presses.
+5. **Memory as chalk, then thread.** The hero marks tiles with chalk; rules can read marks
+   ("never enter a tile with two marks"). This is Trémaux's maze-solving method, and it
+   solves the far dead end with something she can see. Later, Ariadne's thread: laid while
+   walking forward and wound up when going back, which is a stack. Later still, a notebook
+   map (a dictionary).
+6. **The rules run in a loop.** Every step the hero checks its rules in order: that is the
+   body of a `while` loop, made explicit when loops arrive.
+7. **One program, two views.** Blocks for younger players and Simulated Python text for
+   older ones edit the same stored program (`ADR-0001`). Blocks first.
+8. **It fits the existing spine:** manual (pressing keys), recorder (the bear repeats the
+   log), editor (cleaning the route), automation (reflexes, then memory).
+
+## Open
+
+- Whole maze visible, or fog of war (proposal 1 versus a classic dungeon)?
+- Score by presses and route, or include time?
+- Who receives the map, and the story around it (story stays open in the plan).
+- How big the first maze is, and whether it fits on one screen.
+
+## Experiments proposed
+
+- **E1, the hand-over:** a hard, fully visible maze solved by hand; at the exit the bear
+  replays the logged route; two scores shown. Question: is a hard manual maze fun for her,
+  and does she connect the log with the bear's walk?
+- **E2, the corridor reflex:** the same mazes with one built-in reflex she can switch on.
+  Question: does saving key presses make her want more rules?

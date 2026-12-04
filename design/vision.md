@@ -194,6 +194,12 @@ The source's order of building, for reference; the plan owns the actual blocks
 | Web builds breaking often | Medium | Pinned versions, CI checks, smoke tests |
 | Assets slowing the repo | Low | Placeholders first, Git LFS, size budgets for sound and images |
 
+## Concept in progress
+
+The owner's brainstorm of 2026-12-03 reshapes the core loop: hard mazes by hand, a route
+handed to a character who walks it back, rules that save key presses. It is in
+`design/concept.md`, undecided.
+
 ## Research behind it
 
 The games to learn from, the teaching theory, and design ideas not yet adopted are in
