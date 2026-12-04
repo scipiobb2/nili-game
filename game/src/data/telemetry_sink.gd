@@ -18,7 +18,7 @@ const ENTRY_NAMES := {RunEvent.ENTRY_START: "select", RunEvent.ENTRY_RESTART: "r
 const ALLOWED_PROPERTIES := {
 	"session_start": ["cold_start"],
 	"session_end": ["reason"],
-	"level_start": ["level_id", "attempt_id", "entry"],
+	"level_start": ["level_id", "attempt_id", "entry", "maze_seed"],
 	"level_win": ["level_id", "attempt_id", "steps_taken", "attempt_elapsed_ms"],
 	"level_fail": ["level_id", "attempt_id", "attempt_elapsed_ms", "reason"],
 	"manual_move":
@@ -47,6 +47,7 @@ const ALLOWED_PROPERTIES := {
 
 var _directory: String
 var _level_id: String
+var _maze_seed := 0
 var _clock
 var _ids
 var _app_version: String
@@ -127,8 +128,9 @@ func close(reason: String) -> void:
 
 ## Switches to another level within the same session; the next `run_started` opens an
 ## attempt on it.
-func change_level(level_id: String) -> void:
+func change_level(level_id: String, maze_seed: int = 0) -> void:
 	_level_id = level_id
+	_maze_seed = maze_seed
 	_attempt_id = ""
 
 
@@ -146,7 +148,10 @@ func _start_attempt(entry: String) -> void:
 	_attempt_id = _ids.next()
 	_attempt_start_ms = _clock.now_ms()
 	_attempt_won = false
-	_emit("level_start", _attempt_fields({"entry": ENTRY_NAMES.get(entry, "select")}))
+	var start_fields := {"entry": ENTRY_NAMES.get(entry, "select")}
+	if _maze_seed != 0:
+		start_fields["maze_seed"] = _maze_seed
+	_emit("level_start", _attempt_fields(start_fields))
 
 
 func _record_move(fields: Dictionary) -> void:

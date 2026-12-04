@@ -7,4 +7,4 @@ script = ExtResource("1_lvl")
 tile_size = 0.0
 maze_cols = 21
 maze_rows = 12
-maze_seed = 303
+maze_seed = 0

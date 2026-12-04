@@ -187,3 +187,14 @@ func test_reflex_moves_are_recorded_as_auto_move():
 	for record in _read(sink):
 		names.append(record["event_name"])
 	assert_eq(names, ["session_start", "level_start", "manual_move", "auto_move", "level_win"])
+
+
+func test_level_start_carries_the_maze_seed_when_there_is_one():
+	var sink := _sink()
+	sink.change_level("maze-1", 4242)
+	sink.record(_play().take_new_events())
+	var records := _read(sink)
+	assert_eq(records[1]["maze_seed"], 4242)
+	sink.change_level("hand-made")
+	sink.record(_play().take_new_events())
+	assert_false(_read(sink)[2].has("maze_seed"), "no seed for a hand-made level")

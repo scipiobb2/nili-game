@@ -13,7 +13,7 @@ anchor_bottom = 1.0
 offset_left = -360.0
 offset_top = 16.0
 offset_right = -16.0
-offset_bottom = -112.0
+offset_bottom = -312.0
 script = ExtResource("1_ilcbr")
 
 [node name="PanelContainer" type="PanelContainer" parent="ActionLog"]
@@ -56,9 +56,10 @@ vertical_alignment = 1
 mouse_filter = 2
 size_flags_horizontal = 3
 size_flags_vertical = 3
+clip_contents = true
 bbcode_enabled = true
-fit_content = true
-scroll_active = false
+fit_content = false
+scroll_active = true
 scroll_following = true
 autowrap_mode = 3
 

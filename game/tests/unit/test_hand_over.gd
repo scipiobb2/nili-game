@@ -172,3 +172,19 @@ func test_one_bump_on_a_best_route_costs_a_star():
 	assert_eq([score.bear_cost, score.stars], [4, 1], "2 moves + 1 bump x 2 = 4, over 1.5 x 2")
 	var lenient := HandOverScore.score(Route.from_events(play.get_events()), 2, 2.0, 2)
 	assert_eq(lenient.stars, 2, "4 is within 2 x 2")
+
+
+func test_a_random_maze_level_builds_from_the_seed_it_is_given():
+	var level := LevelData.new()
+	level.maze_cols = 6
+	level.maze_rows = 4
+	assert_true(level.wants_random_seed(), "seed 0 means random")
+	assert_eq(
+		_layout(level.create_world(99)), _layout(level.create_world(99)), "same seed, same maze"
+	)
+	assert_ne(
+		_layout(level.create_world(99)), _layout(level.create_world(100)), "new seed, new maze"
+	)
+	level.maze_seed = 5
+	assert_false(level.wants_random_seed())
+	assert_eq(_layout(level.create_world(99)), _layout(_maze(5, 6, 4)), "a fixed seed wins")

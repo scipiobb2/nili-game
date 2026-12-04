@@ -1,7 +1,8 @@
 extends Node2D
 ## The entry scene: plays a level by hand and, at the exit, hands the route to the bear
-## (experiment E1, `design/concept.md`). Views only: the rules live in `ManualPlay`, the
-## scoring in `HandOverScore`.
+## (experiment E1, `design/concept.md`). The corridor walker reflex (E2) can be switched on
+## with its button or the C key. Views only: the rules live in `ManualPlay` and
+## `CorridorReflex`, the scoring in `HandOverScore`.
 
 ## The E1 mazes, in order; "Next maze" moves along and wraps round.
 const LEVEL_PATHS: Array[String] = [
@@ -28,6 +29,12 @@ const FALLBACK_VIEWPORT := Vector2(1152, 648)
 
 var _manual_play: ManualPlay
 var _level_config: LevelData
+var _world: GridWorld
+## The current maze's seed: kept for "Play again", new for "Next maze" (0: hand-made).
+var _maze_seed := 0
+var _reflex_on := false
+var _reflex_button: Button
+var _rule_label: Label
 var _level_index := 0
 var _has_won := false
 var _telemetry: TelemetrySink
@@ -55,6 +62,7 @@ func _ready() -> void:
 	_bear_view.acted.connect(_on_bear_acted)
 	_bear_view.walk_finished.connect(_on_bear_finished)
 	_build_speed_control()
+	_build_reflex_panel()
 	if is_inside_tree():
 		get_viewport().size_changed.connect(_fit_to_screen)
 	_connect_input()
@@ -72,16 +80,17 @@ func _connect_input() -> void:
 
 func _initialize_world() -> void:
 	_level_config = _load_level_data()
-	var world := _level_config.create_world()
-	_manual_play = ManualPlay.new(world, MovementService.new())
+	_maze_seed = _new_seed() if _level_config.wants_random_seed() else 0
+	_world = _level_config.create_world(_maze_seed)
+	_manual_play = ManualPlay.new(_world, MovementService.new())
+	_apply_reflex()
 	if telemetry_enabled:
 		if _telemetry == null:
 			_telemetry = TelemetrySink.for_this_build(_level_id())
-		else:
-			_telemetry.change_level(_level_id())
+		_telemetry.change_level(_level_id(), _maze_seed)
 	_forward_events()
 
-	_world_view.set_world(world)
+	_world_view.set_world(_world)
 	_fit_to_screen()
 	_bear_view.hide_bear()
 	_action_log.clear_entries()
@@ -89,10 +98,9 @@ func _initialize_world() -> void:
 
 ## Sizes the maze to the screen (levels with tile size 0), also after a window resize.
 func _fit_to_screen() -> void:
-	var world := _level_config.create_world()
 	var tile := _level_config.tile_size
 	if tile <= 0.0:
-		tile = _fitted_tile_size(world)
+		tile = _fitted_tile_size(_world)
 		_world_view.position = Vector2(MARGIN, MARGIN)
 	_world_view.tile_size = tile
 	_world_view.queue_redraw()
@@ -126,13 +134,26 @@ func _on_move_attempted(direction: Vector2i) -> void:
 		return
 
 	var result := _manual_play.try_move(direction)
-	_forward_events()
-	_action_log.add_entry(direction, result)
+	var walked: Array[GridPos] = []
+	for event in _forward_events():
+		if event.kind != RunEvent.KIND_MOVE:
+			continue
+		var fields := event.get_fields()
+		if fields["source"] == RunEvent.SOURCE_AUTO:
+			_action_log.add_line("  auto: move_%s()" % fields["direction"])
+		else:
+			_action_log.add_entry(direction, result)
+		if fields["outcome"] == "moved":
+			var to: Dictionary = fields["position_after"]
+			walked.append(GridPos.new(to["x"], to["y"]))
 
 	if result.is_blocked():
 		_hero_view.play_bonk(direction)
 	elif result.is_moved():
-		_sync_hero_to_state()
+		if walked.size() > 1:
+			_hero_view.move_along(walked, _controls.auto_seconds_per_tile)
+		else:
+			_sync_hero_to_state()
 		if _manual_play.is_at_goal():
 			_action_log.add_goal_entry()
 			_hand_over_to_bear()
@@ -188,8 +209,7 @@ func _on_bear_acted(index: int) -> void:
 
 func _on_bear_finished() -> void:
 	_speed_panel.visible = false
-	var world := _level_config.create_world()
-	var shortest := PathFinder.new().shortest_steps(world, world.start, world.goal)
+	var shortest := PathFinder.new().shortest_steps(_world, _world.start, _world.goal)
 	var config: ScoringConfig = load(SCORING_PATH)
 	var score := HandOverScore.score(_bear_route, shortest, config.two_star_ratio, config.bump_cost)
 	var titles := {
@@ -198,8 +218,17 @@ func _on_bear_finished() -> void:
 	_win_overlay.set_result(
 		"%s  (%d of 3 stars)" % [titles[score.stars], score.stars],
 		(
-			"Your key presses: %d\nBear's walk: %d (%d bumps count double)   Best possible: %d"
-			% [score.presses, score.bear_cost, score.bumps, score.best_steps]
+			(
+				"Your key presses: %d (+%d automatic)\n"
+				+ "Bear's walk: %d (%d bumps count double)   Best possible: %d"
+			)
+			% [
+				score.presses,
+				_bear_route.automatic_count(),
+				score.bear_cost,
+				score.bumps,
+				score.best_steps
+			]
 		)
 	)
 	_win_overlay.show_overlay()
@@ -222,10 +251,12 @@ func _hide_win_overlay() -> void:
 
 
 ## Sends new core events to telemetry right away: the sink stamps time on arrival.
-func _forward_events() -> void:
+## Returns the events it forwarded, so the caller can log and animate them.
+func _forward_events() -> Array[RunEvent]:
 	var events := _manual_play.take_new_events()
 	if _telemetry != null:
 		_telemetry.record(events)
+	return events
 
 
 func _level_id() -> String:
@@ -279,9 +310,61 @@ func _change_speed(step: int) -> void:
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
-	if not (_speed_panel.visible and event is InputEventKey and event.pressed and not event.echo):
+	if not (event is InputEventKey and event.pressed and not event.echo):
+		return
+	if event.keycode == KEY_C and not _has_won:
+		_set_reflex(not _reflex_on)
+		return
+	if not _speed_panel.visible:
 		return
 	if event.keycode in [KEY_MINUS, KEY_KP_SUBTRACT]:
 		_change_speed(-1)
 	elif event.keycode in [KEY_EQUAL, KEY_PLUS, KEY_KP_ADD]:
 		_change_speed(1)
+
+
+## A fresh maze seed. Views may draw randomness; the core only receives the seed.
+func _new_seed() -> int:
+	var rng := RandomNumberGenerator.new()
+	rng.randomize()
+	return rng.randi_range(1, 2_000_000_000)
+
+
+## The reflex panel: the corridor walker switch and its rule, shown as Simulated Python.
+func _build_reflex_panel() -> void:
+	var panel := PanelContainer.new()
+	panel.anchor_left = 1.0
+	panel.anchor_right = 1.0
+	panel.anchor_top = 1.0
+	panel.anchor_bottom = 1.0
+	panel.offset_left = -360
+	panel.offset_right = -16
+	panel.offset_top = -300
+	panel.offset_bottom = -112
+	var box := VBoxContainer.new()
+	_reflex_button = Button.new()
+	_reflex_button.toggle_mode = true
+	_reflex_button.focus_mode = Control.FOCUS_NONE
+	_reflex_button.toggled.connect(_set_reflex)
+	_rule_label = Label.new()
+	_rule_label.add_theme_font_size_override("font_size", 20)
+	box.add_child(_reflex_button)
+	box.add_child(_rule_label)
+	panel.add_child(box)
+	$HUD.add_child(panel)
+	_set_reflex(false)
+
+
+func _set_reflex(on: bool) -> void:
+	_reflex_on = on
+	_reflex_button.set_pressed_no_signal(on)
+	_reflex_button.text = "Corridor walker (C): %s" % ("ON" if on else "OFF")
+	var rule := "while only_one_way_on():\n    take_that_way()"
+	_rule_label.text = ("# The hero runs this rule:\n" if on else "# Switched off:\n") + rule
+	_rule_label.modulate = Color(1, 1, 1, 1.0 if on else 0.45)
+	_apply_reflex()
+
+
+func _apply_reflex() -> void:
+	if _manual_play != null:
+		_manual_play.set_reflex(CorridorReflex.new() if _reflex_on else null)

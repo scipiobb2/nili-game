@@ -12,14 +12,33 @@ class_name HeroView
 var _grid_position := GridPos.new(0, 0)
 var _base_position := Vector2.ZERO
 var _bonk_tween: Tween
+var _walk_tween: Tween
 
 
 func set_grid_position(_position: GridPos) -> void:
 	_grid_position = GridPos.new(_position.x, _position.y)
 	_base_position = _grid_to_local(_grid_position)
 	_cancel_bonk()
+	if _walk_tween != null and _walk_tween.is_running():
+		_walk_tween.kill()
 	self.position = _base_position
 	queue_redraw()
+
+
+## Walks through tiles one by one (reflex moves), ending on the last; the grid position
+## is the last tile at once, so game logic never waits for the animation.
+func move_along(tiles: Array[GridPos], seconds_per_tile: float) -> void:
+	_cancel_bonk()
+	if _walk_tween != null and _walk_tween.is_running():
+		_walk_tween.kill()
+	_grid_position = GridPos.new(tiles[-1].x, tiles[-1].y)
+	_base_position = _grid_to_local(_grid_position)
+	if seconds_per_tile <= 0.0 or not is_inside_tree():
+		position = _base_position
+		return
+	_walk_tween = create_tween()
+	for tile in tiles:
+		_walk_tween.tween_property(self, "position", _grid_to_local(tile), seconds_per_tile)
 
 
 func get_grid_position() -> GridPos:

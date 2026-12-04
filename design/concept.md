@@ -77,7 +77,7 @@ settles it (core-rule 11). Decisions move to `design/vision.md` or a decision re
 - **E1, the hand-over** (approved and built 2026-12-03; playtest is plan block 4.1b): a hard, fully visible maze solved by hand; at the exit the bear
   replays the logged route; two scores shown. Question: is a hard manual maze fun for her,
   and does she connect the log with the bear's walk?
-- **E2, the corridor reflex:** the same mazes with one built-in reflex she can switch on.
+- **E2, the corridor reflex** (built 2026-12-03; see below): the same mazes with one built-in reflex she can switch on.
   Question: does saving key presses make her want more rules?
 
 ## E1, the owner's first play, 2026-12-03
@@ -99,3 +99,20 @@ repeat" (`design/requirements.md`, R1).
 **Follow-up, 2026-12-03.** A bump costs the bear two moves (`config/scoring.tres`,
 `bump_cost`). The owner reviewed E1 and approved it; the playtest with the player waits
 until the game is more mature. Next: E2.
+
+## Random mazes, 2026-12-03
+
+Mazes are random (the owner's request): each new maze draws a fresh seed, kept with it.
+"Play again" and restart replay the same maze, so a score can be beaten; "Next maze" draws
+a new one. The seed goes into telemetry (`level_start`), so any maze can be rebuilt. The
+generator is our own recursive backtracker (`game/src/logic/maze_generator.gd`): Godot has
+no maintained maze library, and the algorithm is about 40 lines.
+
+## E2, built 2026-12-03
+
+The corridor walker: a switch (button or C) that keeps the hero walking while there is
+exactly one way on, not counting the way back, so corridors and single corners take no key
+presses. The rule shows in the side panel as Simulated Python. Reflex moves are logged as
+`auto:`, animated, free of key presses, and repeated by the bear. Off by default, so E1
+plays as before. Question for its playtest: does saving key presses make her want more
+rules?
