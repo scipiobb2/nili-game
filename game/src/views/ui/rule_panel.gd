@@ -7,6 +7,7 @@ class_name RulePanel
 
 signal rules_changed
 signal edit_mode_changed(editing: bool)
+signal go_requested
 
 var _book: RuleBook
 var _editing := false
@@ -27,7 +28,12 @@ func _init() -> void:
 	_edit_button = Button.new()
 	_edit_button.focus_mode = Control.FOCUS_NONE
 	_edit_button.pressed.connect(func(): set_editing(not _editing))
+	var go := Button.new()
+	go.text = "Go (Space)"
+	go.focus_mode = Control.FOCUS_NONE
+	go.pressed.connect(func(): go_requested.emit())
 	header.add_child(title)
+	header.add_child(go)
 	header.add_child(_edit_button)
 	_rows = VBoxContainer.new()
 	_add_button = Button.new()

@@ -68,6 +68,7 @@ func _ready() -> void:
 	_build_speed_control()
 	_build_rule_panel()
 	_build_map_editor()
+	_build_controls_hint()
 	if is_inside_tree():
 		get_viewport().size_changed.connect(_fit_to_screen)
 	_connect_input()
@@ -140,6 +141,20 @@ func _on_move_attempted(direction: Vector2i) -> void:
 		return
 
 	var result := _manual_play.try_move(direction)
+	_show_new_events(direction, result)
+
+
+## Go (Space): the hero runs its rules from where it stands, with no key press.
+func _on_go_requested() -> void:
+	if _manual_play == null or _has_won:
+		return
+	_manual_play.run_rules()
+	_show_new_events(Vector2i.ZERO, null)
+
+
+## Logs, draws and animates what the last action produced. `result` is the manual move's
+## result, or `null` after Go.
+func _show_new_events(direction: Vector2i, result: MoveResult) -> void:
 	var walked: Array[GridPos] = []
 	for event in _forward_events():
 		if event.kind != RunEvent.KIND_MOVE and event.kind != RunEvent.KIND_CHALK_MARKED:
@@ -159,10 +174,10 @@ func _on_move_attempted(direction: Vector2i) -> void:
 			walked.append(GridPos.new(to["x"], to["y"]))
 
 	_world_view.set_chalk(_manual_play.get_chalk())
-	if result.is_blocked():
+	if result != null and result.is_blocked():
 		_hero_view.play_bonk(direction)
-	elif result.is_moved():
-		if walked.size() > 1:
+	elif not walked.is_empty():
+		if walked.size() > 1 or result == null:
 			_hero_view.move_along(walked, _controls.auto_seconds_per_tile)
 		else:
 			_sync_hero_to_state()
@@ -376,6 +391,9 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		pass
 	elif _rule_panel.is_editing():
 		pass
+	elif event.keycode == KEY_SPACE:
+		_on_go_requested()
+		return
 	elif event.keycode == KEY_C:
 		_rule_panel.toggle_walker()
 		return
@@ -411,6 +429,7 @@ func _build_rule_panel() -> void:
 	_rule_panel.set_book(_rule_book)
 	_rule_panel.edit_mode_changed.connect(_on_rule_editing)
 	_rule_panel.rules_changed.connect(_on_rules_changed)
+	_rule_panel.go_requested.connect(_on_go_requested)
 	$HUD.add_child(_rule_panel)
 	_on_rule_editing(false)
 
@@ -453,3 +472,19 @@ func _close_map_editor() -> void:
 	_rule_panel.visible = true
 	_action_log.visible = not _rule_panel.is_editing()
 	_world_view.set_route([])
+
+
+## The controls, always on screen under the maze.
+func _build_controls_hint() -> void:
+	var hint := Label.new()
+	hint.text = (
+		"Arrows or WASD: move     Space: Go (the hero runs its rules)     "
+		+ "1-3: switch a rule     C: walker     R: restart"
+	)
+	hint.add_theme_font_size_override("font_size", 18)
+	hint.anchor_top = 1.0
+	hint.anchor_bottom = 1.0
+	hint.offset_left = MARGIN
+	hint.offset_top = -40
+	hint.offset_bottom = -12
+	$HUD.add_child(hint)

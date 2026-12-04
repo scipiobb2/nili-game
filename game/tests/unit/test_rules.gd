@@ -212,3 +212,12 @@ func test_the_rule_panel_edits_the_book_and_its_python():
 	assert_eq(panel.get_python(), book.to_python(), "the python shown is the book's")
 	assert_true(panel.get_python().contains("turn_back()"))
 	panel.free()
+
+
+func test_go_runs_the_rules_from_where_the_hero_stands():
+	var play := _play(false)
+	assert_eq(play.run_rules(), 0, "no rules, no moves")
+	play.set_rules(_walker())
+	assert_eq(play.run_rules(), 4, "from the start: right, right, the corner, down")
+	assert_true(play.get_current_position().equals(GridPos.new(2, 2)))
+	assert_eq(Route.from_events(play.get_events()).press_count(), 0, "Go is not a key press")

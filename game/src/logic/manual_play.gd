@@ -55,6 +55,22 @@ func set_rules(rules: RuleBook) -> void:
 	_rules = rules
 
 
+## Runs the hero's rules from where it stands, with no key press (the Go key).
+##
+## Returns:
+##     How many automatic moves the rules made.
+func run_rules() -> int:
+	if _rules == null:
+		return 0
+	var before := _events.size()
+	_run_rules()
+	var moves := 0
+	for event in _events.slice(before):
+		if event.kind == RunEvent.KIND_MOVE:
+			moves += 1
+	return moves
+
+
 ## Sets the most automatic moves in a row (the runner's guard against loops).
 func set_max_auto_steps(steps: int) -> void:
 	_runner.max_steps = steps
