@@ -26,11 +26,15 @@ Resume pointer. When it disagrees with the disk, the disk is right.
 
 - Push: commits since `e792c1c` are local (core-rule 7). `git rev-list --count
   origin/main..HEAD` gives the number.
-- Block 3.4: where web telemetry goes.
-- Block 1.4: installing `gdtoolkit` for the formatter.
-- Block 4.1: the `/design` interview for the first five levels, with the open forks in the
-  plan's Open decisions.
+- The E1 playtest with the player (block 4.1b).
+
+## Since then, 2026-12-03
+
+- Pushed; CI green with a new format job. ADR-0009 (telemetry local), ADR-0010 (absolute
+  moves, a facing hero), ADR-0011 (visible maze). Formatter installed (`requirements.txt`).
+- The owner's concept brainstorm is in `design/concept.md`. Experiment E1 (the hand-over)
+  is built: play it from the dock shortcut.
 
 ## Recommended next block
 
-4.1, the design interview; 4.2 to 4.4 build on it.
+4.1b: playtest E1 with the player (`/playtest`), then decide E2.
