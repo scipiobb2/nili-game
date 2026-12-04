@@ -7,6 +7,8 @@ class_name HandOverScore
 var presses: int
 var bear_actions: int
 var bumps: int
+## What the bear's walk costs: one per move, `bump_cost` per bump.
+var bear_cost: int
 var best_steps: int
 var stars: int
 
@@ -18,17 +20,21 @@ var stars: int
 ##     shortest: The fewest steps possible from start to goal.
 ##     two_star_ratio: Bear actions up to this multiple of `shortest` earn two stars
 ##         (from `config/scoring.tres`); exactly `shortest` earns three.
+##     bump_cost: What one bump costs the bear, in moves (`config/scoring.tres`).
 ## Returns:
 ##     The score.
-static func score(route: Route, shortest: int, two_star_ratio: float) -> HandOverScore:
+static func score(
+	route: Route, shortest: int, two_star_ratio: float, bump_cost: int = 2
+) -> HandOverScore:
 	var result := HandOverScore.new()
 	result.presses = route.press_count()
 	result.bear_actions = route.action_count()
 	result.bumps = route.bump_count()
 	result.best_steps = shortest
-	if result.bear_actions <= shortest:
+	result.bear_cost = result.bear_actions - result.bumps + result.bumps * bump_cost
+	if result.bear_cost <= shortest:
 		result.stars = 3
-	elif result.bear_actions <= shortest * two_star_ratio:
+	elif result.bear_cost <= shortest * two_star_ratio:
 		result.stars = 2
 	else:
 		result.stars = 1

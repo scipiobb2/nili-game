@@ -191,15 +191,15 @@ func _on_bear_finished() -> void:
 	var world := _level_config.create_world()
 	var shortest := PathFinder.new().shortest_steps(world, world.start, world.goal)
 	var config: ScoringConfig = load(SCORING_PATH)
-	var score := HandOverScore.score(_bear_route, shortest, config.two_star_ratio)
+	var score := HandOverScore.score(_bear_route, shortest, config.two_star_ratio, config.bump_cost)
 	var titles := {
 		3: "The bear is delighted!", 2: "The bear is happy.", 1: "The bear is home, but tired."
 	}
 	_win_overlay.set_result(
 		"%s  (%d of 3 stars)" % [titles[score.stars], score.stars],
 		(
-			"Your key presses: %d\nBear's moves: %d (bumps: %d)   Best possible: %d"
-			% [score.presses, score.bear_actions, score.bumps, score.best_steps]
+			"Your key presses: %d\nBear's walk: %d (%d bumps count double)   Best possible: %d"
+			% [score.presses, score.bear_cost, score.bumps, score.best_steps]
 		)
 	)
 	_win_overlay.show_overlay()

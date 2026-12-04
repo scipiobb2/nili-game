@@ -157,4 +157,18 @@ func test_bumps_count_against_the_bear():
 	for direction in [Vector2i.UP, Vector2i.RIGHT, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.RIGHT]:
 		play.try_move(direction)
 	var score := HandOverScore.score(Route.from_events(play.get_events()), 3, 1.5)
-	assert_eq([score.presses, score.bear_actions, score.bumps, score.stars], [5, 5, 2, 1])
+	assert_eq([score.presses, score.bear_actions, score.bumps, score.bear_cost], [5, 5, 2, 7])
+	assert_eq(score.stars, 1, "7 is over 1.5 x 3")
+	var cheap := HandOverScore.score(Route.from_events(play.get_events()), 3, 1.5, 1)
+	assert_eq(cheap.bear_cost, 5, "bump_cost 1: a bump costs one move")
+
+
+func test_one_bump_on_a_best_route_costs_a_star():
+	var world := GridWorld.new(3, 1, GridPos.new(0, 0), GridPos.new(2, 0), [])
+	var play := ManualPlay.new(world, MovementService.new())
+	for direction in [Vector2i.RIGHT, Vector2i.UP, Vector2i.RIGHT]:
+		play.try_move(direction)
+	var score := HandOverScore.score(Route.from_events(play.get_events()), 2, 1.5, 2)
+	assert_eq([score.bear_cost, score.stars], [4, 1], "2 moves + 1 bump x 2 = 4, over 1.5 x 2")
+	var lenient := HandOverScore.score(Route.from_events(play.get_events()), 2, 2.0, 2)
+	assert_eq(lenient.stars, 2, "4 is within 2 x 2")
