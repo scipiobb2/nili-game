@@ -35,13 +35,13 @@ can try.
 | id | Ask | Covered by | Status |
 |---|---|---|---|
 | B1 | Deep review of technology, structure, strategy, requirements, clarity | `_meta/audits/2026-12-02-founding-review.md` | done |
-| B2 | Decide what to keep and change | Review answers; `_meta/decisions/ADR-0001` to `ADR-0004` | done |
+| B2 | Decide what to keep and change | Review answers; `_meta/decisions/ADR-0001` to `ADR-0012` | done |
 | B3 | A standard dual project (Claude Code and Codex) | This scaffold; `.agent-setup.json`; Codex scope review closed | done, native checks pending |
-| B4 | Old meta layer re-evaluated and recreated, not copied | core-rule 2; `ingestion-standard.md`; bootstrap Phase 1 | open |
+| B4 | Old meta layer re-evaluated and recreated, not copied | `_meta/ingestion-log.md` (every source logged); `design/` | done |
 | B5 | Room to ingest references | `/ingest`, `Input/`, `Raw/` | done |
 | B6 | Install Godot | Godot 4.7.2 at `~/.local/bin/godot` (`ADR-0001`, Version) | done |
 | B7 | Repo visibility and hosting, a few dollars acceptable | `_meta/decisions/ADR-0005` | done |
-| B8 | The daughter learns programming by playing | Phases 3–5; `/design`, `/playtest` | open |
-| B9 | Telemetry to learn how the game is played | `ADR-0003`; bootstrap Phase 3 | open |
+| B8 | The daughter learns programming by playing | `design/concept.md`; experiments E1–E3 built; plan Phase 4–5 | in progress; her first playtest waits (4.1b) |
+| B9 | Telemetry to learn how the game is played | `ADR-0003`, `ADR-0009`; `design/telemetry.md`; local sink | in progress: local only |
 | B10 | Maybe Steam, as an indie example | `ADR-0002`: a later gate | parked |
 | B11 | Say when to switch to the new folder | `_meta/plans/bootstrap.md`, You are here | done |

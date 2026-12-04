@@ -11,7 +11,7 @@ date_added: 2026-12-02
 
 | | |
 |---|---|
-| Phase | 0–3 done on 2026-12-02, except 1.4's formatter and 3.4 (both wait for the owner). Phase 4 starts with the 4.1 design interview |
+| Phase | 0–3 done (3.4 parked, `ADR-0009`). Phase 4: experiments E1–E3 and rule cards built on 2026-12-03; next 4.1h–4.1j |
 | Working mode | The owner, 2026-12-02: go from block to block without stopping; record each decision as it is made; stop only for something important (a choice about what the player meets, money, anything hard to undo) or when the plan is done. This is the plan-wide `auto-start` of `vector-protocol.md`; each push still needs the owner's yes (core-rule 7) |
 | Where to work | `~/claude_projects/Nili game/`. Open sessions here and run `/start` |
 | Old folder | `~/PycharmProjects/nili-game` is the pre-scaffold clone. Not used any more; the owner may delete it once this folder is confirmed |
@@ -126,6 +126,10 @@ with a use-case class and a DTO (a plain copy of state passed between layers).
 - [x] 4.1g Rule cards (`ADR-0012`). Done 2026-12-03: `RuleCard` draws each rule with a
   WHEN half (3x3 situation picture plus symbol) and an arrow-shaped DO half; Pictures,
   Symbols, Words and Code views; click flips a card to words and Python.
+- [ ] 4.1h Picture cards in edit mode: build rules by choosing cards, not words.
+- [ ] 4.1i The action log as a strip of icons.
+- [ ] 4.1j The five-minute icon test with the player (`design/visual-language.md`, The
+  method): show each picture and symbol alone, ask what it means.
 - [ ] 4.2 Recorder: queue moves, press Go, watch them run with the current step highlighted.
 - [ ] 4.3 Levels as data, with a simple level select.
 - [ ] 4.4 Bonk, win and step effects; first sounds. The world is drawn with rectangles
@@ -156,13 +160,15 @@ both once there is evidence:
 - From the vision (`design/vision.md`), for `/design`:
   - Repeat before `if`, or the other way? The source says both: its roadmap and concept
     order put loops first, its stage list puts `if` first.
-  - When generated mazes arrive, next to hand-made levels the player can design.
+  - Hand-made levels the player designs, next to the random generated mazes.
   - The game's name. The source calls it "Code Crawler / Maze Coder".
 - The hero's name. The first hello-world scene in the setup notes said "Hello Momo!";
   the reports use "Momo" and "doggy" as examples.
 - Story and characters: a mascot, who introduces each idea, worlds. None exists yet.
-- The win screen's "Replay" restarts the level; R15's replay rewatches a run. One needs
-  a new name.
+- The visual language's open questions (`design/visual-language.md`): how cards are
+  assembled (drag or tap), the log as icons, when code view appears.
+- A standing push permission after each finished block with green tests: a change to
+  core-rule 7, offered to the owner on 2026-12-03, unanswered.
 - From the requirements (`design/requirements.md`):
   - Which device she plays on: laptop browser, Chromebook, or a tablet with touch. Touch
     changes how drag-and-drop works. A gamepad matters only at the Steam gate.

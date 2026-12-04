@@ -2,44 +2,35 @@
 
 Resume pointer. When it disagrees with the disk, the disk is right.
 
-- **Date:** 2026-12-02
-- **Session:** 2 (one long session after the scaffold)
-- **Where work happens:** `~/claude_projects/Nili game/`
+- **Date:** 2026-12-04
+- **Session:** 2 closed (ran 2026-12-02 to 2026-12-04). Next is session 3.
 - **Working mode:** the owner's keep-going rule (plan, You are here): block to block,
   decisions recorded as made, stop only for something important or the plan's end.
 
 ## What is live
 
-- Phases 0–3 of `_meta/plans/bootstrap.md` are done except 1.4's formatter half and 3.4.
-- Godot 4.7.2; tests run on GUT (`ADR-0007`); `./game/run_tests.sh` also checks the core
-  boundary, failed script loads and leaks. 39 tests, two golden files.
-- Code in `game/src/` packages `entities/`, `logic/`, `data/`, `views/`; example module
-  `logic/manual_play.gd`. The core records a run's events; `TelemetrySink` writes them to
-  `user://telemetry/`.
-- Every queued source is ingested (`_meta/ingestion-log.md`): `design/vision.md`,
-  `requirements.md`, `telemetry.md`, `research-notes.md`; ADR-0005 to ADR-0008; the release
-  standard.
-- Codex reviewed every standing-document change: `_meta/audits/rules-review-2026-12-02/`.
-- The dock shortcut runs `tools/play.sh`.
+- Plan `_meta/plans/bootstrap.md`: Phases 0–3 done (3.4 parked, `ADR-0009`); Phase 4 has
+  experiments E1 (hand-over to the bear), E2 (corridor walker), E3 A–C (chalk rules, route
+  cleaning, rule builder) and rule cards built. Decisions ADR-0005 to ADR-0012.
+- The game: random mazes (seed kept), arrows to move, Space = Go (rules run), rule cards in
+  Pictures, Symbols, Words or Code views, map cleaning at the exit, the bear's score.
+  Play from the dock shortcut (`tools/play.sh`).
+- Code: `game/src/` packages `entities/`, `logic/`, `data/`, `views/`, `config/`; example
+  module `logic/manual_play.gd`. `./game/run_tests.sh`: 76 tests on GUT, two golden files,
+  plus core-boundary, load-error, leak and format checks. CI green at the last push.
+- Design: `design/concept.md` (the owner's loop and the experiments), `visual-language.md`,
+  `vision.md`, `requirements.md`, `telemetry.md`, `research-notes.md`.
+- Every queued source is ingested (`_meta/ingestion-log.md`). Codex reviewed the standing
+  documents changed this session (`_meta/audits/rules-review-2026-12-02/`).
 
 ## Waiting on the owner
 
-- Push: commits since `e792c1c` are local (core-rule 7). `git rev-list --count
+- Push: commits after `5776371` are local (core-rule 7); `git rev-list --count
   origin/main..HEAD` gives the number.
-- The E1 playtest with the player (block 4.1b).
-
-## Since then, 2026-12-03
-
-- Pushed; CI green with a new format job. ADR-0009 (telemetry local), ADR-0010 (absolute
-  moves, a facing hero), ADR-0011 (visible maze). Formatter installed (`requirements.txt`).
-- The owner's concept brainstorm is in `design/concept.md`. Experiment E1 (the hand-over)
-  is built: play it from the dock shortcut.
-
-- Later on 2026-12-03: E1 approved by the owner (her playtest postponed); E2 (corridor
-  walker) and E3 A, B, C built: rules engine with chalk, route cleaning, rule builder.
-  Mazes are random per play, with the seed kept.
+- Whether to allow pushes after each finished green block (a core-rule 7 change).
+- The player's first playtest (4.1b): postponed until the game is more mature.
 
 ## Recommended next block
 
-The owner's next direction: more mechanics, the plan's 4.2 to 4.4, or maturing toward her
-first playtest (4.1b).
+4.1h, picture cards in edit mode. Alternatives: 4.1i (icon log), 4.1j (icon test with the
+player, cheap evidence).
