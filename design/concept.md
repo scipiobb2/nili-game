@@ -116,3 +116,13 @@ presses. The rule shows in the side panel as Simulated Python. Reflex moves are 
 `auto:`, animated, free of key presses, and repeated by the bear. Off by default, so E1
 plays as before. Question for its playtest: does saving key presses make her want more
 rules?
+
+## E3, the owner chose all three, 2026-12-03
+
+Built in order A, B, C, one experiment per step. A is built: a small rules engine where
+each rule is "if condition: action", run top to bottom each step, a move ending the step.
+The starter rules are "leads nowhere: chalk it", "one way on: take it", "dead end: turn
+back". Together they seal a dead branch: the hero chalks the dead end, turns back, chalks
+each branch tile on the way out, and stops at the junction. Order matters (turning back
+first leaves no chalk), which C lets her discover. All rules start off, so a new game
+plays by hand.

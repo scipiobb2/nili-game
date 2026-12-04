@@ -1,8 +1,8 @@
 extends RefCounted
 class_name ManualPlay
 ## One manual-play run on a level: where the hero is and faces, moving it, restarting it,
-## and the run's event stream. With a reflex set (experiment E2), each manual move may be
-## followed by automatic ones.
+## and the run's event stream. With rules set (experiments E2 and E3), each manual move may
+## be followed by automatic moves and chalk marks.
 ##
 ## Holds a copy of the start position and restores it on reset (`_meta/architecture.md`,
 ## Restart). Every action adds to the event stream (`RunEvent`); a reset starts a new run.
@@ -17,7 +17,9 @@ var _undelivered_from := 0
 var _moves_in_run := 0
 ## The way the hero faces: the last direction it tried, even when blocked (`ADR-0010`).
 var _facing := Vector2i.ZERO
-var _reflex: CorridorReflex
+var _rules: RuleBook
+var _runner := RuleRunner.new()
+var _chalk := Chalk.new()
 
 
 func _init(world: GridWorld, movement_service: MovementService):
@@ -42,18 +44,25 @@ func _init(world: GridWorld, movement_service: MovementService):
 ##     The `MoveResult`, moved or blocked with its reason.
 func try_move(direction: Vector2i) -> MoveResult:
 	var result := _apply_move(direction, RunEvent.SOURCE_MANUAL)
-	if result.is_moved() and _reflex != null:
-		_run_reflex()
+	if result.is_moved() and _rules != null:
+		_run_rules()
 	return result
 
 
-## Turns the automatic reflex on (a `CorridorReflex`) or off (`null`).
-func set_reflex(reflex: CorridorReflex) -> void:
-	_reflex = reflex
+## Sets the hero's rules (a `RuleBook`), or none with `null`. The book is shared with the
+## rule panel, so switching a rule there takes effect on the next move.
+func set_rules(rules: RuleBook) -> void:
+	_rules = rules
 
 
-func has_reflex() -> bool:
-	return _reflex != null
+## Sets the most automatic moves in a row (the runner's guard against loops).
+func set_max_auto_steps(steps: int) -> void:
+	_runner.max_steps = steps
+
+
+## The chalked tiles, sorted.
+func get_chalk() -> Array[Vector2i]:
+	return _chalk.get_tiles()
 
 
 ## The way the hero faces; `Vector2i.ZERO` before its first move.
@@ -74,18 +83,25 @@ func _apply_move(direction: Vector2i, source: String) -> MoveResult:
 	return result
 
 
-func _run_reflex() -> void:
-	for _step in _reflex.max_steps:
-		var direction := _reflex.next_direction(_world, _current_position, _facing)
-		if direction == Vector2i.ZERO:
+func _run_rules() -> void:
+	for _step in _runner.max_steps:
+		if is_at_goal():
 			return
-		_apply_move(direction, RunEvent.SOURCE_AUTO)
+		var step := _runner.decide(
+			_world, _chalk, _current_position, _facing, _rules.get_enabled_rules()
+		)
+		for tile in step.chalked:
+			_events.append(RunEvent.chalk_marked(tile))
+		if step.direction == Vector2i.ZERO:
+			return
+		_apply_move(step.direction, RunEvent.SOURCE_AUTO)
 
 
 ## Puts the hero back on the start tile and begins a new run in the event stream.
 func reset() -> void:
 	_current_position = GridPos.new(_start_position.x, _start_position.y)
 	_facing = Vector2i.ZERO
+	_chalk.clear()
 	_start_run(RunEvent.ENTRY_RESTART)
 
 

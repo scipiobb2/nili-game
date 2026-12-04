@@ -14,6 +14,9 @@ class_name WorldView
 
 var _world: GridWorld
 var _walls: Array[Vector2i] = []
+var _chalk: Array[Vector2i] = []
+## Chalk marks are drawn as a cross: a shape, not a colour.
+@export var chalk_color: Color = Color(0.35, 0.33, 0.4)
 
 
 func set_world(world: GridWorld) -> void:
@@ -29,6 +32,7 @@ func _draw() -> void:
 	_draw_tiles()
 	_draw_walls()
 	_draw_goal()
+	_draw_chalk()
 
 
 func _draw_tiles() -> void:
@@ -82,3 +86,20 @@ func _draw_goal() -> void:
 		]
 	)
 	draw_colored_polygon(flag, flag_color)
+
+
+## Shows the hero's chalk marks (experiment E3).
+func set_chalk(tiles: Array[Vector2i]) -> void:
+	_chalk = tiles.duplicate()
+	queue_redraw()
+
+
+func _draw_chalk() -> void:
+	var inset := tile_size * 0.25
+	var width := maxf(tile_size * 0.1, 1.5)
+	for tile in _chalk:
+		var corner := Vector2(tile.x * tile_size, tile.y * tile_size)
+		var a := corner + Vector2(inset, inset)
+		var b := corner + Vector2(tile_size - inset, tile_size - inset)
+		draw_line(a, b, chalk_color, width)
+		draw_line(Vector2(b.x, a.y), Vector2(a.x, b.y), chalk_color, width)

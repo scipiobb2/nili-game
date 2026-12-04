@@ -113,6 +113,12 @@ with a use-case class and a DTO (a plain copy of state passed between layers).
 - [x] 4.1c Build experiment E2, the corridor reflex (`design/concept.md`): a reflex she can
   switch on that keeps the hero walking down corridors and round single corners; automatic
   moves cost no key press. Done 2026-12-03, with random mazes (a new seed per maze).
+- [x] 4.1d E3 A: chalk and the dead-end rule (`design/concept.md`). Done 2026-12-03: a rules
+  engine (`Rule`, `RuleBook`, `RuleRunner`) runs "if condition: action" rules top to bottom;
+  three starter rules (leads nowhere: chalk it; one way on: take it; dead end: turn back)
+  seal dead branches with chalk; switches 1-3 and C.
+- [ ] 4.1e E3 B: cut detours from the route before the bear walks.
+- [ ] 4.1f E3 C: the rule builder (choose condition, action and order).
 - [ ] 4.2 Recorder: queue moves, press Go, watch them run with the current step highlighted.
 - [ ] 4.3 Levels as data, with a simple level select.
 - [ ] 4.4 Bonk, win and step effects; first sounds. The world is drawn with rectangles

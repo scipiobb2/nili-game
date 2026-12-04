@@ -10,6 +10,7 @@ class_name RunEvent
 const KIND_RUN_STARTED := "run_started"
 const KIND_MOVE := "move"
 const KIND_GOAL_REACHED := "goal_reached"
+const KIND_CHALK_MARKED := "chalk_marked"
 
 const SOURCE_MANUAL := "manual"
 const SOURCE_AUTO := "auto"
@@ -84,6 +85,11 @@ static func move(
 			}
 		)
 	)
+
+
+## A rule chalked a tile (experiment E3).
+static func chalk_marked(tile: Vector2i) -> RunEvent:
+	return RunEvent.new(KIND_CHALK_MARKED, {"tile": {"x": tile.x, "y": tile.y}})
 
 
 static func goal_reached(steps_taken: int) -> RunEvent:

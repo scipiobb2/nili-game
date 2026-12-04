@@ -13,7 +13,7 @@ anchor_bottom = 1.0
 offset_left = -360.0
 offset_top = 16.0
 offset_right = -16.0
-offset_bottom = -312.0
+offset_bottom = -492.0
 script = ExtResource("1_ilcbr")
 
 [node name="PanelContainer" type="PanelContainer" parent="ActionLog"]

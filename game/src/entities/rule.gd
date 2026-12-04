@@ -1,0 +1,56 @@
+extends RefCounted
+class_name Rule
+## One reflex rule: "if <condition>: <action>", switched on or off. The hero runs its rules
+## each step, top to bottom (`RuleRunner`). Conditions sense only the tiles next to the
+## hero (`ADR-0011`) and its facing (`ADR-0010`).
+
+const CONDITION_ONE_WAY_ON := "only_one_way_on"
+const CONDITION_DEAD_END := "dead_end"
+const CONDITION_LEADS_NOWHERE := "leads_nowhere"
+const CONDITIONS: Array[String] = [
+	CONDITION_ONE_WAY_ON, CONDITION_DEAD_END, CONDITION_LEADS_NOWHERE
+]
+
+const ACTION_TAKE_THAT_WAY := "take_that_way"
+const ACTION_TURN_BACK := "turn_back"
+const ACTION_CHALK_HERE := "chalk_here"
+const ACTIONS: Array[String] = [ACTION_TAKE_THAT_WAY, ACTION_TURN_BACK, ACTION_CHALK_HERE]
+## Actions that move the hero; a move ends the step.
+const MOVING_ACTIONS: Array[String] = [ACTION_TAKE_THAT_WAY, ACTION_TURN_BACK]
+
+## What each condition means, in words the player reads beside the code.
+const CONDITION_WORDS := {
+	CONDITION_ONE_WAY_ON: "one way on",
+	CONDITION_DEAD_END: "dead end",
+	CONDITION_LEADS_NOWHERE: "leads nowhere",
+}
+const ACTION_WORDS := {
+	ACTION_TAKE_THAT_WAY: "take it",
+	ACTION_TURN_BACK: "turn back",
+	ACTION_CHALK_HERE: "chalk it",
+}
+
+var condition: String
+var action: String
+var enabled: bool
+
+
+func _init(rule_condition: String, rule_action: String, is_enabled: bool = true):
+	assert(CONDITIONS.has(rule_condition), "Unknown condition %s" % rule_condition)
+	assert(ACTIONS.has(rule_action), "Unknown action %s" % rule_action)
+	condition = rule_condition
+	action = rule_action
+	enabled = is_enabled
+
+
+func moves() -> bool:
+	return MOVING_ACTIONS.has(action)
+
+
+## The rule as Simulated Python, two lines.
+func to_python() -> String:
+	return "if %s():\n    %s()" % [condition, action]
+
+
+func duplicate_rule() -> Rule:
+	return Rule.new(condition, action, enabled)

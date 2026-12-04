@@ -1,8 +1,8 @@
 extends Node2D
 ## The entry scene: plays a level by hand and, at the exit, hands the route to the bear
 ## (experiment E1, `design/concept.md`). The corridor walker reflex (E2) can be switched on
-## with its button or the C key. Views only: the rules live in `ManualPlay` and
-## `CorridorReflex`, the scoring in `HandOverScore`.
+## with its button or the C key, and the E3 rules with 1-3. Views only: the rules live in `ManualPlay` and
+## `RuleRunner`, the scoring in `HandOverScore`.
 
 ## The E1 mazes, in order; "Next maze" moves along and wraps round.
 const LEVEL_PATHS: Array[String] = [
@@ -32,9 +32,10 @@ var _level_config: LevelData
 var _world: GridWorld
 ## The current maze's seed: kept for "Play again", new for "Next maze" (0: hand-made).
 var _maze_seed := 0
-var _reflex_on := false
-var _reflex_button: Button
-var _rule_label: Label
+## The hero's rules, kept across mazes and restarts; the panel switches them.
+var _rule_book := RuleBook.starter()
+var _rules_box: VBoxContainer
+var _python_label: Label
 var _level_index := 0
 var _has_won := false
 var _telemetry: TelemetrySink
@@ -62,7 +63,7 @@ func _ready() -> void:
 	_bear_view.acted.connect(_on_bear_acted)
 	_bear_view.walk_finished.connect(_on_bear_finished)
 	_build_speed_control()
-	_build_reflex_panel()
+	_build_rule_panel()
 	if is_inside_tree():
 		get_viewport().size_changed.connect(_fit_to_screen)
 	_connect_input()
@@ -83,7 +84,7 @@ func _initialize_world() -> void:
 	_maze_seed = _new_seed() if _level_config.wants_random_seed() else 0
 	_world = _level_config.create_world(_maze_seed)
 	_manual_play = ManualPlay.new(_world, MovementService.new())
-	_apply_reflex()
+	_manual_play.set_rules(_rule_book)
 	if telemetry_enabled:
 		if _telemetry == null:
 			_telemetry = TelemetrySink.for_this_build(_level_id())
@@ -91,6 +92,7 @@ func _initialize_world() -> void:
 	_forward_events()
 
 	_world_view.set_world(_world)
+	_world_view.set_chalk([])
 	_fit_to_screen()
 	_bear_view.hide_bear()
 	_action_log.clear_entries()
@@ -136,9 +138,14 @@ func _on_move_attempted(direction: Vector2i) -> void:
 	var result := _manual_play.try_move(direction)
 	var walked: Array[GridPos] = []
 	for event in _forward_events():
-		if event.kind != RunEvent.KIND_MOVE:
+		if event.kind != RunEvent.KIND_MOVE and event.kind != RunEvent.KIND_CHALK_MARKED:
 			continue
 		var fields := event.get_fields()
+		if event.kind == RunEvent.KIND_CHALK_MARKED:
+			_action_log.add_line(
+				"  chalk: chalk_here() at %d, %d" % [fields["tile"]["x"], fields["tile"]["y"]]
+			)
+			continue
 		if fields["source"] == RunEvent.SOURCE_AUTO:
 			_action_log.add_line("  auto: move_%s()" % fields["direction"])
 		else:
@@ -147,6 +154,7 @@ func _on_move_attempted(direction: Vector2i) -> void:
 			var to: Dictionary = fields["position_after"]
 			walked.append(GridPos.new(to["x"], to["y"]))
 
+	_world_view.set_chalk(_manual_play.get_chalk())
 	if result.is_blocked():
 		_hero_view.play_bonk(direction)
 	elif result.is_moved():
@@ -186,6 +194,7 @@ func _reset_run() -> void:
 	_speed_panel.visible = false
 	_manual_play.reset()
 	_forward_events()
+	_world_view.set_chalk([])
 	_action_log.clear_entries()
 	_sync_hero_to_state()
 
@@ -312,8 +321,13 @@ func _change_speed(step: int) -> void:
 func _unhandled_key_input(event: InputEvent) -> void:
 	if not (event is InputEventKey and event.pressed and not event.echo):
 		return
-	if event.keycode == KEY_C and not _has_won:
-		_set_reflex(not _reflex_on)
+	if _has_won:
+		pass
+	elif event.keycode == KEY_C and _walker_index() >= 0:
+		_toggle_rule(_walker_index())
+		return
+	elif event.keycode >= KEY_1 and event.keycode <= KEY_9:
+		_toggle_rule(event.keycode - KEY_1)
 		return
 	if not _speed_panel.visible:
 		return
@@ -330,8 +344,9 @@ func _new_seed() -> int:
 	return rng.randi_range(1, 2_000_000_000)
 
 
-## The reflex panel: the corridor walker switch and its rule, shown as Simulated Python.
-func _build_reflex_panel() -> void:
+## The rule panel: one row per rule with a switch, and the switched-on rules as
+## Simulated Python. Keys 1-9 switch the rule with that number; C switches the walker.
+func _build_rule_panel() -> void:
 	var panel := PanelContainer.new()
 	panel.anchor_left = 1.0
 	panel.anchor_right = 1.0
@@ -339,32 +354,54 @@ func _build_reflex_panel() -> void:
 	panel.anchor_bottom = 1.0
 	panel.offset_left = -360
 	panel.offset_right = -16
-	panel.offset_top = -300
+	panel.offset_top = -480
 	panel.offset_bottom = -112
 	var box := VBoxContainer.new()
-	_reflex_button = Button.new()
-	_reflex_button.toggle_mode = true
-	_reflex_button.focus_mode = Control.FOCUS_NONE
-	_reflex_button.toggled.connect(_set_reflex)
-	_rule_label = Label.new()
-	_rule_label.add_theme_font_size_override("font_size", 20)
-	box.add_child(_reflex_button)
-	box.add_child(_rule_label)
+	var title := Label.new()
+	title.text = "Hero's rules (keys 1-3)"
+	title.add_theme_font_size_override("font_size", 22)
+	_rules_box = VBoxContainer.new()
+	_python_label = Label.new()
+	_python_label.add_theme_font_size_override("font_size", 15)
+	for child in [title, _rules_box, _python_label]:
+		box.add_child(child)
 	panel.add_child(box)
 	$HUD.add_child(panel)
-	_set_reflex(false)
+	_refresh_rule_panel()
 
 
-func _set_reflex(on: bool) -> void:
-	_reflex_on = on
-	_reflex_button.set_pressed_no_signal(on)
-	_reflex_button.text = "Corridor walker (C): %s" % ("ON" if on else "OFF")
-	var rule := "while only_one_way_on():\n    take_that_way()"
-	_rule_label.text = ("# The hero runs this rule:\n" if on else "# Switched off:\n") + rule
-	_rule_label.modulate = Color(1, 1, 1, 1.0 if on else 0.45)
-	_apply_reflex()
+func _refresh_rule_panel() -> void:
+	for child in _rules_box.get_children():
+		child.queue_free()
+	var rules := _rule_book.get_rules()
+	for index in rules.size():
+		var rule: Rule = rules[index]
+		var row := CheckBox.new()
+		row.focus_mode = Control.FOCUS_NONE
+		row.button_pressed = rule.enabled
+		row.text = (
+			"%d. if %s: %s"
+			% [index + 1, Rule.CONDITION_WORDS[rule.condition], Rule.ACTION_WORDS[rule.action]]
+		)
+		row.toggled.connect(_set_rule_enabled.bind(index))
+		_rules_box.add_child(row)
+	_python_label.text = _rule_book.to_python()
 
 
-func _apply_reflex() -> void:
-	if _manual_play != null:
-		_manual_play.set_reflex(CorridorReflex.new() if _reflex_on else null)
+func _set_rule_enabled(on: bool, index: int) -> void:
+	_rule_book.get_rules()[index].enabled = on
+	_refresh_rule_panel()
+
+
+func _toggle_rule(index: int) -> void:
+	var rules := _rule_book.get_rules()
+	if index < rules.size():
+		_set_rule_enabled(not rules[index].enabled, index)
+
+
+func _walker_index() -> int:
+	var rules := _rule_book.get_rules()
+	for index in rules.size():
+		if rules[index].condition == Rule.CONDITION_ONE_WAY_ON:
+			return index
+	return -1

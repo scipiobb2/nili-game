@@ -180,7 +180,9 @@ func test_change_level_tags_the_next_attempt_with_the_new_level():
 func test_reflex_moves_are_recorded_as_auto_move():
 	var sink := _sink()
 	var play := _play()
-	play.set_reflex(CorridorReflex.new())
+	var book := RuleBook.new()
+	book.add(Rule.new(Rule.CONDITION_ONE_WAY_ON, Rule.ACTION_TAKE_THAT_WAY))
+	play.set_rules(book)
 	play.try_move(Vector2i.RIGHT)
 	sink.record(play.take_new_events())
 	var names := []
