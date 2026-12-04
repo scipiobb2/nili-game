@@ -1,0 +1,77 @@
+---
+title: Visual language, how the game shows programs without reading
+type: design
+status: draft
+date_added: 2026-12-03
+---
+
+# Visual language
+
+How the game shows moves, rules, memory and programs as pictures a young player can
+assemble, before any final art exists. Started from the owner's request of 2026-12-03:
+reading is boring and not fun for children, so the game needs a visual language of icons
+and assembly. Draft: every choice here is a proposal until the owner decides or a playtest
+settles it (core-rule 11).
+
+## Principles
+
+1. **Pictures first, words second, code third.** Every concept has an icon. Words are an
+   optional label under it. Simulated Python is a third view of the same program
+   (`ADR-0001`), for older players or when she is curious.
+2. **A rule is a card you assemble.** Two halves that snap together: a WHEN half (what the
+   hero senses) and a DO half (what it does). A program is a stack of cards, read top to
+   bottom, like Lego bricks.
+3. **Show the situation, not a word for it.** A condition is drawn as a tiny map of the
+   hero and the tiles round it: "one way on" is the hero with walls on three sides and one
+   open arrow. She matches pictures to what she sees in the maze; no reading needed.
+4. **Shape carries meaning; colour only helps.** Sensing, moving and memory each have a
+   shape family (for example round, arrow, square). Colour repeats it but never carries it
+   alone (`design/requirements.md`, Accessible). The check: every screen still reads in
+   greyscale.
+5. **Cause and effect light up.** When a rule fires, its card bounces and the hero shows a
+   thought bubble with the card's picture. The log is a strip of icons, not lines of text.
+6. **The same few pictures everywhere.** The arrow in the log is the arrow on the card is
+   the arrow on the key hint. One concept, one icon, used in every place.
+7. **Memory you can see.** Chalk is a mark on the floor; later the thread is a line she
+   can follow; a backpack has visible slots (an array) where items sit.
+
+## The method
+
+How a new mechanic gets its pictures, so the language stays one language:
+
+1. **Vocabulary first.** Before a mechanic is built, it gets a row in the vocabulary table
+   below: concept, icon idea, shape family, word, Simulated Python.
+2. **Programmer art from a fixed grammar.** Until real art arrives, icons are drawn in code
+   from simple shapes (circles, arrows, squares, lines), one line width, so they look like
+   one set. Real art later replaces the drawing, not the meaning.
+3. **Ask the player.** A five-minute check before building: show her the icon alone and ask
+   what she thinks it means. If she guesses wrong twice, the icon changes, not her.
+4. **Three views, one program.** Pictures (cards), pictures with words, and code view, all
+   editing the same stored rules, so switching never loses work.
+
+## Vocabulary (first draft)
+
+| Concept | Icon idea | Shape family | Word | Simulated Python |
+|---|---|---|---|---|
+| Move up, down, left, right | A bold arrow | Arrow (moving) | "up" | `move_up()` |
+| Bump | The hero with a star burst against a wall | Arrow with a stop bar | "bonk" | (a blocked move) |
+| One way on | Hero, three walls, one open arrow | Round (sensing): a 3x3 tile picture | "one way" | `only_one_way_on()` |
+| Dead end | Hero, walls on all sides but behind | Round: a 3x3 picture | "dead end" | `dead_end()` |
+| Leads nowhere | Hero on a tile whose exits are walls or chalk | Round: a 3x3 picture with chalk | "nowhere" | `leads_nowhere()` |
+| Take that way | An arrow following the one open way | Arrow | "go" | `take_that_way()` |
+| Turn back | A U-turn arrow | Arrow | "back" | `turn_back()` |
+| Chalk here | A chalk stick drawing an X | Square (memory) | "chalk" | `chalk_here()` |
+| A rule | A card: WHEN half and DO half joined | Card | "rule" | `if ...:` |
+| Run the rules | A play triangle | Button | "Go" | (the hero's loop) |
+| The bear's map | A rolled paper map | Item | "map" | (the route) |
+| Cut a detour | Scissors over a loop of path | Tool | "cut" | (an edit) |
+
+## Open questions
+
+- **How conditions are drawn** (the first decision): a 3x3 picture of the situation, a
+  symbol (an eye with an arrow), or coloured word blocks as in block-coding games.
+- **How cards are assembled:** dragging cards into a stack, or tapping slots to choose.
+  Dragging teaches "building"; tapping is easier on a tablet.
+- **The log:** a film strip of icons, words, or both side by side.
+- **When code view appears:** always visible small, behind a button, or unlocked later.
+- **Icon test with the player:** when to run the first five-minute check.

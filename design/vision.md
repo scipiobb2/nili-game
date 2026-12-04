@@ -200,6 +200,11 @@ The owner's brainstorm of 2026-12-03 reshapes the core loop: hard mazes by hand,
 handed to a character who walks it back, rules that save key presses. It is in
 `design/concept.md`, undecided.
 
+## How it looks
+
+The visual language (pictures first, rules as assembled cards, conditions drawn as the
+situation) is in `design/visual-language.md`, draft.
+
 ## Research behind it
 
 The games to learn from, the teaching theory, and design ideas not yet adopted are in

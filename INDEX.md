@@ -23,8 +23,8 @@ The longer map. `CLAUDE.md` is the short one.
 | `audits/` | The founding review and the scaffold review |
 | `archive/2026-01-sprint-era/` | The old docs and agent files, superseded |
 
-Design notes in `design/`: `vision.md`, `requirements.md`, `concept.md`, `telemetry.md`,
-`research-notes.md`.
+Design notes in `design/`: `vision.md`, `requirements.md`, `concept.md`, `visual-language.md`,
+`telemetry.md`, `research-notes.md`.
 
 Created later by the verb that first needs them: `session-state.md` (`/handoff`),
 `ingestion-log.md` (`/ingest`), `design/` files (`/ingest`, `/design`), `playtests/`
