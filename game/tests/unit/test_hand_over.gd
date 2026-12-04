@@ -1,0 +1,144 @@
+extends GutTest
+## Experiment E1's core (block 4.1a): maze generation, shortest routes, the bear's route
+## and the hand-over score.
+
+
+func _maze(seed_value: int, cols: int = 8, rows: int = 6) -> GridWorld:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_value
+	return MazeGenerator.new(rng).generate(cols, rows)
+
+
+func _layout(world: GridWorld) -> String:
+	var rows := []
+	for y in world.height:
+		var row := ""
+		for x in world.width:
+			row += "#" if world.is_wall(Vector2i(x, y)) else "."
+		rows.append(row)
+	return "\n".join(rows)
+
+
+func _open_tiles(world: GridWorld) -> Array[Vector2i]:
+	var tiles: Array[Vector2i] = []
+	for y in world.height:
+		for x in world.width:
+			if world.is_walkable(Vector2i(x, y)):
+				tiles.append(Vector2i(x, y))
+	return tiles
+
+
+func test_the_same_seed_gives_the_same_maze():
+	assert_eq(_layout(_maze(7)), _layout(_maze(7)), "deterministic (core-rule 9)")
+	assert_ne(_layout(_maze(7)), _layout(_maze(8)), "a different seed, a different maze")
+
+
+func test_size_start_goal_and_border():
+	var world := _maze(3, 10, 7)
+	assert_eq(world.width, 21)
+	assert_eq(world.height, 15)
+	assert_true(world.start.equals(GridPos.new(1, 1)))
+	assert_true(world.goal.equals(GridPos.new(19, 13)))
+	for x in world.width:
+		assert_true(
+			world.is_wall(Vector2i(x, 0)) and world.is_wall(Vector2i(x, world.height - 1)),
+			"top and bottom are walls"
+		)
+	for y in world.height:
+		assert_true(
+			world.is_wall(Vector2i(0, y)) and world.is_wall(Vector2i(world.width - 1, y)),
+			"sides are walls"
+		)
+
+
+func test_every_maze_is_perfect_across_many_seeds():
+	# Perfect: every open tile is reachable, and there are no loops. A tree over C cells
+	# has C - 1 openings between them, so open tiles = C + (C - 1).
+	var finder := PathFinder.new()
+	for seed_value in range(1, 41):
+		var world := _maze(seed_value, 6, 5)
+		var open := _open_tiles(world)
+		assert_eq(open.size(), 30 + 29, "seed %d: a tree, no loops" % seed_value)
+		for tile in open:
+			var steps := finder.shortest_steps(world, world.start, GridPos.new(tile.x, tile.y))
+			if steps == PathFinder.UNREACHABLE:
+				fail_test("seed %d: %s is unreachable" % [seed_value, tile])
+				return
+
+
+func test_shortest_steps_on_a_known_grid():
+	# . . .
+	# # # .
+	# . . .
+	var world := GridWorld.new(
+		3, 3, GridPos.new(0, 0), GridPos.new(0, 2), [Vector2i(0, 1), Vector2i(1, 1)]
+	)
+	var finder := PathFinder.new()
+	assert_eq(finder.shortest_steps(world, world.start, world.goal), 6)
+	assert_eq(finder.shortest_steps(world, world.start, world.start), 0)
+	var walled := GridWorld.new(3, 1, GridPos.new(0, 0), GridPos.new(2, 0), [Vector2i(1, 0)])
+	assert_eq(finder.shortest_steps(walled, walled.start, walled.goal), PathFinder.UNREACHABLE)
+
+
+func test_route_counts_steps_not_bumps_and_keeps_the_latest_run():
+	# . . .
+	# . # .
+	var world := GridWorld.new(3, 2, GridPos.new(0, 0), GridPos.new(2, 1), [Vector2i(1, 1)])
+	var play := ManualPlay.new(world, MovementService.new())
+	play.try_move(Vector2i.DOWN)
+	play.try_move(Vector2i.RIGHT)  # bump
+	play.try_move(Vector2i.UP)
+	play.try_move(Vector2i.RIGHT)
+	play.try_move(Vector2i.RIGHT)
+	play.try_move(Vector2i.DOWN)
+	var route := Route.from_events(play.get_events())
+	assert_eq(route.press_count(), 6, "every attempt is a press")
+	assert_eq(route.step_count(), 5, "the bump is not a step; the detour down and up is")
+	assert_true(route.get_tiles()[0].equals(GridPos.new(0, 0)), "starts at the start")
+	assert_true(route.get_tiles()[5].equals(GridPos.new(2, 1)), "ends at the goal")
+
+	play.reset()
+	play.try_move(Vector2i.RIGHT)
+	var after_reset := Route.from_events(play.get_events())
+	assert_eq(after_reset.step_count(), 1, "only the latest run")
+	assert_eq(after_reset.press_count(), 1)
+
+
+func test_stars_follow_the_bears_steps():
+	var world := GridWorld.new(4, 1, GridPos.new(0, 0), GridPos.new(3, 0), [])
+	var direct := ManualPlay.new(world, MovementService.new())
+	for _i in 3:
+		direct.try_move(Vector2i.RIGHT)
+	var best := HandOverScore.score(Route.from_events(direct.get_events()), 3, 1.5)
+	assert_eq([best.presses, best.bear_steps, best.best_steps, best.stars], [3, 3, 3, 3])
+
+	var wobbly := ManualPlay.new(world, MovementService.new())
+	for direction in [
+		Vector2i.RIGHT, Vector2i.LEFT, Vector2i.RIGHT, Vector2i.RIGHT, Vector2i.RIGHT
+	]:
+		wobbly.try_move(direction)
+	var two := HandOverScore.score(Route.from_events(wobbly.get_events()), 3, 1.5)
+	assert_eq([two.bear_steps, two.stars], [5, 1], "5 steps is over 1.5 x 3")
+	var lenient := HandOverScore.score(Route.from_events(wobbly.get_events()), 3, 2.0)
+	assert_eq(lenient.stars, 2, "within 2 x 3")
+
+
+func test_the_default_scoring_config_loads():
+	var config: ScoringConfig = load("res://src/config/scoring.tres")
+	assert_eq(config.two_star_ratio, 1.5)
+
+
+func test_exactly_the_two_star_limit_still_earns_two_stars():
+	var world := GridWorld.new(5, 1, GridPos.new(0, 0), GridPos.new(4, 0), [])
+	var play := ManualPlay.new(world, MovementService.new())
+	for direction in [
+		Vector2i.RIGHT,
+		Vector2i.LEFT,
+		Vector2i.RIGHT,
+		Vector2i.RIGHT,
+		Vector2i.RIGHT,
+		Vector2i.RIGHT
+	]:
+		play.try_move(direction)
+	var score := HandOverScore.score(Route.from_events(play.get_events()), 4, 1.5)
+	assert_eq([score.bear_steps, score.stars], [6, 2], "6 = 1.5 x 4, on the limit")

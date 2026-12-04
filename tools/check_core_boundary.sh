@@ -19,8 +19,10 @@ PATTERNS=(
 	'\bInput\.'
 	# Time.get_ticks_msec(), OS.get_ticks_*, Time.get_unix_time*: any clock.
 	'\bTime\.|OS\.get_ticks'
-	# randi(), randf(), randomize(): the global, unseeded generator.
-	'\b(randi|randf|randi_range|randf_range|randomize)\('
+	# randi(), randf(), randomize(): the global, unseeded generator. A method on a seeded
+	# generator the caller passed in, such as rng.randi_range(), is allowed: the character
+	# before the name must not be "." or part of a word.
+	'(^|[^.A-Za-z0-9_])(randi|randf|randi_range|randf_range|randomize)\('
 	# await: waiting on frames or signals, which ties results to timing.
 	'\bawait\b'
 )
