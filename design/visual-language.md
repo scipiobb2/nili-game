@@ -66,10 +66,14 @@ How a new mechanic gets its pictures, so the language stays one language:
 | The bear's map | A rolled paper map | Item | "map" | (the route) |
 | Cut a detour | Scissors over a loop of path | Tool | "cut" | (an edit) |
 
+## Decided
+
+- **Cards fade from pictures to symbols to words to code** (`ADR-0012`): face = picture plus
+  the symbol in the corner; back = words and Python; a view switch shows the whole program
+  as Pictures, Symbols, Words or Code; complex conditions arrive symbol-only.
+
 ## Open questions
 
-- **How conditions are drawn** (the first decision): a 3x3 picture of the situation, a
-  symbol (an eye with an arrow), or coloured word blocks as in block-coding games.
 - **How cards are assembled:** dragging cards into a stack, or tapping slots to choose.
   Dragging teaches "building"; tapping is easier on a tablet.
 - **The log:** a film strip of icons, words, or both side by side.
