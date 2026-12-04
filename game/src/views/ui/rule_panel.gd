@@ -1,9 +1,9 @@
 extends PanelContainer
 class_name RulePanel
-## The hero's rules (experiments E2 and E3). Play mode: a compact list with a switch per
-## rule. Edit mode (experiment E3 C): each rule gets a condition menu, an action menu, and
-## up, down and delete buttons; rules can be added. The switched-on rules show as
-## Simulated Python either way.
+## The hero's rules (experiments E2 and E3). Play mode: a switch and a card per rule
+## (`RuleCard`, `ADR-0012`), seen as Pictures, Symbols or Words, or the whole program as
+## Code. Edit mode (experiment E3 C): each rule gets a condition menu, an action menu, and
+## up, down and delete buttons; rules can be added.
 
 signal rules_changed
 signal edit_mode_changed(editing: bool)
@@ -11,6 +11,8 @@ signal go_requested
 
 var _book: RuleBook
 var _editing := false
+var _view := RuleCard.VIEW_PICTURES
+var _view_buttons := {}
 var _rows: VBoxContainer
 var _python: Label
 var _edit_button: Button
@@ -35,6 +37,23 @@ func _init() -> void:
 	header.add_child(title)
 	header.add_child(go)
 	header.add_child(_edit_button)
+	var views := HBoxContainer.new()
+	var group := ButtonGroup.new()
+	for spec in [
+		[RuleCard.VIEW_PICTURES, "Pictures"],
+		[RuleCard.VIEW_SYMBOLS, "Symbols"],
+		[RuleCard.VIEW_WORDS, "Words"],
+		["code", "Code"],
+	]:
+		var button := Button.new()
+		button.text = spec[1]
+		button.toggle_mode = true
+		button.button_group = group
+		button.focus_mode = Control.FOCUS_NONE
+		button.pressed.connect(set_view.bind(spec[0]))
+		views.add_child(button)
+		_view_buttons[spec[0]] = button
+	_view_buttons[_view].button_pressed = true
 	_rows = VBoxContainer.new()
 	_add_button = Button.new()
 	_add_button.text = "+ Add rule"
@@ -42,7 +61,7 @@ func _init() -> void:
 	_add_button.pressed.connect(add_rule)
 	_python = Label.new()
 	_python.add_theme_font_size_override("font_size", 15)
-	for child in [header, _rows, _add_button, _python]:
+	for child in [header, views, _rows, _add_button, _python]:
 		box.add_child(child)
 	add_child(box)
 
@@ -50,6 +69,18 @@ func _init() -> void:
 func set_book(book: RuleBook) -> void:
 	_book = book
 	_refresh()
+
+
+## Shows the rules as "pictures", "symbols", "words", or the whole program as "code".
+func set_view(view: String) -> void:
+	_view = view
+	for key in _view_buttons:
+		_view_buttons[key].set_pressed_no_signal(key == view)
+	_refresh()
+
+
+func get_view() -> String:
+	return _view
 
 
 func is_editing() -> bool:
@@ -121,24 +152,30 @@ func _refresh() -> void:
 		_rows.remove_child(child)
 		child.queue_free()
 	var rules := _book.get_rules()
-	for index in rules.size():
-		_rows.add_child(
-			_edit_row(index, rules[index]) if _editing else _play_row(index, rules[index])
-		)
+	var show_code := _view == "code" and not _editing
+	if not show_code:
+		for index in rules.size():
+			_rows.add_child(
+				_edit_row(index, rules[index]) if _editing else _play_row(index, rules[index])
+			)
 	_edit_button.text = "Done" if _editing else "Edit rules"
 	_add_button.visible = _editing
+	_python.visible = show_code or _editing
 	_python.text = _book.to_python()
 
 
 func _play_row(index: int, rule: Rule) -> Control:
-	var row := CheckBox.new()
-	row.focus_mode = Control.FOCUS_NONE
-	row.button_pressed = rule.enabled
-	row.text = (
-		"%d. if %s: %s"
-		% [index + 1, Rule.CONDITION_WORDS[rule.condition], Rule.ACTION_WORDS[rule.action]]
-	)
-	row.toggled.connect(func(_on: bool): toggle_rule(index))
+	var row := HBoxContainer.new()
+	var switch := CheckBox.new()
+	switch.focus_mode = Control.FOCUS_NONE
+	switch.button_pressed = rule.enabled
+	switch.text = str(index + 1)
+	switch.toggled.connect(func(_on: bool): toggle_rule(index))
+	var card := RuleCard.new(rule)
+	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	card.set_view(_view)
+	row.add_child(switch)
+	row.add_child(card)
 	return row
 
 

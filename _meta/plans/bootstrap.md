@@ -123,6 +123,9 @@ with a use-case class and a DTO (a plain copy of state passed between layers).
 - [x] 4.1f E3 C: the rule builder (choose condition, action and order). Done 2026-12-03:
   "Edit rules" opens a builder in the right column: condition and action menus per rule,
   Up, Down, Delete, Add; Simulated Python updates live; telemetry records `rules_changed`.
+- [x] 4.1g Rule cards (`ADR-0012`). Done 2026-12-03: `RuleCard` draws each rule with a
+  WHEN half (3x3 situation picture plus symbol) and an arrow-shaped DO half; Pictures,
+  Symbols, Words and Code views; click flips a card to words and Python.
 - [ ] 4.2 Recorder: queue moves, press Go, watch them run with the current step highlighted.
 - [ ] 4.3 Levels as data, with a simple level select.
 - [ ] 4.4 Bonk, win and step effects; first sounds. The world is drawn with rectangles

@@ -221,3 +221,22 @@ func test_go_runs_the_rules_from_where_the_hero_stands():
 	assert_eq(play.run_rules(), 4, "from the start: right, right, the corner, down")
 	assert_true(play.get_current_position().equals(GridPos.new(2, 2)))
 	assert_eq(Route.from_events(play.get_events()).press_count(), 0, "Go is not a key press")
+
+
+func test_the_rule_panel_switches_views_and_cards_flip():
+	var book := RuleBook.starter()
+	var panel := RulePanel.new()
+	panel.set_book(book)
+	assert_eq(panel.get_view(), RuleCard.VIEW_PICTURES, "pictures first (ADR-0012)")
+	panel.set_view("code")
+	assert_eq(panel.get_view(), "code")
+	var card := RuleCard.new(book.get_rules()[0])
+	assert_false(card.is_flipped())
+	card.flip()
+	assert_true(card.is_flipped(), "a click turns it over")
+	card.set_view(RuleCard.VIEW_SYMBOLS)
+	assert_false(card.is_flipped(), "a new view shows the face")
+	for condition in Rule.CONDITIONS:
+		assert_true(RuleCard.PICTURES.has(condition), "%s has a picture" % condition)
+	card.free()
+	panel.free()

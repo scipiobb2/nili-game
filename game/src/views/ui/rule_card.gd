@@ -1,0 +1,273 @@
+extends Control
+class_name RuleCard
+## One rule drawn as a card (`ADR-0012`): a WHEN half (rounded box) and a DO half (arrow
+## shape), told apart by shape, not colour alone. Faces: a picture of the situation with
+## the condition's symbol in the corner, the symbol alone, or words. Clicking flips the
+## card to its back: words and the Simulated Python line. Placeholder art drawn in code
+## from one set of shapes (`design/visual-language.md`, The method).
+
+signal flipped
+
+const VIEW_PICTURES := "pictures"
+const VIEW_SYMBOLS := "symbols"
+const VIEW_WORDS := "words"
+
+## The situation each condition stands for, as a 3x3 picture with the hero in the middle,
+## facing up. "#" wall, "." open, "^" the one way on, "b" the way back (dashed), "x" chalk.
+const PICTURES := {
+	Rule.CONDITION_ONE_WAY_ON: ["#^#", "#H#", "#b#"],
+	Rule.CONDITION_DEAD_END: ["###", "#H#", "#b#"],
+	Rule.CONDITION_LEADS_NOWHERE: ["#x#", "xHx", "#b#"],
+}
+
+const PAPER := Color(0.95, 0.93, 0.87)
+const INK := Color(0.16, 0.16, 0.22)
+const WALL := Color(0.16, 0.16, 0.22)
+const FLOOR := Color(0.93, 0.91, 0.85)
+const HERO := Color(0.98, 0.78, 0.15)
+const ARROW := Color(0.09, 0.37, 0.65)
+const CHALK := Color(0.35, 0.33, 0.4)
+
+var rule: Rule
+var view := VIEW_PICTURES
+var _is_flipped := false
+
+
+func _init(card_rule: Rule = null) -> void:
+	rule = card_rule
+	custom_minimum_size = Vector2(250, 76)
+	mouse_filter = Control.MOUSE_FILTER_STOP
+
+
+func set_view(new_view: String) -> void:
+	view = new_view
+	_is_flipped = false
+	queue_redraw()
+
+
+func is_flipped() -> bool:
+	return _is_flipped
+
+
+func flip() -> void:
+	_is_flipped = not _is_flipped
+	queue_redraw()
+	flipped.emit()
+
+
+func _gui_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		flip()
+		accept_event()
+
+
+func _draw() -> void:
+	if rule == null:
+		return
+	var alpha := 1.0 if rule.enabled else 0.45
+	var when_rect := Rect2(0, 0, size.x * 0.56, size.y)
+	var do_rect := Rect2(size.x * 0.58, 0, size.x * 0.42, size.y)
+	_draw_when_box(when_rect, alpha)
+	_draw_do_arrow(do_rect, alpha)
+	if _is_flipped:
+		_draw_back(when_rect, do_rect, alpha)
+	elif view == VIEW_WORDS:
+		_text(Rule.CONDITION_WORDS[rule.condition], when_rect, 16, alpha)
+		_text(Rule.ACTION_WORDS[rule.action], _do_inner(do_rect), 16, alpha)
+	else:
+		if view == VIEW_PICTURES and PICTURES.has(rule.condition):
+			_draw_picture(
+				rule.condition, Rect2(when_rect.position + Vector2(8, 6), Vector2(64, 64)), alpha
+			)
+			_draw_symbol(
+				rule.condition, Rect2(when_rect.end - Vector2(40, 40), Vector2(32, 32)), alpha
+			)
+		else:
+			_draw_symbol(
+				rule.condition,
+				Rect2(when_rect.get_center() - Vector2(28, 28), Vector2(56, 56)),
+				alpha
+			)
+		_draw_action(rule.action, _do_inner(do_rect), alpha)
+	if not rule.enabled:
+		_text("off", Rect2(when_rect.position + Vector2(4, 2), Vector2(40, 18)), 13, 1.0)
+
+
+func _draw_when_box(rect: Rect2, alpha: float) -> void:
+	var box := StyleBoxFlat.new()
+	box.bg_color = Color(PAPER, alpha)
+	box.set_corner_radius_all(12)
+	box.set_border_width_all(2)
+	box.border_color = Color(INK, alpha)
+	draw_style_box(box, rect)
+	if not rule.enabled:
+		_dashed_outline(rect.grow(-4), alpha)
+
+
+func _draw_do_arrow(rect: Rect2, alpha: float) -> void:
+	var tip := rect.size.y * 0.35
+	var points := PackedVector2Array(
+		[
+			rect.position,
+			Vector2(rect.end.x - tip, rect.position.y),
+			Vector2(rect.end.x, rect.get_center().y),
+			Vector2(rect.end.x - tip, rect.end.y),
+			Vector2(rect.position.x, rect.end.y),
+		]
+	)
+	draw_colored_polygon(points, Color(PAPER, alpha))
+	points.append(points[0])
+	draw_polyline(points, Color(INK, alpha), 2.0)
+
+
+func _do_inner(rect: Rect2) -> Rect2:
+	return Rect2(rect.position + Vector2(6, 6), rect.size - Vector2(rect.size.y * 0.35 + 8, 12))
+
+
+func _draw_picture(condition: String, rect: Rect2, alpha: float) -> void:
+	var cell := rect.size.x / 3.0
+	var rows: Array = PICTURES[condition]
+	for y in 3:
+		for x in 3:
+			var mark: String = rows[y][x]
+			var tile := Rect2(rect.position + Vector2(x, y) * cell, Vector2(cell, cell))
+			draw_rect(tile, Color(WALL if mark == "#" else FLOOR, alpha))
+			var centre := tile.get_center()
+			match mark:
+				"H":
+					draw_circle(centre, cell * 0.38, Color(INK, alpha))
+					draw_circle(centre, cell * 0.3, Color(HERO, alpha))
+				"^":
+					_arrow(
+						centre + Vector2(0, cell * 0.3),
+						centre - Vector2(0, cell * 0.3),
+						Color(ARROW, alpha),
+						3.0
+					)
+				"x":
+					_cross(tile.grow(-cell * 0.25), Color(CHALK, alpha))
+				"b":
+					_dashed_outline(tile.grow(-2), alpha)
+
+
+func _draw_symbol(condition: String, rect: Rect2, alpha: float) -> void:
+	var centre := rect.get_center()
+	var r := rect.size.x * 0.5
+	draw_arc(centre, r, 0, TAU, 32, Color(INK, alpha), 2.0)
+	match condition:
+		Rule.CONDITION_ONE_WAY_ON:
+			_text(
+				"1",
+				Rect2(rect.position + Vector2(r * 0.15, 0), Vector2(r, rect.size.y)),
+				int(r),
+				alpha
+			)
+			_arrow(
+				centre + Vector2(r * 0.35, r * 0.45),
+				centre + Vector2(r * 0.35, -r * 0.5),
+				Color(ARROW, alpha),
+				2.5
+			)
+		Rule.CONDITION_DEAD_END:
+			_arrow(
+				centre + Vector2(0, r * 0.6), centre - Vector2(0, r * 0.1), Color(ARROW, alpha), 2.5
+			)
+			draw_line(
+				centre + Vector2(-r * 0.5, -r * 0.35),
+				centre + Vector2(r * 0.5, -r * 0.35),
+				Color(INK, alpha),
+				4.0
+			)
+		Rule.CONDITION_LEADS_NOWHERE:
+			_cross(Rect2(centre - Vector2(r, r) * 0.5, Vector2(r, r)), Color(CHALK, alpha))
+
+
+func _draw_action(action: String, rect: Rect2, alpha: float) -> void:
+	var centre := rect.get_center()
+	var h := minf(rect.size.x, rect.size.y) * 0.45
+	match action:
+		Rule.ACTION_TAKE_THAT_WAY:
+			_arrow(centre + Vector2(0, h), centre - Vector2(0, h), Color(ARROW, alpha), 5.0)
+		Rule.ACTION_TURN_BACK:
+			var path := PackedVector2Array()
+			for i in 13:
+				var angle := PI + PI * i / 12.0
+				path.append(
+					centre + Vector2(cos(angle), sin(angle)) * h * 0.6 - Vector2(0, h * 0.1)
+				)
+			path.append(path[-1] + Vector2(0, h))
+			draw_polyline(path, Color(ARROW, alpha), 5.0)
+			_arrow(
+				path[-2] + Vector2(0, h * 0.4),
+				path[-1] + Vector2(0, h * 0.2),
+				Color(ARROW, alpha),
+				5.0
+			)
+		Rule.ACTION_CHALK_HERE:
+			_cross(Rect2(centre - Vector2(h, h) * 0.7, Vector2(h, h) * 1.4), Color(CHALK, alpha))
+
+
+func _draw_back(when_rect: Rect2, do_rect: Rect2, alpha: float) -> void:
+	var top := 36.0
+	_text(
+		Rule.CONDITION_WORDS[rule.condition],
+		Rect2(when_rect.position, Vector2(when_rect.size.x, top)),
+		15,
+		alpha
+	)
+	_text(
+		"if %s():" % rule.condition,
+		Rect2(when_rect.position + Vector2(0, top), Vector2(when_rect.size.x, size.y - top)),
+		12,
+		alpha
+	)
+	var inner := _do_inner(do_rect)
+	_text(
+		Rule.ACTION_WORDS[rule.action],
+		Rect2(inner.position, Vector2(inner.size.x, top - 6)),
+		15,
+		alpha
+	)
+	_text(
+		"%s()" % rule.action,
+		Rect2(inner.position + Vector2(0, top - 6), Vector2(inner.size.x, inner.size.y - top + 6)),
+		12,
+		alpha
+	)
+
+
+func _text(text: String, rect: Rect2, font_size: int, alpha: float) -> void:
+	var font := ThemeDB.fallback_font
+	var width := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+	var origin := Vector2(
+		rect.position.x + maxf((rect.size.x - width) * 0.5, 2.0),
+		rect.get_center().y + font_size * 0.35
+	)
+	draw_string(
+		font, origin, text, HORIZONTAL_ALIGNMENT_LEFT, rect.size.x, font_size, Color(INK, alpha)
+	)
+
+
+func _arrow(from: Vector2, to: Vector2, color: Color, width: float) -> void:
+	draw_line(from, to, color, width)
+	var back := (from - to).normalized() * maxf(width * 2.5, 6.0)
+	draw_line(to, to + back.rotated(0.5), color, width)
+	draw_line(to, to + back.rotated(-0.5), color, width)
+
+
+func _cross(rect: Rect2, color: Color) -> void:
+	draw_line(rect.position, rect.end, color, 3.0)
+	draw_line(
+		Vector2(rect.end.x, rect.position.y), Vector2(rect.position.x, rect.end.y), color, 3.0
+	)
+
+
+func _dashed_outline(rect: Rect2, alpha: float) -> void:
+	var corners := [
+		rect.position,
+		Vector2(rect.end.x, rect.position.y),
+		rect.end,
+		Vector2(rect.position.x, rect.end.y)
+	]
+	for i in 4:
+		draw_dashed_line(corners[i], corners[(i + 1) % 4], Color(INK, alpha), 1.5, 5.0)

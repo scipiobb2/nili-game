@@ -72,6 +72,14 @@ How a new mechanic gets its pictures, so the language stays one language:
   the symbol in the corner; back = words and Python; a view switch shows the whole program
   as Pictures, Symbols, Words or Code; complex conditions arrive symbol-only.
 
+## Built so far, 2026-12-03
+
+Rule cards in the rule panel's play mode: the WHEN half a rounded box with a 3x3 picture
+(walls dark, the hero ringed, the one way on an arrow, the way back dashed, chalk as X)
+and the symbol in the corner; the DO half an arrow shape with the action's icon. Views:
+Pictures, Symbols, Words, Code; a click flips a card to words and Python. Edit mode still
+uses word menus.
+
 ## Open questions
 
 - **How cards are assembled:** dragging cards into a stack, or tapping slots to choose.
