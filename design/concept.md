@@ -40,7 +40,8 @@ settles it (core-rule 11). Decisions move to `design/vision.md` or a decision re
 
 ## Proposals in answer (untested)
 
-1. **The player sees the whole maze; the hero sees only its neighbours.** Solving by eye
+1. **The player sees the whole maze; the hero sees only its neighbours.** Decided
+   2026-12-03 (`ADR-0011`). Solving by eye
    is the maze-book fun. Programming is teaching a short-sighted hero what you can see
    from above. This is also why rules need memory: the hero cannot see that a branch dead-
    ends five tiles on.
@@ -67,14 +68,13 @@ settles it (core-rule 11). Decisions move to `design/vision.md` or a decision re
 
 ## Open
 
-- Whole maze visible, or fog of war (proposal 1 versus a classic dungeon)?
 - Score by presses and route, or include time?
 - Who receives the map, and the story around it (story stays open in the plan).
 - How big the first maze is, and whether it fits on one screen.
 
-## Experiments proposed
+## Experiments
 
-- **E1, the hand-over:** a hard, fully visible maze solved by hand; at the exit the bear
+- **E1, the hand-over** (approved 2026-12-03; plan block 4.1a): a hard, fully visible maze solved by hand; at the exit the bear
   replays the logged route; two scores shown. Question: is a hard manual maze fun for her,
   and does she connect the log with the bear's walk?
 - **E2, the corridor reflex:** the same mazes with one built-in reflex she can switch on.

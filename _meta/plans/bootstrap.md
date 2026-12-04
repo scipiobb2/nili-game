@@ -102,6 +102,10 @@ with a use-case class and a DTO (a plain copy of state passed between layers).
 - [ ] 4.1 `/design` the first five levels: what each teaches, and how she meets it. Reopened
   2026-12-03 by the owner's concept brainstorm (`design/concept.md`): the loop comes first,
   then the levels. A first five-level sketch (manual, recorder, fix-it) was set aside.
+- [ ] 4.1a Build experiment E1, the hand-over (`design/concept.md`): a hard visible maze solved
+  by hand, the bear replays the route, two scores (key presses, bear's steps).
+- [ ] 4.1b `/playtest` E1 with her: is the hard manual maze fun, and does she link the log
+  to the bear's walk?
 - [ ] 4.2 Recorder: queue moves, press Go, watch them run with the current step highlighted.
 - [ ] 4.3 Levels as data, with a simple level select.
 - [ ] 4.4 Bonk, win and step effects; first sounds. The world is drawn with rectangles
