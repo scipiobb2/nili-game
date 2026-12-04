@@ -4,6 +4,7 @@ extends GutTest
 func _create_game_root() -> Node2D:
 	var scene: PackedScene = load("res://src/views/game_root.tscn")
 	var instance: Node2D = scene.instantiate()
+	instance.level_data = load("res://src/data/levels/demo_level.tres")
 	instance.telemetry_enabled = false
 	instance.bear_seconds_per_step = 0.0
 	instance._ready()
