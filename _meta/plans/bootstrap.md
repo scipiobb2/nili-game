@@ -120,7 +120,9 @@ with a use-case class and a DTO (a plain copy of state passed between layers).
 - [x] 4.1e E3 B: cut detours from the route before the bear walks. Done 2026-12-03: at the
   exit a map editor lists the route; a stretch can be cut only if the hero ends it where it
   started (a detour, a bump); undo; the bear walks the cleaned route; presses stay real.
-- [ ] 4.1f E3 C: the rule builder (choose condition, action and order).
+- [x] 4.1f E3 C: the rule builder (choose condition, action and order). Done 2026-12-03:
+  "Edit rules" opens a builder in the right column: condition and action menus per rule,
+  Up, Down, Delete, Add; Simulated Python updates live; telemetry records `rules_changed`.
 - [ ] 4.2 Recorder: queue moves, press Go, watch them run with the current step highlighted.
 - [ ] 4.3 Levels as data, with a simple level select.
 - [ ] 4.4 Bonk, win and step effects; first sounds. The world is drawn with rectangles

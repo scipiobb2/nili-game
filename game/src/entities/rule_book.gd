@@ -60,7 +60,7 @@ func size() -> int:
 
 ## The switched-on rules as Simulated Python, the way the hero runs them.
 func to_python() -> String:
-	var lines: Array[String] = ["# Each step, top to bottom. A move ends the step."]
+	var lines: Array[String] = ["# Top to bottom. A move ends the step."]
 	var enabled := get_enabled_rules()
 	if enabled.is_empty():
 		lines.append("# (no rules on: the hero waits for you)")

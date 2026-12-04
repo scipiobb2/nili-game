@@ -118,6 +118,12 @@ it must answer" when its feature is built. Recorder: `record_mode_enter`,
 `tutorial_hint_used`. Settings: `settings_changed`, `telemetry_enabled`,
 `telemetry_disabled`. Generation: `maze_generated`, `maze_generation_failed`.
 
+### Rules (experiments E2, E3)
+
+| Event | When | Fields |
+|---|---|---|
+| `rules_changed` | The player switches, edits, adds, removes or reorders a rule | `rules`: the switched-on rules in order, as `condition->action` names from the fixed lists |
+
 ### Errors
 
 | Event | When | Fields |

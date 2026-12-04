@@ -179,7 +179,7 @@ func test_the_rule_book_reads_as_python_and_reorders():
 	book.get_rules()[1].enabled = true
 	assert_eq(
 		book.to_python(),
-		"# Each step, top to bottom. A move ends the step.\nif only_one_way_on():\n    take_that_way()"
+		"# Top to bottom. A move ends the step.\nif only_one_way_on():\n    take_that_way()"
 	)
 	book.get_rules()[2].enabled = true
 	book.move(2, -1)
@@ -190,3 +190,25 @@ func test_the_rule_book_reads_as_python_and_reorders():
 	)
 	book.remove_at(0)
 	assert_eq(book.size(), 2)
+
+
+func test_the_rule_panel_edits_the_book_and_its_python():
+	var book := RuleBook.starter()
+	var panel := RulePanel.new()
+	panel.set_book(book)
+	var changes := [0]
+	panel.rules_changed.connect(func(): changes[0] += 1)
+	panel.toggle_walker()
+	assert_true(book.get_rules()[1].enabled, "C switches the walker")
+	panel.set_editing(true)
+	panel.set_action(1, Rule.ACTION_TURN_BACK)
+	assert_eq(book.get_rules()[1].action, Rule.ACTION_TURN_BACK)
+	panel.add_rule()
+	assert_eq(book.size(), 4)
+	panel.move_rule(3, -1)
+	panel.remove_rule(0)
+	assert_eq(book.size(), 3)
+	assert_eq(changes[0], 5, "every edit is reported")
+	assert_eq(panel.get_python(), book.to_python(), "the python shown is the book's")
+	assert_true(panel.get_python().contains("turn_back()"))
+	panel.free()

@@ -18,6 +18,7 @@ const ENTRY_NAMES := {RunEvent.ENTRY_START: "select", RunEvent.ENTRY_RESTART: "r
 const ALLOWED_PROPERTIES := {
 	"session_start": ["cold_start"],
 	"session_end": ["reason"],
+	"rules_changed": ["rules"],
 	"level_start": ["level_id", "attempt_id", "entry", "maze_seed"],
 	"level_win": ["level_id", "attempt_id", "steps_taken", "attempt_elapsed_ms"],
 	"level_fail": ["level_id", "attempt_id", "attempt_elapsed_ms", "reason"],
@@ -116,6 +117,15 @@ func record(events: Array[RunEvent]) -> void:
 						}
 					)
 				)
+
+
+## Records the switched-on rules after the player changes them (experiments E2, E3), as
+## "condition->action" names from the fixed lists, in order. No free text.
+func record_rules(book: RuleBook) -> void:
+	var rules: Array[String] = []
+	for rule in book.get_enabled_rules():
+		rules.append("%s->%s" % [rule.condition, rule.action])
+	_emit("rules_changed", {"rules": rules})
 
 
 ## Records `session_end`, best effort.

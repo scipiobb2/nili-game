@@ -35,6 +35,11 @@ Resume pointer. When it disagrees with the disk, the disk is right.
 - The owner's concept brainstorm is in `design/concept.md`. Experiment E1 (the hand-over)
   is built: play it from the dock shortcut.
 
+- Later on 2026-12-03: E1 approved by the owner (her playtest postponed); E2 (corridor
+  walker) and E3 A, B, C built: rules engine with chalk, route cleaning, rule builder.
+  Mazes are random per play, with the seed kept.
+
 ## Recommended next block
 
-4.1b: playtest E1 with the player (`/playtest`), then decide E2.
+The owner's next direction: more mechanics, the plan's 4.2 to 4.4, or maturing toward her
+first playtest (4.1b).

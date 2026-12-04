@@ -34,13 +34,11 @@ var _world: GridWorld
 var _maze_seed := 0
 ## The hero's rules, kept across mazes and restarts; the panel switches them.
 var _rule_book := RuleBook.starter()
-var _rules_box: VBoxContainer
-var _rule_panel: PanelContainer
+var _rule_panel: RulePanel
 var _map_editor: MapEditorPanel
 ## The route as walked (E3 B keeps it for the real key presses) and the undo history.
 var _walked_route: Route
 var _route_history: Array[Route] = []
-var _python_label: Label
 var _level_index := 0
 var _has_won := false
 var _telemetry: TelemetrySink
@@ -376,11 +374,13 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		return
 	if _has_won:
 		pass
-	elif event.keycode == KEY_C and _walker_index() >= 0:
-		_toggle_rule(_walker_index())
+	elif _rule_panel.is_editing():
+		pass
+	elif event.keycode == KEY_C:
+		_rule_panel.toggle_walker()
 		return
 	elif event.keycode >= KEY_1 and event.keycode <= KEY_9:
-		_toggle_rule(event.keycode - KEY_1)
+		_rule_panel.toggle_rule(event.keycode - KEY_1)
 		return
 	if not _speed_panel.visible:
 		return
@@ -397,68 +397,37 @@ func _new_seed() -> int:
 	return rng.randi_range(1, 2_000_000_000)
 
 
-## The rule panel: one row per rule with a switch, and the switched-on rules as
-## Simulated Python. Keys 1-9 switch the rule with that number; C switches the walker.
+## The rule panel (E2, E3): switches in play mode, the rule builder in edit mode, which
+## takes the whole right-hand column. Keys 1-9 switch rules; C switches the walker.
 func _build_rule_panel() -> void:
-	var panel := PanelContainer.new()
-	_rule_panel = panel
-	panel.anchor_left = 1.0
-	panel.anchor_right = 1.0
-	panel.anchor_top = 1.0
-	panel.anchor_bottom = 1.0
-	panel.offset_left = -360
-	panel.offset_right = -16
-	panel.offset_top = -480
-	panel.offset_bottom = -112
-	var box := VBoxContainer.new()
-	var title := Label.new()
-	title.text = "Hero's rules (keys 1-3)"
-	title.add_theme_font_size_override("font_size", 22)
-	_rules_box = VBoxContainer.new()
-	_python_label = Label.new()
-	_python_label.add_theme_font_size_override("font_size", 15)
-	for child in [title, _rules_box, _python_label]:
-		box.add_child(child)
-	panel.add_child(box)
-	$HUD.add_child(panel)
-	_refresh_rule_panel()
+	_rule_panel = RulePanel.new()
+	_rule_panel.anchor_left = 1.0
+	_rule_panel.anchor_right = 1.0
+	_rule_panel.anchor_top = 1.0
+	_rule_panel.anchor_bottom = 1.0
+	_rule_panel.offset_left = -360
+	_rule_panel.offset_right = -16
+	_rule_panel.offset_bottom = -112
+	_rule_panel.set_book(_rule_book)
+	_rule_panel.edit_mode_changed.connect(_on_rule_editing)
+	_rule_panel.rules_changed.connect(_on_rules_changed)
+	$HUD.add_child(_rule_panel)
+	_on_rule_editing(false)
 
 
-func _refresh_rule_panel() -> void:
-	for child in _rules_box.get_children():
-		child.queue_free()
-	var rules := _rule_book.get_rules()
-	for index in rules.size():
-		var rule: Rule = rules[index]
-		var row := CheckBox.new()
-		row.focus_mode = Control.FOCUS_NONE
-		row.button_pressed = rule.enabled
-		row.text = (
-			"%d. if %s: %s"
-			% [index + 1, Rule.CONDITION_WORDS[rule.condition], Rule.ACTION_WORDS[rule.action]]
-		)
-		row.toggled.connect(_set_rule_enabled.bind(index))
-		_rules_box.add_child(row)
-	_python_label.text = _rule_book.to_python()
+func _on_rule_editing(editing: bool) -> void:
+	if editing:
+		_rule_panel.anchor_top = 0.0
+		_rule_panel.offset_top = 16
+	else:
+		_rule_panel.anchor_top = 1.0
+		_rule_panel.offset_top = -480
+	_action_log.visible = not editing
 
 
-func _set_rule_enabled(on: bool, index: int) -> void:
-	_rule_book.get_rules()[index].enabled = on
-	_refresh_rule_panel()
-
-
-func _toggle_rule(index: int) -> void:
-	var rules := _rule_book.get_rules()
-	if index < rules.size():
-		_set_rule_enabled(not rules[index].enabled, index)
-
-
-func _walker_index() -> int:
-	var rules := _rule_book.get_rules()
-	for index in rules.size():
-		if rules[index].condition == Rule.CONDITION_ONE_WAY_ON:
-			return index
-	return -1
+func _on_rules_changed() -> void:
+	if _telemetry != null:
+		_telemetry.record_rules(_rule_book)
 
 
 ## The map editor of E3 B, filling the right-hand column while the player cleans a route.
@@ -482,5 +451,5 @@ func _build_map_editor() -> void:
 func _close_map_editor() -> void:
 	_map_editor.visible = false
 	_rule_panel.visible = true
-	_action_log.visible = true
+	_action_log.visible = not _rule_panel.is_editing()
 	_world_view.set_route([])

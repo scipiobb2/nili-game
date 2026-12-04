@@ -200,3 +200,13 @@ func test_level_start_carries_the_maze_seed_when_there_is_one():
 	sink.change_level("hand-made")
 	sink.record(_play().take_new_events())
 	assert_false(_read(sink)[2].has("maze_seed"), "no seed for a hand-made level")
+
+
+func test_rule_changes_record_the_switched_on_rules_by_name():
+	var sink := _sink()
+	var book := RuleBook.starter()
+	book.get_rules()[1].enabled = true
+	sink.record_rules(book)
+	var record: Dictionary = _read(sink)[1]
+	assert_eq(record["event_name"], "rules_changed")
+	assert_eq(record["rules"], ["only_one_way_on->take_that_way"])

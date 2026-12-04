@@ -132,3 +132,8 @@ draws it on the maze. A stretch can be cut only when the hero ends it on the til
 started, so a cut never breaks the route: a detour into a dead end and back, or a single
 bump (which costs the bear two). Undo, then "Give the map to the bear". The score keeps
 the real key presses.
+
+C is built: "Edit rules" turns the rule panel into a builder filling the right-hand column.
+Each rule has a condition menu and an action menu (any pairing allowed, so odd rules can
+be tried), with Up, Down and Delete; "+ Add rule" adds one. The Simulated Python updates
+as she edits. Play mode keeps the compact switches, so the log stays big while playing.
