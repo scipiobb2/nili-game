@@ -130,8 +130,6 @@ both once there is evidence:
 - From the vision (`design/vision.md`), for `/design`:
   - Repeat before `if`, or the other way? The source says both: its roadmap and concept
     order put loops first, its stage list puts `if` first.
-  - Absolute moves (`move_left()`, as the code does today) or turn-and-forward? The
-    source's first command set includes Turn.
   - When generated mazes arrive, next to hand-made levels the player can design.
   - The game's name. The source calls it "Code Crawler / Maze Coder".
 - The hero's name. The first hello-world scene in the setup notes said "Hello Momo!";

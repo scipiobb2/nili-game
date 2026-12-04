@@ -97,9 +97,10 @@ Failure must be visible and fixable.
 - **A log.** Each step shows a friendly line and the command name.
 - **Signs.** The hero reads them, and `if` reacts to them.
 - **Mazes that grow.** Larger mazes make hand-steering tedious on purpose.
-- **A small first command set,** about five: Move, Turn, Wait, Attack, Read. Turn implies a
-  hero that faces a direction, while the code today moves in absolute directions
-  (`move_left()`); which one is open.
+- **A small first command set,** about five. The source listed Move, Turn, Wait, Attack,
+  Read. Movement is absolute (`move_up`, `move_down`, `move_left`, `move_right`), with no
+  Turn; the hero faces the way it last tried to move, for later interactions with the tile
+  in front (`ADR-0010`).
 
 ## How the player builds programs
 

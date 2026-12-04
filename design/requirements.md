@@ -199,6 +199,7 @@ program for fix-the-program levels, and constraints such as a step limit.
   compatibility mode. `ADR-0002` dropped Chromebook support as a requirement. Which
   device she plays on is open.
 - **Command set.** This source: move, turn, wait, read. The vision: Move, Turn, Wait,
-  Attack, Read. Both cap it near five; the exact set is open with the turn question.
+  Attack, Read. Both cap it near five. Settled for movement: four absolute moves, no Turn,
+  and a facing (`ADR-0010`); the rest of the set is open.
 
 Open questions from this source are in the plan's Open decisions.

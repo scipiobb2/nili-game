@@ -31,8 +31,8 @@ off-by-one bugs, and matching Godot's own axes keeps the views simple.
 `ManualInputAdapter` maps actions to these offsets. Test fixtures and level data use
 `Vector2i` literals in this space.
 
-**Open.** Whether the hero also gets a facing direction for a Turn command (plan, Open
-decisions). This record covers absolute moves only.
+**Facing.** The hero faces the way it last tried to move; there is no Turn command
+(`ADR-0010`).
 
 **Reversible?** Only at the cost of touching every level and test. Treat as fixed.
 
