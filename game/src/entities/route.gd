@@ -83,6 +83,33 @@ func automatic_count() -> int:
 	return _actions.size() - press_count()
 
 
+## Whether actions `first` to `last` (inclusive) can be cut: the hero ends that stretch on
+## the tile where it started it, so the rest of the route still fits (experiment E3 B).
+func can_cut(first: int, last: int) -> bool:
+	if first < 0 or last >= _actions.size() or first > last:
+		return false
+	return _actions[first].from.equals(_actions[last].to)
+
+
+## A copy of the route without actions `first` to `last`; `null` when `can_cut` is false.
+func cut(first: int, last: int) -> Route:
+	if not can_cut(first, last):
+		return null
+	var shorter := Route.new()
+	shorter._start = get_start()
+	shorter._actions = _actions.slice(0, first) + _actions.slice(last + 1)
+	return shorter
+
+
+## The tiles the route passes, starting with the start tile; a bump adds no tile.
+func get_path_tiles() -> Array[GridPos]:
+	var tiles: Array[GridPos] = [get_start()]
+	for action in _actions:
+		if action.moved:
+			tiles.append(action.to)
+	return tiles
+
+
 func bump_count() -> int:
 	var bumps := 0
 	for action in _actions:

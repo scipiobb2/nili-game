@@ -21,13 +21,19 @@ var stars: int
 ##     two_star_ratio: Bear actions up to this multiple of `shortest` earn two stars
 ##         (from `config/scoring.tres`); exactly `shortest` earns three.
 ##     bump_cost: What one bump costs the bear, in moves (`config/scoring.tres`).
+##     presses_override: The player's real key presses when `route` was cleaned
+##         (experiment E3 B); below 0 means count them from `route`.
 ## Returns:
 ##     The score.
 static func score(
-	route: Route, shortest: int, two_star_ratio: float, bump_cost: int = 2
+	route: Route,
+	shortest: int,
+	two_star_ratio: float,
+	bump_cost: int = 2,
+	presses_override: int = -1
 ) -> HandOverScore:
 	var result := HandOverScore.new()
-	result.presses = route.press_count()
+	result.presses = presses_override if presses_override >= 0 else route.press_count()
 	result.bear_actions = route.action_count()
 	result.bumps = route.bump_count()
 	result.best_steps = shortest

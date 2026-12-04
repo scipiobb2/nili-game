@@ -126,3 +126,9 @@ back". Together they seal a dead branch: the hero chalks the dead end, turns bac
 each branch tile on the way out, and stops at the junction. Order matters (turning back
 first leaves no chalk), which C lets her discover. All rules start off, so a new game
 plays by hand.
+
+B is built: at the exit, a map editor lists the route with each line's end tile and
+draws it on the maze. A stretch can be cut only when the hero ends it on the tile where it
+started, so a cut never breaks the route: a detour into a dead end and back, or a single
+bump (which costs the bear two). Undo, then "Give the map to the bear". The score keeps
+the real key presses.

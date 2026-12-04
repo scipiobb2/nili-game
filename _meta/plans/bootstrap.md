@@ -117,7 +117,9 @@ with a use-case class and a DTO (a plain copy of state passed between layers).
   engine (`Rule`, `RuleBook`, `RuleRunner`) runs "if condition: action" rules top to bottom;
   three starter rules (leads nowhere: chalk it; one way on: take it; dead end: turn back)
   seal dead branches with chalk; switches 1-3 and C.
-- [ ] 4.1e E3 B: cut detours from the route before the bear walks.
+- [x] 4.1e E3 B: cut detours from the route before the bear walks. Done 2026-12-03: at the
+  exit a map editor lists the route; a stretch can be cut only if the hero ends it where it
+  started (a detour, a bump); undo; the bear walks the cleaned route; presses stay real.
 - [ ] 4.1f E3 C: the rule builder (choose condition, action and order).
 - [ ] 4.2 Recorder: queue moves, press Go, watch them run with the current step highlighted.
 - [ ] 4.3 Levels as data, with a simple level select.

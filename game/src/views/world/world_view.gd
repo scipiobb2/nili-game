@@ -15,6 +15,12 @@ class_name WorldView
 var _world: GridWorld
 var _walls: Array[Vector2i] = []
 var _chalk: Array[Vector2i] = []
+var _route_points := PackedVector2Array()
+var _highlight_points := PackedVector2Array()
+## The route line (E3 B): told apart from walls and chalk by being a line; the selected
+## stretch is drawn thicker.
+@export var route_color: Color = Color(0.85, 0.45, 0.1)
+@export var highlight_color: Color = Color(0.05, 0.05, 0.08)
 ## Chalk marks are drawn as a cross: a shape, not a colour.
 @export var chalk_color: Color = Color(0.35, 0.33, 0.4)
 
@@ -33,6 +39,7 @@ func _draw() -> void:
 	_draw_walls()
 	_draw_goal()
 	_draw_chalk()
+	_draw_route()
 
 
 func _draw_tiles() -> void:
@@ -103,3 +110,24 @@ func _draw_chalk() -> void:
 		var b := corner + Vector2(tile_size - inset, tile_size - inset)
 		draw_line(a, b, chalk_color, width)
 		draw_line(Vector2(b.x, a.y), Vector2(a.x, b.y), chalk_color, width)
+
+
+## Shows the route as a line through tile centres, and a selected stretch thicker.
+func set_route(tiles: Array[GridPos], highlight: Array[GridPos] = []) -> void:
+	_route_points = _centres(tiles)
+	_highlight_points = _centres(highlight)
+	queue_redraw()
+
+
+func _centres(tiles: Array[GridPos]) -> PackedVector2Array:
+	var points := PackedVector2Array()
+	for tile in tiles:
+		points.append(Vector2((tile.x + 0.5) * tile_size, (tile.y + 0.5) * tile_size))
+	return points
+
+
+func _draw_route() -> void:
+	if _route_points.size() > 1:
+		draw_polyline(_route_points, route_color, maxf(tile_size * 0.12, 2.0))
+	if _highlight_points.size() > 1:
+		draw_polyline(_highlight_points, highlight_color, maxf(tile_size * 0.3, 4.0))

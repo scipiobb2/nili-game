@@ -28,7 +28,8 @@ const LEVEL_START := Vector2i(0, 0)
 const LEVEL_GOAL := Vector2i(3, 2)
 const LEVEL_WALLS: Array[Vector2i] = [Vector2i(1, 0), Vector2i(1, 1)]
 
-## The move script. "restart" presses restart; every other entry is a move direction.
+## The move script. "restart" presses restart, "give" hands the map to the bear unchanged;
+## every other entry is a move direction.
 ## Covers: out of bounds, a wall, plain moves, the goal, a move after winning, restart,
 ## and more than six log entries (the log keeps the last six).
 const SCRIPT := [
@@ -43,6 +44,7 @@ const SCRIPT := [
 	"right",
 	"down",
 	"down",
+	"give",
 	"right",
 	"restart",
 	"down",
@@ -94,6 +96,8 @@ func _play_script() -> Dictionary:
 		var step: String = SCRIPT[index]
 		if step == "restart":
 			game_root._on_restart_requested()
+		elif step == "give":
+			game_root._give_map_to_bear()
 		else:
 			game_root._on_move_attempted(DIRECTIONS[step])
 		lines.append(_describe(game_root, index + 1, step))

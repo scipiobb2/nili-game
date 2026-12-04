@@ -35,6 +35,11 @@ var _maze_seed := 0
 ## The hero's rules, kept across mazes and restarts; the panel switches them.
 var _rule_book := RuleBook.starter()
 var _rules_box: VBoxContainer
+var _rule_panel: PanelContainer
+var _map_editor: MapEditorPanel
+## The route as walked (E3 B keeps it for the real key presses) and the undo history.
+var _walked_route: Route
+var _route_history: Array[Route] = []
 var _python_label: Label
 var _level_index := 0
 var _has_won := false
@@ -64,6 +69,7 @@ func _ready() -> void:
 	_bear_view.walk_finished.connect(_on_bear_finished)
 	_build_speed_control()
 	_build_rule_panel()
+	_build_map_editor()
 	if is_inside_tree():
 		get_viewport().size_changed.connect(_fit_to_screen)
 	_connect_input()
@@ -177,6 +183,7 @@ func _on_replay_requested() -> void:
 
 func _on_next_requested() -> void:
 	_hide_win_overlay()
+	_close_map_editor()
 	if level_data == null:
 		_level_index = (_level_index + 1) % LEVEL_PATHS.size()
 		_initialize_world()
@@ -192,6 +199,7 @@ func _reset_run() -> void:
 	_hide_win_overlay()
 	_bear_view.hide_bear()
 	_speed_panel.visible = false
+	_close_map_editor()
 	_manual_play.reset()
 	_forward_events()
 	_world_view.set_chalk([])
@@ -201,9 +209,52 @@ func _reset_run() -> void:
 
 ## The hero reached the exit: the bear walks the route the player took, and the log
 ## replays the bear's commands one by one.
+## The hero reached the exit: the player cleans the route (E3 B), then gives it to the bear.
 func _hand_over_to_bear() -> void:
 	_has_won = true
-	_bear_route = Route.from_events(_manual_play.get_events())
+	_walked_route = Route.from_events(_manual_play.get_events())
+	_bear_route = _walked_route
+	_route_history.clear()
+	_rule_panel.visible = false
+	_action_log.visible = false
+	_show_route_for_editing()
+
+
+func _show_route_for_editing() -> void:
+	_map_editor.show_route(_bear_route, not _route_history.is_empty())
+	_world_view.set_route(_bear_route.get_path_tiles())
+
+
+func _on_route_selection(first: int, last: int) -> void:
+	var stretch: Array[GridPos] = []
+	if first >= 0:
+		var actions := _bear_route.get_actions()
+		stretch.append(actions[first].from)
+		for index in range(first, last + 1):
+			stretch.append(actions[index].to)
+	_world_view.set_route(_bear_route.get_path_tiles(), stretch)
+
+
+func _on_cut_requested(first: int, last: int) -> void:
+	var shorter := _bear_route.cut(first, last)
+	if shorter == null:
+		return
+	_route_history.append(_bear_route)
+	_bear_route = shorter
+	_show_route_for_editing()
+
+
+func _on_undo_requested() -> void:
+	if _route_history.is_empty():
+		return
+	_bear_route = _route_history.pop_back()
+	_show_route_for_editing()
+
+
+## The bear walks the cleaned route while the log replays its commands.
+func _give_map_to_bear() -> void:
+	_map_editor.visible = false
+	_action_log.visible = true
 	_action_log.clear_entries()
 	_action_log.add_line("The bear repeats your moves:")
 	_speed_panel.visible = true
@@ -220,7 +271,9 @@ func _on_bear_finished() -> void:
 	_speed_panel.visible = false
 	var shortest := PathFinder.new().shortest_steps(_world, _world.start, _world.goal)
 	var config: ScoringConfig = load(SCORING_PATH)
-	var score := HandOverScore.score(_bear_route, shortest, config.two_star_ratio, config.bump_cost)
+	var score := HandOverScore.score(
+		_bear_route, shortest, config.two_star_ratio, config.bump_cost, _walked_route.press_count()
+	)
 	var titles := {
 		3: "The bear is delighted!", 2: "The bear is happy.", 1: "The bear is home, but tired."
 	}
@@ -233,7 +286,7 @@ func _on_bear_finished() -> void:
 			)
 			% [
 				score.presses,
-				_bear_route.automatic_count(),
+				_walked_route.automatic_count(),
 				score.bear_cost,
 				score.bumps,
 				score.best_steps
@@ -348,6 +401,7 @@ func _new_seed() -> int:
 ## Simulated Python. Keys 1-9 switch the rule with that number; C switches the walker.
 func _build_rule_panel() -> void:
 	var panel := PanelContainer.new()
+	_rule_panel = panel
 	panel.anchor_left = 1.0
 	panel.anchor_right = 1.0
 	panel.anchor_top = 1.0
@@ -405,3 +459,28 @@ func _walker_index() -> int:
 		if rules[index].condition == Rule.CONDITION_ONE_WAY_ON:
 			return index
 	return -1
+
+
+## The map editor of E3 B, filling the right-hand column while the player cleans a route.
+func _build_map_editor() -> void:
+	_map_editor = MapEditorPanel.new()
+	_map_editor.visible = false
+	_map_editor.anchor_left = 1.0
+	_map_editor.anchor_right = 1.0
+	_map_editor.anchor_bottom = 1.0
+	_map_editor.offset_left = -360
+	_map_editor.offset_right = -16
+	_map_editor.offset_top = 16
+	_map_editor.offset_bottom = -16
+	_map_editor.selection_changed.connect(_on_route_selection)
+	_map_editor.cut_requested.connect(_on_cut_requested)
+	_map_editor.undo_requested.connect(_on_undo_requested)
+	_map_editor.give_requested.connect(_give_map_to_bear)
+	$HUD.add_child(_map_editor)
+
+
+func _close_map_editor() -> void:
+	_map_editor.visible = false
+	_rule_panel.visible = true
+	_action_log.visible = true
+	_world_view.set_route([])

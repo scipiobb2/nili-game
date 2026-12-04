@@ -188,3 +188,46 @@ func test_a_random_maze_level_builds_from_the_seed_it_is_given():
 	level.maze_seed = 5
 	assert_false(level.wants_random_seed())
 	assert_eq(_layout(level.create_world(99)), _layout(_maze(5, 6, 4)), "a fixed seed wins")
+
+
+## . . .
+## . # .
+func _detour_route() -> Route:
+	var world := GridWorld.new(3, 2, GridPos.new(0, 0), GridPos.new(2, 1), [Vector2i(1, 1)])
+	var play := ManualPlay.new(world, MovementService.new())
+	for direction in [
+		Vector2i.DOWN, Vector2i.UP, Vector2i.UP, Vector2i.RIGHT, Vector2i.RIGHT, Vector2i.DOWN
+	]:
+		play.try_move(direction)
+	return Route.from_events(play.get_events())
+
+
+func test_a_detour_or_a_bump_can_be_cut_and_the_route_still_fits():
+	var route := _detour_route()
+	assert_true(route.can_cut(0, 1), "down then up: back where it started")
+	assert_true(route.can_cut(2, 2), "a bump alone")
+	assert_false(route.can_cut(0, 0), "down alone ends elsewhere")
+	assert_false(route.can_cut(3, 4), "two steps right end elsewhere")
+	assert_false(route.can_cut(4, 3), "first after last")
+	var clean := route.cut(0, 2)
+	assert_eq(clean.action_count(), 3, "the detour and the bump are gone")
+	assert_eq(clean.press_count(), 3)
+	var tiles := clean.get_path_tiles()
+	assert_true(tiles[-1].equals(GridPos.new(2, 1)), "still ends at the goal")
+	assert_eq(tiles.size(), 4)
+	assert_eq(route.action_count(), 6, "the original is untouched")
+	assert_null(route.cut(0, 0), "an invalid cut gives nothing")
+
+
+func test_cleaning_raises_the_stars():
+	var route := _detour_route()
+	var messy := HandOverScore.score(route, 3, 1.5, 2)
+	var clean := HandOverScore.score(route.cut(0, 2), 3, 1.5, 2)
+	assert_eq([messy.bear_cost, messy.stars], [7, 1])
+	assert_eq([clean.bear_cost, clean.stars], [3, 3])
+
+
+func test_cleaning_does_not_change_the_presses_scored():
+	var route := _detour_route()
+	var clean := HandOverScore.score(route.cut(0, 2), 3, 1.5, 2, route.press_count())
+	assert_eq(clean.presses, 6, "the real presses, not the cleaned route's")
