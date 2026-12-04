@@ -108,7 +108,11 @@ with a use-case class and a DTO (a plain copy of state passed between layers).
   walks the route while the log replays its commands, then presses, steps and 1-3 stars.
   Play it from the dock shortcut.
 - [ ] 4.1b `/playtest` E1 with her: is the hard manual maze fun, and does she link the log
-  to the bear's walk?
+  to the bear's walk? Postponed 2026-12-03: the owner played and approved E1, and wants the
+  game more mature before she plays.
+- [ ] 4.1c Build experiment E2, the corridor reflex (`design/concept.md`): a reflex she can
+  switch on that keeps the hero walking down corridors and round single corners; automatic
+  moves cost no key press.
 - [ ] 4.2 Recorder: queue moves, press Go, watch them run with the current step highlighted.
 - [ ] 4.3 Levels as data, with a simple level select.
 - [ ] 4.4 Bonk, win and step effects; first sounds. The world is drawn with rectangles

@@ -95,3 +95,7 @@ asked for:
 
 All six were built the same day. Point 3 reverses the old rule "holding a key does not
 repeat" (`design/requirements.md`, R1).
+
+**Follow-up, 2026-12-03.** A bump costs the bear two moves (`config/scoring.tres`,
+`bump_cost`). The owner reviewed E1 and approved it; the playtest with the player waits
+until the game is more mature. Next: E2.
