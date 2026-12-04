@@ -114,6 +114,13 @@ func close(reason: String) -> void:
 	_emit("session_end", {"reason": reason})
 
 
+## Switches to another level within the same session; the next `run_started` opens an
+## attempt on it.
+func change_level(level_id: String) -> void:
+	_level_id = level_id
+	_attempt_id = ""
+
+
 ## Where this session's events are written.
 func get_session_path() -> String:
 	return _session_path

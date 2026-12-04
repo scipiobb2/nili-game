@@ -2,7 +2,9 @@ extends Node2D
 class_name HeroView
 
 @export var tile_size: float = 64.0
-@export var hero_color: Color = Color(0.9, 0.74, 0.3)
+@export var hero_color: Color = Color(0.98, 0.78, 0.15)
+## A dark ring, so the hero stands out on the light floor.
+@export var outline_color: Color = Color(0.1, 0.1, 0.12)
 @export_range(0.0, 1.0, 0.01) var bonk_offset_ratio: float = 0.12
 @export_range(0.0, 1.0, 0.01) var bonk_out_duration: float = 0.06
 @export_range(0.0, 1.0, 0.01) var bonk_return_duration: float = 0.08
@@ -57,4 +59,5 @@ func _on_bonk_finished() -> void:
 
 func _draw() -> void:
 	var radius := tile_size * 0.3
+	draw_circle(Vector2.ZERO, radius + maxf(tile_size * 0.06, 1.5), outline_color)
 	draw_circle(Vector2.ZERO, radius, hero_color)

@@ -161,3 +161,17 @@ func test_uuid_source_makes_version_4_uuids():
 	pattern.compile("^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$")
 	assert_not_null(pattern.search(uuid), "%s is a version-4 UUID" % uuid)
 	assert_ne(uuid, source.next(), "two calls differ")
+
+
+func test_change_level_tags_the_next_attempt_with_the_new_level():
+	var sink := _sink()
+	var first := _play()
+	sink.record(first.take_new_events())
+	sink.change_level("level-2")
+	var second := _play()
+	sink.record(second.take_new_events())
+	var records := _read(sink)
+	assert_eq(records[1]["level_id"], "level-1")
+	assert_eq(records[2]["event_name"], "level_start")
+	assert_eq(records[2]["level_id"], "level-2")
+	assert_eq(records.size(), 3, "no level_fail when moving on")

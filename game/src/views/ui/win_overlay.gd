@@ -21,6 +21,12 @@ func show_overlay() -> void:
 		_replay_button.grab_focus()
 
 
+## Sets the headline and the line under it, such as the hand-over score.
+func set_result(title: String, subtitle: String) -> void:
+	$PanelContainer/MarginContainer/Content/Title.text = title
+	$PanelContainer/MarginContainer/Content/Subtitle.text = subtitle
+
+
 func hide_overlay() -> void:
 	visible = false
 

@@ -2,10 +2,15 @@ extends Node2D
 class_name WorldView
 
 @export var tile_size: float = 64.0
-@export var tile_color: Color = Color(0.12, 0.12, 0.16)
-@export var grid_line_color: Color = Color(0.28, 0.28, 0.32)
-@export var wall_color: Color = Color(0.37, 0.24, 0.55)
-@export var goal_color: Color = Color(0.26, 0.6, 0.35)
+## Dark walls on a light, paper-like floor, as in a maze book; the contrast holds in
+## greyscale, and the exit is marked by a flag shape, not by colour alone.
+@export var tile_color: Color = Color(0.93, 0.91, 0.85)
+@export var grid_line_color: Color = Color(0.84, 0.82, 0.76)
+@export var wall_color: Color = Color(0.16, 0.16, 0.22)
+@export var goal_color: Color = Color(0.20, 0.55, 0.85)
+@export var flag_color: Color = Color(1.0, 1.0, 1.0)
+## Grid lines only when tiles are big enough to need them.
+@export var min_tile_for_grid: float = 24.0
 
 var _world: GridWorld
 var _walls: Array[Vector2i] = []
@@ -45,7 +50,7 @@ func _draw_tiles() -> void:
 		lines.append(Vector2(0, y_px))
 		lines.append(Vector2(full_width, y_px))
 
-	if not lines.is_empty():
+	if not lines.is_empty() and tile_size >= min_tile_for_grid:
 		draw_multiline(lines, grid_line_color)
 
 
@@ -63,3 +68,17 @@ func _draw_goal() -> void:
 		Vector2(goal.x * tile_size, goal.y * tile_size), Vector2(tile_size, tile_size)
 	)
 	draw_rect(rect, goal_color, true)
+	var pole_x := rect.position.x + tile_size * 0.3
+	var top := rect.position.y + tile_size * 0.15
+	var bottom := rect.position.y + tile_size * 0.85
+	draw_line(
+		Vector2(pole_x, top), Vector2(pole_x, bottom), flag_color, maxf(tile_size * 0.08, 1.0)
+	)
+	var flag := PackedVector2Array(
+		[
+			Vector2(pole_x, top),
+			Vector2(rect.position.x + tile_size * 0.8, top + tile_size * 0.17),
+			Vector2(pole_x, top + tile_size * 0.34),
+		]
+	)
+	draw_colored_polygon(flag, flag_color)

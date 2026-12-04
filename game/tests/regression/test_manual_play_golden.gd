@@ -86,6 +86,7 @@ func _play_script() -> Dictionary:
 	var game_root: Node2D = load(SCENE_PATH).instantiate()
 	game_root.level_data = _build_level()
 	game_root.telemetry_enabled = false
+	game_root.bear_seconds_per_step = 0.0
 	add_child_autofree(game_root)
 
 	var lines: Array[String] = [HEADER, _describe(game_root, 0, "start")]

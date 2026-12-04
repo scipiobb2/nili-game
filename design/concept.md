@@ -74,7 +74,7 @@ settles it (core-rule 11). Decisions move to `design/vision.md` or a decision re
 
 ## Experiments
 
-- **E1, the hand-over** (approved 2026-12-03; plan block 4.1a): a hard, fully visible maze solved by hand; at the exit the bear
+- **E1, the hand-over** (approved and built 2026-12-03; playtest is plan block 4.1b): a hard, fully visible maze solved by hand; at the exit the bear
   replays the logged route; two scores shown. Question: is a hard manual maze fun for her,
   and does she connect the log with the bear's walk?
 - **E2, the corridor reflex:** the same mazes with one built-in reflex she can switch on.

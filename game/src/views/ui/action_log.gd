@@ -28,6 +28,16 @@ func add_entry(direction: Vector2i, result: MoveResult) -> void:
 	_render_entries()
 
 
+## Adds a line of plain text, such as the bear's commands during its walk.
+func add_line(text: String) -> void:
+	if _log_label == null:
+		return
+
+	_entries.append(text)
+	_trim_to_limit()
+	_render_entries()
+
+
 func add_goal_entry() -> void:
 	if _log_label == null:
 		return
