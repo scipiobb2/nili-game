@@ -95,7 +95,7 @@ func test_go_plays_one_pass_back_on_the_cards_and_in_the_log():
 	assert_eq(panel.get_check(1), RuleCard.CHECK_NONE, "rule 1 is off, never checked")
 	assert_eq(panel.get_pointer(), 0, "the pointer leaves when the pass ends")
 	var strip: LogStrip = game_root._log_strip
-	assert_true(strip.describe().ends_with("rule 2: move_down()"), "the strip names the rule")
+	assert_true(strip.describe().ends_with("rule 2: hero.move_down()"), "the strip names the rule")
 	var hero_grid: GridPos = game_root.get_node("WorldView/HeroView").get_grid_position()
 	assert_eq(Vector2i(hero_grid.x, hero_grid.y), Vector2i(0, 1), "the view follows")
 	game_root._on_move_attempted(Vector2i.RIGHT)

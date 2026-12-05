@@ -46,6 +46,10 @@ class Effect:
 var cause: String
 ## The rule that fired, numbered from 1 as the player sees it; 0 for a key press.
 var rule_number: int
+## The rule as it was when it fired (its condition and action names), so the cause stays
+## true after the player reorders or edits the rules; empty for a key press.
+var rule_condition := ""
+var rule_action := ""
 var effects: Array[Effect] = []
 
 
@@ -75,7 +79,11 @@ static func from_events(events: Array[RunEvent]) -> Array[Happening]:
 				happenings = []
 				firing = null
 			RunEvent.KIND_RULE_CHECKED:
-				firing = Happening.new(CAUSE_RULE, fields["rule"]) if fields["held"] else null
+				firing = null
+				if fields["held"]:
+					firing = Happening.new(CAUSE_RULE, fields["rule"])
+					firing.rule_condition = fields["condition"]
+					firing.rule_action = fields["action"]
 			RunEvent.KIND_MOVE:
 				var effect := Effect.move(
 					RunEvent.direction_vector(fields["direction"]),

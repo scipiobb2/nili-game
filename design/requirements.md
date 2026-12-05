@@ -43,8 +43,8 @@ Each requirement has the check that proves it.
 | R3 | **One command, one tile** | Each step gives exactly one tile move or one named failure |
 | R4 | **Deterministic** | The same level and program give the same event stream (core-rule 9) |
 | R5 | **Highlight** the running step | Exactly one step is active and marked at any time |
-| R6 | **Log** each step in words and as a command name (`move_left()`) | Every executed step adds one readable log line |
-| R7 | **Stop on failure** with a pointer and a friendly hint | On a bump, the run stops within one step and points at that step |
+| R6 | **Log** each step in words and as a command name (`move_left()`) | Every executed step adds one readable log line. Replaced 2026-12-04 by `ADR-0019`: one strip cell per step, read as icons, words or code by the view switch |
+| R7 | **Stop on failure** with a pointer and a friendly hint | On a bump, the run stops within one step and points at that step. For the recorder (block 4.2); a rule's move cannot bump (`ADR-0014`) |
 | R8 | **Step-through** | She can advance one step at a time, with no timing involved |
 | R9 | **A small command set** | About 5 commands; every first-milestone level is solvable with them |
 | R10 | **Win with celebration** | Reaching the goal shows a distinct win screen with sound and effects |
@@ -78,7 +78,7 @@ builds a requirement uses these as its tests.
   removed and the queue can be cleared, and the queue stays readable.
 - **R3 and R4:** walking into a wall leaves the hero on the same tile with a "blocked"
   result that reaches the screen, never a silent failure.
-- **R6 Log:** keeps the last 16 entries in large text, in a tall panel (`ActionLog.max_entries`).
+- **R6 Log:** replaced by the log strip (`ADR-0019`, `game/src/views/ui/log_strip.gd`): the newest cells always show, earlier ones are counted as "+N". The old text panel (`ActionLog`) was removed in block 4.1l.
 - **R7 Stop on failure, and Stop:** a Stop button halts a run and leaves the world
   consistent; a run past the step limit stops with a friendly message.
 - **R10 Win:** the win screen offers Next and Replay, with Replay focused. Today both

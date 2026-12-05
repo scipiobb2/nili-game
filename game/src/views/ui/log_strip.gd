@@ -102,15 +102,16 @@ func get_highlight() -> int:
 func entry_text(index: int, view: String) -> String:
 	var entry := _entries[index]
 	if view == "code":
+		# The same calls as the program's Code view: the hero is an object (`ADR-0018`).
 		match entry.kind:
 			KIND_MOVE:
-				return "move_%s()" % DIRECTION_WORDS[entry.direction]
+				return "hero.move_%s()" % DIRECTION_WORDS[entry.direction]
 			KIND_BUMP:
-				return "move_%s()  # bonk" % DIRECTION_WORDS[entry.direction]
+				return "hero.move_%s()  # bonk" % DIRECTION_WORDS[entry.direction]
 			KIND_CHALK:
-				return "chalk_here()"
+				return "hero.chalk_here()"
 			KIND_GOAL:
-				return "goal_reached()"
+				return "hero.goal_reached()"
 	if view == RuleCard.VIEW_WORDS:
 		match entry.kind:
 			KIND_MOVE:

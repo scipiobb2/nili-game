@@ -74,6 +74,29 @@ func test_each_rule_that_fired_is_a_cause_with_its_effects():
 		"rule 1 said no, so it is not in the log"
 	)
 	assert_eq(happenings[1].effects[0].tile, Vector2i(2, 0))
+	assert_eq(
+		[happenings[1].rule_condition, happenings[1].rule_action],
+		[Rule.CONDITION_LEADS_NOWHERE, Rule.ACTION_CHALK_HERE],
+		"the cause keeps the rule as it was when it fired"
+	)
+
+
+func test_a_cause_stays_true_after_the_rules_are_reordered():
+	var book := RuleBook.new()
+	book.add(Rule.new(Rule.CONDITION_ONE_WAY_ON, Rule.ACTION_TAKE_THAT_WAY))
+	book.add(Rule.new(Rule.CONDITION_DEAD_END, Rule.ACTION_TURN_BACK))
+	var play := ManualPlay.new(_branch_world(), MovementService.new())
+	play.set_rules(book)
+	for direction in [Vector2i.RIGHT, Vector2i.RIGHT, Vector2i.UP]:
+		play.try_move(direction)
+	play.run_rules()
+	book.move(1, -1)
+	var first := Happening.from_events(play.get_events())[3]
+	assert_eq(
+		[first.rule_number, first.rule_condition],
+		[1, Rule.CONDITION_ONE_WAY_ON],
+		"still rule 1 'one way on', although rule 1 is now 'dead end'"
+	)
 
 
 func test_a_rule_that_held_but_did_nothing_is_not_a_happening():

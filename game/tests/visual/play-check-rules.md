@@ -22,7 +22,7 @@ position is a fail before looking at the shots.
 | `03-pass-rule-1-no` | ">" beside rule 1; rule 1 dims and shows a cross with "no" |
 | `04-pass-rule-2-yes` | ">" beside rule 2; tick and "yes"; the hero has started up |
 | `05-pass-ended` | No pointer; badges no, yes, yes; the hero is back on T; the strip under the maze ends with an up arrow badged 2 and a down arrow badged 3; key presses carry a key cap |
-| `06-code-view` | `# no`, `# yes`, `# yes` at the end of the three `if` lines; the strip reads `move_right()` and so on |
+| `06-code-view` | `# no`, `# yes`, `# yes` at the end of the three `if` lines; the strip reads `hero.move_right()` and so on, the same calls as the program |
 | `07-hand-up-stays` | The hero stands on the top tile after Up: no bounce; no badges |
 | `09-seal-go-2` | Both branch tiles show chalk; the hero is on the junction; the strip's chalk cells carry badges 3 and 1 |
 | `10-queue-shown` | The Go button reads `Go (Space) +3` |

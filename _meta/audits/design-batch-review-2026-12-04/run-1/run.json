@@ -1,0 +1,59 @@
+{
+  "author": "claude",
+  "automatic_memory": false,
+  "caller_session_id": "96ee4a9a-5464-4957-b49f-0768a6852f92",
+  "caller_session_ledger": "/tmp/claude-1000/-home-boris-claude-projects-Nili-game/96ee4a9a-5464-4957-b49f-0768a6852f92/scratchpad/session-ledger.json",
+  "cwd": "/home/boris/claude_projects/Nili game",
+  "desktop": {
+    "cwd": "/home/boris/claude_projects/Nili game",
+    "delivery_mode": "open",
+    "delivery_status": "open-requested",
+    "error": null,
+    "session_id": "01a24412-3769-74d1-941c-4e46f7a68f5b",
+    "target": "codex",
+    "uri": "codex://threads/01a24412-3769-74d1-941c-4e46f7a68f5b",
+    "visibility": "not-verified"
+  },
+  "effort_verification": "Native startup header",
+  "elapsed_seconds": 20.27,
+  "executable": "/usr/lib/chatgpt/resources/codex",
+  "exit_code": 0,
+  "files": [
+    {
+      "path": "/home/boris/claude_projects/Agent compatibility/_meta/evidence/codex-judge-nili-game-2026-12-02/approval.json",
+      "sha256": "758d9e21887092bbd14d615f3ec84a0a68ce01ac7558499495f4fd330b739784"
+    }
+  ],
+  "files_read": [],
+  "files_required": [],
+  "finished_at": "2026-12-05T02:39:54.390343+00:00",
+  "judge_policy": {
+    "approval": {
+      "path": "/home/boris/claude_projects/Agent compatibility/_meta/evidence/codex-judge-nili-game-2026-12-02/approval.json",
+      "sha256": "758d9e21887092bbd14d615f3ec84a0a68ce01ac7558499495f4fd330b739784"
+    },
+    "mode": "guarded_read_only",
+    "project_root": "/home/boris/claude_projects/Nili game",
+    "strict_tool_exclusion_verified": false
+  },
+  "kind": "acceptance",
+  "launch": 1,
+  "level": null,
+  "native_session_persistence": true,
+  "replacements": [],
+  "reported_effort": "high",
+  "reported_model": "gpt-6.1-sol",
+  "requested_effort": "high",
+  "requested_max_turns": null,
+  "requested_model": "gpt-6.1-sol",
+  "review_eligible": true,
+  "session_grant": null,
+  "session_id": "01a24412-3769-74d1-941c-4e46f7a68f5b",
+  "session_launch": 4,
+  "session_launch_ceiling": 25,
+  "started_at": "2026-12-05T02:39:34.121729+00:00",
+  "status": "completed",
+  "target": "codex",
+  "timeout_seconds": 900,
+  "version": "codex-cli 0.171.0-alpha.13.2"
+}

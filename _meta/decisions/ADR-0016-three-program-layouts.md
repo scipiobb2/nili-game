@@ -24,7 +24,10 @@ player switches between them at any time; the maze can be run in all three.
 **Why.** The owner, 2026-12-04. The rule panel held about three cards (368 of 720
 pixels, cards 76 pixels tall). Later programs may need a whole workshop screen, and the
 owner wants the game to be fun for grown-ups too, who will want the workshop big and the
-maze small. A child solving by hand wants the maze big. One fixed layout cannot serve all.
+maze small. A child solving by hand probably wants the maze big: a hypothesis until a
+playtest (core-rule 11). Playtest question: in which layout does she follow a Go best,
+and does she switch on her own? The decision stands either way: one fixed layout cannot
+serve both a long program and a big maze.
 
 **Build order (a recommendation, reversible).** Column first, since it is the default and
 unblocks the pointer and drag-and-drop; Workshop when programs outgrow the column; Mini

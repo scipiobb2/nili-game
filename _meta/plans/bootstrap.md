@@ -142,7 +142,10 @@ with a use-case class and a DTO (a plain copy of state passed between layers).
   Play check: `game/tests/visual/play-check-rules.md`.
 - [ ] 4.1m The hero's library (`ADR-0018`): a `Hero` class in real Python at two levels,
   Child and Full, each one `.py` file shown in the Code view, and a CI test that runs every
-  level against a mock maze and compares runs with the game.
+  level against a mock maze and compares runs with the game. Settle first how the Child
+  file runs although it shows lower methods without bodies (design-batch review,
+  2026-12-04): most likely the Child class inherits them from a base class the Child view
+  does not show.
 - [ ] 4.1h Picture cards in edit mode: build rules by choosing cards, not words. After 4.1l;
   drag or tap is still open (`design/visual-language.md`), the owner leans to drag.
 - [x] 4.1i The action log as a strip of icons. Folded into 4.1l and done there, 2026-12-04.
@@ -152,8 +155,9 @@ with a use-case class and a DTO (a plain copy of state passed between layers).
   2026-12-04, point 5).
 - [ ] 4.1p The log strip, browsable (the owner's notes, 2026-12-04; backlog, not urgent):
   the "+N" cell opens the earlier cells, and tapping a cell shows its details: what it
-  was in words and code, and the rule that caused it. More details will join as causes
-  and effects grow (`ADR-0017`).
+  was in words and code, and the rule that caused it, with that rule's condition and
+  action as they were when it fired. More details will join as causes and effects grow
+  (`ADR-0017`).
 - [ ] 4.1j The five-minute icon test with the player (`design/visual-language.md`, The
   method): show each picture and symbol alone, ask what it means.
 - [ ] 4.2 Recorder: queue moves, press Go, watch them run with the current step highlighted.
@@ -200,7 +204,10 @@ both once there is evidence:
     visible queue. The owner's notes from playing it, 2026-12-04: the queue is hard to
     see ("Go (Space) +3" on the button is easy to miss); there is no way to pause or
     cancel it partway (only R, which also restarts the run); and holding Space should
-    keep adding Gos, as pressing it again and again does.
+    keep adding Gos, as pressing it again and again does. As built, "changes nothing"
+    means the pass made no move and no chalk mark (a rule's move cannot bump, and facing
+    changes only with a move); a rule can still say yes, as the chalk rule does on a
+    tile it already marked (design-batch review, 2026-12-04).
   - Hand-made levels the player designs, next to the random generated mazes.
   - The game's name. The source calls it "Code Crawler / Maze Coder".
 - The hero's name. The first hello-world scene in the setup notes said "Hello Momo!";

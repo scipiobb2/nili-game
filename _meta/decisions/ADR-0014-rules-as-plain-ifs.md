@@ -28,6 +28,11 @@ The default should be the most natural reading for a layman: one rule acts, then
 next, then the next. Rules that contradict each other are the player's to notice and fix.
 
 **Consequences.**
+- Reaching the goal ends the pass: the run is over, so later rules are not checked (built
+  and tested in block 4.1k, `test_reaching_the_goal_ends_the_pass_and_is_recorded`). A
+  rule's move never bumps, because "take it" and "turn back" move only onto an open
+  tile; stop-on-bump (`design/requirements.md`, R7) belongs to the recorder. Added after
+  the design-batch review of 2026-12-04.
 - One Go can move the hero several tiles. Showing each rule as it runs is required, not
   optional (the next decision of the same `/design`).
 - The E3 starter order (chalk, take it, turn back) no longer seals a dead branch: the hero

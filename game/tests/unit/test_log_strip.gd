@@ -23,7 +23,8 @@ func test_each_view_reads_the_same_entries_its_own_way():
 	var strip := _strip()
 	assert_eq(
 		_texts(strip, "code"),
-		["move_up()", "move_right()  # bonk", "chalk_here()", "goal_reached()"]
+		["hero.move_up()", "hero.move_right()  # bonk", "hero.chalk_here()", "hero.goal_reached()"],
+		"the same calls as the program's Code view (ADR-0018)"
 	)
 	assert_eq(_texts(strip, RuleCard.VIEW_WORDS), ["up", "bonk", "chalk", "goal"])
 	assert_eq(_texts(strip, RuleCard.VIEW_PICTURES), ["", "", "", ""], "pictures draw, no words")
@@ -34,10 +35,13 @@ func test_describe_names_each_cause_and_the_lit_cell():
 	var strip := _strip()
 	assert_eq(
 		strip.describe(),
-		"key: move_up() | rule 2: move_right()  # bonk | rule 1: chalk_here() | goal_reached()"
+		(
+			"key: hero.move_up() | rule 2: hero.move_right()  # bonk"
+			+ " | rule 1: hero.chalk_here() | hero.goal_reached()"
+		)
 	)
 	strip.set_highlight(1)
-	assert_true(strip.describe().contains("> rule 2: move_right()"), "the lit cell is marked")
+	assert_true(strip.describe().contains("> rule 2: hero.move_right()"), "the lit cell is marked")
 	strip.free()
 
 
@@ -45,7 +49,7 @@ func test_a_cell_without_a_cause_has_no_badge():
 	# The bear's walk: its moves are the bear's, not caused by a key or a rule.
 	var strip := LogStrip.new()
 	strip.add_move(Vector2i.DOWN, true, LogStrip.NO_CAUSE)
-	assert_eq(strip.describe(), "move_down()")
+	assert_eq(strip.describe(), "hero.move_down()")
 	strip.free()
 
 

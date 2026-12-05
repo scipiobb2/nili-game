@@ -82,7 +82,9 @@ Failure must be visible and fixable.
 - A failed run stops on the failing block, with a bonk and a hint.
 - Replay: the whole run, step by step, and back a few steps along a timeline.
 - Shown on the map: the path taken (a ghost trail), bumps, signs read, which way each `if`
-  went (true or false in the log).
+  went (true or false in the log; for rules, replaced 2026-12-04: the yes or no shows on
+  each card as the pointer passes, `ADR-0015`, and the log keeps only what happened,
+  `ADR-0017`).
 - A read-aloud button that speaks the program ("First, I move left..."), so she spots her
   own bug without being told the answer.
 

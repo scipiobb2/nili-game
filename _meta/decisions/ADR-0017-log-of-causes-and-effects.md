@@ -31,6 +31,9 @@ software, like telemetry, not to the game's log. Before this, a move carried onl
 manual or automatic (`game/src/entities/run_event.gd`); nothing said which rule made it.
 
 **Consequences.**
+- A rule cause keeps the rule's number, condition and action as they were when it fired,
+  so a badge stays true after she reorders or edits the rules; the details of block 4.1p
+  show them (design-batch review, 2026-12-04).
 - The route and the map editor (`game/src/entities/route.gd`) read moves out of the
   entries instead of a flat move list.
 - The entry's field names cross into telemetry, so they get a test on their keys
