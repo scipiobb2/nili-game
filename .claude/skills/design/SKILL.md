@@ -40,3 +40,5 @@ Real forks (two ways to teach the same idea) are interviewed, not decided silent
   The first `/design` creates these files.
 - Everything here is a hypothesis until a playtest settles it (core-rule 11). Mark it so.
 - Add any build or playtest block it implies to the plan.
+- Have the other model review the session's batch of records (core-rule 12), and
+  disposition its findings before closing.

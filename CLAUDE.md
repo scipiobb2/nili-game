@@ -62,7 +62,7 @@ Add a verb only when the same kind of work has repeated. Every verb obeys
 
 **Decisions are interviewed, in every verb.** The mechanic is `~/.claude/CLAUDE.md`
 § Decisions. Claude and Codex review each other's governance changes under the same file's
-§ Independent governance reviews.
+§ Independent governance reviews, and each design batch and push under core-rule 12.
 
 ## Opening and closing a session
 

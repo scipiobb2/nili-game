@@ -25,7 +25,9 @@ disable-model-invocation: true
    Never `git add -A` or a bare `git commit`. End the message with the attribution the
    session's instructions give.
 7. Push with `git push origin HEAD` only if the repo is private or the owner said so for
-   this push (core-rule 7). Otherwise say the commits are local.
+   this push (core-rule 7), and only after the other model has reviewed the commits since
+   the last push and its findings went to the owner (core-rule 12). Otherwise say the
+   commits are local.
 8. Confirm with `git status -sb` that nothing tracked is left behind, and that
    `git ls-files Raw Input playtests` prints nothing while the repo is public.
 9. Report what landed, what is next, and any question for the owner, in plain words.

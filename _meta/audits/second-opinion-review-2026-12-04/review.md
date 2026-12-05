@@ -1,0 +1,33 @@
+# Second-opinion review, 2026-12-04
+
+**Status:** closed. One run, no findings.
+
+## What changed
+
+The owner's decision of 2026-12-04 (`ADR-0020`): beyond governance, the other model
+reviews each `/design` batch and each push.
+
+- `_meta/core-rules.md`: core-rule 12, Second opinion.
+- `_meta/review-briefs.md` (new): the design-batch and push briefs.
+- `.claude/skills/design/SKILL.md`, Close: the batch review step.
+- `.claude/skills/handoff/SKILL.md`, step 7: the push review before any push.
+- `CLAUDE.md`: points to core-rule 12 beside the governance reviews.
+- `_meta/decisions/ADR-0020-second-opinion-points.md` (new).
+
+## Run 1
+
+- Target Codex, model `gpt-6.1-sol` (verified by `review.py`), effort `high` (configured;
+  applied effort is not independently reported). Kind `scope`, level `PROJECT`. Author
+  Claude. Second CLI launch of the session; no native subagents.
+- Codex session `01a2440b-e6b3-7de2-944f-29bd5a1e75af`. Evidence in `run-1/`.
+- 6 whole files, listed above.
+
+Verdict: all 6 clean. Kept as the reviewer noted: the router's note on how this project
+differs from another, the phase pointer in core-rule 7, the `/design` first-run note, and
+ADR-0020's cost of the per-block alternative.
+
+## After the run
+
+The owner chose the scope while the run was going: this project only. ADR-0020 gained a
+**Scope** paragraph saying so, after the snapshot. It states where the rule applies and
+changes no rule; judged not material, so no follow-up run.

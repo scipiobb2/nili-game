@@ -45,3 +45,11 @@ Engineering rules live in `~/.claude/CLAUDE.md` § Code and `engineering-standar
     line, not an error the player sees.
 11. **Played beats planned.** A design or teaching claim is settled only by a recorded
     playtest (`playtest-standard.md`). Until then it is a hypothesis, and records say so.
+
+## Second opinion
+
+12. **The other model reviews each design batch and each push** (`ADR-0020`): at the close
+    of a `/design` session, and before any push, the model that did not write the work
+    reviews it with a brief from `review-briefs.md`. Findings are dispositioned first; a
+    push request carries them. Governance changes keep their own review
+    (`~/.claude/CLAUDE.md` § Independent governance reviews).

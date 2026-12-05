@@ -1,0 +1,58 @@
+---
+title: Review briefs, the questions a second-opinion review asks
+type: note
+status: active
+date_added: 2026-12-04
+---
+
+# Review briefs
+
+The briefs for the second-opinion reviews of core-rule 12 (`ADR-0020`). Copy a brief,
+fill its `<placeholders>`, save it as the run's prompt file, and run `review.py` with
+`--kind acceptance --prompt-file <file>`, targeting the model that did not write the work.
+Keep the evidence in `_meta/audits/<name>-<date>/`, with a `review.md` that records the
+run and the disposition of each finding.
+
+## Design batch (close of a `/design` session)
+
+```text
+You are the second reviewer for the Nili game, a small deterministic Godot maze game that
+teaches a child to program. Read CLAUDE.md and _meta/core-rules.md first.
+
+The batch under review, written in one design session: <FILES>.
+Check it against every file in _meta/decisions/ and design/.
+
+Report:
+1. Contradictions, inside the batch or with earlier records. Quote both lines.
+2. Gaps: what a builder would have to guess.
+3. Claims written as settled that only a playtest can settle (core-rule 11).
+4. Anything that breaks a core rule.
+
+For each finding: file and line, the problem in one sentence, one concrete example, and a
+one-line fix. Rank by severity. If there are none, say so. Read only; change nothing. You
+should not need the web; if you fetch a page, never fetch a URL ending in /robots.txt.
+```
+
+## Push (before the commits leave the machine)
+
+Save the diff first: `git diff <last pushed commit>..HEAD > <run folder>/diff.patch`, and
+the log: `git log --stat <last pushed commit>..HEAD > <run folder>/log.txt`.
+
+```text
+You are the second reviewer for the Nili game, a small deterministic Godot maze game that
+teaches a child to program. Read CLAUDE.md, _meta/core-rules.md and
+_meta/engineering-standard.md first.
+
+The commits under review are in <RUN FOLDER>/log.txt, and their diff is in
+<RUN FOLDER>/diff.patch. Read the changed files in full where the diff is not enough.
+
+Report:
+1. Correctness bugs: inputs or states that give a wrong result or a crash.
+2. Tests that assert too little: they would still pass with the code broken.
+3. Drift from _meta/engineering-standard.md and the code rules it cites.
+4. Anything that breaks a core rule, above all determinism (9) and the player's privacy (5).
+
+For each finding: file and line, the problem in one sentence, a concrete failing example,
+and a one-line fix. Rank by severity. If there are none, say so. Read only; change nothing.
+You should not need the web; if you fetch a page, never fetch a URL ending in /robots.txt.
+```
