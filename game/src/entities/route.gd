@@ -97,12 +97,13 @@ func cut(first: int, last: int) -> Route:
 	return shorter
 
 
-## The tiles the route passes, starting with the start tile; a bump adds no tile.
+## The tiles the route passes, starting with the start tile; a bump adds no tile. Copies,
+## so a caller cannot move the bear's destination by editing one.
 func get_path_tiles() -> Array[GridPos]:
 	var tiles: Array[GridPos] = [get_start()]
 	for action in _actions:
 		if action.moved:
-			tiles.append(action.to)
+			tiles.append(GridPos.new(action.to.x, action.to.y))
 	return tiles
 
 

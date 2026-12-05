@@ -5,6 +5,8 @@ class_name BearView
 ## bounces back and wobbles. A placeholder shape, a dark brown body with two ears, told
 ## apart from the hero by shape and brightness, not by colour alone.
 
+## A step begins; the log strip lights its cell now, not when the step is over.
+signal step_started(index: int)
 signal acted(index: int)
 signal walk_finished
 
@@ -18,8 +20,9 @@ var _tween: Tween
 var _speed := 1.0
 
 
-## Repeats the actions from the start tile; emits `acted` after each, then
-## `walk_finished`. With `seconds_per_action` at 0 it finishes at once (used by tests).
+## Repeats the actions from the start tile; emits `step_started` before each and `acted`
+## after it, then `walk_finished`. With `seconds_per_action` at 0 it finishes at once
+## (used by tests).
 func walk(start: GridPos, actions: Array[Route.Action], seconds_per_action: float) -> void:
 	_stop()
 	visible = true
@@ -27,6 +30,7 @@ func walk(start: GridPos, actions: Array[Route.Action], seconds_per_action: floa
 	rotation = 0.0
 	if seconds_per_action <= 0.0:
 		for index in actions.size():
+			step_started.emit(index)
 			position = _to_local(actions[index].to)
 			acted.emit(index)
 		walk_finished.emit()
@@ -35,6 +39,7 @@ func walk(start: GridPos, actions: Array[Route.Action], seconds_per_action: floa
 	_tween.set_speed_scale(_speed)
 	for index in actions.size():
 		var action: Route.Action = actions[index]
+		_tween.tween_callback(step_started.emit.bind(index))
 		if action.moved:
 			_tween.tween_property(self, "position", _to_local(action.to), seconds_per_action)
 		else:

@@ -275,8 +275,9 @@ func _draw_back(when_rect: Rect2, do_rect: Rect2, alpha: float) -> void:
 		15,
 		alpha
 	)
+	var code := back_code()
 	_text(
-		"if %s():" % rule.condition,
+		code[0],
 		Rect2(when_rect.position + Vector2(0, top), Vector2(when_rect.size.x, size.y - top)),
 		12,
 		alpha
@@ -289,11 +290,18 @@ func _draw_back(when_rect: Rect2, do_rect: Rect2, alpha: float) -> void:
 		alpha
 	)
 	_text(
-		"%s()" % rule.action,
+		code[1],
 		Rect2(inner.position + Vector2(0, top - 6), Vector2(inner.size.x, inner.size.y - top + 6)),
 		12,
 		alpha
 	)
+
+
+## The card back's two code lines, taken from `Rule.to_python()` so the back and the Code
+## view can never disagree.
+func back_code() -> PackedStringArray:
+	var lines := rule.to_python().split("\n")
+	return PackedStringArray([lines[0].strip_edges(), lines[1].strip_edges()])
 
 
 func _text(text: String, rect: Rect2, font_size: int, alpha: float) -> void:

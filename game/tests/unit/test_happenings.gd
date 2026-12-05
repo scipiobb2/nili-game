@@ -135,3 +135,12 @@ func test_a_new_run_starts_a_new_log():
 	play.try_move(Vector2i.RIGHT)
 	play.try_move(Vector2i.RIGHT)
 	assert_eq(Happening.from_events(play.get_events()).size(), 2, "only the latest run")
+
+
+func test_the_route_hands_out_copies_of_its_tiles():
+	var play := _play([])
+	play.try_move(Vector2i.RIGHT)
+	var route := Route.from_events(play.get_events())
+	route.get_path_tiles()[1].x = 99
+	assert_eq(route.get_path_tiles()[1].x, 1, "editing a returned tile changes nothing")
+	assert_eq(route.get_actions()[0].to.x, 1, "the bear's destination is untouched")

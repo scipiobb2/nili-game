@@ -366,3 +366,14 @@ func test_the_rule_panel_switches_views_and_cards_flip():
 		assert_true(RuleCard.PICTURES.has(condition), "%s has a picture" % condition)
 	card.free()
 	panel.free()
+
+
+func test_the_card_back_shows_the_same_python_as_the_code_view():
+	var rule := Rule.new(Rule.CONDITION_ONE_WAY_ON, Rule.ACTION_TAKE_THAT_WAY)
+	var card := RuleCard.new(rule)
+	assert_eq(
+		card.back_code(),
+		PackedStringArray(["if hero.only_one_way_on():", "hero.take_that_way()"]),
+		"the back calls the hero, as the Code view does (ADR-0018)"
+	)
+	card.free()

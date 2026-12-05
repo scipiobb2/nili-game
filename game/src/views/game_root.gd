@@ -84,7 +84,7 @@ func _ready() -> void:
 	_bear_view = BearView.new()
 	_bear_view.visible = false
 	_world_view.add_child(_bear_view)
-	_bear_view.acted.connect(_on_bear_acted)
+	_bear_view.step_started.connect(_on_bear_step_started)
 	_bear_view.walk_finished.connect(_on_bear_finished)
 	_build_speed_control()
 	_build_rule_panel()
@@ -206,6 +206,7 @@ func _step_seconds() -> float:
 ## nothing too, and the hero waits for the player.
 func _play_pass(events: Array[RunEvent]) -> void:
 	_is_playing_pass = true
+	_rule_panel.set_locked(true)
 	var generation := _pass_generation
 	var changes := 0
 	_rule_panel.clear_checks()
@@ -240,6 +241,7 @@ func _play_pass(events: Array[RunEvent]) -> void:
 				return
 	_rule_panel.end_checks()
 	_is_playing_pass = false
+	_rule_panel.set_locked(false)
 	_sync_hero_to_state()
 	if _manual_play.is_at_goal():
 		_set_queued(0)
@@ -263,6 +265,7 @@ func _stop_pass() -> void:
 	_shown_chalk.clear()
 	_world_view.set_chalk(_shown_chalk)
 	if _rule_panel != null:
+		_rule_panel.set_locked(false)
 		_rule_panel.clear_checks()
 
 
@@ -354,7 +357,8 @@ func _give_map_to_bear() -> void:
 	_bear_view.walk(_bear_route.get_start(), _bear_route.get_actions(), bear_seconds_per_step)
 
 
-func _on_bear_acted(index: int) -> void:
+## The bear starts a step: its cell in the strip lights now, for the whole step.
+func _on_bear_step_started(index: int) -> void:
 	_log_strip.set_highlight(index)
 
 

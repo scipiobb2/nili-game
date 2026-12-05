@@ -150,6 +150,8 @@ with a use-case class and a DTO (a plain copy of state passed between layers).
   drag or tap is still open (`design/visual-language.md`), the owner leans to drag.
 - [x] 4.1i The action log as a strip of icons. Folded into 4.1l and done there, 2026-12-04.
 - [ ] 4.1n The Workshop and Mini layouts (`ADR-0016`), when programs outgrow the column.
+  Also the Code view's pointer (push review, 2026-12-04): mark the line being read, and
+  scroll a long program to it, as the card views do (`ADR-0015`).
 - [ ] 4.1o `/design` scoring and rewards: paying to edit the route, earning from the bear's
   walk, losing for bumps and extra steps (`design/concept.md`, the owner's play of
   2026-12-04, point 5).

@@ -28,6 +28,9 @@ var _go_button: Button
 ## A short message under the header, such as why queued Gos were dropped.
 var _note: Label
 var _queued := 0
+## True while a Go plays back: the program must not change under a running pass, or the
+## queue would be judged by rules that are no longer there (push review, 2026-12-04).
+var _locked := false
 
 
 func _init() -> void:
@@ -114,6 +117,8 @@ func is_editing() -> bool:
 
 
 func set_editing(editing: bool) -> void:
+	if _blocked():
+		return
 	_editing = editing
 	_refresh()
 	edit_mode_changed.emit(editing)
@@ -121,6 +126,8 @@ func set_editing(editing: bool) -> void:
 
 ## Switches rule `index` on or off (keys 1-9 call this).
 func toggle_rule(index: int) -> void:
+	if _blocked():
+		return
 	var rules := _book.get_rules()
 	if index >= 0 and index < rules.size():
 		rules[index].enabled = not rules[index].enabled
@@ -184,28 +191,55 @@ func get_note() -> String:
 	return _note.text
 
 
+## Locks the program while a Go plays back; every edit is refused until it is unlocked.
+func set_locked(locked: bool) -> void:
+	_locked = locked
+
+
+func is_locked() -> bool:
+	return _locked
+
+
+## Whether an edit must be refused now. A refused click on a switch is redrawn back, so
+## the screen never shows a change that did not happen.
+func _blocked() -> bool:
+	if _locked:
+		_refresh.call_deferred()
+	return _locked
+
+
 func set_condition(index: int, condition: String) -> void:
+	if _blocked():
+		return
 	_book.get_rules()[index].condition = condition
 	_changed()
 
 
 func set_action(index: int, action: String) -> void:
+	if _blocked():
+		return
 	_book.get_rules()[index].action = action
 	_changed()
 
 
 ## Adds a switched-on walker rule at the bottom, ready to be changed.
 func add_rule() -> void:
+	if _blocked():
+		return
 	_book.add(Rule.new(Rule.CONDITION_ONE_WAY_ON, Rule.ACTION_TAKE_THAT_WAY))
 	_changed()
 
 
 func remove_rule(index: int) -> void:
+	if _blocked():
+		return
 	_book.remove_at(index)
 	_changed()
 
 
 func move_rule(index: int, step: int) -> void:
+	if _blocked():
+		return
 	_book.move(index, step)
 	_changed()
 

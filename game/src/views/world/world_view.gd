@@ -15,8 +15,10 @@ class_name WorldView
 var _world: GridWorld
 var _walls: Array[Vector2i] = []
 var _chalk: Array[Vector2i] = []
-var _route_points := PackedVector2Array()
-var _highlight_points := PackedVector2Array()
+## The route and its selected stretch as tiles; pixels are worked out when drawing, so a
+## window resize (a new `tile_size`) redraws them in place.
+var _route_tiles: Array[GridPos] = []
+var _highlight_tiles: Array[GridPos] = []
 ## The route line (E3 B): told apart from walls and chalk by being a line; the selected
 ## stretch is drawn thicker.
 @export var route_color: Color = Color(0.85, 0.45, 0.1)
@@ -114,9 +116,14 @@ func _draw_chalk() -> void:
 
 ## Shows the route as a line through tile centres, and a selected stretch thicker.
 func set_route(tiles: Array[GridPos], highlight: Array[GridPos] = []) -> void:
-	_route_points = _centres(tiles)
-	_highlight_points = _centres(highlight)
+	_route_tiles = tiles.duplicate()
+	_highlight_tiles = highlight.duplicate()
 	queue_redraw()
+
+
+## The route's points in pixels at the current tile size.
+func get_route_points() -> PackedVector2Array:
+	return _centres(_route_tiles)
 
 
 func _centres(tiles: Array[GridPos]) -> PackedVector2Array:
@@ -127,7 +134,9 @@ func _centres(tiles: Array[GridPos]) -> PackedVector2Array:
 
 
 func _draw_route() -> void:
-	if _route_points.size() > 1:
-		draw_polyline(_route_points, route_color, maxf(tile_size * 0.12, 2.0))
-	if _highlight_points.size() > 1:
-		draw_polyline(_highlight_points, highlight_color, maxf(tile_size * 0.3, 4.0))
+	var route := get_route_points()
+	if route.size() > 1:
+		draw_polyline(route, route_color, maxf(tile_size * 0.12, 2.0))
+	var stretch := _centres(_highlight_tiles)
+	if stretch.size() > 1:
+		draw_polyline(stretch, highlight_color, maxf(tile_size * 0.3, 4.0))

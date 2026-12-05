@@ -71,6 +71,19 @@ func test_cutting_a_bump_before_the_bear_walks_drops_it_from_the_bears_walk():
 	game_root._on_cut_requested(0, 0)
 	assert_eq(game_root._bear_route.bump_count(), 0, "the bump is cut")
 	assert_eq(game_root._walked_route.bump_count(), 1, "the walked route keeps it")
+	# Hand the cleaned map over: the bear must walk it, not the route as walked.
+	var steps := [0]
+	game_root._bear_view.acted.connect(func(_index: int): steps[0] += 1)
+	game_root._give_map_to_bear()
+	assert_eq(steps[0], 7, "the bear takes the 7 moves of the cleaned map, not 8")
+	var overlay: WinOverlay = game_root.get_node("HUD/WinOverlay")
+	assert_true(overlay.visible, "the score shows when the bear is home")
+	assert_true(
+		overlay.get_node("PanelContainer/MarginContainer/Content/Subtitle").text.contains(
+			"Bear's walk: 7"
+		),
+		"no bump left to cost the bear 2"
+	)
 	game_root.free()
 
 
@@ -180,3 +193,16 @@ func test_a_pass_that_changes_nothing_drops_the_waiting_gos():
 	assert_eq(checks, 2, "pass 1 moved; pass 2 changed nothing, so passes 3 to 5 never ran")
 	assert_eq(game_root._rule_panel.get_queued(), 0)
 	assert_true(game_root._rule_panel.get_note().contains("2 waiting Go presses were dropped"))
+
+
+func test_rules_cannot_change_while_a_go_plays_back():
+	var game_root := _timed_game_root()
+	game_root._on_go_requested()
+	var panel: RulePanel = game_root._rule_panel
+	assert_true(panel.is_locked(), "locked while the pass plays back")
+	panel.toggle_rule(0)
+	assert_false(game_root._rule_book.get_rules()[0].enabled, "the switch is refused")
+	await wait_seconds(0.4)
+	assert_false(panel.is_locked(), "unlocked when it ends")
+	panel.toggle_rule(0)
+	assert_true(game_root._rule_book.get_rules()[0].enabled, "now the switch works")
