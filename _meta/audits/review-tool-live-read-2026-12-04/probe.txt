@@ -1,0 +1,7 @@
+Probe: can you read the live project folder with your own tools? No files are attached to this run.
+
+Using your own tools only, read these two files in this project and quote exactly:
+1. The first heading line of design/curriculum.md.
+2. The line of _meta/core-rules.md that starts with "12.".
+
+Then say which tool or command you used to read them. If you cannot read them, say so plainly. Change nothing.
