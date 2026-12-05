@@ -38,6 +38,10 @@ and here is a finding.
 - Tests: `./game/run_tests.sh` from the repository root. It imports the project, then runs
   every `test_*.gd` under `game/tests/`. Green means the whole suite and the line
   `All tests passed`.
+- Play check: the visual tests in `game/tests/visual/`. A driver script opens the real game
+  window, sends key presses and saves screenshots; its procedure says what each shot must
+  show, and `game-screen-map.md` maps the screen's controls and states. Each run leaves a
+  dated record in `records/`.
 
 ## GDScript idioms for the global rules
 

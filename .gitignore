@@ -31,6 +31,8 @@ export/
 !game/build/
 !game/build/web/
 !game/build/web/.gitkeep
+# The /build skill shares the folder name; it is source, not export output.
+!/.claude/skills/build/
 
 # OS and editors
 .DS_Store
