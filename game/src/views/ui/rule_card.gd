@@ -111,7 +111,8 @@ func _draw() -> void:
 	if not rule.enabled:
 		_text("off", Rect2(when_rect.position + Vector2(4, 2), Vector2(40, 18)), 13, 1.0)
 	if _check != CHECK_NONE:
-		_draw_check_badge(Rect2(do_rect.position + Vector2(4, 4), Vector2(58, 24)))
+		# Across the gap between the halves: empty in every view, so it hides no picture.
+		_draw_check_badge(Rect2(Vector2(size.x * 0.57 - 29, 2), Vector2(58, 24)))
 	if _is_pointed:
 		var frame := StyleBoxFlat.new()
 		frame.draw_center = false

@@ -1,0 +1,151 @@
+extends SceneTree
+## Drives the real game window through the rule-pass play check
+## (`game/tests/visual/play-check-rules.md`) and saves a screenshot at each step, so the
+## check can be repeated and looked at. Keys go through Godot's input pipeline, as a
+## player's would; view switches and rule edits call the panel's public methods (no
+## mouse clicks yet).
+##
+## Run from the repository root:
+##     ~/.local/bin/godot --path game --resolution 1600x900 \
+##         --script res://tests/visual/play_check_driver.gd -- <output folder>
+
+## The check level, 9 by 5: a corridor with a dead-end branch (D above T above the junction
+## J) and a corner down to the goal.
+##   # # # D # # # # #
+##   # # # T # # # # #
+##   S . . J . . . . .
+##   # # # # # # # # .
+##   # # # # # # # # G
+const OPEN_TILES: Array[Vector2i] = [
+	Vector2i(3, 0),
+	Vector2i(3, 1),
+	Vector2i(0, 2),
+	Vector2i(1, 2),
+	Vector2i(2, 2),
+	Vector2i(3, 2),
+	Vector2i(4, 2),
+	Vector2i(5, 2),
+	Vector2i(6, 2),
+	Vector2i(7, 2),
+	Vector2i(8, 2),
+	Vector2i(8, 3),
+	Vector2i(8, 4),
+]
+
+var _out := ""
+var _game: Node
+
+
+func _initialize() -> void:
+	var args := OS.get_cmdline_user_args()
+	_out = args[0] if args.size() > 0 else OS.get_user_data_dir().path_join("play_check")
+	DirAccess.make_dir_recursive_absolute(_out)
+	_run.call_deferred()
+
+
+func _run() -> void:
+	var scene: PackedScene = load("res://src/views/game_root.tscn")
+	_game = scene.instantiate()
+	_game.level_data = _check_level()
+	_game.telemetry_enabled = false
+	root.add_child(_game)
+	await _settle(0.3)
+	await _shot("01-start")
+
+	# The starter rules, all on, with the hero on T facing up.
+	await _keys([KEY_RIGHT, KEY_RIGHT, KEY_RIGHT, KEY_UP, KEY_1, KEY_2, KEY_3])
+	await _shot("02-on-T-starter-rules-on")
+	await _key(KEY_SPACE)
+	await _settle(0.15)
+	await _shot("03-pass-rule-1-no")
+	await _settle(0.35)
+	await _shot("04-pass-rule-2-yes")
+	await _pass_end()
+	await _shot("05-pass-ended")
+	_game._rule_panel.set_view("code")
+	await _settle(0.1)
+	await _shot("06-code-view")
+	_game._rule_panel.set_view("pictures")
+
+	# The bug of 2026-12-04: Up onto the dead end must not bounce back.
+	await _key(KEY_UP)
+	await _settle(0.3)
+	await _shot("07-hand-up-stays")
+
+	# The sealing order: chalk it, take it, chalk it, turn back.
+	await _key(KEY_R)
+	var panel = _game._rule_panel
+	panel.add_rule()
+	panel.set_condition(3, Rule.CONDITION_LEADS_NOWHERE)
+	panel.set_action(3, Rule.ACTION_CHALK_HERE)
+	panel.move_rule(3, -1)
+	await _keys([KEY_RIGHT, KEY_RIGHT, KEY_RIGHT, KEY_UP])
+	await _key(KEY_SPACE)
+	await _pass_end()
+	await _shot("08-seal-go-1")
+	await _key(KEY_SPACE)
+	await _pass_end()
+	await _shot("09-seal-go-2")
+
+	# The walker alone: one tile per Go.
+	await _keys([KEY_1, KEY_3, KEY_4, KEY_RIGHT, KEY_SPACE])
+	await _pass_end()
+	await _shot("10-walker-one-tile")
+	print(
+		"PLAY CHECK DONE at ",
+		_game.get_current_grid_position().x,
+		",",
+		_game.get_current_grid_position().y
+	)
+	quit()
+
+
+func _check_level() -> LevelData:
+	var level := LevelData.new()
+	level.width = 9
+	level.height = 5
+	level.start = Vector2i(0, 2)
+	level.goal = Vector2i(8, 4)
+	level.tile_size = 0.0
+	var walls: Array[Vector2i] = []
+	for y in level.height:
+		for x in level.width:
+			if not OPEN_TILES.has(Vector2i(x, y)):
+				walls.append(Vector2i(x, y))
+	level.walls = walls
+	return level
+
+
+func _keys(keycodes: Array) -> void:
+	for keycode in keycodes:
+		await _key(keycode)
+		await _settle(0.12)
+
+
+## One key press and release through the input pipeline.
+func _key(keycode: Key) -> void:
+	for pressed in [true, false]:
+		var event := InputEventKey.new()
+		event.keycode = keycode
+		event.physical_keycode = keycode
+		event.pressed = pressed
+		Input.parse_input_event(event)
+		await process_frame
+
+
+func _settle(seconds: float) -> void:
+	await create_timer(seconds).timeout
+
+
+func _shot(name: String) -> void:
+	await RenderingServer.frame_post_draw
+	var path := _out.path_join(name + ".png")
+	root.get_texture().get_image().save_png(path)
+	print("shot ", path)
+
+
+## Waits until the Go being played back, and any queued after it, has ended.
+func _pass_end() -> void:
+	while _game._is_playing_pass or _game._queued_gos > 0:
+		await process_frame
+	await _settle(0.2)

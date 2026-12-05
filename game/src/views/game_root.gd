@@ -52,8 +52,10 @@ var _controls: ControlsConfig
 var _speed_index := 1
 var _speed_label: Label
 var _speed_panel: PanelContainer
-## True while a Go plays back; moves and Go wait until it ends.
+## True while a Go plays back; key presses are ignored until it ends.
 var _is_playing_pass := false
+## Go presses made during a playback; each runs as its own pass, in turn.
+var _queued_gos := 0
 ## Bumped on restart and new mazes, so a playback in progress stops.
 var _pass_generation := 0
 ## The chalk the maze shows, which a playback reveals mark by mark.
@@ -164,8 +166,12 @@ func _on_move_attempted(direction: Vector2i) -> void:
 
 
 ## Go (Space): the hero runs its rules once from where it stands, then the pass plays back.
+## A Go pressed during a playback waits its turn, so no press is lost.
 func _on_go_requested() -> void:
-	if _manual_play == null or _has_won or _is_playing_pass:
+	if _manual_play == null or _has_won:
+		return
+	if _is_playing_pass:
+		_queued_gos += 1
 		return
 	_manual_play.run_rules()
 	_play_pass(_forward_events())
@@ -212,13 +218,18 @@ func _play_pass(events: Array[RunEvent]) -> void:
 	_is_playing_pass = false
 	_sync_hero_to_state()
 	if _manual_play.is_at_goal():
+		_queued_gos = 0
 		_hand_over_to_bear()
+	elif _queued_gos > 0:
+		_queued_gos -= 1
+		_on_go_requested()
 
 
 ## Stops a playback in progress and clears what it showed: the checks and the chalk.
 func _stop_pass() -> void:
 	_pass_generation += 1
 	_is_playing_pass = false
+	_queued_gos = 0
 	_shown_chalk.clear()
 	_world_view.set_chalk(_shown_chalk)
 	if _rule_panel != null:

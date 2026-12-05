@@ -117,7 +117,7 @@ func _timed_game_root() -> Node2D:
 	return game_root
 
 
-func test_moves_wait_while_a_go_plays_back():
+func test_key_presses_wait_and_go_presses_queue_during_a_playback():
 	var game_root := _timed_game_root()
 	game_root._on_go_requested()
 	assert_true(game_root._is_playing_pass, "the playback is running")
@@ -128,7 +128,12 @@ func test_moves_wait_while_a_go_plays_back():
 	assert_false(game_root._is_playing_pass, "the playback ended")
 	assert_eq(game_root._rule_panel.get_pointer(), 0)
 	var at: GridPos = game_root.get_current_grid_position()
-	assert_eq(Vector2i(at.x, at.y), Vector2i(0, 1), "one pass only; the key press was ignored")
+	assert_eq(Vector2i(at.x, at.y), Vector2i(0, 1), "the key press during the playback was ignored")
+	assert_eq(
+		game_root._rule_panel.get_check(2),
+		RuleCard.CHECK_NO,
+		"the queued Go ran a second pass: at (0, 1) there are two ways on, so rule 2 says no"
+	)
 
 
 func test_restart_stops_a_playback():
