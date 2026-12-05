@@ -39,18 +39,23 @@ should not need the web; if you fetch a page, never fetch a URL ending in /robot
 
 ## Push (before the commits leave the machine)
 
-Save the diff first: `git diff <last pushed commit>..HEAD > <run folder>/diff.patch`, and
-the log: `git log --stat <last pushed commit>..HEAD > <run folder>/log.txt`. Attach both,
-and every changed file still on disk (`git diff --name-only <last pushed commit>..HEAD`).
+Save the log and the diff in the review's audit folder first (`review.py` creates the run
+folder itself and refuses one that exists): `git log --stat <last pushed>..HEAD` into
+`log.txt`, and `git diff <last pushed>..HEAD -- <area>` into one `diff-<area>.patch` per
+area, each under 65,536 bytes so the reviewer reads it whole. Leave `_meta/audits/` out of
+the diff: it is machine-written evidence. Attach the log and the diff parts only; the
+reviewer reads changed files with its own tools.
 
 ```text
 You are the second reviewer for the Nili game, a small deterministic Godot maze game that
 teaches a child to program. Read CLAUDE.md, _meta/core-rules.md and
 _meta/engineering-standard.md first.
 
-The commits under review are in <RUN FOLDER>/log.txt, and their diff is in
-<RUN FOLDER>/diff.patch. The changed files are attached; read them in full where the diff
-is not enough. Read anything else you need with your own tools.
+The commits under review are in <AUDIT FOLDER>/log.txt, and their diff is split by area
+into <AUDIT FOLDER>/diff-<area>.patch: <LIST OF PARTS>. These are attached. Read the
+changed files in full where the diff is not enough, and anything else you need, with your
+own tools. Review evidence under _meta/audits/ is left out of the diff; check it only for
+the privacy rule.
 
 Report:
 1. Correctness bugs: inputs or states that give a wrong result or a crash.

@@ -42,3 +42,14 @@ first design-batch run had been blocked by the tool, fixed in `~/.claude` (`f1f4
 - Target Codex, model `gpt-6.1-sol` (verified), effort `high` (configured). Kind `scope`,
   level `PROJECT`. Codex session `01a2441a-b6cc-7c23-a62a-fc5bea3d10e7`. Evidence in `run-2/`.
 - 1 whole file: `_meta/review-briefs.md`. Verdict: clean.
+
+## Run 3 (2026-12-04, later)
+
+Preparing the first push review showed the push brief could not work as written: it saved
+the diff into the run folder, which `review.py` creates itself and refuses if it exists.
+The brief now saves into the audit folder, splits the diff by area under the reviewer's
+65,536-byte read limit, leaves `_meta/audits/` out, and attaches only the log and the diff.
+
+- Target Codex, model `gpt-6.1-sol` (verified), effort `high` (configured). Kind `scope`,
+  level `PROJECT`. Codex session `01a2442a-2011-7a22-84e9-dc8e17afce62`. Evidence in `run-3/`.
+- 1 whole file: `_meta/review-briefs.md`. Verdict: clean.
