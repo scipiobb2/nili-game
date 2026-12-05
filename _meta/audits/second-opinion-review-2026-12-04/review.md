@@ -31,3 +31,14 @@ ADR-0020's cost of the per-block alternative.
 The owner chose the scope while the run was going: this project only. ADR-0020 gained a
 **Scope** paragraph saying so, after the snapshot. It states where the rule applies and
 changes no rule; judged not material, so no follow-up run.
+
+## Run 2 (2026-12-04, later)
+
+`_meta/review-briefs.md` changed after run 1: the reviewer reads the whole project with its
+own tools, attached files are snapshots with read proof, and both briefs say so. The
+first design-batch run had been blocked by the tool, fixed in `~/.claude` (`f1f475a`; see
+`_meta/audits/review-tool-live-read-2026-12-04/`).
+
+- Target Codex, model `gpt-6.1-sol` (verified), effort `high` (configured). Kind `scope`,
+  level `PROJECT`. Codex session `01a2441a-b6cc-7c23-a62a-fc5bea3d10e7`. Evidence in `run-2/`.
+- 1 whole file: `_meta/review-briefs.md`. Verdict: clean.

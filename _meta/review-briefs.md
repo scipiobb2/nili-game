@@ -10,6 +10,9 @@ date_added: 2026-12-04
 The briefs for the second-opinion reviews of core-rule 12 (`ADR-0020`). Copy a brief,
 fill its `<placeholders>`, save it as the run's prompt file, and run `review.py` with
 `--kind acceptance --prompt-file <file>`, targeting the model that did not write the work.
+The reviewer reads anything in the project with its own tools. Attach the files under
+review with `--file` as well: they arrive as snapshots taken at launch, and the run proves
+the reviewer read each of them whole, the safeguard against a review that read nothing.
 Keep the evidence in `_meta/audits/<name>-<date>/`, with a `review.md` that records the
 run and the disposition of each finding.
 
@@ -20,7 +23,8 @@ You are the second reviewer for the Nili game, a small deterministic Godot maze 
 teaches a child to program. Read CLAUDE.md and _meta/core-rules.md first.
 
 The batch under review, written in one design session: <FILES>.
-Check it against every file in _meta/decisions/ and design/.
+Check it against every file in _meta/decisions/ and design/. The batch is attached as
+snapshots; read everything else with your own tools.
 
 Report:
 1. Contradictions, inside the batch or with earlier records. Quote both lines.
@@ -36,7 +40,8 @@ should not need the web; if you fetch a page, never fetch a URL ending in /robot
 ## Push (before the commits leave the machine)
 
 Save the diff first: `git diff <last pushed commit>..HEAD > <run folder>/diff.patch`, and
-the log: `git log --stat <last pushed commit>..HEAD > <run folder>/log.txt`.
+the log: `git log --stat <last pushed commit>..HEAD > <run folder>/log.txt`. Attach both,
+and every changed file still on disk (`git diff --name-only <last pushed commit>..HEAD`).
 
 ```text
 You are the second reviewer for the Nili game, a small deterministic Godot maze game that
@@ -44,7 +49,8 @@ teaches a child to program. Read CLAUDE.md, _meta/core-rules.md and
 _meta/engineering-standard.md first.
 
 The commits under review are in <RUN FOLDER>/log.txt, and their diff is in
-<RUN FOLDER>/diff.patch. Read the changed files in full where the diff is not enough.
+<RUN FOLDER>/diff.patch. The changed files are attached; read them in full where the diff
+is not enough. Read anything else you need with your own tools.
 
 Report:
 1. Correctness bugs: inputs or states that give a wrong result or a crash.
