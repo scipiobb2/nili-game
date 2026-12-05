@@ -14,10 +14,11 @@ date_added: 2026-12-04
   ends the pass early.
 - The Code view shows exactly that, as plain Python:
   ```python
-  if leads_nowhere(): chalk_here()
-  if only_one_way_on(): take_that_way()
-  if dead_end(): turn_back()
+  if hero.leads_nowhere(): hero.chalk_here()
+  if hero.only_one_way_on(): hero.take_that_way()
+  if hero.dead_end(): hero.turn_back()
   ```
+  The `hero.` calls follow `ADR-0018` (the library is a class).
 - Other ways to combine rules ("end turn" as `return`, "otherwise" as `elif`, repeat as
   `while`) are not rejected. They are structures the player earns later, one at a time.
   Their order is an open design question (`_meta/plans/bootstrap.md`, Open decisions).

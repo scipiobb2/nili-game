@@ -19,18 +19,33 @@ date_added: 2026-12-04
 - The game still interprets the rules itself; no Python runs inside the game
   (`ADR-0001` holds).
 
-Example of the library's level:
+- **The library is a class from the start** (amended 2026-12-04, the owner's choice). The
+  hero is an object; her program calls it: `if hero.only_one_way_on(): hero.take_that_way()`.
+  The maze and the chalk are objects the hero asks, so a reader sees where each answer
+  comes from. Inheritance, a later topic (`design/concept.md`), then has a base.
+
+Example, at the grown-up level:
 
 ```python
-def ways_on():
-    return [d for d in DIRECTIONS if d != back() and is_open(d) and not is_chalked(d)]
+class Hero:
+    DIRECTIONS = (UP, DOWN, LEFT, RIGHT)
 
-def only_one_way_on():
-    return len(ways_on()) == 1
+    def __init__(self, maze, chalk):
+        self.maze = maze
+        self.chalk = chalk
 
-def turn_back():
-    move(back())
+    def ways_on(self):
+        return [d for d in self.DIRECTIONS
+                if d != self.back()
+                and self.maze.is_open(self.position + d)
+                and not self.chalk.is_marked(self.position + d)]
+
+    def only_one_way_on(self):
+        return len(self.ways_on()) == 1
 ```
+
+Plain functions were weighed for the library: the shortest program text, but every card's
+code would change at a later switch to classes.
 
 **Why.** The owner, 2026-12-04: the Code view should be actual Python with proper
 definitions, and deterministic. Only code that runs can prove the shown code behaves like
