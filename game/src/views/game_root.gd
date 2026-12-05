@@ -1,8 +1,9 @@
 extends Node2D
 ## The entry scene: plays a level by hand and, at the exit, hands the route to the bear
-## (experiment E1, `design/concept.md`). The corridor walker reflex (E2) can be switched on
-## with its button or the C key, and the E3 rules with 1-3. Views only: the rules live in `ManualPlay` and
-## `RuleRunner`, the scoring in `HandOverScore`.
+## (experiment E1, `design/concept.md`). Rules switch with 1-9; Space or the Go button runs
+## them once (`ADR-0013`), and the pass plays back step by step: the rule panel shows each
+## check, then the hero does what the rule said (`ADR-0015`). Views only: the rules live in
+## `ManualPlay` and `RuleRunner`, the scoring in `HandOverScore`.
 
 ## The E1 mazes, in order; "Next maze" moves along and wraps round.
 const LEVEL_PATHS: Array[String] = [
@@ -26,6 +27,9 @@ const FALLBACK_VIEWPORT := Vector2(1152, 648)
 ## How long the bear takes per action at 1x; 0 finishes the walk at once (tests). Below 0
 ## means "from config/controls.tres".
 @export var bear_seconds_per_step := -1.0
+## How long each step of a Go's playback takes; 0 plays it at once (tests). Below 0 means
+## "from config/controls.tres".
+@export var rule_seconds_per_step := -1.0
 
 var _manual_play: ManualPlay
 var _level_config: LevelData
@@ -48,6 +52,12 @@ var _controls: ControlsConfig
 var _speed_index := 1
 var _speed_label: Label
 var _speed_panel: PanelContainer
+## True while a Go plays back; moves and Go wait until it ends.
+var _is_playing_pass := false
+## Bumped on restart and new mazes, so a playback in progress stops.
+var _pass_generation := 0
+## The chalk the maze shows, which a playback reveals mark by mark.
+var _shown_chalk: Array[Vector2i] = []
 
 @onready var _input_adapter: ManualInputAdapter = $ManualInputAdapter
 @onready var _world_view: WorldView = $WorldView
@@ -60,6 +70,8 @@ func _ready() -> void:
 	_controls = load(CONTROLS_PATH)
 	if bear_seconds_per_step < 0.0:
 		bear_seconds_per_step = _controls.bear_seconds_per_action
+	if rule_seconds_per_step < 0.0:
+		rule_seconds_per_step = _controls.rule_seconds_per_step
 	_bear_view = BearView.new()
 	_bear_view.visible = false
 	_world_view.add_child(_bear_view)
@@ -97,7 +109,7 @@ func _initialize_world() -> void:
 	_forward_events()
 
 	_world_view.set_world(_world)
-	_world_view.set_chalk([])
+	_stop_pass()
 	_fit_to_screen()
 	_bear_view.hide_bear()
 	_action_log.clear_entries()
@@ -134,56 +146,83 @@ func _load_level_data() -> LevelData:
 	return loaded_level
 
 
+## A key press: the hero moves one tile, and no rule runs (`ADR-0013`).
 func _on_move_attempted(direction: Vector2i) -> void:
-	if _manual_play == null:
+	if _manual_play == null or _has_won or _is_playing_pass:
 		return
-	if _has_won:
-		return
-
+	_rule_panel.clear_checks()
 	var result := _manual_play.try_move(direction)
-	_show_new_events(direction, result)
+	_forward_events()
+	_action_log.add_entry(direction, result)
+	if result.is_blocked():
+		_hero_view.play_bonk(direction)
+		return
+	_sync_hero_to_state()
+	if _manual_play.is_at_goal():
+		_action_log.add_goal_entry()
+		_hand_over_to_bear()
 
 
-## Go (Space): the hero runs its rules from where it stands, with no key press.
+## Go (Space): the hero runs its rules once from where it stands, then the pass plays back.
 func _on_go_requested() -> void:
-	if _manual_play == null or _has_won:
+	if _manual_play == null or _has_won or _is_playing_pass:
 		return
 	_manual_play.run_rules()
-	_show_new_events(Vector2i.ZERO, null)
+	_play_pass(_forward_events())
 
 
-## Logs, draws and animates what the last action produced. `result` is the manual move's
-## result, or `null` after Go.
-func _show_new_events(direction: Vector2i, result: MoveResult) -> void:
-	var walked: Array[GridPos] = []
-	for event in _forward_events():
-		if event.kind != RunEvent.KIND_MOVE and event.kind != RunEvent.KIND_CHALK_MARKED:
-			continue
+## Plays one Go back from its events: the pointer moves to each rule checked and shows
+## "yes" or "no"; a rule's move or chalk mark follows its "yes". Each step waits
+## `rule_seconds_per_step`; with 0 the whole pass shows at once.
+func _play_pass(events: Array[RunEvent]) -> void:
+	_is_playing_pass = true
+	var generation := _pass_generation
+	_rule_panel.clear_checks()
+	for event in events:
 		var fields := event.get_fields()
-		if event.kind == RunEvent.KIND_CHALK_MARKED:
-			_action_log.add_line(
-				"  chalk: chalk_here() at %d, %d" % [fields["tile"]["x"], fields["tile"]["y"]]
-			)
-			continue
-		if fields["source"] == RunEvent.SOURCE_AUTO:
-			_action_log.add_line("  auto: move_%s()" % fields["direction"])
-		else:
-			_action_log.add_entry(direction, result)
-		if fields["outcome"] == "moved":
-			var to: Dictionary = fields["position_after"]
-			walked.append(GridPos.new(to["x"], to["y"]))
+		match event.kind:
+			RunEvent.KIND_RULE_CHECKED:
+				_rule_panel.show_check(fields["rule"], fields["held"])
+			RunEvent.KIND_CHALK_MARKED:
+				var tile := Vector2i(fields["tile"]["x"], fields["tile"]["y"])
+				_shown_chalk.append(tile)
+				_world_view.set_chalk(_shown_chalk)
+				_action_log.add_line(
+					"  rule %d: chalk_here() at %d, %d" % [fields["rule"], tile.x, tile.y]
+				)
+			RunEvent.KIND_MOVE:
+				var line := "  rule %d: move_%s()" % [fields["rule"], fields["direction"]]
+				if fields["outcome"] == "moved":
+					var to: Dictionary = fields["position_after"]
+					var tiles: Array[GridPos] = [GridPos.new(to["x"], to["y"])]
+					_hero_view.move_along(tiles, rule_seconds_per_step * 0.6)
+				else:
+					line += " - blocked"
+					_hero_view.play_bonk(RunEvent.direction_vector(fields["direction"]))
+				_action_log.add_line(line)
+			RunEvent.KIND_GOAL_REACHED:
+				_action_log.add_goal_entry()
+			_:
+				continue
+		if rule_seconds_per_step > 0.0 and is_inside_tree():
+			await get_tree().create_timer(rule_seconds_per_step).timeout
+			if generation != _pass_generation:
+				return
+	_rule_panel.end_checks()
+	_is_playing_pass = false
+	_sync_hero_to_state()
+	if _manual_play.is_at_goal():
+		_hand_over_to_bear()
 
-	_world_view.set_chalk(_manual_play.get_chalk())
-	if result != null and result.is_blocked():
-		_hero_view.play_bonk(direction)
-	elif not walked.is_empty():
-		if walked.size() > 1 or result == null:
-			_hero_view.move_along(walked, _controls.auto_seconds_per_tile)
-		else:
-			_sync_hero_to_state()
-		if _manual_play.is_at_goal():
-			_action_log.add_goal_entry()
-			_hand_over_to_bear()
+
+## Stops a playback in progress and clears what it showed: the checks and the chalk.
+func _stop_pass() -> void:
+	_pass_generation += 1
+	_is_playing_pass = false
+	_shown_chalk.clear()
+	_world_view.set_chalk(_shown_chalk)
+	if _rule_panel != null:
+		_rule_panel.clear_checks()
 
 
 func _on_restart_requested() -> void:
@@ -215,7 +254,7 @@ func _reset_run() -> void:
 	_close_map_editor()
 	_manual_play.reset()
 	_forward_events()
-	_world_view.set_chalk([])
+	_stop_pass()
 	_action_log.clear_entries()
 	_sync_hero_to_state()
 
@@ -394,9 +433,6 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	elif event.keycode == KEY_SPACE:
 		_on_go_requested()
 		return
-	elif event.keycode == KEY_C:
-		_rule_panel.toggle_walker()
-		return
 	elif event.keycode >= KEY_1 and event.keycode <= KEY_9:
 		_rule_panel.toggle_rule(event.keycode - KEY_1)
 		return
@@ -416,7 +452,7 @@ func _new_seed() -> int:
 
 
 ## The rule panel (E2, E3): switches in play mode, the rule builder in edit mode, which
-## takes the whole right-hand column. Keys 1-9 switch rules; C switches the walker.
+## takes the whole right-hand column. Keys 1-9 switch rules.
 func _build_rule_panel() -> void:
 	_rule_panel = RulePanel.new()
 	_rule_panel.anchor_left = 1.0
@@ -478,8 +514,8 @@ func _close_map_editor() -> void:
 func _build_controls_hint() -> void:
 	var hint := Label.new()
 	hint.text = (
-		"Arrows or WASD: move     Space: Go (the hero runs its rules)     "
-		+ "1-3: switch a rule     C: walker     R: restart"
+		"Arrows or WASD: move     Space: Go (the hero runs its rules once)     "
+		+ "1-9: switch a rule     R: restart"
 	)
 	hint.add_theme_font_size_override("font_size", 18)
 	hint.anchor_top = 1.0

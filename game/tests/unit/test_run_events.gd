@@ -125,3 +125,53 @@ func test_moves_record_their_source():
 	var play := _play()
 	play.try_move(Vector2i.RIGHT)
 	assert_eq(play.get_events()[1].get_fields()["source"], RunEvent.SOURCE_MANUAL)
+
+
+func test_rule_events_name_the_rule_that_caused_them():
+	# 3x3, start (0,0), goal (2,0), a wall at (1,1). Rules: one way on: chalk it; take it.
+	var play := _play()
+	var book := RuleBook.new()
+	book.add(Rule.new(Rule.CONDITION_ONE_WAY_ON, Rule.ACTION_CHALK_HERE))
+	book.add(Rule.new(Rule.CONDITION_ONE_WAY_ON, Rule.ACTION_TAKE_THAT_WAY))
+	play.set_rules(book)
+	play.try_move(Vector2i.DOWN)
+	play.try_move(Vector2i.DOWN)
+	play.take_new_events()
+	play.run_rules()
+	var events := play.take_new_events()
+	var kinds := []
+	for event in events:
+		kinds.append(event.kind)
+	assert_eq(
+		kinds,
+		[
+			RunEvent.KIND_RULE_CHECKED,
+			RunEvent.KIND_CHALK_MARKED,
+			RunEvent.KIND_RULE_CHECKED,
+			RunEvent.KIND_MOVE
+		],
+		"at (0,2) facing down: chalk it, then take the one way on, right"
+	)
+	assert_eq(_sorted_keys(events[0]), ["action", "condition", "held", "rule"])
+	assert_eq(
+		events[0].get_fields(),
+		{"rule": 1, "condition": "only_one_way_on", "action": "chalk_here", "held": true}
+	)
+	assert_eq(_sorted_keys(events[1]), ["rule", "tile"])
+	assert_eq(events[1].get_fields()["rule"], 1)
+	assert_eq(
+		_sorted_keys(events[3]),
+		[
+			"blocked_reason",
+			"direction",
+			"outcome",
+			"position_after",
+			"position_before",
+			"rule",
+			"sequence_index",
+			"source"
+		],
+		"a rule's move adds the rule's number"
+	)
+	assert_eq(events[3].get_fields()["rule"], 2)
+	assert_eq(events[3].get_fields()["source"], RunEvent.SOURCE_AUTO)

@@ -28,7 +28,8 @@ var _start := GridPos.new()
 var _actions: Array[Action] = []
 
 
-## Builds the route of the latest run in an event stream.
+## Builds the route of the latest run in an event stream: the moves read out of the
+## player's log (`Happening`, `ADR-0017`), whatever caused them.
 ##
 ## Args:
 ##     events: A stream from `ManualPlay.get_events()`.
@@ -37,19 +38,14 @@ var _actions: Array[Action] = []
 static func from_events(events: Array[RunEvent]) -> Route:
 	var route := Route.new()
 	for event in events:
-		var fields := event.get_fields()
-		match event.kind:
-			RunEvent.KIND_RUN_STARTED:
-				route._start = _to_pos(fields["start"])
-				route._actions = []
-			RunEvent.KIND_MOVE:
+		if event.kind == RunEvent.KIND_RUN_STARTED:
+			route._start = _to_pos(event.get_fields()["start"])
+	for happening in Happening.from_events(events):
+		for effect in happening.effects:
+			if effect.kind == Happening.Effect.KIND_MOVE:
 				route._actions.append(
 					Action.new(
-						RunEvent.direction_vector(fields["direction"]),
-						fields["outcome"] == "moved",
-						_to_pos(fields["position_before"]),
-						_to_pos(fields["position_after"]),
-						fields.get("source", RunEvent.SOURCE_MANUAL) == RunEvent.SOURCE_AUTO
+						effect.direction, effect.moved, effect.from, effect.to, happening.is_rule()
 					)
 				)
 	return route

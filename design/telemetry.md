@@ -88,7 +88,12 @@ Optional, for debugging: `build_sha` (short commit), `content_version` (level pa
 |---|---|---|
 | `manual_move` | Every arrow-key move attempt | `level_id`, `attempt_id`, `sequence_index`, `direction`: `up`, `down`, `left`, `right`; `outcome`: `moved`, `blocked`; `position_before` and `position_after` as `{x, y}`; `blocked_reason`: `wall`, `bounds`, `rule`, `unknown` |
 
-| `auto_move` | Every move the corridor reflex makes (experiment E2), with no key press | The same fields as `manual_move` |
+| `auto_move` | Every move a rule makes during a Go (`ADR-0013`), with no key press | The same fields as `manual_move` |
+
+Since block 4.1k the core's stream also holds `rule_checked` events (one per rule checked
+during a Go, `ADR-0015`), and a rule's `move` and `chalk_marked` events carry the rule's
+number in `rule`. None of these is sent: no question in "What it must answer" needs them
+yet. Adding them is a change to this list.
 
 Both positions are sent so a run can be rebuilt even when an event is lost.
 In the core's event stream both are `move` events; the field `source` (`manual` or `auto`)

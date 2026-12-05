@@ -11,7 +11,7 @@ date_added: 2026-12-02
 
 | | |
 |---|---|
-| Phase | 0–3 done (3.4 parked, `ADR-0009`). Phase 4: experiments E1–E3 and rule cards built on 2026-12-03; execution model designed 2026-12-04 (`ADR-0013` to `ADR-0018`); next 4.1k |
+| Phase | 0–3 done (3.4 parked, `ADR-0009`). Phase 4: experiments E1–E3 and rule cards built on 2026-12-03; execution model designed 2026-12-04 (`ADR-0013` to `ADR-0018`); 4.1k built 2026-12-04; next 4.1l |
 | Working mode | The owner, 2026-12-02: go from block to block without stopping; record each decision as it is made; stop only for something important (a choice about what the player meets, money, anything hard to undo) or when the plan is done. This is the plan-wide `auto-start` of `vector-protocol.md`; each push still needs the owner's yes (core-rule 7) |
 | Where to work | `~/claude_projects/Nili game/`. Open sessions here and run `/start` |
 | Old folder | `~/PycharmProjects/nili-game` is the pre-scaffold clone. Not used any more; the owner may delete it once this folder is confirmed |
@@ -126,15 +126,17 @@ with a use-case class and a DTO (a plain copy of state passed between layers).
 - [x] 4.1g Rule cards (`ADR-0012`). Done 2026-12-03: `RuleCard` draws each rule with a
   WHEN half (3x3 situation picture plus symbol) and an arrow-shaped DO half; Pictures,
   Symbols, Words and Code views; click flips a card to words and Python.
-- [ ] 4.1k The execution model (`ADR-0013`, `ADR-0014`, `ADR-0015`, `ADR-0017`), from the
-  `/design` of 2026-12-04 (`design/curriculum.md`). Go runs the rules once; hand moves run
-  none; every rule runs as a plain `if`; the core records each rule check and builds a log
-  of causes and effects; the route and the map editor read moves from it; a pointer steps
-  through the cards; the Code view shows the plain `if`s. Test the hand trace in
-  `ADR-0014` and re-order the starter rules if it holds. Remove the C key (it duplicates
-  key 2).
+- [x] 4.1k The execution model (`ADR-0013`, `ADR-0014`, `ADR-0015`, `ADR-0017`). Done
+  2026-12-04: Go runs the switched-on rules once as plain `if`s; key presses run none; the
+  core records `rule_checked` events and names the rule on each move and chalk mark;
+  `Happening` builds the cause-and-effect log and `Route` reads moves from it; Go plays
+  back step by step (pointer, yes/no badges, `rule 2: move_down()` in the log); the Code
+  view reads `if hero.only_one_way_on():`; the C key is gone. ADR-0014's hand trace held;
+  the starter rules stay as they are, since finding the sealing order is the puzzle.
 - [ ] 4.1l The Column layout (`ADR-0016`): the program fills the right column; the log moves
   under the maze as a strip of icons, each effect badged with its cause. Takes over 4.1i.
+  Also the speed control for a Go's playback (`ADR-0015`), left out of 4.1k for room; its
+  pace is `rule_seconds_per_step` in `config/controls.tres` until then.
 - [ ] 4.1m The hero's library (`ADR-0018`): a `Hero` class in real Python at two levels,
   Child and Full, each one `.py` file shown in the Code view, and a CI test that runs every
   level against a mock maze and compares runs with the game.

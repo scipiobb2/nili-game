@@ -177,18 +177,23 @@ func test_change_level_tags_the_next_attempt_with_the_new_level():
 	assert_eq(records.size(), 3, "no level_fail when moving on")
 
 
-func test_reflex_moves_are_recorded_as_auto_move():
+func test_rule_moves_are_recorded_as_auto_move_and_checks_are_not_sent():
 	var sink := _sink()
 	var play := _play()
 	var book := RuleBook.new()
 	book.add(Rule.new(Rule.CONDITION_ONE_WAY_ON, Rule.ACTION_TAKE_THAT_WAY))
 	play.set_rules(book)
 	play.try_move(Vector2i.RIGHT)
+	play.run_rules()
 	sink.record(play.take_new_events())
 	var names := []
 	for record in _read(sink):
 		names.append(record["event_name"])
-	assert_eq(names, ["session_start", "level_start", "manual_move", "auto_move", "level_win"])
+	assert_eq(
+		names,
+		["session_start", "level_start", "manual_move", "auto_move", "level_win"],
+		"rule checks stay in the core's stream (design/telemetry.md)"
+	)
 
 
 func test_level_start_carries_the_maze_seed_when_there_is_one():

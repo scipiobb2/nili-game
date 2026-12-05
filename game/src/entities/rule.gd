@@ -47,9 +47,9 @@ func moves() -> bool:
 	return MOVING_ACTIONS.has(action)
 
 
-## The rule as Simulated Python, two lines.
+## The rule as Python, two lines: the hero is an object (`ADR-0018`).
 func to_python() -> String:
-	return "if %s():\n    %s()" % [condition, action]
+	return "if hero.%s():\n    hero.%s()" % [condition, action]
 
 
 func duplicate_rule() -> Rule:

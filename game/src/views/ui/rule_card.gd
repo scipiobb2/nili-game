@@ -12,6 +12,12 @@ const VIEW_PICTURES := "pictures"
 const VIEW_SYMBOLS := "symbols"
 const VIEW_WORDS := "words"
 
+## What the last Go said about this rule (`ADR-0015`): not reached, held, or did not hold.
+## Shown as a tick or cross with a word, never by colour alone.
+const CHECK_NONE := "none"
+const CHECK_YES := "yes"
+const CHECK_NO := "no"
+
 ## The situation each condition stands for, as a 3x3 picture with the hero in the middle,
 ## facing up. "#" wall, "." open, "^" the one way on, "b" the way back (dashed), "x" chalk.
 const PICTURES := {
@@ -31,6 +37,8 @@ const CHALK := Color(0.35, 0.33, 0.4)
 var rule: Rule
 var view := VIEW_PICTURES
 var _is_flipped := false
+var _check := CHECK_NONE
+var _is_pointed := false
 
 
 func _init(card_rule: Rule = null) -> void:
@@ -49,6 +57,17 @@ func is_flipped() -> bool:
 	return _is_flipped
 
 
+## Shows what the last Go said about this rule; `pointed` marks the rule being read now.
+func set_check(check: String, pointed: bool) -> void:
+	_check = check
+	_is_pointed = pointed
+	queue_redraw()
+
+
+func get_check() -> String:
+	return _check
+
+
 func flip() -> void:
 	_is_flipped = not _is_flipped
 	queue_redraw()
@@ -64,7 +83,7 @@ func _gui_input(event: InputEvent) -> void:
 func _draw() -> void:
 	if rule == null:
 		return
-	var alpha := 1.0 if rule.enabled else 0.45
+	var alpha := 1.0 if rule.enabled and _check != CHECK_NO else 0.45
 	var when_rect := Rect2(0, 0, size.x * 0.56, size.y)
 	var do_rect := Rect2(size.x * 0.58, 0, size.x * 0.42, size.y)
 	_draw_when_box(when_rect, alpha)
@@ -91,6 +110,46 @@ func _draw() -> void:
 		_draw_action(rule.action, _do_inner(do_rect), alpha)
 	if not rule.enabled:
 		_text("off", Rect2(when_rect.position + Vector2(4, 2), Vector2(40, 18)), 13, 1.0)
+	if _check != CHECK_NONE:
+		_draw_check_badge(Rect2(do_rect.position + Vector2(4, 4), Vector2(58, 24)))
+	if _is_pointed:
+		var frame := StyleBoxFlat.new()
+		frame.draw_center = false
+		frame.set_corner_radius_all(14)
+		frame.set_border_width_all(4)
+		frame.border_color = INK
+		draw_style_box(frame, Rect2(Vector2.ZERO, size).grow(-1))
+
+
+## A tick and "yes", or a cross and "no", on a paper badge.
+func _draw_check_badge(rect: Rect2) -> void:
+	var badge := StyleBoxFlat.new()
+	badge.bg_color = PAPER
+	badge.set_corner_radius_all(6)
+	badge.set_border_width_all(2)
+	badge.border_color = INK
+	draw_style_box(badge, rect)
+	var mark := Rect2(rect.position + Vector2(5, 5), Vector2(14, 14))
+	if _check == CHECK_YES:
+		draw_polyline(
+			PackedVector2Array(
+				[
+					mark.position + Vector2(0, mark.size.y * 0.55),
+					mark.position + Vector2(mark.size.x * 0.4, mark.size.y),
+					mark.position + Vector2(mark.size.x, 0)
+				]
+			),
+			INK,
+			3.0
+		)
+	else:
+		_cross(mark, INK)
+	_text(
+		_check,
+		Rect2(rect.position + Vector2(20, 0), Vector2(rect.size.x - 22, rect.size.y)),
+		15,
+		1.0
+	)
 
 
 func _draw_when_box(rect: Rect2, alpha: float) -> void:

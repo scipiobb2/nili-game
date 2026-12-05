@@ -11,6 +11,9 @@ const KIND_RUN_STARTED := "run_started"
 const KIND_MOVE := "move"
 const KIND_GOAL_REACHED := "goal_reached"
 const KIND_CHALK_MARKED := "chalk_marked"
+## One rule checked during a Go (`ADR-0015`). Stays in the core's stream; telemetry does not
+## send it yet (`design/telemetry.md`).
+const KIND_RULE_CHECKED := "rule_checked"
 
 const SOURCE_MANUAL := "manual"
 const SOURCE_AUTO := "auto"
@@ -64,32 +67,42 @@ static func run_started(world: GridWorld, entry: String) -> RunEvent:
 ##     sequence_index: The attempt's place in the run, counting from 0.
 ##     direction: The offset that was tried.
 ##     result: What the core decided.
-##     source: `SOURCE_MANUAL` for a key press, `SOURCE_AUTO` for a reflex move.
+##     rule_number: The rule that made the move, numbered from 1 as the player sees it;
+##         0 for a key press.
 ## Returns:
-##     A `move` event with both positions, so a run can be rebuilt from any event.
+##     A `move` event with both positions, so a run can be rebuilt from any event. A
+##     rule's move is `source` "auto" and carries `rule`.
 static func move(
-	sequence_index: int, direction: Vector2i, result: MoveResult, source: String = SOURCE_MANUAL
+	sequence_index: int, direction: Vector2i, result: MoveResult, rule_number: int = 0
 ) -> RunEvent:
-	return (
-		RunEvent
-		. new(
-			KIND_MOVE,
-			{
-				"sequence_index": sequence_index,
-				"direction": direction_name(direction),
-				"outcome": "moved" if result.is_moved() else "blocked",
-				"position_before": _position(result.start),
-				"position_after": _position(result.destination),
-				"blocked_reason": BLOCK_REASON_NAMES[result.block_reason],
-				"source": source,
-			}
-		)
+	var fields := {
+		"sequence_index": sequence_index,
+		"direction": direction_name(direction),
+		"outcome": "moved" if result.is_moved() else "blocked",
+		"position_before": _position(result.start),
+		"position_after": _position(result.destination),
+		"blocked_reason": BLOCK_REASON_NAMES[result.block_reason],
+		"source": SOURCE_AUTO if rule_number > 0 else SOURCE_MANUAL,
+	}
+	if rule_number > 0:
+		fields["rule"] = rule_number
+	return RunEvent.new(KIND_MOVE, fields)
+
+
+## Rule `rule_number` chalked a tile (experiment E3).
+static func chalk_marked(tile: Vector2i, rule_number: int) -> RunEvent:
+	return RunEvent.new(
+		KIND_CHALK_MARKED, {"tile": {"x": tile.x, "y": tile.y}, "rule": rule_number}
 	)
 
 
-## A rule chalked a tile (experiment E3).
-static func chalk_marked(tile: Vector2i) -> RunEvent:
-	return RunEvent.new(KIND_CHALK_MARKED, {"tile": {"x": tile.x, "y": tile.y}})
+## Rule `rule_number` (from 1) was checked during a Go; `held` says whether its condition
+## held.
+static func rule_checked(rule_number: int, rule: Rule, held: bool) -> RunEvent:
+	return RunEvent.new(
+		KIND_RULE_CHECKED,
+		{"rule": rule_number, "condition": rule.condition, "action": rule.action, "held": held}
+	)
 
 
 static func goal_reached(steps_taken: int) -> RunEvent:

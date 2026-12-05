@@ -6,6 +6,6 @@
 script = ExtResource("1_ctl")
 move_repeat_delay = 0.25
 move_repeat_interval = 0.09
-auto_seconds_per_tile = 0.05
+rule_seconds_per_step = 0.35
 bear_seconds_per_action = 0.15
 bear_speeds = Array[float]([0.5, 1.0, 2.0, 4.0, 8.0])

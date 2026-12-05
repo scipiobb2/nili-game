@@ -7,6 +7,7 @@ func _create_game_root() -> Node2D:
 	instance.level_data = load("res://src/data/levels/demo_level.tres")
 	instance.telemetry_enabled = false
 	instance.bear_seconds_per_step = 0.0
+	instance.rule_seconds_per_step = 0.0
 	instance._ready()
 	return instance
 
@@ -71,3 +72,73 @@ func test_cutting_a_bump_before_the_bear_walks_drops_it_from_the_bears_walk():
 	assert_eq(game_root._bear_route.bump_count(), 0, "the bump is cut")
 	assert_eq(game_root._walked_route.bump_count(), 1, "the walked route keeps it")
 	game_root.free()
+
+
+func test_go_plays_one_pass_back_on_the_cards_and_in_the_log():
+	# In the tree, so the action log's label exists and records lines.
+	var scene: PackedScene = load("res://src/views/game_root.tscn")
+	var game_root: Node2D = scene.instantiate()
+	game_root.level_data = load("res://src/data/levels/demo_level.tres")
+	game_root.telemetry_enabled = false
+	game_root.bear_seconds_per_step = 0.0
+	game_root.rule_seconds_per_step = 0.0
+	add_child_autofree(game_root)
+	# Demo level: from the start (1, 1), up then left reaches the corner (0, 0).
+	game_root._on_move_attempted(Vector2i.UP)
+	game_root._on_move_attempted(Vector2i.LEFT)
+	var panel: RulePanel = game_root._rule_panel
+	panel.toggle_rule(1)
+	game_root._on_go_requested()
+	var at: GridPos = game_root.get_current_grid_position()
+	assert_eq(Vector2i(at.x, at.y), Vector2i(0, 1), "rule 2 takes the one way on, down")
+	assert_eq(panel.get_check(2), RuleCard.CHECK_YES, "rule 2 said yes")
+	assert_eq(panel.get_check(1), RuleCard.CHECK_NONE, "rule 1 is off, never checked")
+	assert_eq(panel.get_pointer(), 0, "the pointer leaves when the pass ends")
+	var log: ActionLog = game_root._action_log
+	assert_eq(log._entries[-1], "  rule 2: move_down()", "the log names the rule")
+	var hero_grid: GridPos = game_root.get_node("WorldView/HeroView").get_grid_position()
+	assert_eq(Vector2i(hero_grid.x, hero_grid.y), Vector2i(0, 1), "the view follows")
+	game_root._on_move_attempted(Vector2i.RIGHT)
+	assert_eq(panel.get_check(2), RuleCard.CHECK_NONE, "a key press clears the marks")
+
+
+## The scene in the tree, with a Go that plays back slowly enough to be caught midway.
+func _timed_game_root() -> Node2D:
+	var scene: PackedScene = load("res://src/views/game_root.tscn")
+	var game_root: Node2D = scene.instantiate()
+	game_root.level_data = load("res://src/data/levels/demo_level.tres")
+	game_root.telemetry_enabled = false
+	game_root.bear_seconds_per_step = 0.0
+	game_root.rule_seconds_per_step = 0.05
+	add_child_autofree(game_root)
+	game_root._on_move_attempted(Vector2i.UP)
+	game_root._on_move_attempted(Vector2i.LEFT)
+	game_root._rule_panel.toggle_rule(1)
+	return game_root
+
+
+func test_moves_wait_while_a_go_plays_back():
+	var game_root := _timed_game_root()
+	game_root._on_go_requested()
+	assert_true(game_root._is_playing_pass, "the playback is running")
+	assert_eq(game_root._rule_panel.get_pointer(), 2, "the pointer is on rule 2")
+	game_root._on_move_attempted(Vector2i.RIGHT)
+	game_root._on_go_requested()
+	await wait_seconds(0.4)
+	assert_false(game_root._is_playing_pass, "the playback ended")
+	assert_eq(game_root._rule_panel.get_pointer(), 0)
+	var at: GridPos = game_root.get_current_grid_position()
+	assert_eq(Vector2i(at.x, at.y), Vector2i(0, 1), "one pass only; the key press was ignored")
+
+
+func test_restart_stops_a_playback():
+	var game_root := _timed_game_root()
+	game_root._on_go_requested()
+	game_root._on_restart_requested()
+	assert_false(game_root._is_playing_pass, "restart stops it")
+	await wait_seconds(0.4)
+	assert_eq(game_root._rule_panel.get_check(2), RuleCard.CHECK_NONE, "no marks come back")
+	var log: ActionLog = game_root._action_log
+	assert_eq(log._entries, [], "the stopped pass writes nothing into the new run's log")
+	var hero_grid: GridPos = game_root.get_node("WorldView/HeroView").get_grid_position()
+	assert_eq(Vector2i(hero_grid.x, hero_grid.y), Vector2i(1, 1), "the hero stays on the start")

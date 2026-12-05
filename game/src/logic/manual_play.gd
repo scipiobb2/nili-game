@@ -1,8 +1,10 @@
 extends RefCounted
 class_name ManualPlay
 ## One manual-play run on a level: where the hero is and faces, moving it, restarting it,
-## and the run's event stream. With rules set (experiments E2 and E3), each manual move may
-## be followed by automatic moves and chalk marks.
+## and the run's event stream. A key press moves the hero one tile and runs no rules. Go
+## runs the hero's rules once (`ADR-0013`): every switched-on rule, top to bottom, as a
+## plain `if` checked where the hero stands at that moment (`ADR-0014`). Each check is an
+## event (`ADR-0015`), and each move or chalk mark names the rule that made it (`ADR-0017`).
 ##
 ## Holds a copy of the start position and restores it on reset (`_meta/architecture.md`,
 ## Restart). Every action adds to the event stream (`RunEvent`); a reset starts a new run.
@@ -43,37 +45,46 @@ func _init(world: GridWorld, movement_service: MovementService):
 ## Returns:
 ##     The `MoveResult`, moved or blocked with its reason.
 func try_move(direction: Vector2i) -> MoveResult:
-	var result := _apply_move(direction, RunEvent.SOURCE_MANUAL)
-	if result.is_moved() and _rules != null:
-		_run_rules()
-	return result
+	return _apply_move(direction, 0)
 
 
 ## Sets the hero's rules (a `RuleBook`), or none with `null`. The book is shared with the
-## rule panel, so switching a rule there takes effect on the next move.
+## rule panel, so switching a rule there takes effect on the next Go.
 func set_rules(rules: RuleBook) -> void:
 	_rules = rules
 
 
-## Runs the hero's rules from where it stands, with no key press (the Go key).
+## Go: runs the hero's rules once, from where it stands. Every switched-on rule is checked
+## in order where the previous one left the hero; each whose condition holds acts. The pass
+## ends early only when the hero reaches the goal.
 ##
 ## Returns:
-##     How many automatic moves the rules made.
+##     How many moves the rules made.
 func run_rules() -> int:
-	if _rules == null:
+	if _rules == null or is_at_goal():
 		return 0
-	var before := _events.size()
-	_run_rules()
 	var moves := 0
-	for event in _events.slice(before):
-		if event.kind == RunEvent.KIND_MOVE:
+	var rules := _rules.get_rules()
+	for index in rules.size():
+		var rule := rules[index]
+		if not rule.enabled:
+			continue
+		var number := index + 1
+		var held := _runner.holds(rule, _world, _chalk, _current_position, _facing)
+		_events.append(RunEvent.rule_checked(number, rule, held))
+		if not held:
+			continue
+		if _runner.chalks(rule, _world, _chalk, _current_position):
+			var tile := Vector2i(_current_position.x, _current_position.y)
+			_chalk.mark(tile)
+			_events.append(RunEvent.chalk_marked(tile, number))
+		var direction := _runner.move_for(rule, _world, _chalk, _current_position, _facing)
+		if direction != Vector2i.ZERO:
+			_apply_move(direction, number)
 			moves += 1
+		if is_at_goal():
+			break
 	return moves
-
-
-## Sets the most automatic moves in a row (the runner's guard against loops).
-func set_max_auto_steps(steps: int) -> void:
-	_runner.max_steps = steps
 
 
 ## The chalked tiles, sorted.
@@ -86,31 +97,18 @@ func get_facing() -> Vector2i:
 	return _facing
 
 
-func _apply_move(direction: Vector2i, source: String) -> MoveResult:
+## Moves the hero; `rule_number` is the rule that made the move, or 0 for a key press.
+func _apply_move(direction: Vector2i, rule_number: int) -> MoveResult:
 	var result := _movement_service.try_move(_world, _current_position, direction)
 	if absi(direction.x) + absi(direction.y) == 1:
 		_facing = direction
-	_events.append(RunEvent.move(_moves_in_run, direction, result, source))
+	_events.append(RunEvent.move(_moves_in_run, direction, result, rule_number))
 	_moves_in_run += 1
 	if result.is_moved():
 		_current_position = GridPos.new(result.destination.x, result.destination.y)
 		if is_at_goal():
 			_events.append(RunEvent.goal_reached(_moves_in_run))
 	return result
-
-
-func _run_rules() -> void:
-	for _step in _runner.max_steps:
-		if is_at_goal():
-			return
-		var step := _runner.decide(
-			_world, _chalk, _current_position, _facing, _rules.get_enabled_rules()
-		)
-		for tile in step.chalked:
-			_events.append(RunEvent.chalk_marked(tile))
-		if step.direction == Vector2i.ZERO:
-			return
-		_apply_move(step.direction, RunEvent.SOURCE_AUTO)
 
 
 ## Puts the hero back on the start tile and begins a new run in the event stream.

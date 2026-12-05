@@ -32,10 +32,11 @@ next, then the next. Rules that contradict each other are the player's to notice
   optional (the next decision of the same `/design`).
 - The E3 starter order (chalk, take it, turn back) no longer seals a dead branch: the hero
   enters the dead end and turns back in the same pass, before the chalk rule runs again.
-  A chalk rule after each move rule should restore the seal. Both claims come from a hand
-  trace on 2026-12-04 and need a test when this is built.
-- The old behaviour, where a move ended the pass (`game/src/logic/rule_runner.gd`), is
-  replaced.
+  A chalk rule straight after the walker restores the seal: chalk it, take it, chalk it,
+  turn back seals a two-tile branch in two Gos. Both are tested since block 4.1k
+  (`game/tests/unit/test_rules.gd`, `test_the_e3_starter_order_no_longer_seals_a_branch`
+  and `test_a_chalk_rule_after_the_walker_seals_the_branch`).
+- The old behaviour, where a move ended the pass, is replaced (block 4.1k).
 
 **Alternatives weighed.**
 - One move per turn, shown as `return`: keeps the E3 starter rules working, but adds an

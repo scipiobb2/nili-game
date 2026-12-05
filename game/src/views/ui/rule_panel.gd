@@ -3,7 +3,8 @@ class_name RulePanel
 ## The hero's rules (experiments E2 and E3). Play mode: a switch and a card per rule
 ## (`RuleCard`, `ADR-0012`), seen as Pictures, Symbols or Words, or the whole program as
 ## Code. Edit mode (experiment E3 C): each rule gets a condition menu, an action menu, and
-## up, down and delete buttons; rules can be added.
+## up, down and delete buttons; rules can be added. During a Go the game shows each check
+## here (`ADR-0015`): a pointer on the rule being read, and "yes" or "no" on each card.
 
 signal rules_changed
 signal edit_mode_changed(editing: bool)
@@ -17,6 +18,10 @@ var _rows: VBoxContainer
 var _python: Label
 var _edit_button: Button
 var _add_button: Button
+## The last Go's checks, by rule number from 1: `RuleCard.CHECK_YES` or `CHECK_NO`.
+var _checks := {}
+## The rule number being read now; 0 for none.
+var _pointer := 0
 
 
 func _init() -> void:
@@ -101,13 +106,33 @@ func toggle_rule(index: int) -> void:
 		_changed()
 
 
-## Switches the first walker rule ("one way on: take it"), for the C key.
-func toggle_walker() -> void:
-	var rules := _book.get_rules()
-	for index in rules.size():
-		if rules[index].condition == Rule.CONDITION_ONE_WAY_ON:
-			toggle_rule(index)
-			return
+## Shows one check of a Go: rule `rule_number` (from 1) said yes or no, and the pointer
+## moves to it.
+func show_check(rule_number: int, held: bool) -> void:
+	_checks[rule_number] = RuleCard.CHECK_YES if held else RuleCard.CHECK_NO
+	_pointer = rule_number
+	_refresh()
+
+
+## The pointer leaves the program; the yes and no marks stay until `clear_checks`.
+func end_checks() -> void:
+	_pointer = 0
+	_refresh()
+
+
+func clear_checks() -> void:
+	_checks.clear()
+	_pointer = 0
+	_refresh()
+
+
+## What the last Go said about rule `rule_number` (from 1).
+func get_check(rule_number: int) -> String:
+	return _checks.get(rule_number, RuleCard.CHECK_NONE)
+
+
+func get_pointer() -> int:
+	return _pointer
 
 
 func set_condition(index: int, condition: String) -> void:
@@ -141,6 +166,8 @@ func get_python() -> String:
 
 
 func _changed() -> void:
+	_checks.clear()
+	_pointer = 0
 	_refresh()
 	rules_changed.emit()
 
@@ -161,11 +188,16 @@ func _refresh() -> void:
 	_edit_button.text = "Done" if _editing else "Edit rules"
 	_add_button.visible = _editing
 	_python.visible = show_code or _editing
-	_python.text = _book.to_python()
+	_python.text = _book.to_python({} if _editing else _checks)
 
 
 func _play_row(index: int, rule: Rule) -> Control:
 	var row := HBoxContainer.new()
+	var pointer := Label.new()
+	pointer.text = ">" if _pointer == index + 1 else " "
+	pointer.custom_minimum_size = Vector2(14, 0)
+	pointer.add_theme_font_size_override("font_size", 22)
+	row.add_child(pointer)
 	var switch := CheckBox.new()
 	switch.focus_mode = Control.FOCUS_NONE
 	switch.button_pressed = rule.enabled
@@ -174,6 +206,7 @@ func _play_row(index: int, rule: Rule) -> Control:
 	var card := RuleCard.new(rule)
 	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	card.set_view(_view)
+	card.set_check(get_check(index + 1), _pointer == index + 1)
 	row.add_child(switch)
 	row.add_child(card)
 	return row

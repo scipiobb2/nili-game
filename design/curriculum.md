@@ -30,8 +30,8 @@ owner's play that started it is in `design/concept.md`.
   pass.
 - **Failure:** rules that contradict each other both act; that is hers to notice. A rule
   that never fires shows "no" every time. The E3 starter order no longer seals a dead
-  branch under plain `if`s (`ADR-0014`, from a hand trace); finding the order that does,
-  a chalk rule after each move rule, is the first puzzle.
+  branch under plain `if`s (`ADR-0014`, tested); finding an order that does, a chalk rule
+  straight after the walker (chalk it, take it, chalk it, turn back), is the first puzzle.
 - **What to watch in a playtest:** does she follow the pointer, and can she say why a rule
   did nothing? Does she reorder rules on purpose? Does pressing Go repeatedly make her ask
   for something that repeats?

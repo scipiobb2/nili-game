@@ -80,6 +80,10 @@ and the symbol in the corner; the DO half an arrow shape with the action's icon.
 Pictures, Symbols, Words, Code; a click flips a card to words and Python. Edit mode still
 uses word menus.
 
+2026-12-04 (block 4.1k): during a Go a ">" pointer and a heavy frame mark the rule being
+read; each card shows a badge with a tick and "yes" or a cross and "no", and a "no" card
+dims. The Code view ends each checked rule's `if` line with `# yes` or `# no`.
+
 ## Open questions
 
 - **How cards are assembled:** dragging cards into a stack, or tapping slots to choose.
