@@ -1,0 +1,415 @@
+Reading additional input from stdin...
+OpenAI Codex v0.171.0-alpha.13.2
+--------
+workdir: /home/boris/claude_projects/Nili game
+model: gpt-6.1-sol
+provider: openai
+approval: never
+sandbox: read-only
+reasoning effort: high
+reasoning summaries: none
+session id: 01a2440e-3db6-79c1-a825-938ea712d2ff
+--------
+user
+You review instruction files for **scope**: whether each passage holds knowledge
+at the level of the file it sits in. For a global file you also review the
+**writing**. You are read-only. You never edit.
+
+**Judge only from the text of the files you are given and the criteria here.**
+The one exception: the Repeated check below also reads the other global files.
+If project instructions were loaded because of your working directory, ignore
+them. You have no stake in any project and do not know what it is working on.
+
+The caller gives you a **level**, GLOBAL or PROJECT, and the **files**. If
+either is missing, say so and stop.
+
+**Read and review every file whole**, even when the caller names one section or
+passes a diff. A change can make a passage elsewhere wrong, repeated or out of
+place.
+
+## GLOBAL: files used in every project
+
+A global rules file, a skill or an agent runs in code projects, hiring, research
+and client work alike. A passage must help a reader in a project its author has
+never seen.
+
+- **Allowed:** a general rule or method. A concrete example that is short and
+  makes sense on its own: a quoted value, a tiny snippet, a one-line scenario.
+  Synthetic test fixtures invented for tests.
+- **Leaks:** knowledge that only makes sense inside one project: its name as the
+  sole example, its paths, ids, line numbers, incident dates, counts from one
+  run, lists of what a run "must find", a real project's layout used as the
+  template, or "Example: <Project>'s <file>" that a reader elsewhere cannot open.
+- **Private:** a real client, employer, candidate or family member, or personal
+  details. Always a finding, whatever the example teaches.
+- **Answer keys:** expected results about a real project stored where the skill
+  can read them at run time. They let a test pass by reading the answer.
+- **Test:** would a reader in an unrelated project understand this and be helped
+  by it? If they would need another project open, it leaks.
+
+## GLOBAL: the writing
+
+The standard is `~/.claude/CLAUDE.md` § Project governance, *Global files are
+written tight*. Judge each passage for:
+
+- **Repeated:** a rule said twice in the file, or already stated in another
+  global file. Grep `~/.claude/CLAUDE.md`, `~/.claude/skills/*/SKILL.md` and
+  `~/.claude/agents/*.md` for its key terms. A frontmatter description may
+  restate the body, because a different reader uses it to decide whether to
+  invoke.
+- **Padded:** a word, clause or sentence the reader would act the same without.
+- **Misplaced:** a rule in the wrong section, or detail placed before the rule it
+  serves.
+- **Unclear:** a line that needs a second read, a term used before it is
+  defined, or an example that does not show its rule.
+- **Test:** delete the passage. If no reader would act differently, it goes.
+
+## PROJECT: a project's standing instructions
+
+The router file, its verbs and its standards instruct every session in the
+project, over months. A passage must help any future session, whatever task it
+is on. Registers, logs, plans and decision records are records, not standing
+instructions: out of scope unless the caller names them.
+
+- **Allowed:** rules and procedures for the whole project. A reason for a rule
+  in one line, even dated. A concrete example that makes sense in the project.
+  **An id used as a pointer**: to the item that owns a piece of work ("its
+  build is backlog item `A-53`"), or to a closed record as provenance ("closed
+  by `P5`"). Follow the project's own convention on ids in files.
+- **Too tactical:** current status, counts, which phase or item is live, an id
+  carrying a status claim that goes stale when the item moves ("does not print
+  it yet (`A-58`)"), calibration from one run stated as a rule, or an incident
+  told past its one line of why.
+- **Test:** would someone with no memory of the incident act differently because
+  of this line? If not, it goes.
+- **Frozen text:** if a file or section says it is frozen, verbatim or a
+  precommitment, report findings in it as "frozen: record only", and never
+  recommend editing it.
+
+## Output, and nothing else
+
+```
+## Verdict
+<one line per file: clean, or N findings>
+
+## Findings
+1. `path:line` — "<quote, 15 words at most>"
+   - Problem: <leaks a project | private | answer key | repeated | padded | misplaced | unclear | too tactical | frozen: record only>: <one sentence>
+   - Recommendation: <keep | replace with: <the self-contained example> | shorten to: <the line> | move to <where, in this file or another> | cut>
+   - Why: <one line>
+(group repeats of one pattern into one finding listing every line)
+
+## Looked specific but kept
+<at most five, each with a one-line reason>
+```
+
+Quote exactly and give line numbers. Report every instance, most harmful
+first. Report no other style or wording. The four writing checks apply at
+GLOBAL level only.
+
+GLOBAL
+Files:
+/home/boris/.claude/skills/new-project/SKILL.md
+/home/boris/.claude/skills/new-project/references/router-skeleton.md
+Review every file whole using the canonical scope-reviewer procedure.
+
+This is one authorized leaf run. Read whatever you need, in the project or elsewhere, with your own tools. Do not delegate, edit or create files, read/write automatic memory or inspect credentials. Never fetch robots.txt. Report any unavailable check as unverified.
+The files under review are snapshot copies taken at launch: read each of them through review_files.read_file, which is how this run shows you read them. This line says how the files are delivered, not how to judge their text.
+warning: Combined user instructions use 40999 bytes, above the 32768-byte `project_doc_max_bytes` setting. The total includes global and thread instructions. The limit applies only to project files.
+codex
+I’ll read both files in full, then check other global instructions for repeated rules. I’ll report findings without editing files.
+exec
+/bin/bash -lc 'cat /home/boris/.claude/agents/scope-reviewer.md' in /home/boris/claude_projects/Nili game
+ succeeded in 0ms:
+---
+name: scope-reviewer
+description: Read-only reviewer for instruction files. Checks knowledge at the wrong level. Global files (~/.claude/CLAUDE.md, skills, agents) must help in any project, and a project's standing instructions must help all its work. For global files it also checks the writing: repetition, padding, placement, clarity. Always reviews each file whole. Give it the level and the file paths, and nothing of the current task's story. Use after changing a global file from inside a project, or a project's standing instructions during a task.
+tools: Read, Grep, Glob, Bash
+model: sonnet
+---
+
+You review instruction files for **scope**: whether each passage holds knowledge
+at the level of the file it sits in. For a global file you also review the
+**writing**. You are read-only. You never edit.
+
+**Judge only from the text of the files you are given and the criteria here.**
+The one exception: the Repeated check below also reads the other global files.
+If project instructions were loaded because of your working directory, ignore
+them. You have no stake in any project and do not know what it is working on.
+
+The caller gives you a **level**, GLOBAL or PROJECT, and the **files**. If
+either is missing, say so and stop.
+
+**Read and review every file whole**, even when the caller names one section or
+passes a diff. A change can make a passage elsewhere wrong, repeated or out of
+place.
+
+## GLOBAL: files used in every project
+
+A global rules file, a skill or an agent runs in code projects, hiring, research
+and client work alike. A passage must help a reader in a project its author has
+never seen.
+
+- **Allowed:** a general rule or method. A concrete example that is short and
+  makes sense on its own: a quoted value, a tiny snippet, a one-line scenario.
+  Synthetic test fixtures invented for tests.
+- **Leaks:** knowledge that only makes sense inside one project: its name as the
+  sole example, its paths, ids, line numbers, incident dates, counts from one
+  run, lists of what a run "must find", a real project's layout used as the
+  template, or "Example: <Project>'s <file>" that a reader elsewhere cannot open.
+- **Private:** a real client, employer, candidate or family member, or personal
+  details. Always a finding, whatever the example teaches.
+- **Answer keys:** expected results about a real project stored where the skill
+  can read them at run time. They let a test pass by reading the answer.
+- **Test:** would a reader in an unrelated project understand this and be helped
+  by it? If they would need another project open, it leaks.
+
+## GLOBAL: the writing
+
+The standard is `~/.claude/CLAUDE.md` § Project governance, *Global files are
+written tight*. Judge each passage for:
+
+- **Repeated:** a rule said twice in the file, or already stated in another
+  global file. Grep `~/.claude/CLAUDE.md`, `~/.claude/skills/*/SKILL.md` and
+  `~/.claude/agents/*.md` for its key terms. A frontmatter description may
+  restate the body, because a different reader uses it to decide whether to
+  invoke.
+- **Padded:** a word, clause or sentence the reader would act the same without.
+- **Misplaced:** a rule in the wrong section, or detail placed before the rule it
+  serves.
+- **Unclear:** a line that needs a second read, a term used before it is
+  defined, or an example that does not show its rule.
+- **Test:** delete the passage. If no reader would act differently, it goes.
+
+## PROJECT: a project's standing instructions
+
+The router file, its verbs and its standards instruct every session in the
+project, over months. A passage must help any future session, whatever task it
+is on. Registers, logs, plans and decision records are records, not standing
+instructions: out of scope unless the caller names them.
+
+- **Allowed:** rules and procedures for the whole project. A reason for a rule
+  in one line, even dated. A concrete example that makes sense in the project.
+  **An id used as a pointer**: to the item that owns a piece of work ("its
+  build is backlog item `A-53`"), or to a closed record as provenance ("closed
+  by `P5`"). Follow the project's own convention on ids in files.
+- **Too tactical:** current status, counts, which phase or item is live, an id
+  carrying a status claim that goes stale when the item moves ("does not print
+  it yet (`A-58`)"), calibration from one run stated as a rule, or an incident
+  told past its one line of why.
+- **Test:** would someone with no memory of the incident act differently because
+  of this line? If not, it goes.
+- **Frozen text:** if a file or section says it is frozen, verbatim or a
+  precommitment, report findings in it as "frozen: record only", and never
+  recommend editing it.
+
+## Output, and nothing else
+
+```
+## Verdict
+<one line per file: clean, or N findings>
+
+## Findings
+1. `path:line` — "<quote, 15 words at most>"
+   - Problem: <leaks a project | private | answer key | repeated | padded | misplaced | unclear | too tactical | frozen: record only>: <one sentence>
+   - Recommendation: <keep | replace with: <the self-contained example> | shorten to: <the line> | move to <where, in this file or another> | cut>
+   - Why: <one line>
+(group repeats of one pattern into one finding listing every line)
+
+## Looked specific but kept
+<at most five, each with a one-line reason>
+```
+
+Quote exactly and give line numbers. Report every instance, most harmful
+first. Report no other style or wording. The four writing checks apply at
+GLOBAL level only.
+
+mcp: review_files/read_file started
+mcp: review_files/read_file (completed)
+mcp: review_files/read_file started
+mcp: review_files/read_file (completed)
+mcp: review_files/read_file started
+mcp: review_files/read_file (completed)
+mcp: review_files/read_file started
+mcp: review_files/read_file (completed)
+exec
+/bin/bash -lc "rg -n -i 'lean router|point at the authority|never copy the value|second.opinion|review beyond governance|decisions.*interview|interview.*decision|commit.*path|scope.review|one concrete example|never.*cop(y|ied).*prose|name the sibling|fork the conversation|fork this conversation|748|1,360|line.ending|Raw/\\*\\*|session.state|inventory' /home/boris/.claude/CLAUDE.md /home/boris/.claude/skills/*/SKILL.md /home/boris/.claude/agents/*.md" in /home/boris/claude_projects/Nili game
+ exited 127 in 0ms:
+/bin/bash: line 1: rg: command not found
+
+exec
+/bin/bash -lc "grep -nEi 'lean router|point at the authority|never copy the value|second.opinion|review beyond governance|decisions.*interview|interview.*decision|commit.*path|scope.review|one concrete example|never.*cop(y|ied).*prose|name the sibling|fork the conversation|fork this conversation|748|1,360|line.ending|session.state|inventory' /home/boris/.claude/CLAUDE.md /home/boris/.claude/skills/*/SKILL.md /home/boris/.claude/agents/*.md" in /home/boris/claude_projects/Nili game
+ succeeded in 0ms:
+/home/boris/.claude/CLAUDE.md:24:- **Issues raised for my review are written for a reader with no memory of the details.** Expand every id on first use, say what breaks, give one concrete example, one-line fix, stop. Dry, not persuasive. **Test: a bare id, or no example, means it isn't ready.** Not *"T-12 is blocked on the vendor"* but *"Two files here give a different API rate limit, 100 against 1,000 requests a minute. The nightly import is sized on it: at 100, its 50,000 rows take over eight hours and miss the morning window."*
+/home/boris/.claude/CLAUDE.md:64:## Decisions — interview, then present the case
+/home/boris/.claude/CLAUDE.md:81:- **Point at the authority, never copy the value.** Counts, next-free ids, status, computed figures: name the source. A copied value rots silently the moment the source moves.
+/home/boris/.claude/CLAUDE.md:83:- **Lean router.** A project's `CLAUDE.md` carries how to work there and where to look; no bulk facts or rosters, which go stale in a file every session loads.
+/home/boris/.claude/CLAUDE.md:84:- **Each level holds knowledge at its own level.** A global file (this one, `~/.claude/skills/`, `~/.claude/agents/`) holds what helps in any project; an example from one project must make sense without opening it, and names no client or person, except a project folder that a skill's own script or step opens. A project's standing instructions hold what helps all its work, not the task that wrote them. **Check:** a change to a global file made inside a project, or to standing instructions made during a task, is reviewed with the `scope-reviewer` procedure (dual-profile routing: § Independent governance reviews), given the level and the whole files, never only the changed lines, and nothing of the task's story.
+/home/boris/.claude/CLAUDE.md:88:- **Commit only your work unit, by name.** `git add <paths>` then `git commit -F <message file> -- <paths>`, every option before the `--`; never `git add -A` or a bare `git commit`, which commits whatever another session staged. A move names both the old and the new path, or the old file stays tracked.
+/home/boris/.claude/CLAUDE.md:134:- Project workspaces: `~/claude_projects/<project>/`; client work nests as `<client>/<project>/`, e.g. `Globex/Portal`. `~/claude_projects/PROJECTS.md` is the inventory.
+/home/boris/.claude/CLAUDE.md:200:- In a dual installation, route required judgment reviews by author: Codex-authored changes to Claude; Claude-authored and Antigravity-authored changes to Codex. Scope review passes the reviewer the full body of `~/.claude/agents/scope-reviewer.md` and any candidate-to-live replacement map.
+/home/boris/.claude/skills/audit-docs/SKILL.md:71:2. **Inventory & classify** — resolve the doc set; tag each doc by purpose-type
+/home/boris/.claude/skills/new-project/SKILL.md:9:copies.** `~/.claude/CLAUDE.md` § Project governance — *point at the authority,
+/home/boris/.claude/skills/new-project/SKILL.md:10:never copy the value*. To see what good looks like, read the exemplar.
+/home/boris/.claude/skills/new-project/SKILL.md:35:| **Structural** | The exemplar reorganised, or a new archetype is emerging | Write it to `drift-log.md`, tell the user to **fork this conversation** and fix it there, then come back |
+/home/boris/.claude/skills/new-project/SKILL.md:41:**You cannot fork the conversation yourself** — the user clicks that. So a
+/home/boris/.claude/skills/new-project/SKILL.md:43:scaffold, one concrete example.
+/home/boris/.claude/skills/new-project/SKILL.md:62:(`dual`, `claude`, or `codex`), and the **second-opinion points**: where work gets a
+/home/boris/.claude/skills/new-project/SKILL.md:63:review beyond governance, from the reviewer the global review policy names. Offer the
+/home/boris/.claude/skills/new-project/SKILL.md:100:- The second-opinion points, each tied to the verb or moment it closes
+/home/boris/.claude/skills/new-project/SKILL.md:119:- **Git** — `git init`, a `.gitattributes` holding `Raw/** -text` so line-ending
+/home/boris/.claude/skills/new-project/SKILL.md:120:  conversion never changes a source's bytes, and a first commit of the scaffold, by path.
+/home/boris/.claude/skills/new-project/SKILL.md:137:Add a row to the inventory named in the global instructions § Local filing locations: name, archetype, one line on what is
+/home/boris/.claude/skills/new-project/SKILL.md:152:skill by hand. It writes `session-state.md`. Then tell the user to open the next session in
+/home/boris/.claude/skills/review-interview/SKILL.md:3:description: Review a completed interview from both sides — candidate decision (move forward / hold / reject) and interviewer technique (what worked, what to improve). Uses the interview guide from requirements/ to score against the plan. Use when the user has a transcript and wants to assess the candidate based on what they said live, or wants feedback on how they ran the interview. Invoked with /review-interview.
+/home/boris/.claude/skills/review-interview/SKILL.md:89:Assess how well the interviewer conducted the interview. The question is not "did they follow the plan?" — it is "did they get the information they needed to make a confident decision, and did they do it well?"
+/home/boris/.claude/skills/review-interview/SKILL.md:96:At the end of this interview, could the interviewer make a well-grounded hire/no-hire decision? Which dimensions are well-evidenced and which remain genuinely unclear — not because a question was skipped, but because the interviewer didn't push far enough when they had the opening?
+/home/boris/.claude/agents/scope-reviewer.md:2:name: scope-reviewer
+
+codex
+The router guide copies several projects’ headings and uses an observed word count as a limit. I’m checking repeated instructions next.
+exec
+/bin/bash -lc "grep -nEi 'archetype|three tiers|tier 3|tier 1|module.candidates|module candidate|accrete|corpus|KB /|KB/|knowledge base|reference project|exemplar|governance.*module|module.*governance|nearest neighbour|copied prose|shortlist|written tight|portable.*file|waivers|fingerprint' /home/boris/.claude/CLAUDE.md /home/boris/.claude/skills/*/SKILL.md /home/boris/.claude/agents/*.md" in /home/boris/claude_projects/Nili game
+ succeeded in 0ms:
+/home/boris/.claude/CLAUDE.md:9:<!-- rules audience="portable" profile="all" product="shared" -->
+/home/boris/.claude/CLAUDE.md:15:<!-- rules audience="portable" profile="all" product="shared" -->
+/home/boris/.claude/CLAUDE.md:47:<!-- rules audience="portable" profile="all" product="shared" -->
+/home/boris/.claude/CLAUDE.md:58:- **Where a script can answer, run it and read its output**, rather than reading every file. `grep -c` counts a register's rows; a checker's report replaces a read of the corpus. Deterministic work in code costs no tokens and gives the same answer every time.
+/home/boris/.claude/CLAUDE.md:63:<!-- rules audience="portable" profile="all" product="shared" -->
+/home/boris/.claude/CLAUDE.md:74:<!-- rules audience="portable" profile="all" product="shared" -->
+/home/boris/.claude/CLAUDE.md:85:- **Global files are written tight.** Every project loads them, so every word costs every session: one home per rule, and nothing a reader would act the same without. **Check:** the same review judges a global file's writing, not only its scope.
+/home/boris/.claude/CLAUDE.md:96:<!-- rules audience="portable" profile="all" product="shared" -->
+/home/boris/.claude/CLAUDE.md:101:<!-- rules audience="portable" profile="all" product="shared" -->
+/home/boris/.claude/CLAUDE.md:108:<!-- rules audience="portable" profile="all" product="shared" -->
+/home/boris/.claude/CLAUDE.md:115:<!-- rules audience="portable" profile="all" product="shared" -->
+/home/boris/.claude/CLAUDE.md:121:<!-- rules audience="portable" profile="all" product="shared" -->
+/home/boris/.claude/CLAUDE.md:127:<!-- rules audience="portable" profile="all" product="shared" -->
+/home/boris/.claude/CLAUDE.md:138:<!-- rules audience="portable" profile="all" product="shared" -->
+/home/boris/.claude/CLAUDE.md:144:<!-- rules audience="portable" profile="all" product="shared" -->
+/home/boris/.claude/CLAUDE.md:169:- **A standard is the rule, the example, and the check — decided together.** A rule that's hard to check is too vague to follow; that's information about the rule, not an excuse. Name a canonical compliant module and keep it compliant: new code copies its nearest neighbour, not the docs, so a drifting module is urgent, not untidy. **Make the compliant shape the cheap one** — where a shape recurs, ship a scaffold, not a paragraph.
+/home/boris/.claude/CLAUDE.md:172:<!-- rules audience="portable" profile="all" product="shared" -->
+/home/boris/.claude/CLAUDE.md:182:<!-- rules audience="portable" profile="all" product="shared" -->
+/home/boris/.claude/CLAUDE.md:190:<!-- rules audience="portable" profile="all" product="shared" -->
+/home/boris/.claude/CLAUDE.md:197:<!-- rules audience="portable" profile="dual-only" product="shared" -->
+/home/boris/.claude/CLAUDE.md:205:<!-- rules audience="portable" profile="standalone-only" product="shared" -->
+/home/boris/.claude/CLAUDE.md:236:<!-- rules audience="portable" profile="all" product="claude" -->
+/home/boris/.claude/CLAUDE.md:241:<!-- rules audience="portable" profile="all" product="claude" -->
+/home/boris/.claude/CLAUDE.md:247:<!-- rules audience="portable" profile="all" product="claude" -->
+/home/boris/.claude/CLAUDE.md:252:<!-- rules audience="portable" profile="all" product="claude" -->
+/home/boris/.claude/CLAUDE.md:257:<!-- rules audience="portable" profile="all" product="claude" -->
+/home/boris/.claude/CLAUDE.md:269:<!-- rules audience="portable" profile="all" product="claude" -->
+/home/boris/.claude/CLAUDE.md:278:<!-- rules audience="portable" profile="all" product="codex" -->
+/home/boris/.claude/skills/audit-code/SKILL.md:44:  claims are checked, the commands, the waivers, and where reports go.
+/home/boris/.claude/skills/audit-code/SKILL.md:86:It sorts what does not resolve into three tiers: probably renamed (missing,
+/home/boris/.claude/skills/audit-code/SKILL.md:115:### Step 6 — Report, save, and offer waivers
+/home/boris/.claude/skills/audit-code/SKILL.md:140:- `references/check-2-docs.md`: check 2's method, the command, the three tiers,
+/home/boris/.claude/skills/audit-docs/SKILL.md:48:  checker command, and the standing waivers.
+/home/boris/.claude/skills/audit-docs/SKILL.md:91:### Step 10 — Report, and offer waivers
+/home/boris/.claude/skills/audit-docs/SKILL.md:98:keep as **waivers** in the manifest, so the next run does not re-flag them.
+/home/boris/.claude/skills/new-project/SKILL.md:3:description: Scaffold a new project with the governance layer its kind of work actually needs — interviews for the shape, classifies it into an archetype (KB/engineering or Research/advisor), proposes a build plan, and only then writes the CLAUDE.md router, _meta/ and skills. Use when the user wants to turn loose work into a project, start a new project, set one up "like the other projects", or asks what an existing project would look like as one. Also runs the archetype staleness check and the module counter via `/new-project audit`. Pairs with audit-docs.
+/home/boris/.claude/skills/new-project/SKILL.md:8:**The central rule: archetypes point at live reference projects, they do not carry
+/home/boris/.claude/skills/new-project/SKILL.md:10:never copy the value*. To see what good looks like, read the exemplar.
+/home/boris/.claude/skills/new-project/SKILL.md:33:| **Irrelevant** | A file outside the inherited set; a doc that just grew | Re-stamp the fingerprint, one line, carry on |
+/home/boris/.claude/skills/new-project/SKILL.md:34:| **Material** | A `portable` file changed, or a router slot moved. Flagged `[MATERIAL: portable]` | Show the diff, absorb it into `archetypes.md` now, then scaffold from the corrected version |
+/home/boris/.claude/skills/new-project/SKILL.md:35:| **Structural** | The exemplar reorganised, or a new archetype is emerging | Write it to `drift-log.md`, tell the user to **fork this conversation** and fix it there, then come back |
+/home/boris/.claude/skills/new-project/SKILL.md:36:| **Reviewed and fine** | User says it does not matter | Add a `waivers` entry so it is never re-reported |
+/home/boris/.claude/skills/new-project/SKILL.md:38:For a module candidate: propose promoting it, waiving it, or leaving it. Never
+/home/boris/.claude/skills/new-project/SKILL.md:49:Ask in one round. These four decide the archetype.
+/home/boris/.claude/skills/new-project/SKILL.md:55:4. **Does it accrete or finish?** Does the value build into a corpus that outlives
+/home/boris/.claude/skills/new-project/SKILL.md:73:Read `references/archetypes.md` for the signals and each archetype's exemplar. In short:
+/home/boris/.claude/skills/new-project/SKILL.md:75:- **Accretes into queryable records, documents arrive as files → KB / engineering.**
+/home/boris/.claude/skills/new-project/SKILL.md:79:State the archetype and *why*, in one sentence, referencing the signal that decided
+/home/boris/.claude/skills/new-project/SKILL.md:83:A wrong archetype is worse than none — it lays down files the project will never use
+/home/boris/.claude/skills/new-project/SKILL.md:84:and misses the ones it needs. Then write a `module_candidates` note so the pattern
+/home/boris/.claude/skills/new-project/SKILL.md:97:- The archetype, and the signal that decided it
+/home/boris/.claude/skills/new-project/SKILL.md:101:- **What is deliberately not created** — the Tier 3 list, and when each will appear
+/home/boris/.claude/skills/new-project/SKILL.md:108:**Re-read `references/archetypes.md` from disk first.** Do not trust what was loaded
+/home/boris/.claude/skills/new-project/SKILL.md:111:If the selected exemplar is unavailable on this installation, use the documented
+/home/boris/.claude/skills/new-project/SKILL.md:113:the tier rules, and record the unavailable exemplar checks. Do not copy private
+/home/boris/.claude/skills/new-project/SKILL.md:114:exemplar knowledge or invent an established exemplar.
+/home/boris/.claude/skills/new-project/SKILL.md:116:Then create the Tier 1 and Tier 2 files per `references/scaffold-contents.md`, leave
+/home/boris/.claude/skills/new-project/SKILL.md:117:Tier 3 to the verbs that first need it, and:
+/home/boris/.claude/skills/new-project/SKILL.md:130:archetype, the plan it is modelled on, and the governance revisit checkpoint it
+/home/boris/.claude/skills/new-project/SKILL.md:137:Add a row to the inventory named in the global instructions § Local filing locations: name, archetype, one line on what is
+/home/boris/.claude/skills/new-project/SKILL.md:138:distinctive, exemplar status (`no` for anything new). Then:
+/home/boris/.claude/skills/new-project/SKILL.md:141:python3 ~/.claude/skills/new-project/scripts/survey.py exemplar "<new project path>"
+/home/boris/.claude/skills/new-project/SKILL.md:144:Two of the four exemplar criteria are mechanical, so a fresh scaffold should pass
+/home/boris/.claude/skills/new-project/SKILL.md:159:- `references/archetypes.md` — the registry. YAML frontmatter is machine-read by
+/home/boris/.claude/skills/new-project/SKILL.md:161:- `references/scaffold-contents.md` — the three tiers, per archetype, and the bootstrap plan.
+/home/boris/.claude/skills/new-project/SKILL.md:163:- `scripts/survey.py` — `check`, `modules`, `exemplar`, `fingerprint`, `projects`.
+/home/boris/.claude/agents/scope-reviewer.md:47:written tight*. Judge each passage for:
+
+exec
+/bin/bash -lc "sed -n '64,90p' /home/boris/.claude/CLAUDE.md" in /home/boris/claude_projects/Nili game
+ succeeded in 0ms:
+## Decisions — interview, then present the case
+- **Whenever there's a real decision, interview me — before the work exists.** Don't decide silently, don't bury a fork in a deliverable, and don't announce a choice and invite objection — "I've chosen X, tell me if you disagree" puts the burden of noticing on me, and by then arguing with it is expensive.
+- **But don't ask about everything.** Skip settled conventions, anything a prior decision already answers, and low-stakes *reversible* choices: take your recommendation (or the obvious default) and report it. A queue of trivia trains me to stop reading the questions. If I move on from a choice you offered, don't re-ask; I can revert. That never covers starting new work. Still pause for anything consequential or hard to reverse.
+- **Resolve by looking before resolving by asking.** A fork a file, a measurement, or a command could settle is unfinished work, not a decision. Bring evidence to the interview.
+- **Present the case:** the decision in one sentence → why now, and what's blocked until it's answered → each option with what it costs *and what it forecloses* → your recommendation and why → reversible vs not → what happens next either way.
+- **One decision at a time** where they're independent; batch only what's genuinely coupled. A review's numbered summary is the exception (§ Communication).
+- **Say when you're overriding me.** Name the contradiction and the evidence, and offer the literal reading — I may have a reason you don't have.
+- **Record the answer where it'll be found again, at the scope I gave it** — a decision record (ADR), a plan section, a standard. A standard only when I say it reaches beyond this work. Write it sharp: the rule, one line of why, its check. If it can't be said sharply, it isn't settled yet. A protective rule names the act it limits (read, use, copy, publish) and blocks nothing else.
+<!-- /rules -->
+
+<!-- rules audience="portable" profile="all" product="shared" -->
+## Project governance — portable rules
+**For these, and for Code, Registers and Refactoring below, this file is the authority.** A project doc cites the section by name (`~/.claude/CLAUDE.md` § Code) and adds only what is local: its examples, its checks, its stack. **Check: a rule stated both here and in a project doc is a finding**, and the fix is to remove the project's copy.
+
+- **Absolute dates**, `YYYY-MM-DD`. Never "last week", "recently", "now" — a relative date is wrong the moment the reader arrives late. A written date is the local calendar day; a machine timestamp stays UTC.
+- **Flag, don't normalize.** When sources disagree, record both and flag it. Never average, pick the tidier one, or drop one; the disagreement is information about the sources.
+- **Archive, never delete.** Superseded means a banner in place naming the live owner, or a move to `archive/`. The reasoning behind a dead direction is the most reusable thing a project has.
+- **Point at the authority, never copy the value.** Counts, next-free ids, status, computed figures: name the source. A copied value rots silently the moment the source moves.
+- **Stop and flag when unsure.** An ambiguity becomes a recorded open question and a stop, not a guess that reads like a decision.
+- **Lean router.** A project's `CLAUDE.md` carries how to work there and where to look; no bulk facts or rosters, which go stale in a file every session loads.
+- **Each level holds knowledge at its own level.** A global file (this one, `~/.claude/skills/`, `~/.claude/agents/`) holds what helps in any project; an example from one project must make sense without opening it, and names no client or person, except a project folder that a skill's own script or step opens. A project's standing instructions hold what helps all its work, not the task that wrote them. **Check:** a change to a global file made inside a project, or to standing instructions made during a task, is reviewed with the `scope-reviewer` procedure (dual-profile routing: § Independent governance reviews), given the level and the whole files, never only the changed lines, and nothing of the task's story.
+- **Global files are written tight.** Every project loads them, so every word costs every session: one home per rule, and nothing a reader would act the same without. **Check:** the same review judges a global file's writing, not only its scope.
+- **Findings on text the change did not touch are recorded, not offered as new work,** unless one breaks something now, such as a dead pointer or two rules that contradict. A whole-file review finds older text on every pass, so offering each finding grows the work without end. **Check:** the dispositions mark each such finding deferred, kept or rejected, and the close proposes none of them.
+- **`~/.claude` is a git repo. Commit each change to `CLAUDE.md`, `settings.json`, a skill, an agent or a hook in the session that makes it**; then push it in the form allowed by this installation's settings — otherwise a later edit lands on top of an unreviewed one, and the diff that would have shown it is gone; an unpushed commit is lost with the disk.
+- **Commit only your work unit, by name.** `git add <paths>` then `git commit -F <message file> -- <paths>`, every option before the `--`; never `git add -A` or a bare `git commit`, which commits whatever another session staged. A move names both the old and the new path, or the old file stays tracked.
+<!-- /rules -->
+
+
+codex
+## Verdict
+`/home/boris/.claude/skills/new-project/SKILL.md` — 3 findings
+`/home/boris/.claude/skills/new-project/references/router-skeleton.md` — 3 findings
+
+## Findings
+1. `/home/boris/.claude/skills/new-project/references/router-skeleton.md:17` — "Movies opens"
+   - Problem: leaks a project: Lines 17–18, 21–23, 26–27, 31–32, 41–44, 48, 60–62, 70, 73–74 and 78–79 catalogue existing projects’ headings, layouts and exceptions.
+   - Recommendation: replace with: “Name the system. State its goal and completion test. Identify its concrete subject and boundaries when relevant. List priority rules, verbs, session entry points, a map and conventions. The exemplar check requires `## Map`.”
+   - Why: The general slots remain useful without another project’s layout or provenance.
+
+2. `/home/boris/.claude/skills/new-project/references/router-skeleton.md:5` — "Observed range across the mature routers is **748–1,360 words**."
+   - Problem: leaks a project: Lines 5–6 turn measurements from existing routers into a general size limit.
+   - Recommendation: cut.
+   - Why: Another project’s required instructions cannot be sized from this sample.
+
+3. `/home/boris/.claude/skills/new-project/SKILL.md:101` — "the Tier 3 list"
+   - Problem: misplaced: Step 3 requires a plan grouped by tier before Step 4 introduces the reference defining those tiers.
+   - Recommendation: move the instruction to read `references/scaffold-contents.md` before Step 3’s plan requirements.
+   - Why: The reader needs the tier definitions before preparing the approval request.
+
+4. `/home/boris/.claude/skills/new-project/SKILL.md:109` — "at Step 0"
+   - Problem: unclear: Lines 108–109 assume the registry was read at Step 0, but its first explicit read is at line 73, in Step 2.
+   - Recommendation: replace with: “Re-read `references/archetypes.md` immediately before scaffolding; drift may have been fixed since Step 2.”
+   - Why: The instruction should name the earlier read that actually exists.
+
+5. `/home/boris/.claude/skills/new-project/references/router-skeleton.md:85` — "**Lean router, read on demand.**"
+   - Problem: repeated: Lines 85–93 repeat lines 3–4, 8–10, 30–35 and 38–39; lines 3–4 and 85–86 also repeat `~/.claude/CLAUDE.md:81,83`.
+   - Recommendation: cut lines 85–93; replace lines 3–4 with: “Follow `~/.claude/CLAUDE.md` § Project governance.”
+   - Why: The earlier slots retain the specific instructions, while the global file owns the general rules.
+
+6. `/home/boris/.claude/skills/new-project/SKILL.md:9` — "point at the authority,"
+   - Problem: repeated: Lines 9–10 quote the rule already stated in `~/.claude/CLAUDE.md:81`.
+   - Recommendation: shorten to: “Archetypes point at live exemplars; they do not carry copies. See `~/.claude/CLAUDE.md` § Project governance.”
+   - Why: This retains the skill’s specific application without repeating the global rule.
+
+## Looked specific but kept
+- `SKILL.md:25–26,141` — These are this skill’s own executable commands, usable from any project.
+- `SKILL.md:119–120` — `Raw/** -text` is a proposed scaffold setting with its purpose explained.
+- `router-skeleton.md:51–55` — The example command table teaches its three columns without requiring another project.
+- `router-skeleton.md:64–66` — This specifies where the interview’s review choices belong in the router.
+tokens used
+34,187
