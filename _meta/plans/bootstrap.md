@@ -150,6 +150,10 @@ with a use-case class and a DTO (a plain copy of state passed between layers).
 - [ ] 4.1o `/design` scoring and rewards: paying to edit the route, earning from the bear's
   walk, losing for bumps and extra steps (`design/concept.md`, the owner's play of
   2026-12-04, point 5).
+- [ ] 4.1p The log strip, browsable (the owner's notes, 2026-12-04; backlog, not urgent):
+  the "+N" cell opens the earlier cells, and tapping a cell shows its details: what it
+  was in words and code, and the rule that caused it. More details will join as causes
+  and effects grow (`ADR-0017`).
 - [ ] 4.1j The five-minute icon test with the player (`design/visual-language.md`, The
   method): show each picture and symbol alone, ask what it means.
 - [ ] 4.2 Recorder: queue moves, press Go, watch them run with the current step highlighted.
@@ -193,7 +197,10 @@ both once there is evidence:
     like a game's main loop. Open: how she sets a count in advance, how the queue is
     shown and managed, and running N passes without the playback to see the board after
     step N. A `/design` topic tied to the ladder above; block 4.1l built only the plain
-    visible queue.
+    visible queue. The owner's notes from playing it, 2026-12-04: the queue is hard to
+    see ("Go (Space) +3" on the button is easy to miss); there is no way to pause or
+    cancel it partway (only R, which also restarts the run); and holding Space should
+    keep adding Gos, as pressing it again and again does.
   - Hand-made levels the player designs, next to the random generated mazes.
   - The game's name. The source calls it "Code Crawler / Maze Coder".
 - The hero's name. The first hello-world scene in the setup notes said "Hello Momo!";
