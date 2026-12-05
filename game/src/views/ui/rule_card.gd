@@ -268,33 +268,37 @@ func _draw_action(action: String, rect: Rect2, alpha: float) -> void:
 
 
 func _draw_back(when_rect: Rect2, do_rect: Rect2, alpha: float) -> void:
+	for line in back_layout(when_rect, do_rect):
+		_text(line[0], line[1], line[2], alpha)
+
+
+## Everything the card back draws, as [text, rect, font size]: the condition's words and
+## `if` line on the WHEN half, the action's words and call on the DO half. `_draw_back`
+## draws exactly this list, so a test of it covers what the player sees.
+func back_layout(when_rect: Rect2, do_rect: Rect2) -> Array:
 	var top := 36.0
-	_text(
-		Rule.CONDITION_WORDS[rule.condition],
-		Rect2(when_rect.position, Vector2(when_rect.size.x, top)),
-		15,
-		alpha
-	)
 	var code := back_code()
-	_text(
-		code[0],
-		Rect2(when_rect.position + Vector2(0, top), Vector2(when_rect.size.x, size.y - top)),
-		12,
-		alpha
-	)
 	var inner := _do_inner(do_rect)
-	_text(
-		Rule.ACTION_WORDS[rule.action],
-		Rect2(inner.position, Vector2(inner.size.x, top - 6)),
-		15,
-		alpha
-	)
-	_text(
-		code[1],
-		Rect2(inner.position + Vector2(0, top - 6), Vector2(inner.size.x, inner.size.y - top + 6)),
-		12,
-		alpha
-	)
+	return [
+		[
+			Rule.CONDITION_WORDS[rule.condition],
+			Rect2(when_rect.position, Vector2(when_rect.size.x, top)),
+			15
+		],
+		[
+			code[0],
+			Rect2(when_rect.position + Vector2(0, top), Vector2(when_rect.size.x, size.y - top)),
+			12
+		],
+		[Rule.ACTION_WORDS[rule.action], Rect2(inner.position, Vector2(inner.size.x, top - 6)), 15],
+		[
+			code[1],
+			Rect2(
+				inner.position + Vector2(0, top - 6), Vector2(inner.size.x, inner.size.y - top + 6)
+			),
+			12
+		],
+	]
 
 
 ## The card back's two code lines, taken from `Rule.to_python()` so the back and the Code

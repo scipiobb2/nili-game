@@ -1,0 +1,1455 @@
+diff --git a/game/tests/integration/test_game_root_scene.gd b/game/tests/integration/test_game_root_scene.gd
+index 1b47d37..4d72079 100644
+--- a/game/tests/integration/test_game_root_scene.gd
++++ b/game/tests/integration/test_game_root_scene.gd
+@@ -7,6 +7,7 @@ func _create_game_root() -> Node2D:
+ 	instance.level_data = load("res://src/data/levels/demo_level.tres")
+ 	instance.telemetry_enabled = false
+ 	instance.bear_seconds_per_step = 0.0
++	instance.rule_seconds_per_step = 0.0
+ 	instance._ready()
+ 	return instance
+ 
+@@ -46,3 +47,136 @@ func test_blocked_move_does_not_change_position():
+ 		"blocked move keeps hero in place"
+ 	)
+ 	game_root.free()
++
++
++func test_cutting_a_bump_before_the_bear_walks_drops_it_from_the_bears_walk():
++	var game_root: Node2D = _create_game_root()
++	var start: GridPos = game_root.get_current_grid_position()
++	game_root._on_move_attempted(Vector2i.RIGHT)
++	var after_bump: GridPos = game_root.get_current_grid_position()
++	assert_true(after_bump.equals(start), "the demo level blocks right at the start")
++	# Demo level: start (1, 1), goal (4, 3), walls (2, 1), (2, 2), (3, 3).
++	var path := [
++		Vector2i.UP,
++		Vector2i.RIGHT,
++		Vector2i.RIGHT,
++		Vector2i.DOWN,
++		Vector2i.DOWN,
++		Vector2i.RIGHT,
++		Vector2i.DOWN
++	]
++	for direction in path:
++		game_root._on_move_attempted(direction)
++	assert_true(game_root._has_won, "reached the goal")
++	game_root._on_cut_requested(0, 0)
++	assert_eq(game_root._bear_route.bump_count(), 0, "the bump is cut")
++	assert_eq(game_root._walked_route.bump_count(), 1, "the walked route keeps it")
++	game_root.free()
++
++
++func test_go_plays_one_pass_back_on_the_cards_and_in_the_log():
++	# In the tree, so the action log's label exists and records lines.
++	var scene: PackedScene = load("res://src/views/game_root.tscn")
++	var game_root: Node2D = scene.instantiate()
++	game_root.level_data = load("res://src/data/levels/demo_level.tres")
++	game_root.telemetry_enabled = false
++	game_root.bear_seconds_per_step = 0.0
++	game_root.rule_seconds_per_step = 0.0
++	add_child_autofree(game_root)
++	# Demo level: from the start (1, 1), up then left reaches the corner (0, 0).
++	game_root._on_move_attempted(Vector2i.UP)
++	game_root._on_move_attempted(Vector2i.LEFT)
++	var panel: RulePanel = game_root._rule_panel
++	panel.toggle_rule(1)
++	game_root._on_go_requested()
++	var at: GridPos = game_root.get_current_grid_position()
++	assert_eq(Vector2i(at.x, at.y), Vector2i(0, 1), "rule 2 takes the one way on, down")
++	assert_eq(panel.get_check(2), RuleCard.CHECK_YES, "rule 2 said yes")
++	assert_eq(panel.get_check(1), RuleCard.CHECK_NONE, "rule 1 is off, never checked")
++	assert_eq(panel.get_pointer(), 0, "the pointer leaves when the pass ends")
++	var strip: LogStrip = game_root._log_strip
++	assert_true(strip.describe().ends_with("rule 2: hero.move_down()"), "the strip names the rule")
++	var hero_grid: GridPos = game_root.get_node("WorldView/HeroView").get_grid_position()
++	assert_eq(Vector2i(hero_grid.x, hero_grid.y), Vector2i(0, 1), "the view follows")
++	game_root._on_move_attempted(Vector2i.RIGHT)
++	assert_eq(panel.get_check(2), RuleCard.CHECK_NONE, "a key press clears the marks")
++
++
++## The scene in the tree, with a Go that plays back slowly enough to be caught midway.
++func _timed_game_root() -> Node2D:
++	var scene: PackedScene = load("res://src/views/game_root.tscn")
++	var game_root: Node2D = scene.instantiate()
++	game_root.level_data = load("res://src/data/levels/demo_level.tres")
++	game_root.telemetry_enabled = false
++	game_root.bear_seconds_per_step = 0.0
++	game_root.rule_seconds_per_step = 0.05
++	add_child_autofree(game_root)
++	game_root._on_move_attempted(Vector2i.UP)
++	game_root._on_move_attempted(Vector2i.LEFT)
++	game_root._rule_panel.toggle_rule(1)
++	return game_root
++
++
++func test_key_presses_wait_and_go_presses_queue_during_a_playback():
++	var game_root := _timed_game_root()
++	game_root._on_go_requested()
++	assert_true(game_root._is_playing_pass, "the playback is running")
++	assert_eq(game_root._rule_panel.get_pointer(), 2, "the pointer is on rule 2")
++	game_root._on_move_attempted(Vector2i.RIGHT)
++	game_root._on_go_requested()
++	await wait_seconds(0.4)
++	assert_false(game_root._is_playing_pass, "the playback ended")
++	assert_eq(game_root._rule_panel.get_pointer(), 0)
++	var at: GridPos = game_root.get_current_grid_position()
++	assert_eq(Vector2i(at.x, at.y), Vector2i(0, 1), "the key press during the playback was ignored")
++	assert_eq(
++		game_root._rule_panel.get_check(2),
++		RuleCard.CHECK_NO,
++		"the queued Go ran a second pass: at (0, 1) there are two ways on, so rule 2 says no"
++	)
++
++
++func test_restart_stops_a_playback():
++	var game_root := _timed_game_root()
++	game_root._on_go_requested()
++	game_root._on_restart_requested()
++	assert_false(game_root._is_playing_pass, "restart stops it")
++	await wait_seconds(0.4)
++	assert_eq(game_root._rule_panel.get_check(2), RuleCard.CHECK_NONE, "no marks come back")
++	var strip: LogStrip = game_root._log_strip
++	assert_eq(strip.entry_count(), 0, "the stopped pass writes nothing into the new run's log")
++	var hero_grid: GridPos = game_root.get_node("WorldView/HeroView").get_grid_position()
++	assert_eq(Vector2i(hero_grid.x, hero_grid.y), Vector2i(1, 1), "the hero stays on the start")
++
++
++func test_the_view_switch_governs_cards_and_log_strip():
++	var game_root: Node2D = _create_game_root()
++	game_root._rule_panel.set_view("code")
++	assert_eq(game_root._log_strip.get_view(), "code", "one switch for both (ADR-0019)")
++	game_root.free()
++
++
++func test_the_speed_control_paces_the_go_playback_too():
++	var game_root: Node2D = _create_game_root()
++	game_root.rule_seconds_per_step = 0.4
++	var at_one: float = game_root._step_seconds()
++	game_root._change_speed(1)
++	assert_almost_eq(game_root._step_seconds(), at_one / 2.0, 0.0001, "2x halves each step")
++	assert_true(game_root._speed_panel.visible, "always on screen, not only for the bear")
++	game_root.free()
++
++
++func test_a_pass_that_changes_nothing_drops_the_waiting_gos():
++	var game_root := _timed_game_root()
++	game_root._on_go_requested()
++	for press in 3:
++		game_root._on_go_requested()
++	assert_eq(game_root._rule_panel.get_queued(), 3, "the Go button shows 3 waiting")
++	await wait_seconds(0.6)
++	var checks := 0
++	for event in game_root._manual_play.get_events():
++		if event.kind == RunEvent.KIND_RULE_CHECKED:
++			checks += 1
++	assert_eq(checks, 2, "pass 1 moved; pass 2 changed nothing, so passes 3 to 5 never ran")
++	assert_eq(game_root._rule_panel.get_queued(), 0)
++	assert_true(game_root._rule_panel.get_note().contains("2 waiting Go presses were dropped"))
+diff --git a/game/tests/regression/golden/manual_play.txt b/game/tests/regression/golden/manual_play.txt
+index 13f49e2..6dcc20a 100644
+--- a/game/tests/regression/golden/manual_play.txt
++++ b/game/tests/regression/golden/manual_play.txt
+@@ -1,16 +1,17 @@
+ # Generated by tests/regression/test_manual_play_golden.gd with NILI_REGENERATE_GOLDEN=1; do not edit.
+ 00 start   core=(0,0) view=(0,0) won=false log=[]
+-01 left    core=(0,0) view=(0,0) won=false log=[move_left() - blocked (bounds)]
+-02 right   core=(0,0) view=(0,0) won=false log=[move_left() - blocked (bounds) | move_right() - blocked (wall)]
+-03 down    core=(0,1) view=(0,1) won=false log=[move_left() - blocked (bounds) | move_right() - blocked (wall) | move_down()]
+-04 down    core=(0,2) view=(0,2) won=false log=[move_left() - blocked (bounds) | move_right() - blocked (wall) | move_down() | move_down()]
+-05 right   core=(1,2) view=(1,2) won=false log=[move_left() - blocked (bounds) | move_right() - blocked (wall) | move_down() | move_down() | move_right()]
+-06 right   core=(2,2) view=(2,2) won=false log=[move_left() - blocked (bounds) | move_right() - blocked (wall) | move_down() | move_down() | move_right() | move_right()]
+-07 up      core=(2,1) view=(2,1) won=false log=[move_left() - blocked (bounds) | move_right() - blocked (wall) | move_down() | move_down() | move_right() | move_right() | move_up()]
+-08 up      core=(2,0) view=(2,0) won=false log=[move_left() - blocked (bounds) | move_right() - blocked (wall) | move_down() | move_down() | move_right() | move_right() | move_up() | move_up()]
+-09 right   core=(3,0) view=(3,0) won=false log=[move_left() - blocked (bounds) | move_right() - blocked (wall) | move_down() | move_down() | move_right() | move_right() | move_up() | move_up() | move_right()]
+-10 down    core=(3,1) view=(3,1) won=false log=[move_left() - blocked (bounds) | move_right() - blocked (wall) | move_down() | move_down() | move_right() | move_right() | move_up() | move_up() | move_right() | move_down()]
+-11 down    core=(3,2) view=(3,2) won=true log=[The bear repeats your moves: | bear: move_left() - BONK! | bear: move_right() - BONK! | bear: move_down() | bear: move_down() | bear: move_right() | bear: move_right() | bear: move_up() | bear: move_up() | bear: move_right() | bear: move_down() | bear: move_down()]
+-12 right   core=(3,2) view=(3,2) won=true log=[The bear repeats your moves: | bear: move_left() - BONK! | bear: move_right() - BONK! | bear: move_down() | bear: move_down() | bear: move_right() | bear: move_right() | bear: move_up() | bear: move_up() | bear: move_right() | bear: move_down() | bear: move_down()]
+-13 restart core=(0,0) view=(0,0) won=false log=[]
+-14 down    core=(0,1) view=(0,1) won=false log=[move_down()]
++01 left    core=(0,0) view=(0,0) won=false log=[key: hero.move_left()  # bonk]
++02 right   core=(0,0) view=(0,0) won=false log=[key: hero.move_left()  # bonk | key: hero.move_right()  # bonk]
++03 down    core=(0,1) view=(0,1) won=false log=[key: hero.move_left()  # bonk | key: hero.move_right()  # bonk | key: hero.move_down()]
++04 down    core=(0,2) view=(0,2) won=false log=[key: hero.move_left()  # bonk | key: hero.move_right()  # bonk | key: hero.move_down() | key: hero.move_down()]
++05 right   core=(1,2) view=(1,2) won=false log=[key: hero.move_left()  # bonk | key: hero.move_right()  # bonk | key: hero.move_down() | key: hero.move_down() | key: hero.move_right()]
++06 right   core=(2,2) view=(2,2) won=false log=[key: hero.move_left()  # bonk | key: hero.move_right()  # bonk | key: hero.move_down() | key: hero.move_down() | key: hero.move_right() | key: hero.move_right()]
++07 up      core=(2,1) view=(2,1) won=false log=[key: hero.move_left()  # bonk | key: hero.move_right()  # bonk | key: hero.move_down() | key: hero.move_down() | key: hero.move_right() | key: hero.move_right() | key: hero.move_up()]
++08 up      core=(2,0) view=(2,0) won=false log=[key: hero.move_left()  # bonk | key: hero.move_right()  # bonk | key: hero.move_down() | key: hero.move_down() | key: hero.move_right() | key: hero.move_right() | key: hero.move_up() | key: hero.move_up()]
++09 right   core=(3,0) view=(3,0) won=false log=[key: hero.move_left()  # bonk | key: hero.move_right()  # bonk | key: hero.move_down() | key: hero.move_down() | key: hero.move_right() | key: hero.move_right() | key: hero.move_up() | key: hero.move_up() | key: hero.move_right()]
++10 down    core=(3,1) view=(3,1) won=false log=[key: hero.move_left()  # bonk | key: hero.move_right()  # bonk | key: hero.move_down() | key: hero.move_down() | key: hero.move_right() | key: hero.move_right() | key: hero.move_up() | key: hero.move_up() | key: hero.move_right() | key: hero.move_down()]
++11 down    core=(3,2) view=(3,2) won=false log=[key: hero.move_left()  # bonk | key: hero.move_right()  # bonk | key: hero.move_down() | key: hero.move_down() | key: hero.move_right() | key: hero.move_right() | key: hero.move_up() | key: hero.move_up() | key: hero.move_right() | key: hero.move_down() | key: hero.move_down() | hero.goal_reached()]
++12 give    core=(3,2) view=(3,2) won=true log=[hero.move_left()  # bonk | hero.move_right()  # bonk | hero.move_down() | hero.move_down() | hero.move_right() | hero.move_right() | hero.move_up() | hero.move_up() | hero.move_right() | hero.move_down() | > hero.move_down()]
++13 right   core=(3,2) view=(3,2) won=true log=[hero.move_left()  # bonk | hero.move_right()  # bonk | hero.move_down() | hero.move_down() | hero.move_right() | hero.move_right() | hero.move_up() | hero.move_up() | hero.move_right() | hero.move_down() | > hero.move_down()]
++14 restart core=(0,0) view=(0,0) won=false log=[]
++15 down    core=(0,1) view=(0,1) won=false log=[key: hero.move_down()]
+diff --git a/game/tests/regression/test_manual_play_golden.gd b/game/tests/regression/test_manual_play_golden.gd
+index e1e4365..d3504f8 100644
+--- a/game/tests/regression/test_manual_play_golden.gd
++++ b/game/tests/regression/test_manual_play_golden.gd
+@@ -3,7 +3,7 @@ extends GutTest
+ ##
+ ## Plays a fixed move script on a fixed level and compares every observable result with
+ ## the stored transcript in golden/manual_play.txt: the core position, the hero view's
+-## position, the win screen and the action log text. It pins today's behaviour before the
++## position, the win screen and the log strip (`ADR-0019`). It pinned the behaviour before the
+ ## Phase 2 reshape, so any change in what the player sees fails here. The second test pins
+ ## the core's event stream for the same script in golden/manual_play_events.jsonl.
+ ##
+@@ -16,7 +16,6 @@ const GOLDEN_PATH := "res://tests/regression/golden/manual_play.txt"
+ const EVENTS_GOLDEN_PATH := "res://tests/regression/golden/manual_play_events.jsonl"
+ const REGENERATE_ENV := "NILI_REGENERATE_GOLDEN"
+ const HEADER := "# Generated by tests/regression/test_manual_play_golden.gd with NILI_REGENERATE_GOLDEN=1; do not edit."
+-const LOG_LABEL_PATH := "HUD/ActionLog/PanelContainer/MarginContainer/Content/LogLabel"
+ 
+ ## The fixed level: 4 wide, 3 high, two walls in column 1.
+ ##   S # . .
+@@ -28,7 +27,8 @@ const LEVEL_START := Vector2i(0, 0)
+ const LEVEL_GOAL := Vector2i(3, 2)
+ const LEVEL_WALLS: Array[Vector2i] = [Vector2i(1, 0), Vector2i(1, 1)]
+ 
+-## The move script. "restart" presses restart; every other entry is a move direction.
++## The move script. "restart" presses restart, "give" hands the map to the bear unchanged;
++## every other entry is a move direction.
+ ## Covers: out of bounds, a wall, plain moves, the goal, a move after winning, restart,
+ ## and more than six log entries (the log keeps the last six).
+ const SCRIPT := [
+@@ -43,6 +43,7 @@ const SCRIPT := [
+ 	"right",
+ 	"down",
+ 	"down",
++	"give",
+ 	"right",
+ 	"restart",
+ 	"down",
+@@ -94,6 +95,8 @@ func _play_script() -> Dictionary:
+ 		var step: String = SCRIPT[index]
+ 		if step == "restart":
+ 			game_root._on_restart_requested()
++		elif step == "give":
++			game_root._give_map_to_bear()
+ 		else:
+ 			game_root._on_move_attempted(DIRECTIONS[step])
+ 		lines.append(_describe(game_root, index + 1, step))
+@@ -118,7 +121,7 @@ func _describe(game_root: Node2D, step_index: int, step: String) -> String:
+ 	var core: GridPos = game_root.get_current_grid_position()
+ 	var view: GridPos = game_root.get_node("WorldView/HeroView").get_grid_position()
+ 	var won: bool = game_root.get_node("HUD/WinOverlay").visible
+-	var log_text: String = game_root.get_node(LOG_LABEL_PATH).text
++	var log_text: String = game_root._log_strip.describe()
+ 	return (
+ 		"%02d %-7s core=(%d,%d) view=(%d,%d) won=%s log=[%s]"
+ 		% [
+@@ -129,7 +132,7 @@ func _describe(game_root: Node2D, step_index: int, step: String) -> String:
+ 			view.x,
+ 			view.y,
+ 			won,
+-			log_text.replace("\n", " | "),
++			log_text,
+ 		]
+ 	)
+ 
+diff --git a/game/tests/unit/test_corridor_reflex.gd b/game/tests/unit/test_corridor_reflex.gd
+deleted file mode 100644
+index 1baa12c..0000000
+--- a/game/tests/unit/test_corridor_reflex.gd
++++ /dev/null
+@@ -1,100 +0,0 @@
+-extends GutTest
+-## Experiment E2's corridor reflex (block 4.1c): facing, automatic moves, press counting.
+-
+-
+-## A corridor with a corner and a junction:
+-##   S . . #
+-##   # # . #
+-##   . . . .
+-##   # # G #
+-func _world() -> GridWorld:
+-	var walls: Array[Vector2i] = [
+-		Vector2i(3, 0),
+-		Vector2i(0, 1),
+-		Vector2i(1, 1),
+-		Vector2i(3, 1),
+-		Vector2i(0, 3),
+-		Vector2i(1, 3),
+-		Vector2i(3, 3),
+-	]
+-	return GridWorld.new(4, 4, GridPos.new(0, 0), GridPos.new(2, 3), walls)
+-
+-
+-func _play(with_reflex: bool) -> ManualPlay:
+-	var play := ManualPlay.new(_world(), MovementService.new())
+-	if with_reflex:
+-		play.set_reflex(CorridorReflex.new())
+-	return play
+-
+-
+-func test_facing_follows_every_attempt_even_a_bump():
+-	var play := _play(false)
+-	assert_eq(play.get_facing(), Vector2i.ZERO, "no facing before the first move")
+-	play.try_move(Vector2i.DOWN)
+-	assert_eq(play.get_facing(), Vector2i.DOWN, "a bump still turns the hero")
+-	play.try_move(Vector2i.RIGHT)
+-	assert_eq(play.get_facing(), Vector2i.RIGHT)
+-	play.reset()
+-	assert_eq(play.get_facing(), Vector2i.ZERO, "reset clears it")
+-
+-
+-func test_the_reflex_walks_the_corridor_and_turns_the_corner():
+-	var play := _play(true)
+-	play.try_move(Vector2i.RIGHT)
+-	assert_true(play.get_current_position().equals(GridPos.new(2, 2)), "stops at the junction")
+-	var route := Route.from_events(play.get_events())
+-	assert_eq(route.press_count(), 1, "one key press")
+-	assert_eq(route.automatic_count(), 3, "right, the corner down, then down to the junction")
+-
+-
+-func test_the_reflex_stops_at_a_junction_dead_end_or_goal():
+-	var reflex := CorridorReflex.new()
+-	var world := _world()
+-	assert_eq(
+-		reflex.next_direction(world, GridPos.new(2, 2), Vector2i.DOWN), Vector2i.ZERO, "junction"
+-	)
+-	assert_eq(
+-		reflex.next_direction(world, GridPos.new(0, 2), Vector2i.LEFT), Vector2i.ZERO, "dead end"
+-	)
+-	assert_eq(reflex.next_direction(world, GridPos.new(2, 3), Vector2i.DOWN), Vector2i.ZERO, "goal")
+-	assert_eq(
+-		reflex.next_direction(world, GridPos.new(1, 0), Vector2i.RIGHT), Vector2i.RIGHT, "corridor"
+-	)
+-	assert_eq(
+-		reflex.next_direction(world, GridPos.new(2, 0), Vector2i.RIGHT), Vector2i.DOWN, "corner"
+-	)
+-
+-
+-func test_the_reflex_reaches_the_goal_and_records_it():
+-	var play := _play(true)
+-	play.try_move(Vector2i.RIGHT)
+-	play.try_move(Vector2i.DOWN)
+-	assert_true(play.is_at_goal())
+-	var kinds := []
+-	for event in play.get_events():
+-		kinds.append(event.kind)
+-	assert_eq(kinds[-1], RunEvent.KIND_GOAL_REACHED)
+-
+-
+-func test_without_the_reflex_nothing_moves_by_itself():
+-	var play := _play(false)
+-	play.try_move(Vector2i.RIGHT)
+-	assert_true(play.get_current_position().equals(GridPos.new(1, 0)))
+-	assert_eq(Route.from_events(play.get_events()).automatic_count(), 0)
+-
+-
+-func test_the_step_limit_stops_a_loop():
+-	# A 3x3 ring round a wall: every tile has one way on, forever.
+-	var ring := GridWorld.new(3, 3, GridPos.new(0, 0), GridPos.new(9, 9), [Vector2i(1, 1)])
+-	var play := ManualPlay.new(ring, MovementService.new())
+-	play.set_reflex(CorridorReflex.new(20))
+-	play.try_move(Vector2i.RIGHT)
+-	assert_eq(Route.from_events(play.get_events()).automatic_count(), 20, "stops at the limit")
+-
+-
+-func test_the_bear_pays_for_automatic_moves_but_presses_do_not():
+-	var play := _play(true)
+-	play.try_move(Vector2i.RIGHT)
+-	play.try_move(Vector2i.DOWN)
+-	var score := HandOverScore.score(Route.from_events(play.get_events()), 5, 1.5, 2)
+-	assert_eq([score.presses, score.bear_cost], [2, 5], "2 presses, 5 moves for the bear")
+diff --git a/game/tests/unit/test_hand_over.gd b/game/tests/unit/test_hand_over.gd
+index 0712459..b955967 100644
+--- a/game/tests/unit/test_hand_over.gd
++++ b/game/tests/unit/test_hand_over.gd
+@@ -188,3 +188,46 @@ func test_a_random_maze_level_builds_from_the_seed_it_is_given():
+ 	level.maze_seed = 5
+ 	assert_false(level.wants_random_seed())
+ 	assert_eq(_layout(level.create_world(99)), _layout(_maze(5, 6, 4)), "a fixed seed wins")
++
++
++## . . .
++## . # .
++func _detour_route() -> Route:
++	var world := GridWorld.new(3, 2, GridPos.new(0, 0), GridPos.new(2, 1), [Vector2i(1, 1)])
++	var play := ManualPlay.new(world, MovementService.new())
++	for direction in [
++		Vector2i.DOWN, Vector2i.UP, Vector2i.UP, Vector2i.RIGHT, Vector2i.RIGHT, Vector2i.DOWN
++	]:
++		play.try_move(direction)
++	return Route.from_events(play.get_events())
++
++
++func test_a_detour_or_a_bump_can_be_cut_and_the_route_still_fits():
++	var route := _detour_route()
++	assert_true(route.can_cut(0, 1), "down then up: back where it started")
++	assert_true(route.can_cut(2, 2), "a bump alone")
++	assert_false(route.can_cut(0, 0), "down alone ends elsewhere")
++	assert_false(route.can_cut(3, 4), "two steps right end elsewhere")
++	assert_false(route.can_cut(4, 3), "first after last")
++	var clean := route.cut(0, 2)
++	assert_eq(clean.action_count(), 3, "the detour and the bump are gone")
++	assert_eq(clean.press_count(), 3)
++	var tiles := clean.get_path_tiles()
++	assert_true(tiles[-1].equals(GridPos.new(2, 1)), "still ends at the goal")
++	assert_eq(tiles.size(), 4)
++	assert_eq(route.action_count(), 6, "the original is untouched")
++	assert_null(route.cut(0, 0), "an invalid cut gives nothing")
++
++
++func test_cleaning_raises_the_stars():
++	var route := _detour_route()
++	var messy := HandOverScore.score(route, 3, 1.5, 2)
++	var clean := HandOverScore.score(route.cut(0, 2), 3, 1.5, 2)
++	assert_eq([messy.bear_cost, messy.stars], [7, 1])
++	assert_eq([clean.bear_cost, clean.stars], [3, 3])
++
++
++func test_cleaning_does_not_change_the_presses_scored():
++	var route := _detour_route()
++	var clean := HandOverScore.score(route.cut(0, 2), 3, 1.5, 2, route.press_count())
++	assert_eq(clean.presses, 6, "the real presses, not the cleaned route's")
+diff --git a/game/tests/unit/test_happenings.gd b/game/tests/unit/test_happenings.gd
+new file mode 100644
+index 0000000..fef8295
+--- /dev/null
++++ b/game/tests/unit/test_happenings.gd
+@@ -0,0 +1,137 @@
++extends GutTest
++## The player's log as causes and their effects (`ADR-0017`): `Happening`, built from the
++## core's event stream, and the route the bear reads out of it.
++
++
++## A dead branch two tiles long, above a junction on the way to the goal:
++##   # # D # #
++##   # # T # #
++##   S . J . G
++func _branch_world() -> GridWorld:
++	var walls: Array[Vector2i] = []
++	for y in 3:
++		for x in 5:
++			if y < 2 and x != 2:
++				walls.append(Vector2i(x, y))
++	return GridWorld.new(5, 3, GridPos.new(0, 2), GridPos.new(4, 2), walls)
++
++
++func _play(pairs: Array) -> ManualPlay:
++	var play := ManualPlay.new(_branch_world(), MovementService.new())
++	var book := RuleBook.new()
++	for pair in pairs:
++		book.add(Rule.new(pair[0], pair[1]))
++	play.set_rules(book)
++	return play
++
++
++## Each happening as [cause, rule number, [effect kinds]].
++func _rows_of(happenings: Array[Happening]) -> Array:
++	var rows := []
++	for happening in happenings:
++		var kinds := []
++		for effect in happening.effects:
++			kinds.append(effect.kind)
++		rows.append([happening.cause, happening.rule_number, kinds])
++	return rows
++
++
++func test_a_key_press_is_a_cause_with_its_move():
++	var play := _play([])
++	play.try_move(Vector2i.RIGHT)
++	play.try_move(Vector2i.UP)
++	var happenings := Happening.from_events(play.get_events())
++	assert_eq(
++		_rows_of(happenings),
++		[[Happening.CAUSE_KEY_PRESS, 0, ["move"]], [Happening.CAUSE_KEY_PRESS, 0, ["move"]]]
++	)
++	var bump := happenings[1].effects[0]
++	assert_eq(bump.direction, Vector2i.UP)
++	assert_false(bump.moved, "a bump is a move that did not move")
++
++
++func test_each_rule_that_fired_is_a_cause_with_its_effects():
++	var play := _play(
++		[
++			[Rule.CONDITION_LEADS_NOWHERE, Rule.ACTION_CHALK_HERE],
++			[Rule.CONDITION_ONE_WAY_ON, Rule.ACTION_TAKE_THAT_WAY],
++			[Rule.CONDITION_LEADS_NOWHERE, Rule.ACTION_CHALK_HERE],
++			[Rule.CONDITION_DEAD_END, Rule.ACTION_TURN_BACK],
++		]
++	)
++	for direction in [Vector2i.RIGHT, Vector2i.RIGHT, Vector2i.UP]:
++		play.try_move(direction)
++	play.take_new_events()
++	play.run_rules()
++	var happenings := Happening.from_events(play.take_new_events())
++	assert_eq(
++		_rows_of(happenings),
++		[
++			[Happening.CAUSE_RULE, 2, ["move"]],
++			[Happening.CAUSE_RULE, 3, ["chalk"]],
++			[Happening.CAUSE_RULE, 4, ["move"]],
++		],
++		"rule 1 said no, so it is not in the log"
++	)
++	assert_eq(happenings[1].effects[0].tile, Vector2i(2, 0))
++	assert_eq(
++		[happenings[1].rule_condition, happenings[1].rule_action],
++		[Rule.CONDITION_LEADS_NOWHERE, Rule.ACTION_CHALK_HERE],
++		"the cause keeps the rule as it was when it fired"
++	)
++
++
++func test_a_cause_stays_true_after_the_rules_are_reordered():
++	var book := RuleBook.new()
++	book.add(Rule.new(Rule.CONDITION_ONE_WAY_ON, Rule.ACTION_TAKE_THAT_WAY))
++	book.add(Rule.new(Rule.CONDITION_DEAD_END, Rule.ACTION_TURN_BACK))
++	var play := ManualPlay.new(_branch_world(), MovementService.new())
++	play.set_rules(book)
++	for direction in [Vector2i.RIGHT, Vector2i.RIGHT, Vector2i.UP]:
++		play.try_move(direction)
++	play.run_rules()
++	book.move(1, -1)
++	var first := Happening.from_events(play.get_events())[3]
++	assert_eq(
++		[first.rule_number, first.rule_condition],
++		[1, Rule.CONDITION_ONE_WAY_ON],
++		"still rule 1 'one way on', although rule 1 is now 'dead end'"
++	)
++
++
++func test_a_rule_that_held_but_did_nothing_is_not_a_happening():
++	# "dead end: take it" holds at D, but there is no way to take.
++	var play := _play([[Rule.CONDITION_DEAD_END, Rule.ACTION_TAKE_THAT_WAY]])
++	for direction in [Vector2i.RIGHT, Vector2i.RIGHT, Vector2i.UP, Vector2i.UP]:
++		play.try_move(direction)
++	play.take_new_events()
++	play.run_rules()
++	var events := play.take_new_events()
++	assert_eq(events.size(), 1, "the check is recorded")
++	assert_true(events[0].get_fields()["held"])
++	assert_eq(Happening.from_events(events), [], "nothing happened")
++
++
++func test_the_route_reads_moves_from_the_happenings():
++	var play := _play(
++		[
++			[Rule.CONDITION_ONE_WAY_ON, Rule.ACTION_TAKE_THAT_WAY],
++			[Rule.CONDITION_LEADS_NOWHERE, Rule.ACTION_CHALK_HERE],
++		]
++	)
++	for direction in [Vector2i.RIGHT, Vector2i.RIGHT, Vector2i.UP]:
++		play.try_move(direction)
++	play.run_rules()
++	var route := Route.from_events(play.get_events())
++	assert_eq(route.action_count(), 4, "three presses and rule 1's move; chalk is not a move")
++	assert_eq([route.press_count(), route.automatic_count()], [3, 1])
++	assert_true(route.get_start().equals(GridPos.new(0, 2)))
++
++
++func test_a_new_run_starts_a_new_log():
++	var play := _play([])
++	play.try_move(Vector2i.RIGHT)
++	play.reset()
++	play.try_move(Vector2i.RIGHT)
++	play.try_move(Vector2i.RIGHT)
++	assert_eq(Happening.from_events(play.get_events()).size(), 2, "only the latest run")
+diff --git a/game/tests/unit/test_happenings.gd.uid b/game/tests/unit/test_happenings.gd.uid
+new file mode 100644
+index 0000000..f2b3538
+--- /dev/null
++++ b/game/tests/unit/test_happenings.gd.uid
+@@ -0,0 +1 @@
++uid://cx45cvthi3uwy
+diff --git a/game/tests/unit/test_log_strip.gd b/game/tests/unit/test_log_strip.gd
+new file mode 100644
+index 0000000..bf96941
+--- /dev/null
++++ b/game/tests/unit/test_log_strip.gd
+@@ -0,0 +1,81 @@
++extends GutTest
++## The log strip under the maze (`ADR-0019`): one cell per effect, its cause as a badge,
++## and the program's view switch deciding how each cell reads.
++
++
++func _strip() -> LogStrip:
++	var strip := LogStrip.new()
++	strip.add_move(Vector2i.UP, true, 0)
++	strip.add_move(Vector2i.RIGHT, false, 2)
++	strip.add_chalk(1)
++	strip.add_goal()
++	return strip
++
++
++func _texts(strip: LogStrip, view: String) -> Array:
++	var texts := []
++	for index in strip.entry_count():
++		texts.append(strip.entry_text(index, view))
++	return texts
++
++
++func test_each_view_reads_the_same_entries_its_own_way():
++	var strip := _strip()
++	assert_eq(
++		_texts(strip, "code"),
++		["hero.move_up()", "hero.move_right()  # bonk", "hero.chalk_here()", "hero.goal_reached()"],
++		"the same calls as the program's Code view (ADR-0018)"
++	)
++	assert_eq(_texts(strip, RuleCard.VIEW_WORDS), ["up", "bonk", "chalk", "goal"])
++	assert_eq(_texts(strip, RuleCard.VIEW_PICTURES), ["", "", "", ""], "pictures draw, no words")
++	strip.free()
++
++
++func test_describe_names_each_cause_and_the_lit_cell():
++	var strip := _strip()
++	assert_eq(
++		strip.describe(),
++		(
++			"key: hero.move_up() | rule 2: hero.move_right()  # bonk"
++			+ " | rule 1: hero.chalk_here() | hero.goal_reached()"
++		)
++	)
++	strip.set_highlight(1)
++	assert_true(strip.describe().contains("> rule 2: hero.move_right()"), "the lit cell is marked")
++	strip.free()
++
++
++func test_a_cell_without_a_cause_has_no_badge():
++	# The bear's walk: its moves are the bear's, not caused by a key or a rule.
++	var strip := LogStrip.new()
++	strip.add_move(Vector2i.DOWN, true, LogStrip.NO_CAUSE)
++	assert_eq(strip.describe(), "hero.move_down()")
++	strip.free()
++
++
++func test_clear_empties_it_and_drops_the_light():
++	var strip := _strip()
++	strip.set_highlight(2)
++	strip.clear()
++	assert_eq(strip.entry_count(), 0)
++	assert_eq(strip.get_highlight(), -1)
++	strip.free()
++
++
++func test_the_view_is_remembered_for_drawing():
++	var strip := _strip()
++	assert_eq(strip.get_view(), RuleCard.VIEW_PICTURES, "pictures first, like the cards")
++	strip.set_view("code")
++	assert_eq(strip.get_view(), "code")
++	strip.free()
++
++
++func test_the_newest_cell_always_shows_when_the_strip_overflows():
++	var strip := LogStrip.new()
++	for step in 6:
++		strip.add_move(Vector2i.RIGHT, true, 0)
++	assert_eq(strip.visible_range(10), Vector2i(0, 6), "all fit")
++	assert_eq(strip.visible_range(5), Vector2i(2, 4), "+2, then the last four, newest included")
++	strip.set_highlight(0)
++	assert_eq(strip.visible_range(5), Vector2i(0, 4), "the bear's lit step stays in view")
++	strip.free()
+diff --git a/game/tests/unit/test_log_strip.gd.uid b/game/tests/unit/test_log_strip.gd.uid
+new file mode 100644
+index 0000000..ee7c3dd
+--- /dev/null
++++ b/game/tests/unit/test_log_strip.gd.uid
+@@ -0,0 +1 @@
++uid://mov4pbsgkx6e
+diff --git a/game/tests/unit/test_rules.gd b/game/tests/unit/test_rules.gd
+new file mode 100644
+index 0000000..6ac4019
+--- /dev/null
++++ b/game/tests/unit/test_rules.gd
+@@ -0,0 +1,368 @@
++extends GutTest
++## The rules engine: facing, one pass per Go (`ADR-0013`), every rule as a plain `if` in
++## order (`ADR-0014`), each check recorded (`ADR-0015`), chalk, and the rule panel.
++
++
++## A corridor with a corner and a junction:
++##   S . . #
++##   # # . #
++##   . . . .
++##   # # G #
++func _world() -> GridWorld:
++	var walls: Array[Vector2i] = [
++		Vector2i(3, 0),
++		Vector2i(0, 1),
++		Vector2i(1, 1),
++		Vector2i(3, 1),
++		Vector2i(0, 3),
++		Vector2i(1, 3),
++		Vector2i(3, 3),
++	]
++	return GridWorld.new(4, 4, GridPos.new(0, 0), GridPos.new(2, 3), walls)
++
++
++func _play(with_walker: bool) -> ManualPlay:
++	var play := ManualPlay.new(_world(), MovementService.new())
++	if with_walker:
++		play.set_rules(_walker())
++	return play
++
++
++## E2's corridor walker alone: "one way on: take it".
++func _walker() -> RuleBook:
++	var book := RuleBook.new()
++	book.add(Rule.new(Rule.CONDITION_ONE_WAY_ON, Rule.ACTION_TAKE_THAT_WAY))
++	return book
++
++
++func _decide(world: GridWorld, position: GridPos, facing: Vector2i) -> Vector2i:
++	var runner := RuleRunner.new()
++	var rule := _walker().get_rules()[0]
++	if not runner.holds(rule, world, Chalk.new(), position, facing):
++		return Vector2i.ZERO
++	return runner.move_for(rule, world, Chalk.new(), position, facing)
++
++
++## A rule book from (condition, action) pairs, all switched on.
++func _book(pairs: Array) -> RuleBook:
++	var book := RuleBook.new()
++	for pair in pairs:
++		book.add(Rule.new(pair[0], pair[1]))
++	return book
++
++
++func _kinds(events: Array[RunEvent]) -> Array:
++	var kinds := []
++	for event in events:
++		kinds.append(event.kind)
++	return kinds
++
++
++func test_facing_follows_every_attempt_even_a_bump():
++	var play := _play(false)
++	assert_eq(play.get_facing(), Vector2i.ZERO, "no facing before the first move")
++	play.try_move(Vector2i.DOWN)
++	assert_eq(play.get_facing(), Vector2i.DOWN, "a bump still turns the hero")
++	play.try_move(Vector2i.RIGHT)
++	assert_eq(play.get_facing(), Vector2i.RIGHT)
++	play.reset()
++	assert_eq(play.get_facing(), Vector2i.ZERO, "reset clears it")
++
++
++func test_a_hand_move_runs_no_rules():
++	var play := _play(true)
++	play.try_move(Vector2i.RIGHT)
++	assert_true(play.get_current_position().equals(GridPos.new(1, 0)), "one tile, no more")
++	assert_eq(Route.from_events(play.get_events()).automatic_count(), 0)
++	assert_false(_kinds(play.get_events()).has(RunEvent.KIND_RULE_CHECKED), "nothing checked")
++
++
++func test_one_go_is_one_pass():
++	var play := _play(true)
++	play.try_move(Vector2i.RIGHT)
++	assert_eq(play.run_rules(), 1, "Go 1: one tile along the corridor")
++	assert_true(play.get_current_position().equals(GridPos.new(2, 0)))
++	assert_eq(play.run_rules(), 1, "Go 2: round the corner")
++	assert_eq(play.run_rules(), 1, "Go 3: down to the junction")
++	assert_true(play.get_current_position().equals(GridPos.new(2, 2)))
++	assert_eq(play.run_rules(), 0, "Go 4: three ways on, the walker does nothing")
++
++
++func test_every_rule_runs_as_a_plain_if():
++	var play := ManualPlay.new(_world(), MovementService.new())
++	(
++		play
++		. set_rules(
++			_book(
++				[
++					[Rule.CONDITION_ONE_WAY_ON, Rule.ACTION_TAKE_THAT_WAY],
++					[Rule.CONDITION_ONE_WAY_ON, Rule.ACTION_TAKE_THAT_WAY],
++				]
++			)
++		)
++	)
++	play.try_move(Vector2i.RIGHT)
++	assert_eq(play.run_rules(), 2, "the second rule acts too, where the first left the hero")
++	assert_true(play.get_current_position().equals(GridPos.new(2, 1)), "along, then round")
++
++
++func test_each_enabled_rule_is_checked_in_order_and_recorded():
++	var play := ManualPlay.new(_world(), MovementService.new())
++	var book := _book(
++		[
++			[Rule.CONDITION_DEAD_END, Rule.ACTION_TURN_BACK],
++			[Rule.CONDITION_LEADS_NOWHERE, Rule.ACTION_CHALK_HERE],
++			[Rule.CONDITION_ONE_WAY_ON, Rule.ACTION_TAKE_THAT_WAY],
++		]
++	)
++	book.get_rules()[1].enabled = false
++	play.set_rules(book)
++	play.try_move(Vector2i.RIGHT)
++	play.take_new_events()
++	play.run_rules()
++	var checks := []
++	for event in play.take_new_events():
++		if event.kind == RunEvent.KIND_RULE_CHECKED:
++			var fields := event.get_fields()
++			checks.append([fields["rule"], fields["held"]])
++	assert_eq(checks, [[1, false], [3, true]], "rule 2 is off; numbers are the player's, from 1")
++
++
++func test_the_reflex_stops_at_a_junction_dead_end_or_goal():
++	var world := _world()
++	assert_eq(_decide(world, GridPos.new(2, 2), Vector2i.DOWN), Vector2i.ZERO, "junction")
++	assert_eq(_decide(world, GridPos.new(0, 2), Vector2i.LEFT), Vector2i.ZERO, "dead end")
++	assert_eq(_decide(world, GridPos.new(2, 3), Vector2i.DOWN), Vector2i.ZERO, "goal")
++	assert_eq(_decide(world, GridPos.new(1, 0), Vector2i.RIGHT), Vector2i.RIGHT, "corridor")
++	assert_eq(_decide(world, GridPos.new(2, 0), Vector2i.RIGHT), Vector2i.DOWN, "corner")
++
++
++func test_reaching_the_goal_ends_the_pass_and_is_recorded():
++	var play := ManualPlay.new(_branch_world(), MovementService.new())
++	(
++		play
++		. set_rules(
++			_book(
++				[
++					[Rule.CONDITION_ONE_WAY_ON, Rule.ACTION_TAKE_THAT_WAY],
++					[Rule.CONDITION_ONE_WAY_ON, Rule.ACTION_TAKE_THAT_WAY],
++				]
++			)
++		)
++	)
++	for direction in [Vector2i.RIGHT, Vector2i.RIGHT, Vector2i.RIGHT]:
++		play.try_move(direction)
++	play.take_new_events()
++	assert_eq(play.run_rules(), 1, "rule 1 walks onto the goal")
++	assert_true(play.is_at_goal())
++	var kinds := _kinds(play.take_new_events())
++	assert_eq(
++		kinds,
++		[RunEvent.KIND_RULE_CHECKED, RunEvent.KIND_MOVE, RunEvent.KIND_GOAL_REACHED],
++		"rule 2 is never checked: the run is over"
++	)
++	assert_eq(play.run_rules(), 0, "no rule runs on the goal")
++	assert_eq(play.take_new_events().size(), 0, "nothing is checked there")
++
++
++func test_without_rules_go_does_nothing():
++	var play := _play(false)
++	play.try_move(Vector2i.RIGHT)
++	assert_eq(play.run_rules(), 0)
++	assert_true(play.get_current_position().equals(GridPos.new(1, 0)))
++	assert_eq(Route.from_events(play.get_events()).automatic_count(), 0)
++
++
++func test_a_ring_cannot_loop_one_go_is_one_move():
++	# A 3x3 ring round a wall: every tile has one way on, forever.
++	var ring := GridWorld.new(3, 3, GridPos.new(0, 0), GridPos.new(9, 9), [Vector2i(1, 1)])
++	var play := ManualPlay.new(ring, MovementService.new())
++	play.set_rules(_walker())
++	play.try_move(Vector2i.RIGHT)
++	assert_eq(play.run_rules(), 1, "nothing repeats unless she builds a repeat")
++
++
++func test_the_bear_pays_for_rule_moves_but_presses_do_not():
++	var play := _play(true)
++	play.try_move(Vector2i.RIGHT)
++	for go in 3:
++		play.run_rules()
++	play.try_move(Vector2i.DOWN)
++	assert_true(play.is_at_goal())
++	var score := HandOverScore.score(Route.from_events(play.get_events()), 5, 1.5, 2)
++	assert_eq([score.presses, score.bear_cost], [2, 5], "2 presses, 5 moves for the bear")
++
++
++## A dead branch two tiles long, above a junction on the way to the goal:
++##   # # D # #
++##   # # T # #
++##   S . J . G
++func _branch_world() -> GridWorld:
++	var walls: Array[Vector2i] = []
++	for y in 3:
++		for x in 5:
++			if y < 2 and x != 2:
++				walls.append(Vector2i(x, y))
++	return GridWorld.new(5, 3, GridPos.new(0, 2), GridPos.new(4, 2), walls)
++
++
++## The hero walks by hand into the branch: it stands on T facing up.
++func _into_the_branch(book: RuleBook) -> ManualPlay:
++	var play := ManualPlay.new(_branch_world(), MovementService.new())
++	play.set_rules(book)
++	for direction in [Vector2i.RIGHT, Vector2i.RIGHT, Vector2i.UP]:
++		play.try_move(direction)
++	return play
++
++
++## The E3 starter rules, all on, in their order: chalk it, take it, turn back.
++func _starter_on() -> RuleBook:
++	var book := RuleBook.starter()
++	for rule in book.get_rules():
++		rule.enabled = true
++	return book
++
++
++func test_the_e3_starter_order_no_longer_seals_a_branch():
++	# ADR-0014's hand trace: the hero enters the dead end and turns back in one pass,
++	# after the chalk rule was read, so nothing is ever chalked.
++	var play := _into_the_branch(_starter_on())
++	play.run_rules()
++	assert_true(play.get_current_position().equals(GridPos.new(2, 1)), "in and back out to T")
++	assert_eq(play.get_chalk(), [], "the dead end was left unchalked")
++	play.run_rules()
++	assert_true(play.get_current_position().equals(GridPos.new(2, 2)), "out to the junction")
++	assert_eq(play.get_chalk(), [], "still nothing chalked")
++
++
++func test_a_chalk_rule_after_the_walker_seals_the_branch():
++	var play := _into_the_branch(
++		_book(
++			[
++				[Rule.CONDITION_LEADS_NOWHERE, Rule.ACTION_CHALK_HERE],
++				[Rule.CONDITION_ONE_WAY_ON, Rule.ACTION_TAKE_THAT_WAY],
++				[Rule.CONDITION_LEADS_NOWHERE, Rule.ACTION_CHALK_HERE],
++				[Rule.CONDITION_DEAD_END, Rule.ACTION_TURN_BACK],
++			]
++		)
++	)
++	play.run_rules()
++	assert_eq(play.get_chalk(), [Vector2i(2, 0)], "Go 1: in, chalk the dead end, back to T")
++	play.run_rules()
++	assert_eq(play.get_chalk(), [Vector2i(2, 0), Vector2i(2, 1)], "Go 2: chalk T, out")
++	assert_true(play.get_current_position().equals(GridPos.new(2, 2)), "stops at the junction")
++	var chalk_events := 0
++	for event in play.get_events():
++		if event.kind == RunEvent.KIND_CHALK_MARKED:
++			chalk_events += 1
++	assert_eq(chalk_events, 2, "each mark is an event")
++
++
++func test_the_walker_treats_chalk_as_a_wall():
++	var world := _branch_world()
++	var chalk := Chalk.new()
++	chalk.mark(Vector2i(2, 1))
++	var ways := RuleRunner.new().ways_on(world, chalk, Vector2i(2, 2), Vector2i.RIGHT)
++	assert_eq(ways, [Vector2i.RIGHT], "up is chalked, left is back")
++
++
++func test_reset_wipes_the_chalk():
++	var play := _into_the_branch(
++		_book(
++			[
++				[Rule.CONDITION_ONE_WAY_ON, Rule.ACTION_TAKE_THAT_WAY],
++				[Rule.CONDITION_LEADS_NOWHERE, Rule.ACTION_CHALK_HERE],
++			]
++		)
++	)
++	play.run_rules()
++	assert_eq(play.get_chalk(), [Vector2i(2, 0)])
++	play.reset()
++	assert_eq(play.get_chalk(), [])
++
++
++func test_the_rule_book_reads_as_python_and_reorders():
++	var book := RuleBook.starter()
++	assert_false(book.has_enabled_rules(), "a new game plays by hand")
++	book.get_rules()[1].enabled = true
++	assert_eq(
++		book.to_python(),
++		"# Go runs these once, top to bottom.\nif hero.only_one_way_on():\n    hero.take_that_way()"
++	)
++	book.get_rules()[2].enabled = true
++	book.move(2, -1)
++	assert_eq(book.get_rules()[1].condition, Rule.CONDITION_DEAD_END, "moved up one")
++	book.move(0, -1)
++	assert_eq(
++		book.get_rules()[0].condition, Rule.CONDITION_LEADS_NOWHERE, "nothing moves past the top"
++	)
++	book.remove_at(0)
++	assert_eq(book.size(), 2)
++
++
++func test_the_rule_panel_edits_the_book_and_its_python():
++	var book := RuleBook.starter()
++	var panel := RulePanel.new()
++	panel.set_book(book)
++	var changes := [0]
++	panel.rules_changed.connect(func(): changes[0] += 1)
++	panel.toggle_rule(1)
++	assert_true(book.get_rules()[1].enabled, "key 2 switches rule 2")
++	panel.set_editing(true)
++	panel.set_action(1, Rule.ACTION_TURN_BACK)
++	assert_eq(book.get_rules()[1].action, Rule.ACTION_TURN_BACK)
++	panel.add_rule()
++	assert_eq(book.size(), 4)
++	panel.move_rule(3, -1)
++	panel.remove_rule(0)
++	assert_eq(book.size(), 3)
++	assert_eq(changes[0], 5, "every edit is reported")
++	assert_eq(panel.get_python(), book.to_python(), "the python shown is the book's")
++	assert_true(panel.get_python().contains("hero.turn_back()"))
++	panel.free()
++
++
++func test_the_rule_panel_shows_each_check_as_yes_or_no():
++	var book := _starter_on()
++	var panel := RulePanel.new()
++	panel.set_book(book)
++	panel.show_check(1, true)
++	panel.show_check(3, false)
++	assert_eq(panel.get_check(1), RuleCard.CHECK_YES, "rule 1 said yes")
++	assert_eq(panel.get_check(3), RuleCard.CHECK_NO, "rule 3 said no")
++	assert_eq(panel.get_check(2), RuleCard.CHECK_NONE, "rule 2 was not reached")
++	assert_eq(panel.get_pointer(), 3, "the pointer is on the last rule checked")
++	panel.set_view("code")
++	assert_true(panel.get_python().contains("hero.dead_end():  # no"), "code view marks it too")
++	panel.clear_checks()
++	assert_eq(panel.get_check(1), RuleCard.CHECK_NONE)
++	assert_eq(panel.get_pointer(), 0, "no pointer")
++	panel.free()
++
++
++func test_go_runs_the_rules_from_where_the_hero_stands():
++	var play := _play(false)
++	assert_eq(play.run_rules(), 0, "no rules, no moves")
++	play.set_rules(_walker())
++	assert_eq(play.run_rules(), 1, "from the start: one tile right")
++	assert_true(play.get_current_position().equals(GridPos.new(1, 0)))
++	assert_eq(Route.from_events(play.get_events()).press_count(), 0, "Go is not a key press")
++
++
++func test_the_rule_panel_switches_views_and_cards_flip():
++	var book := RuleBook.starter()
++	var panel := RulePanel.new()
++	panel.set_book(book)
++	assert_eq(panel.get_view(), RuleCard.VIEW_PICTURES, "pictures first (ADR-0012)")
++	panel.set_view("code")
++	assert_eq(panel.get_view(), "code")
++	var card := RuleCard.new(book.get_rules()[0])
++	assert_false(card.is_flipped())
++	card.flip()
++	assert_true(card.is_flipped(), "a click turns it over")
++	card.set_view(RuleCard.VIEW_SYMBOLS)
++	assert_false(card.is_flipped(), "a new view shows the face")
++	for condition in Rule.CONDITIONS:
++		assert_true(RuleCard.PICTURES.has(condition), "%s has a picture" % condition)
++	card.free()
++	panel.free()
+diff --git a/game/tests/unit/test_corridor_reflex.gd.uid b/game/tests/unit/test_rules.gd.uid
+similarity index 100%
+rename from game/tests/unit/test_corridor_reflex.gd.uid
+rename to game/tests/unit/test_rules.gd.uid
+diff --git a/game/tests/unit/test_run_events.gd b/game/tests/unit/test_run_events.gd
+index fad0556..81caa21 100644
+--- a/game/tests/unit/test_run_events.gd
++++ b/game/tests/unit/test_run_events.gd
+@@ -125,3 +125,53 @@ func test_moves_record_their_source():
+ 	var play := _play()
+ 	play.try_move(Vector2i.RIGHT)
+ 	assert_eq(play.get_events()[1].get_fields()["source"], RunEvent.SOURCE_MANUAL)
++
++
++func test_rule_events_name_the_rule_that_caused_them():
++	# 3x3, start (0,0), goal (2,0), a wall at (1,1). Rules: one way on: chalk it; take it.
++	var play := _play()
++	var book := RuleBook.new()
++	book.add(Rule.new(Rule.CONDITION_ONE_WAY_ON, Rule.ACTION_CHALK_HERE))
++	book.add(Rule.new(Rule.CONDITION_ONE_WAY_ON, Rule.ACTION_TAKE_THAT_WAY))
++	play.set_rules(book)
++	play.try_move(Vector2i.DOWN)
++	play.try_move(Vector2i.DOWN)
++	play.take_new_events()
++	play.run_rules()
++	var events := play.take_new_events()
++	var kinds := []
++	for event in events:
++		kinds.append(event.kind)
++	assert_eq(
++		kinds,
++		[
++			RunEvent.KIND_RULE_CHECKED,
++			RunEvent.KIND_CHALK_MARKED,
++			RunEvent.KIND_RULE_CHECKED,
++			RunEvent.KIND_MOVE
++		],
++		"at (0,2) facing down: chalk it, then take the one way on, right"
++	)
++	assert_eq(_sorted_keys(events[0]), ["action", "condition", "held", "rule"])
++	assert_eq(
++		events[0].get_fields(),
++		{"rule": 1, "condition": "only_one_way_on", "action": "chalk_here", "held": true}
++	)
++	assert_eq(_sorted_keys(events[1]), ["rule", "tile"])
++	assert_eq(events[1].get_fields()["rule"], 1)
++	assert_eq(
++		_sorted_keys(events[3]),
++		[
++			"blocked_reason",
++			"direction",
++			"outcome",
++			"position_after",
++			"position_before",
++			"rule",
++			"sequence_index",
++			"source"
++		],
++		"a rule's move adds the rule's number"
++	)
++	assert_eq(events[3].get_fields()["rule"], 2)
++	assert_eq(events[3].get_fields()["source"], RunEvent.SOURCE_AUTO)
+diff --git a/game/tests/unit/test_telemetry_sink.gd b/game/tests/unit/test_telemetry_sink.gd
+index ae3ad6b..27dff34 100644
+--- a/game/tests/unit/test_telemetry_sink.gd
++++ b/game/tests/unit/test_telemetry_sink.gd
+@@ -177,16 +177,23 @@ func test_change_level_tags_the_next_attempt_with_the_new_level():
+ 	assert_eq(records.size(), 3, "no level_fail when moving on")
+ 
+ 
+-func test_reflex_moves_are_recorded_as_auto_move():
++func test_rule_moves_are_recorded_as_auto_move_and_checks_are_not_sent():
+ 	var sink := _sink()
+ 	var play := _play()
+-	play.set_reflex(CorridorReflex.new())
++	var book := RuleBook.new()
++	book.add(Rule.new(Rule.CONDITION_ONE_WAY_ON, Rule.ACTION_TAKE_THAT_WAY))
++	play.set_rules(book)
+ 	play.try_move(Vector2i.RIGHT)
++	play.run_rules()
+ 	sink.record(play.take_new_events())
+ 	var names := []
+ 	for record in _read(sink):
+ 		names.append(record["event_name"])
+-	assert_eq(names, ["session_start", "level_start", "manual_move", "auto_move", "level_win"])
++	assert_eq(
++		names,
++		["session_start", "level_start", "manual_move", "auto_move", "level_win"],
++		"rule checks stay in the core's stream (design/telemetry.md)"
++	)
+ 
+ 
+ func test_level_start_carries_the_maze_seed_when_there_is_one():
+@@ -198,3 +205,13 @@ func test_level_start_carries_the_maze_seed_when_there_is_one():
+ 	sink.change_level("hand-made")
+ 	sink.record(_play().take_new_events())
+ 	assert_false(_read(sink)[2].has("maze_seed"), "no seed for a hand-made level")
++
++
++func test_rule_changes_record_the_switched_on_rules_by_name():
++	var sink := _sink()
++	var book := RuleBook.starter()
++	book.get_rules()[1].enabled = true
++	sink.record_rules(book)
++	var record: Dictionary = _read(sink)[1]
++	assert_eq(record["event_name"], "rules_changed")
++	assert_eq(record["rules"], ["only_one_way_on->take_that_way"])
+diff --git a/game/tests/visual/game-screen-map.md b/game/tests/visual/game-screen-map.md
+new file mode 100644
+index 0000000..0a10fc9
+--- /dev/null
++++ b/game/tests/visual/game-screen-map.md
+@@ -0,0 +1,40 @@
++# Game screen map
++
++What a play-check driver can touch on the game screen (`game/src/views/game_root.tscn`),
++and what each control changes. Written from the code on 2026-12-04, before the first
++driver (`~/.claude/CLAUDE.md` § Working a task, map a page before automating it). Update
++it when a control is added or removed.
++
++## Structure: controls and indicators, by state
++
++| State | Controls | Indicators |
++|---|---|---|
++| **Play** (default) | Keys: arrows or WASD (move, held keys repeat), Space (Go), 1-9 (switch rule N), - and + (speed), R (restart). Buttons: "Slower -", "+ Faster" (top of the right column), "Go (Space)", "Edit rules", view tabs "Pictures", "Symbols", "Words", "Code", one checkbox per rule (labelled 1, 2, 3...). A click on a card flips it | Maze with hero (yellow circle), goal (flag), chalk (X on tiles). "Speed Nx". Rule cards filling the right column (scroll when many), "off" on switched-off cards. Log strip under the maze (`ADR-0019`). Controls hint under the strip |
++| **Pass playing** (after Go, `ADR-0015`) | Moves are ignored until it ends; Space queues another Go. R still restarts | ">" pointer and heavy frame on the rule being read; badge "yes" (tick) or "no" (cross) per checked card; "no" cards dim. "Go (Space) +N" while N wait. The strip adds cells badged with the rule's number. A pass that changes nothing drops the queue and shows a note under the header |
++| **After a pass** | As Play | Badges stay; the pointer is gone. A key press or a rule edit clears the badges |
++| **Code view** | As Play, without cards or checkboxes | The program as Python; each checked rule's `if` line ends `# yes` or `# no` |
++| **Edit mode** ("Edit rules") | Per rule: checkbox "N. if", condition menu, action menu, Up, Down, Delete. "+ Add rule", "Done" | Python text under the rules |
++| **Map editor** (hero on the goal) | Route lines (select a stretch), "Cut", "Undo", "Give the map to the bear" | Route drawn on the maze, status line; rule panel and strip hidden |
++| **Bear walking** | Speed buttons and keys | Bear on the maze; the strip shows its route and lights the current step |
++| **Win overlay** | "Play again", "Next maze" | Stars, presses, bear's walk |
++
++## Duplicated labels (findings)
++
++- "Go" appears twice in Play: the button "Go (Space)" and the hint "Space: Go". Same
++  action; not a fault.
++- The rule number appears on the checkbox and in the pointer column; both mean the same
++  rule.
++
++## Behaviour: what else changes when a control is touched
++
++- **Arrow key:** the hero moves one tile or bonks; one strip cell with a key cap; badges
++  and note cleared. On the goal: the map editor replaces the rule panel and the strip.
++- **Space:** one pass runs in the core at once; the screen then plays it back one step per
++  `rule_seconds_per_step` (`config/controls.tres`, 0.35 s) divided by the speed. During a
++  playback it queues.
++- **- or +:** changes the one speed for Go playback and the bear's walk.
++- **1-9:** switches that rule; badges cleared; Python updated; telemetry `rules_changed`.
++- **R:** hero to start, chalk wiped, strip cleared, badges cleared, a playback and its
++  queue stop.
++- **View tab:** cards and strip redraw in that view; Code hides the cards.
++- **Edit rules:** the panel switches to menus in place.
+diff --git a/game/tests/visual/play-check-rules.md b/game/tests/visual/play-check-rules.md
+new file mode 100644
+index 0000000..7bcadcc
+--- /dev/null
++++ b/game/tests/visual/play-check-rules.md
+@@ -0,0 +1,38 @@
++# Play check: a Go and its playback
++
++The visual half of the rules tests (`~/.claude/CLAUDE.md` § Code, a visual check is still a
++test). The automated tests prove what the core decides; this check proves the screen shows
++it. Controls and states are mapped in `game-screen-map.md`.
++
++## Run
++
++From the repository root. A game window opens for about 20 seconds.
++
++```bash
++~/.local/bin/godot --path game --resolution 1600x900 --script res://tests/visual/play_check_driver.gd -- /tmp/nili-play-check
++```
++
++The driver prints `WALKER AT 5,2` and ends with `PLAY CHECK DONE at 8,4`. Any other
++position is a fail before looking at the shots.
++
++## Look at, and what counts as a pass
++
++| Shot | Pass when |
++|---|---|
++| `03-pass-rule-1-no` | ">" beside rule 1; rule 1 dims and shows a cross with "no" |
++| `04-pass-rule-2-yes` | ">" beside rule 2; tick and "yes"; the hero has started up |
++| `05-pass-ended` | No pointer; badges no, yes, yes; the hero is back on T; the strip under the maze ends with an up arrow badged 2 and a down arrow badged 3; key presses carry a key cap |
++| `06-code-view` | `# no`, `# yes`, `# yes` at the end of the three `if` lines; the strip reads `hero.move_right()` and so on, the same calls as the program |
++| `07-hand-up-stays` | The hero stands on the top tile after Up: no bounce; no badges |
++| `09-seal-go-2` | Both branch tiles show chalk; the hero is on the junction; the strip's chalk cells carry badges 3 and 1 |
++| `10-queue-shown` | The Go button reads `Go (Space) +3` |
++| `11-queue-dropped` | `Go (Space)` again; the note says 3 waiting Go presses were dropped |
++| `12-walker-one-tile` | One tile right of the junction's neighbour; rules 1, 3, 4 show "off" and no badge |
++| `13-goal-map-editor` | The map editor fills the column under the speed row; rule lines say `(rule)`; the hint under the maze does not reach the column |
++| `14-bear-walking-strip-lit` | The strip shows the bear's route without badges; one cell has a heavy frame |
++| `15-strip-in-code-view` | Code cells; the lit cell stays in view, earlier cells counted as `+N` |
++| every shot | The speed row is at the top of the right column. No badge covers a card's picture, symbol or action icon; every state reads without colour |
++
++## Records
++
++One dated file per run in `records/`: what was seen, and what was fixed.
+diff --git a/game/tests/visual/play_check_driver.gd b/game/tests/visual/play_check_driver.gd
+new file mode 100644
+index 0000000..63fa2a8
+--- /dev/null
++++ b/game/tests/visual/play_check_driver.gd
+@@ -0,0 +1,168 @@
++extends SceneTree
++## Drives the real game window through the rule-pass play check
++## (`game/tests/visual/play-check-rules.md`) and saves a screenshot at each step, so the
++## check can be repeated and looked at. Keys go through Godot's input pipeline, as a
++## player's would; view switches and rule edits call the panel's public methods (no
++## mouse clicks yet).
++##
++## Run from the repository root:
++##     ~/.local/bin/godot --path game --resolution 1600x900 \
++##         --script res://tests/visual/play_check_driver.gd -- <output folder>
++
++## The check level, 9 by 5: a corridor with a dead-end branch (D above T above the junction
++## J) and a corner down to the goal.
++##   # # # D # # # # #
++##   # # # T # # # # #
++##   S . . J . . . . .
++##   # # # # # # # # .
++##   # # # # # # # # G
++const OPEN_TILES: Array[Vector2i] = [
++	Vector2i(3, 0),
++	Vector2i(3, 1),
++	Vector2i(0, 2),
++	Vector2i(1, 2),
++	Vector2i(2, 2),
++	Vector2i(3, 2),
++	Vector2i(4, 2),
++	Vector2i(5, 2),
++	Vector2i(6, 2),
++	Vector2i(7, 2),
++	Vector2i(8, 2),
++	Vector2i(8, 3),
++	Vector2i(8, 4),
++]
++
++var _out := ""
++var _game: Node
++
++
++func _initialize() -> void:
++	var args := OS.get_cmdline_user_args()
++	_out = args[0] if args.size() > 0 else OS.get_user_data_dir().path_join("play_check")
++	DirAccess.make_dir_recursive_absolute(_out)
++	_run.call_deferred()
++
++
++func _run() -> void:
++	var scene: PackedScene = load("res://src/views/game_root.tscn")
++	_game = scene.instantiate()
++	_game.level_data = _check_level()
++	_game.telemetry_enabled = false
++	root.add_child(_game)
++	await _settle(0.3)
++	await _shot("01-start")
++
++	# The starter rules, all on, with the hero on T facing up.
++	await _keys([KEY_RIGHT, KEY_RIGHT, KEY_RIGHT, KEY_UP, KEY_1, KEY_2, KEY_3])
++	await _shot("02-on-T-starter-rules-on")
++	await _key(KEY_SPACE)
++	await _settle(0.15)
++	await _shot("03-pass-rule-1-no")
++	await _settle(0.35)
++	await _shot("04-pass-rule-2-yes")
++	await _pass_end()
++	await _shot("05-pass-ended")
++	_game._rule_panel.set_view("code")
++	await _settle(0.1)
++	await _shot("06-code-view")
++	_game._rule_panel.set_view("pictures")
++
++	# The bug of 2026-12-04: Up onto the dead end must not bounce back.
++	await _key(KEY_UP)
++	await _settle(0.3)
++	await _shot("07-hand-up-stays")
++
++	# The sealing order: chalk it, take it, chalk it, turn back.
++	await _key(KEY_R)
++	var panel = _game._rule_panel
++	panel.add_rule()
++	panel.set_condition(3, Rule.CONDITION_LEADS_NOWHERE)
++	panel.set_action(3, Rule.ACTION_CHALK_HERE)
++	panel.move_rule(3, -1)
++	await _keys([KEY_RIGHT, KEY_RIGHT, KEY_RIGHT, KEY_UP])
++	await _key(KEY_SPACE)
++	await _pass_end()
++	await _shot("08-seal-go-1")
++	await _key(KEY_SPACE)
++	await _pass_end()
++	await _shot("09-seal-go-2")
++
++	# The walker alone at the junction: four Gos queued, the first changes nothing, so the
++	# other three are dropped.
++	await _keys([KEY_1, KEY_3, KEY_4])
++	for press in 4:
++		await _key(KEY_SPACE)
++	await _shot("10-queue-shown")
++	await _pass_end()
++	await _shot("11-queue-dropped")
++
++	# One tile per Go along the corridor; six queued Gos walk it to the goal.
++	await _keys([KEY_RIGHT, KEY_SPACE])
++	await _pass_end()
++	await _shot("12-walker-one-tile")
++	var at: GridPos = _game.get_current_grid_position()
++	print("WALKER AT ", at.x, ",", at.y)
++	for press in 6:
++		await _key(KEY_SPACE)
++	await _pass_end()
++	await _shot("13-goal-map-editor")
++	_game._give_map_to_bear()
++	await _settle(0.6)
++	await _shot("14-bear-walking-strip-lit")
++	_game._rule_panel.set_view("code")
++	await _settle(0.1)
++	await _shot("15-strip-in-code-view")
++	at = _game.get_current_grid_position()
++	print("PLAY CHECK DONE at ", at.x, ",", at.y)
++	quit()
++
++
++func _check_level() -> LevelData:
++	var level := LevelData.new()
++	level.width = 9
++	level.height = 5
++	level.start = Vector2i(0, 2)
++	level.goal = Vector2i(8, 4)
++	level.tile_size = 0.0
++	var walls: Array[Vector2i] = []
++	for y in level.height:
++		for x in level.width:
++			if not OPEN_TILES.has(Vector2i(x, y)):
++				walls.append(Vector2i(x, y))
++	level.walls = walls
++	return level
++
++
++func _keys(keycodes: Array) -> void:
++	for keycode in keycodes:
++		await _key(keycode)
++		await _settle(0.12)
++
++
++## One key press and release through the input pipeline.
++func _key(keycode: Key) -> void:
++	for pressed in [true, false]:
++		var event := InputEventKey.new()
++		event.keycode = keycode
++		event.physical_keycode = keycode
++		event.pressed = pressed
++		Input.parse_input_event(event)
++		await process_frame
++
++
++func _settle(seconds: float) -> void:
++	await create_timer(seconds).timeout
++
++
++func _shot(name: String) -> void:
++	await RenderingServer.frame_post_draw
++	var path := _out.path_join(name + ".png")
++	root.get_texture().get_image().save_png(path)
++	print("shot ", path)
++
++
++## Waits until the Go being played back, and any queued after it, has ended.
++func _pass_end() -> void:
++	while _game._is_playing_pass or _game._queued_gos > 0:
++		await process_frame
++	await _settle(0.2)
+diff --git a/game/tests/visual/play_check_driver.gd.uid b/game/tests/visual/play_check_driver.gd.uid
+new file mode 100644
+index 0000000..c91255b
+--- /dev/null
++++ b/game/tests/visual/play_check_driver.gd.uid
+@@ -0,0 +1 @@
++uid://bxbl4sk4bqgbi
+diff --git a/game/tests/visual/records/2026-12-04-rules.md b/game/tests/visual/records/2026-12-04-rules.md
+new file mode 100644
+index 0000000..cfadb79
+--- /dev/null
++++ b/game/tests/visual/records/2026-12-04-rules.md
+@@ -0,0 +1,45 @@
++# 2026-12-04: play check of block 4.1k
++
++Procedure: `../play-check-rules.md`. Run by Claude with the driver; screenshots were looked
++at one by one and not kept in git.
++
++## Run 1: fail
++
++- Every shot showed the right state: pointer, yes and no badges, dimmed "no" cards, rule
++  numbers in the log, `# yes` and `# no` in the Code view, no bounce after Up, the seal in
++  two Gos, one tile per Go for the walker alone.
++- **Fail:** the badge sat on the DO half and covered the action icon (rule 2's arrowhead,
++  the top of rule 3's U-turn).
++
++## Run 2: fail
++
++- Badge moved across the gap between the halves: icons clear.
++- **Fail:** the driver ended at 3,2, not 5,2. A Go pressed while the previous Go was still
++  playing back (7 steps, about 2.45 s) was dropped without a sign. A child pressing Space
++  quickly would lose presses the same way.
++- Fix: a Go pressed during a playback is queued and runs next (`game_root.gd`,
++  `_queued_gos`); key presses during a playback stay ignored. Test:
++  `test_key_presses_wait_and_go_presses_queue_during_a_playback`, seen to fail with the
++  queue removed. The driver now waits for each pass to end instead of a fixed time.
++
++## Runs 3 and 4: pass
++
++- Both ended `PLAY CHECK DONE at 5,2`. All rows of the procedure pass.
++- Seen, not fixed (older behaviour, replaced by block 4.1l): the action log's top line is
++  cut in half once the log scrolls.
++
++## Block 4.1l runs (Column layout, log strip, speed, queue)
++
++- Run 5, **fail:** the controls hint ran under the program column and overlapped the map
++  editor's Cut and Undo. Fix: the hint stops at the column and uses a smaller font. Also
++  fixed: the dropped-queue note read "3 waiting Go were dropped"; the map editor's lines
++  still said "(auto)" and now say "(rule)".
++- Run 6, **fail:** in the Code view the strip showed "+1" and four cells, and the newest
++  cell was missing: the "+N" slot was taken without moving the window. Fix:
++  `LogStrip.visible_range`, tested by
++  `test_the_newest_cell_always_shows_when_the_strip_overflows`, seen to fail with the old
++  arithmetic.
++- Run 7, **pass:** `WALKER AT 5,2`, `PLAY CHECK DONE at 8,4`; all rows of the procedure pass.
++- Seen, not fixed: during the bear's walk the right column is empty under the speed row.
++- Run 8, **pass** (after the design-batch review): the strip's Code view reads
++  `hero.move_right()` and so on, and the longer calls fit their cells.

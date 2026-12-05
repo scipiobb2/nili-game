@@ -206,3 +206,29 @@ func test_rules_cannot_change_while_a_go_plays_back():
 	assert_false(panel.is_locked(), "unlocked when it ends")
 	panel.toggle_rule(0)
 	assert_true(game_root._rule_book.get_rules()[0].enabled, "now the switch works")
+
+
+func test_the_strip_lights_the_bears_first_step_while_it_walks():
+	# A real, animated walk: the first cell must be lit before the first step ends.
+	var scene: PackedScene = load("res://src/views/game_root.tscn")
+	var game_root: Node2D = scene.instantiate()
+	game_root.level_data = load("res://src/data/levels/demo_level.tres")
+	game_root.telemetry_enabled = false
+	game_root.bear_seconds_per_step = 0.3
+	game_root.rule_seconds_per_step = 0.0
+	add_child_autofree(game_root)
+	# Demo level: start (1, 1), goal (4, 3).
+	for direction in [
+		Vector2i.UP,
+		Vector2i.RIGHT,
+		Vector2i.RIGHT,
+		Vector2i.DOWN,
+		Vector2i.DOWN,
+		Vector2i.RIGHT,
+		Vector2i.DOWN
+	]:
+		game_root._on_move_attempted(direction)
+	assert_true(game_root._has_won)
+	game_root._give_map_to_bear()
+	await wait_seconds(0.1)
+	assert_eq(game_root._log_strip.get_highlight(), 0, "step 1 is lit while the bear takes it")

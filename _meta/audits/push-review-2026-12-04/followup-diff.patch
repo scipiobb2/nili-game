@@ -1,0 +1,412 @@
+diff --git a/game/src/entities/route.gd b/game/src/entities/route.gd
+index 6381061..71c44ea 100644
+--- a/game/src/entities/route.gd
++++ b/game/src/entities/route.gd
+@@ -97,12 +97,13 @@ func cut(first: int, last: int) -> Route:
+ 	return shorter
+ 
+ 
+-## The tiles the route passes, starting with the start tile; a bump adds no tile.
++## The tiles the route passes, starting with the start tile; a bump adds no tile. Copies,
++## so a caller cannot move the bear's destination by editing one.
+ func get_path_tiles() -> Array[GridPos]:
+ 	var tiles: Array[GridPos] = [get_start()]
+ 	for action in _actions:
+ 		if action.moved:
+-			tiles.append(action.to)
++			tiles.append(GridPos.new(action.to.x, action.to.y))
+ 	return tiles
+ 
+ 
+diff --git a/game/src/views/game_root.gd b/game/src/views/game_root.gd
+index 71a6a6f..06010c1 100644
+--- a/game/src/views/game_root.gd
++++ b/game/src/views/game_root.gd
+@@ -84,7 +84,7 @@ func _ready() -> void:
+ 	_bear_view = BearView.new()
+ 	_bear_view.visible = false
+ 	_world_view.add_child(_bear_view)
+-	_bear_view.acted.connect(_on_bear_acted)
++	_bear_view.step_started.connect(_on_bear_step_started)
+ 	_bear_view.walk_finished.connect(_on_bear_finished)
+ 	_build_speed_control()
+ 	_build_rule_panel()
+@@ -206,6 +206,7 @@ func _step_seconds() -> float:
+ ## nothing too, and the hero waits for the player.
+ func _play_pass(events: Array[RunEvent]) -> void:
+ 	_is_playing_pass = true
++	_rule_panel.set_locked(true)
+ 	var generation := _pass_generation
+ 	var changes := 0
+ 	_rule_panel.clear_checks()
+@@ -240,6 +241,7 @@ func _play_pass(events: Array[RunEvent]) -> void:
+ 				return
+ 	_rule_panel.end_checks()
+ 	_is_playing_pass = false
++	_rule_panel.set_locked(false)
+ 	_sync_hero_to_state()
+ 	if _manual_play.is_at_goal():
+ 		_set_queued(0)
+@@ -263,6 +265,7 @@ func _stop_pass() -> void:
+ 	_shown_chalk.clear()
+ 	_world_view.set_chalk(_shown_chalk)
+ 	if _rule_panel != null:
++		_rule_panel.set_locked(false)
+ 		_rule_panel.clear_checks()
+ 
+ 
+@@ -354,7 +357,8 @@ func _give_map_to_bear() -> void:
+ 	_bear_view.walk(_bear_route.get_start(), _bear_route.get_actions(), bear_seconds_per_step)
+ 
+ 
+-func _on_bear_acted(index: int) -> void:
++## The bear starts a step: its cell in the strip lights now, for the whole step.
++func _on_bear_step_started(index: int) -> void:
+ 	_log_strip.set_highlight(index)
+ 
+ 
+diff --git a/game/src/views/ui/rule_card.gd b/game/src/views/ui/rule_card.gd
+index 2417859..3eb3920 100644
+--- a/game/src/views/ui/rule_card.gd
++++ b/game/src/views/ui/rule_card.gd
+@@ -275,8 +275,9 @@ func _draw_back(when_rect: Rect2, do_rect: Rect2, alpha: float) -> void:
+ 		15,
+ 		alpha
+ 	)
++	var code := back_code()
+ 	_text(
+-		"if %s():" % rule.condition,
++		code[0],
+ 		Rect2(when_rect.position + Vector2(0, top), Vector2(when_rect.size.x, size.y - top)),
+ 		12,
+ 		alpha
+@@ -289,13 +290,20 @@ func _draw_back(when_rect: Rect2, do_rect: Rect2, alpha: float) -> void:
+ 		alpha
+ 	)
+ 	_text(
+-		"%s()" % rule.action,
++		code[1],
+ 		Rect2(inner.position + Vector2(0, top - 6), Vector2(inner.size.x, inner.size.y - top + 6)),
+ 		12,
+ 		alpha
+ 	)
+ 
+ 
++## The card back's two code lines, taken from `Rule.to_python()` so the back and the Code
++## view can never disagree.
++func back_code() -> PackedStringArray:
++	var lines := rule.to_python().split("\n")
++	return PackedStringArray([lines[0].strip_edges(), lines[1].strip_edges()])
++
++
+ func _text(text: String, rect: Rect2, font_size: int, alpha: float) -> void:
+ 	var font := ThemeDB.fallback_font
+ 	var width := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+diff --git a/game/src/views/ui/rule_panel.gd b/game/src/views/ui/rule_panel.gd
+index 4282c19..450db47 100644
+--- a/game/src/views/ui/rule_panel.gd
++++ b/game/src/views/ui/rule_panel.gd
+@@ -28,6 +28,9 @@ var _go_button: Button
+ ## A short message under the header, such as why queued Gos were dropped.
+ var _note: Label
+ var _queued := 0
++## True while a Go plays back: the program must not change under a running pass, or the
++## queue would be judged by rules that are no longer there (push review, 2026-12-04).
++var _locked := false
+ 
+ 
+ func _init() -> void:
+@@ -114,6 +117,8 @@ func is_editing() -> bool:
+ 
+ 
+ func set_editing(editing: bool) -> void:
++	if _blocked():
++		return
+ 	_editing = editing
+ 	_refresh()
+ 	edit_mode_changed.emit(editing)
+@@ -121,6 +126,8 @@ func set_editing(editing: bool) -> void:
+ 
+ ## Switches rule `index` on or off (keys 1-9 call this).
+ func toggle_rule(index: int) -> void:
++	if _blocked():
++		return
+ 	var rules := _book.get_rules()
+ 	if index >= 0 and index < rules.size():
+ 		rules[index].enabled = not rules[index].enabled
+@@ -184,28 +191,55 @@ func get_note() -> String:
+ 	return _note.text
+ 
+ 
++## Locks the program while a Go plays back; every edit is refused until it is unlocked.
++func set_locked(locked: bool) -> void:
++	_locked = locked
++
++
++func is_locked() -> bool:
++	return _locked
++
++
++## Whether an edit must be refused now. A refused click on a switch is redrawn back, so
++## the screen never shows a change that did not happen.
++func _blocked() -> bool:
++	if _locked:
++		_refresh.call_deferred()
++	return _locked
++
++
+ func set_condition(index: int, condition: String) -> void:
++	if _blocked():
++		return
+ 	_book.get_rules()[index].condition = condition
+ 	_changed()
+ 
+ 
+ func set_action(index: int, action: String) -> void:
++	if _blocked():
++		return
+ 	_book.get_rules()[index].action = action
+ 	_changed()
+ 
+ 
+ ## Adds a switched-on walker rule at the bottom, ready to be changed.
+ func add_rule() -> void:
++	if _blocked():
++		return
+ 	_book.add(Rule.new(Rule.CONDITION_ONE_WAY_ON, Rule.ACTION_TAKE_THAT_WAY))
+ 	_changed()
+ 
+ 
+ func remove_rule(index: int) -> void:
++	if _blocked():
++		return
+ 	_book.remove_at(index)
+ 	_changed()
+ 
+ 
+ func move_rule(index: int, step: int) -> void:
++	if _blocked():
++		return
+ 	_book.move(index, step)
+ 	_changed()
+ 
+diff --git a/game/src/views/world/bear_view.gd b/game/src/views/world/bear_view.gd
+index a3a9498..f2ac008 100644
+--- a/game/src/views/world/bear_view.gd
++++ b/game/src/views/world/bear_view.gd
+@@ -5,6 +5,8 @@ class_name BearView
+ ## bounces back and wobbles. A placeholder shape, a dark brown body with two ears, told
+ ## apart from the hero by shape and brightness, not by colour alone.
+ 
++## A step begins; the log strip lights its cell now, not when the step is over.
++signal step_started(index: int)
+ signal acted(index: int)
+ signal walk_finished
+ 
+@@ -18,8 +20,9 @@ var _tween: Tween
+ var _speed := 1.0
+ 
+ 
+-## Repeats the actions from the start tile; emits `acted` after each, then
+-## `walk_finished`. With `seconds_per_action` at 0 it finishes at once (used by tests).
++## Repeats the actions from the start tile; emits `step_started` before each and `acted`
++## after it, then `walk_finished`. With `seconds_per_action` at 0 it finishes at once
++## (used by tests).
+ func walk(start: GridPos, actions: Array[Route.Action], seconds_per_action: float) -> void:
+ 	_stop()
+ 	visible = true
+@@ -27,6 +30,7 @@ func walk(start: GridPos, actions: Array[Route.Action], seconds_per_action: floa
+ 	rotation = 0.0
+ 	if seconds_per_action <= 0.0:
+ 		for index in actions.size():
++			step_started.emit(index)
+ 			position = _to_local(actions[index].to)
+ 			acted.emit(index)
+ 		walk_finished.emit()
+@@ -35,6 +39,7 @@ func walk(start: GridPos, actions: Array[Route.Action], seconds_per_action: floa
+ 	_tween.set_speed_scale(_speed)
+ 	for index in actions.size():
+ 		var action: Route.Action = actions[index]
++		_tween.tween_callback(step_started.emit.bind(index))
+ 		if action.moved:
+ 			_tween.tween_property(self, "position", _to_local(action.to), seconds_per_action)
+ 		else:
+diff --git a/game/src/views/world/world_view.gd b/game/src/views/world/world_view.gd
+index e3a2a55..7241339 100644
+--- a/game/src/views/world/world_view.gd
++++ b/game/src/views/world/world_view.gd
+@@ -15,8 +15,10 @@ class_name WorldView
+ var _world: GridWorld
+ var _walls: Array[Vector2i] = []
+ var _chalk: Array[Vector2i] = []
+-var _route_points := PackedVector2Array()
+-var _highlight_points := PackedVector2Array()
++## The route and its selected stretch as tiles; pixels are worked out when drawing, so a
++## window resize (a new `tile_size`) redraws them in place.
++var _route_tiles: Array[GridPos] = []
++var _highlight_tiles: Array[GridPos] = []
+ ## The route line (E3 B): told apart from walls and chalk by being a line; the selected
+ ## stretch is drawn thicker.
+ @export var route_color: Color = Color(0.85, 0.45, 0.1)
+@@ -114,11 +116,16 @@ func _draw_chalk() -> void:
+ 
+ ## Shows the route as a line through tile centres, and a selected stretch thicker.
+ func set_route(tiles: Array[GridPos], highlight: Array[GridPos] = []) -> void:
+-	_route_points = _centres(tiles)
+-	_highlight_points = _centres(highlight)
++	_route_tiles = tiles.duplicate()
++	_highlight_tiles = highlight.duplicate()
+ 	queue_redraw()
+ 
+ 
++## The route's points in pixels at the current tile size.
++func get_route_points() -> PackedVector2Array:
++	return _centres(_route_tiles)
++
++
+ func _centres(tiles: Array[GridPos]) -> PackedVector2Array:
+ 	var points := PackedVector2Array()
+ 	for tile in tiles:
+@@ -127,7 +134,9 @@ func _centres(tiles: Array[GridPos]) -> PackedVector2Array:
+ 
+ 
+ func _draw_route() -> void:
+-	if _route_points.size() > 1:
+-		draw_polyline(_route_points, route_color, maxf(tile_size * 0.12, 2.0))
+-	if _highlight_points.size() > 1:
+-		draw_polyline(_highlight_points, highlight_color, maxf(tile_size * 0.3, 4.0))
++	var route := get_route_points()
++	if route.size() > 1:
++		draw_polyline(route, route_color, maxf(tile_size * 0.12, 2.0))
++	var stretch := _centres(_highlight_tiles)
++	if stretch.size() > 1:
++		draw_polyline(stretch, highlight_color, maxf(tile_size * 0.3, 4.0))
+diff --git a/game/tests/integration/test_game_root_scene.gd b/game/tests/integration/test_game_root_scene.gd
+index 4d72079..d74f342 100644
+--- a/game/tests/integration/test_game_root_scene.gd
++++ b/game/tests/integration/test_game_root_scene.gd
+@@ -71,6 +71,19 @@ func test_cutting_a_bump_before_the_bear_walks_drops_it_from_the_bears_walk():
+ 	game_root._on_cut_requested(0, 0)
+ 	assert_eq(game_root._bear_route.bump_count(), 0, "the bump is cut")
+ 	assert_eq(game_root._walked_route.bump_count(), 1, "the walked route keeps it")
++	# Hand the cleaned map over: the bear must walk it, not the route as walked.
++	var steps := [0]
++	game_root._bear_view.acted.connect(func(_index: int): steps[0] += 1)
++	game_root._give_map_to_bear()
++	assert_eq(steps[0], 7, "the bear takes the 7 moves of the cleaned map, not 8")
++	var overlay: WinOverlay = game_root.get_node("HUD/WinOverlay")
++	assert_true(overlay.visible, "the score shows when the bear is home")
++	assert_true(
++		overlay.get_node("PanelContainer/MarginContainer/Content/Subtitle").text.contains(
++			"Bear's walk: 7"
++		),
++		"no bump left to cost the bear 2"
++	)
+ 	game_root.free()
+ 
+ 
+@@ -180,3 +193,16 @@ func test_a_pass_that_changes_nothing_drops_the_waiting_gos():
+ 	assert_eq(checks, 2, "pass 1 moved; pass 2 changed nothing, so passes 3 to 5 never ran")
+ 	assert_eq(game_root._rule_panel.get_queued(), 0)
+ 	assert_true(game_root._rule_panel.get_note().contains("2 waiting Go presses were dropped"))
++
++
++func test_rules_cannot_change_while_a_go_plays_back():
++	var game_root := _timed_game_root()
++	game_root._on_go_requested()
++	var panel: RulePanel = game_root._rule_panel
++	assert_true(panel.is_locked(), "locked while the pass plays back")
++	panel.toggle_rule(0)
++	assert_false(game_root._rule_book.get_rules()[0].enabled, "the switch is refused")
++	await wait_seconds(0.4)
++	assert_false(panel.is_locked(), "unlocked when it ends")
++	panel.toggle_rule(0)
++	assert_true(game_root._rule_book.get_rules()[0].enabled, "now the switch works")
+diff --git a/game/tests/unit/test_happenings.gd b/game/tests/unit/test_happenings.gd
+index fef8295..52023a1 100644
+--- a/game/tests/unit/test_happenings.gd
++++ b/game/tests/unit/test_happenings.gd
+@@ -135,3 +135,12 @@ func test_a_new_run_starts_a_new_log():
+ 	play.try_move(Vector2i.RIGHT)
+ 	play.try_move(Vector2i.RIGHT)
+ 	assert_eq(Happening.from_events(play.get_events()).size(), 2, "only the latest run")
++
++
++func test_the_route_hands_out_copies_of_its_tiles():
++	var play := _play([])
++	play.try_move(Vector2i.RIGHT)
++	var route := Route.from_events(play.get_events())
++	route.get_path_tiles()[1].x = 99
++	assert_eq(route.get_path_tiles()[1].x, 1, "editing a returned tile changes nothing")
++	assert_eq(route.get_actions()[0].to.x, 1, "the bear's destination is untouched")
+diff --git a/game/tests/unit/test_rules.gd b/game/tests/unit/test_rules.gd
+index 6ac4019..3e30401 100644
+--- a/game/tests/unit/test_rules.gd
++++ b/game/tests/unit/test_rules.gd
+@@ -366,3 +366,14 @@ func test_the_rule_panel_switches_views_and_cards_flip():
+ 		assert_true(RuleCard.PICTURES.has(condition), "%s has a picture" % condition)
+ 	card.free()
+ 	panel.free()
++
++
++func test_the_card_back_shows_the_same_python_as_the_code_view():
++	var rule := Rule.new(Rule.CONDITION_ONE_WAY_ON, Rule.ACTION_TAKE_THAT_WAY)
++	var card := RuleCard.new(rule)
++	assert_eq(
++		card.back_code(),
++		PackedStringArray(["if hero.only_one_way_on():", "hero.take_that_way()"]),
++		"the back calls the hero, as the Code view does (ADR-0018)"
++	)
++	card.free()
+diff --git a/game/tests/unit/test_views.gd b/game/tests/unit/test_views.gd
+new file mode 100644
+index 0000000..3b4f03b
+--- /dev/null
++++ b/game/tests/unit/test_views.gd
+@@ -0,0 +1,29 @@
++extends GutTest
++## View behaviour that the play check would show only by chance: the route after a resize,
++## and the bear's step signals.
++
++
++func test_the_route_follows_a_new_tile_size():
++	var view := WorldView.new()
++	view.tile_size = 32.0
++	var tiles: Array[GridPos] = [GridPos.new(0, 0), GridPos.new(1, 1)]
++	view.set_route(tiles)
++	view.tile_size = 16.0
++	assert_eq(view.get_route_points()[1], Vector2(24, 24), "tile (1, 1) at 16 pixels a tile")
++	view.free()
++
++
++func test_the_bear_signals_each_step_before_and_after_it():
++	var bear := BearView.new()
++	var heard := []
++	bear.step_started.connect(func(index: int): heard.append("start %d" % index))
++	bear.acted.connect(func(index: int): heard.append("done %d" % index))
++	var actions: Array[Route.Action] = [
++		Route.Action.new(Vector2i.RIGHT, true, GridPos.new(0, 0), GridPos.new(1, 0)),
++		Route.Action.new(Vector2i.RIGHT, true, GridPos.new(1, 0), GridPos.new(2, 0)),
++	]
++	bear.walk(GridPos.new(0, 0), actions, 0.0)
++	assert_eq(
++		heard, ["start 0", "done 0", "start 1", "done 1"], "the cell lights as the step starts"
++	)
++	bear.free()
+diff --git a/game/tests/unit/test_views.gd.uid b/game/tests/unit/test_views.gd.uid
+new file mode 100644
+index 0000000..0484290
+--- /dev/null
++++ b/game/tests/unit/test_views.gd.uid
+@@ -0,0 +1 @@
++uid://dqonrpgeseiel
+diff --git a/game/tests/visual/records/2026-12-04-rules.md b/game/tests/visual/records/2026-12-04-rules.md
+index cfadb79..47a126e 100644
+--- a/game/tests/visual/records/2026-12-04-rules.md
++++ b/game/tests/visual/records/2026-12-04-rules.md
+@@ -43,3 +43,5 @@ at one by one and not kept in git.
+ - Seen, not fixed: during the bear's walk the right column is empty under the speed row.
+ - Run 8, **pass** (after the design-batch review): the strip's Code view reads
+   `hero.move_right()` and so on, and the longer calls fit their cells.
++- Run 9, **pass** (after the push review's fixes): during the bear's walk the lit cell is
++  the step in progress, not the one before.

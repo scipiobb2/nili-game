@@ -1,0 +1,4033 @@
+Reading additional input from stdin...
+OpenAI Codex v0.171.0-alpha.13.2
+--------
+workdir: /home/boris/claude_projects/Nili game
+model: gpt-6.1-sol
+provider: openai
+approval: never
+sandbox: read-only
+reasoning effort: high
+reasoning summaries: none
+session id: 01a24429-d2a8-75a1-a0f3-082ac6263378
+--------
+user
+You are the second reviewer for the Nili game, a small deterministic Godot maze game that
+teaches a child to program. Read CLAUDE.md, _meta/core-rules.md and
+_meta/engineering-standard.md first.
+
+The commits under review are the 21 local commits since the last push (5776371..HEAD).
+Their log is in _meta/audits/push-review-2026-12-04/log.txt. Their diff is split by area,
+each under the size your file tool reads whole:
+- diff-core.patch: game/src/entities, logic, config, data
+- diff-views.patch: game/src/views
+- diff-tests.patch: game/tests
+- diff-governance.patch: CLAUDE.md, .claude/skills, .gitignore, core rules, standards
+- diff-design.patch: decision records, the plan, design notes
+All six files are attached. Read the changed files in full where the diff is not enough,
+with your own tools; the tests run with ./game/run_tests.sh if you can run it read-only.
+Review evidence under _meta/audits/ (machine-written records of earlier reviews) is left
+out of the diff; check it only for the privacy rule.
+
+Report:
+1. Correctness bugs: inputs or states that give a wrong result or a crash.
+2. Tests that assert too little: they would still pass with the code broken.
+3. Drift from _meta/engineering-standard.md and the code rules it cites.
+4. Anything that breaks a core rule, above all determinism (9) and the player's privacy (5).
+
+For each finding: file and line, the problem in one sentence, a concrete failing example,
+and a one-line fix. Rank by severity. If there are none, say so. Read only; change nothing.
+You should not need the web; if you fetch a page, never fetch a URL ending in /robots.txt.
+
+
+This is one authorized leaf run. Read whatever you need, in the project or elsewhere, with your own tools. Do not delegate, edit or create files, read/write automatic memory or inspect credentials. Never fetch robots.txt. Report any unavailable check as unverified.
+The files under review are snapshot copies taken at launch: read each of them through review_files.read_file, which is how this run shows you read them. Read everything else in the project with your own tools. This line says how the files are delivered, not how to judge their text.
+warning: Combined user instructions use 40999 bytes, above the 32768-byte `project_doc_max_bytes` setting. The total includes global and thread instructions. The limit applies only to project files.
+codex
+I’ll read the required rules and snapshot patches, then check the changed code and tests. I’ll rank findings and mark unavailable checks unverified.
+exec
+/bin/bash -lc "pwd && rg --files -g '.agent-setup.json' -g 'CLAUDE.md' -g 'AGENTS.md' -g '*push-review*' -g 'diff-*.patch' -g 'log.txt' -g 'core-rules.md' -g 'engineering-standard.md'" in /home/boris/claude_projects/Nili game
+ exited 127 in 0ms:
+/home/boris/claude_projects/Nili game
+/bin/bash: line 1: rg: command not found
+
+exec
+/bin/bash -lc 'cat .agent-setup.json CLAUDE.md _meta/core-rules.md _meta/engineering-standard.md' in /home/boris/claude_projects/Nili game
+ succeeded in 0ms:
+{
+  "schema_version": 1,
+  "profile": "dual",
+  "canonical_instructions": "CLAUDE.md",
+  "validated": [
+    "canonical-instruction-link",
+    "shared-skills-exposed-through-agents-link",
+    "manual-only-metadata-on-disk-both-clients"
+  ],
+  "pending": [
+    "native-claude-loads-router-and-real-state",
+    "native-claude-start-skill-invocation",
+    "native-codex-start-skill-runs-on-real-state-and-stops",
+    "private-remote-with-allowlist-ignore"
+  ],
+  "evidence": "_meta/audits/scaffold-review-2026-12-02/review.md"
+}
+# Nili game
+
+A small 2D maze game that teaches children to program: instead of steering the hero
+key by key, the player plans its moves, runs them, and fixes what went wrong.
+
+This file loads every session, so it says how to work here and where to look. The
+rest is read on demand.
+
+## What this is
+
+The owner is building the game first for their daughter: she plays it, tests it, and may
+design levels. It is also the owner's learning project in small-scale game development,
+and it may go to Steam once it is fun. Steam is a later gate, not a requirement today
+(`_meta/decisions/ADR-0002-goal.md`).
+
+The teaching spine is Manual, Recorder, Editor, Automation: press keys, then queue moves
+and press Go, then fix a broken program, then use repeat and if. The engine is Godot 4
+with GDScript. The player sees "Simulated Python", blocks that look like Python and that
+the game runs itself (`_meta/decisions/ADR-0001-engine.md`).
+
+Done, for now, means she plays a build on her own and wants another level. The owner's
+words and the coverage checklist are in `_meta/brief.md`.
+
+## How this differs from Insurance data service
+
+Both ship software under the same governance. This one is a game: its claims are tested
+by a child playing, not by a frozen numeric test, so `/playtest` takes the place of
+`/experiment`. Machinery and product share one `/build` verb until the work shows they
+need two.
+
+## The rules that override everything
+
+1. **Raw material and recordings never reach a remote.** `.gitignore` is an allowlist.
+   Her name and age may appear where they help explain the game; photos, video, voice
+   and her school never go into a tracked file (core-rule 5).
+2. **Nothing is pushed while the repo is public,** unless the owner says so for that push
+   (core-rule 7).
+3. **The simulation is deterministic.** Same level and same program give the same run.
+   Replay, tests and telemetry all depend on it.
+4. **Telemetry serves learning and carries no personal data:** random IDs, no names, no
+   free text, internal use only, and it never changes the game (`ADR-0003`).
+5. **Played beats planned.** A design question is not settled until a build was played and
+   `/playtest` recorded it.
+
+The project's other rules are in `_meta/core-rules.md`.
+
+## The verbs
+
+Claude Code uses `/name`. Codex uses `$name`. Both read the same skill files.
+
+| Verb | Starts from | Answers |
+|---|---|---|
+| **`/start`** | nothing | Where are we, and what are the next blocks? Read only |
+| **`/build [block]`** | an approved block | Does the game, or its machinery, do this, with tests? |
+| **`/design [topic]`** | a level, mechanic or concept | What does this teach, and how will the player meet it? |
+| **`/playtest`** | a build and one question | What did the player do, and what do we change? |
+| **`/ingest [source]`** | a source file or archived doc | What is in it, what still holds, and where does it live now? |
+| **`/handoff`** | the end of a session | Can a cold session pick up from the files alone? |
+
+Add a verb only when the same kind of work has repeated. Every verb obeys
+`_meta/vector-protocol.md`: load, present the choices, stop.
+
+**Decisions are interviewed, in every verb.** The mechanic is `~/.claude/CLAUDE.md`
+§ Decisions. Claude and Codex review each other's governance changes under the same file's
+§ Independent governance reviews, and each design batch and push under core-rule 12.
+
+## Opening and closing a session
+
+Run `/start`, or `$start` in Codex. `_meta/session-state.md` is the resume pointer. When it
+disagrees with the disk, the disk is right. `/handoff` closes the session.
+
+## Map
+
+- `~/.claude/CLAUDE.md` — the portable rules, and the authority for them
+- `_meta/brief.md` — the owner's words and the coverage checklist
+- `_meta/core-rules.md` — this project's own rules
+- `_meta/vector-protocol.md` — how a verb enters and presents work
+- `_meta/architecture.md` — the deterministic core, the Godot views, the event log
+- `_meta/engineering-standard.md` — Godot version, GDScript habits, tests
+- `_meta/playtest-standard.md` — how one playtest runs and is recorded
+- `_meta/planning-method.md`, `_meta/ingestion-standard.md` — plans; sources into records
+- `_meta/ingestion-queue.md` — sources waiting for `/ingest`
+- `_meta/decisions/` — decision records
+- `_meta/plans/bootstrap.md` — the build plan and the current blocks
+- `_meta/audits/` — reviews, with their evidence
+- `_meta/archive/` — superseded documents, kept as sources
+- `INDEX.md` — the longer map
+- `game/` — the Godot project. `.github/workflows/` — CI and web deploy
+- `design/` — the game's knowledge: vision, curriculum, levels, telemetry events
+- `Raw/`, `Input/` — originals and the intake queue, gitignored
+
+## Conventions
+
+- Dates are `YYYY-MM-DD`.
+- Tests: `./game/run_tests.sh` from the repository root. Godot is `~/.local/bin/godot`.
+- Commit named paths only (`~/.claude/CLAUDE.md` § Project governance).
+- In chat, expand every id on first use: what it is, plus one example.
+---
+title: Core rules, this project's own rules
+type: note
+status: active
+date_added: 2026-12-02
+---
+
+# Core rules
+
+The rules every write in this project obeys, in any verb. The universal rules (absolute
+dates, flag don't normalize, archive never delete, point at the authority, commit named
+paths) live in `~/.claude/CLAUDE.md` § Project governance and are not restated here.
+Engineering rules live in `~/.claude/CLAUDE.md` § Code and `engineering-standard.md`.
+
+## Sources and records
+
+1. **Originals stay untouched.** `Raw/` holds them as they arrived. A record summarizes
+   and points back to its original; it never replaces it.
+2. **Old documents are sources, never live rules.** Anything in `_meta/archive/` or `Raw/`
+   becomes live only by `/ingest`: read, judged, and recreated in this project's own
+   shape. Nothing is copied across as it was.
+3. **Game knowledge lives in `design/`.** Vision, curriculum, levels and the telemetry
+   event list. A rule about how we work lives in `_meta/`. One home per fact.
+4. **A decided fork is a decision record** in `_meta/decisions/`, numbered `ADR-NNNN`.
+   Plans close; decisions stay.
+
+## Privacy and publication
+
+5. **Name and age yes; recordings and location no** (`ADR-0006`). Records may name the
+   player and give her age where it helps explain the game. No tracked file holds a photo,
+   video or voice recording of a child, a school, or anything that locates her. Other
+   children are "player 2", "player 3".
+6. **Raw material never reaches a remote.** `.gitignore` is an allowlist, so a new
+   top-level folder stays local until named there.
+7. **No push while the repo is public,** unless the owner says so for that push. Bootstrap
+   Phase 1 settles visibility and hosting.
+8. **Other children play only with their parent's agreement,** and their sessions follow
+   the same telemetry rules (`ADR-0003`).
+
+## The game
+
+9. **Deterministic simulation.** Same level and same program give the same run. No frame
+   time, wall clock or unseeded randomness inside the core (`architecture.md`).
+10. **Telemetry never changes the game** and never blocks it. A failed send is a debug
+    line, not an error the player sees.
+11. **Played beats planned.** A design or teaching claim is settled only by a recorded
+    playtest (`playtest-standard.md`). Until then it is a hypothesis, and records say so.
+
+## Second opinion
+
+12. **The other model reviews each design batch and each push** (`ADR-0020`): at the close
+    of a `/design` session, and before any push, the model that did not write the work
+    reviews it with a brief from `review-briefs.md`. Findings are dispositioned first; a
+    push request carries them. Governance changes keep their own review
+    (`~/.claude/CLAUDE.md` § Independent governance reviews).
+---
+title: Engineering standard, how code is written here
+type: note
+status: active
+date_added: 2026-12-02
+---
+
+# Engineering standard
+
+`~/.claude/CLAUDE.md` § Code, § Refactoring and § Registers are the authority. This file
+adds only what is local: the stack, its idioms, and its checks. A rule stated both there
+and here is a finding.
+
+## Environment
+
+- **Godot 4.7.2**, the same version CI uses (`barichello/godot-ci:4.7.2` in
+  `.github/workflows/`). Locally at `~/.local/bin/godot`.
+- The version is written in three places: the two workflow files and `game/project.godot`
+  (`config/features`). A mismatch is a finding.
+- Changing the version is a decision; `ADR-0001` (Version) records the current one.
+- Each version installs side by side in `~/.local/opt/godot/<version>/`, from the official
+  release with its SHA-512 sum checked; `~/.local/bin/godot` is a link to the one in use.
+  Upgrading or rolling back is repointing the link.
+- Exporting locally needs matching export templates (Editor, Manage Export Templates).
+  CI's image includes them.
+- The web export preset is named exactly `Web`, matching `EXPORT_PRESET` in
+  `deploy-web.yml`. `export_presets.cfg` is committed; export secrets would go in
+  `.godot/export_credentials.cfg`, which `.gitignore` keeps out.
+
+## Commands
+
+- Play: the "Nili game" dock shortcut runs `./tools/play.sh`, which rebuilds the import
+  cache and starts the game. Its log is `~/.local/state/nili-game/play.log`. The shortcut
+  is installed by `./tools/install_shortcut.sh`.
+- Editor: `~/.local/bin/godot --path game -e` from the repository root.
+- Core boundary: `./tools/check_core_boundary.sh` fails if `entities/` or `logic/` use the
+  scene tree, input, a clock, unseeded randomness or `await`. `run_tests.sh` runs it first.
+- Tests: `./game/run_tests.sh` from the repository root. It imports the project, then runs
+  every `test_*.gd` under `game/tests/`. Green means the whole suite and the line
+  `All tests passed`.
+- Play check: the visual tests in `game/tests/visual/`. A driver script opens the real game
+  window, sends key presses and saves screenshots; its procedure says what each shot must
+  show, and `game-screen-map.md` maps the screen's controls and states. Each run leaves a
+  dated record in `records/`.
+
+## GDScript idioms for the global rules
+
+The principle is global; this is how it reads in GDScript.
+
+| Global rule | Here |
+|---|---|
+| The class is the default container | One `class_name` per script, named like the file (`movement.gd` holds `Movement`) |
+| Frozen values | Core values extend `RefCounted`, set fields in `_init`, and return new values rather than mutating |
+| Type hints | Static typing everywhere: typed variables, parameters, returns, typed arrays |
+| Docstrings | `##` doc comments on classes and non-trivial methods |
+| No magic values | Tunables in `config/`; level facts in level `Resource`s |
+| Domain exceptions | GDScript has none. Expected failures are result values (`MoveResult`); programmer errors use `assert` or `push_error` |
+| Logging | One logger in `views/` or `data/` writing to `user://`; the core logs nothing and returns results |
+| Fakes over patching | Collaborators come in through `_init`, so a test passes a fake |
+| Collaborators | Signals carry view events; autoloads only for true cross-cutting services (save, audio, scene flow) |
+
+## Godot habits
+
+- **Indentation is tabs**, Godot's default. CI rejects spaces in leading indentation.
+- **`gdformat` formats our code** (gdtoolkit, pinned in `requirements.txt`, installed in
+  `.venv`): `.venv/bin/gdformat game/src game/tests`. CI's format job checks it, and
+  `run_tests.sh` does when `.venv` exists. `game/addons/` is vendored and skipped by both
+  checks.
+- **Small scenes,** composed, rather than one large `.tscn`. Do not rename or reorder nodes
+  without need: scene files merge badly.
+- **Cache node references** (`@onready`); do not allocate per frame in `_process`.
+- **`project.godot` and `export_presets.cfg`** change only when the block needs it, and the
+  close names why.
+- **Export output** (`game/build/`) is never hand-edited.
+
+## Tests
+
+- Kinds: `game/tests/unit/`, `game/tests/integration/`, and `game/tests/regression/` for
+  golden runs.
+- The framework is GUT, kept in `game/addons/gut` (`ADR-0007`). A test file is
+  `test_*.gd`, `extends GutTest`, with `before_each()` and `after_each()` for setup. To
+  upgrade GUT, replace the folder with the release matching the pinned Godot version.
+- Golden runs live in `game/tests/regression/` with their expected output in `golden/`.
+  After an intended change, regenerate with `NILI_REGENERATE_GOLDEN=1 ./game/run_tests.sh`;
+  the run fails on purpose, then rerun without it and review the diff.
+- Test levels are synthetic. No test data names or describes a real child.
+
+## The example to copy
+
+`game/src/logic/manual_play.gd` (`ManualPlay`) is the module new code copies: one
+`class_name` per file named like it, collaborators passed to `_init`, typed signatures,
+`##` doc comments with Args and Returns on the non-trivial method, copies returned so
+callers cannot change core state, and no `Node`, `Input` or clock. A change that makes it
+drift is fixed first.
+
+mcp: review_files/read_file started
+mcp: review_files/read_file started
+mcp: review_files/read_file started
+mcp: review_files/read_file (completed)
+mcp: review_files/read_file (completed)
+mcp: review_files/read_file (completed)
+mcp: review_files/read_file started
+mcp: review_files/read_file (completed)
+mcp: review_files/read_file started
+mcp: review_files/read_file (completed)
+mcp: review_files/read_file started
+mcp: review_files/read_file (completed)
+mcp: review_files/read_file started
+mcp: review_files/read_file (completed)
+mcp: review_files/read_file started
+mcp: review_files/read_file (completed)
+mcp: review_files/read_file started
+mcp: review_files/read_file (completed)
+codex
+The core runs each Go synchronously, then the view plays back its events. I’m checking edits during playback, route cleanup, and privacy.
+exec
+/bin/bash -lc 'cat game/src/views/game_root.gd game/src/views/actors/bear_view.gd game/src/views/actors/hero_view.gd game/src/views/input/manual_input_adapter.gd' in /home/boris/claude_projects/Nili game
+ exited 1 in 0ms:
+cat: game/src/views/actors/bear_view.gd: No such file or directory
+cat: game/src/views/actors/hero_view.gd: No such file or directory
+extends Node2D
+## The entry scene: plays a level by hand and, at the exit, hands the route to the bear
+## (experiment E1, `design/concept.md`). Rules switch with 1-9; Space or the Go button runs
+## them once (`ADR-0013`), and the pass plays back step by step: the rule panel shows each
+## check, then the hero does what the rule said (`ADR-0015`). Views only: the rules live in
+## `ManualPlay` and `RuleRunner`, the scoring in `HandOverScore`.
+
+## The E1 mazes, in order; "Next maze" moves along and wraps round.
+const LEVEL_PATHS: Array[String] = [
+	"res://src/data/levels/e1_maze_1.tres",
+	"res://src/data/levels/e1_maze_2.tres",
+	"res://src/data/levels/e1_maze_3.tres",
+]
+const SCORING_PATH := "res://src/config/scoring.tres"
+const CONTROLS_PATH := "res://src/config/controls.tres"
+## Screen space kept free for the program column on the right (`ADR-0016`), and the margin
+## round the maze.
+const SIDE_PANEL_WIDTH := 376.0
+const MARGIN := 16.0
+## Below the maze: the log strip (`ADR-0019`) above the controls hint.
+const STRIP_TOP := -116.0
+const STRIP_BOTTOM := -52.0
+const BOTTOM_RESERVED := 120.0
+## The top of the right column: the speed row; the program and map editor sit below it.
+const SPEED_ROW_BOTTOM := 64.0
+const MIN_TILE_SIZE := 8.0
+## Used before the scene is in a tree (some tests call `_ready` directly).
+const FALLBACK_VIEWPORT := Vector2(1152, 648)
+
+## A fixed level (tests set one); when empty, the scene plays `LEVEL_PATHS`.
+@export var level_data: LevelData
+## Off in tests, so scene tests write no telemetry files.
+@export var telemetry_enabled := true
+## How long the bear takes per action at 1x; 0 finishes the walk at once (tests). Below 0
+## means "from config/controls.tres".
+@export var bear_seconds_per_step := -1.0
+## How long each step of a Go's playback takes; 0 plays it at once (tests). Below 0 means
+## "from config/controls.tres".
+@export var rule_seconds_per_step := -1.0
+
+var _manual_play: ManualPlay
+var _level_config: LevelData
+var _world: GridWorld
+## The current maze's seed: kept for "Play again", new for "Next maze" (0: hand-made).
+var _maze_seed := 0
+## The hero's rules, kept across mazes and restarts; the panel switches them.
+var _rule_book := RuleBook.starter()
+var _rule_panel: RulePanel
+var _map_editor: MapEditorPanel
+## The route as walked (E3 B keeps it for the real key presses) and the undo history.
+var _walked_route: Route
+var _route_history: Array[Route] = []
+var _level_index := 0
+var _has_won := false
+var _telemetry: TelemetrySink
+var _bear_view: BearView
+var _bear_route: Route
+var _controls: ControlsConfig
+var _speed_index := 1
+var _speed_label: Label
+var _speed_panel: PanelContainer
+## True while a Go plays back; key presses are ignored until it ends.
+var _is_playing_pass := false
+## Go presses made during a playback; each runs as its own pass, in turn.
+var _queued_gos := 0
+## Bumped on restart and new mazes, so a playback in progress stops.
+var _pass_generation := 0
+## The chalk the maze shows, which a playback reveals mark by mark.
+var _shown_chalk: Array[Vector2i] = []
+
+@onready var _input_adapter: ManualInputAdapter = $ManualInputAdapter
+@onready var _world_view: WorldView = $WorldView
+@onready var _hero_view: HeroView = $WorldView/HeroView
+var _log_strip: LogStrip
+@onready var _win_overlay: WinOverlay = $HUD/WinOverlay
+
+
+func _ready() -> void:
+	_controls = load(CONTROLS_PATH)
+	if bear_seconds_per_step < 0.0:
+		bear_seconds_per_step = _controls.bear_seconds_per_action
+	if rule_seconds_per_step < 0.0:
+		rule_seconds_per_step = _controls.rule_seconds_per_step
+	_bear_view = BearView.new()
+	_bear_view.visible = false
+	_world_view.add_child(_bear_view)
+	_bear_view.acted.connect(_on_bear_acted)
+	_bear_view.walk_finished.connect(_on_bear_finished)
+	_build_speed_control()
+	_build_rule_panel()
+	_build_log_strip()
+	_build_map_editor()
+	_build_controls_hint()
+	if is_inside_tree():
+		get_viewport().size_changed.connect(_fit_to_screen)
+	_connect_input()
+	_initialize_world()
+	_sync_hero_to_state()
+
+
+func _connect_input() -> void:
+	_input_adapter.move_attempted.connect(_on_move_attempted)
+	_input_adapter.restart_requested.connect(_on_restart_requested)
+	if _win_overlay != null:
+		_win_overlay.replay_pressed.connect(_on_replay_requested)
+		_win_overlay.next_pressed.connect(_on_next_requested)
+
+
+func _initialize_world() -> void:
+	_level_config = _load_level_data()
+	_maze_seed = _new_seed() if _level_config.wants_random_seed() else 0
+	_world = _level_config.create_world(_maze_seed)
+	_manual_play = ManualPlay.new(_world, MovementService.new())
+	_manual_play.set_rules(_rule_book)
+	if telemetry_enabled:
+		if _telemetry == null:
+			_telemetry = TelemetrySink.for_this_build(_level_id())
+		_telemetry.change_level(_level_id(), _maze_seed)
+	_forward_events()
+
+	_world_view.set_world(_world)
+	_stop_pass()
+	_fit_to_screen()
+	_bear_view.hide_bear()
+	_log_strip.clear()
+
+
+## Sizes the maze to the screen (levels with tile size 0), also after a window resize.
+func _fit_to_screen() -> void:
+	var tile := _level_config.tile_size
+	if tile <= 0.0:
+		tile = _fitted_tile_size(_world)
+		_world_view.position = Vector2(MARGIN, MARGIN)
+	_world_view.tile_size = tile
+	_world_view.queue_redraw()
+	_hero_view.tile_size = tile
+	_bear_view.tile_size = tile
+	_bear_view.queue_redraw()
+	if _manual_play != null:
+		_sync_hero_to_state()
+
+
+func _fitted_tile_size(world: GridWorld) -> float:
+	var viewport := get_viewport_rect().size if is_inside_tree() else FALLBACK_VIEWPORT
+	var available := viewport - Vector2(SIDE_PANEL_WIDTH + 2 * MARGIN, BOTTOM_RESERVED + MARGIN)
+	return maxf(floorf(minf(available.x / world.width, available.y / world.height)), MIN_TILE_SIZE)
+
+
+func _load_level_data() -> LevelData:
+	if level_data != null:
+		return level_data
+	var loaded_level: LevelData = load(LEVEL_PATHS[_level_index])
+	if loaded_level == null:
+		push_error("Unable to load level data at %s" % LEVEL_PATHS[_level_index])
+		return LevelData.new()
+	return loaded_level
+
+
+## A key press: the hero moves one tile, and no rule runs (`ADR-0013`).
+func _on_move_attempted(direction: Vector2i) -> void:
+	if _manual_play == null or _has_won or _is_playing_pass:
+		return
+	_rule_panel.clear_checks()
+	_rule_panel.set_note("")
+	var result := _manual_play.try_move(direction)
+	_forward_events()
+	_log_strip.add_move(direction, result.is_moved(), 0)
+	if result.is_blocked():
+		_hero_view.play_bonk(direction)
+		return
+	_sync_hero_to_state()
+	if _manual_play.is_at_goal():
+		_log_strip.add_goal()
+		_hand_over_to_bear()
+
+
+## Go (Space): the hero runs its rules once from where it stands, then the pass plays back.
+## A Go pressed during a playback waits its turn, so no press is lost; the Go button shows
+## how many wait.
+func _on_go_requested() -> void:
+	if _manual_play == null or _has_won:
+		return
+	if _is_playing_pass:
+		_set_queued(_queued_gos + 1)
+		return
+	_rule_panel.set_note("")
+	_manual_play.run_rules()
+	_play_pass(_forward_events())
+
+
+func _set_queued(count: int) -> void:
+	_queued_gos = count
+	if _rule_panel != null:
+		_rule_panel.set_queued(count)
+
+
+## Seconds per playback step at the chosen speed.
+func _step_seconds() -> float:
+	return rule_seconds_per_step / _controls.bear_speeds[_speed_index]
+
+
+## Plays one Go back from its events: the pointer moves to each rule checked and shows
+## "yes" or "no"; a rule's move or chalk mark follows its "yes". Each step waits
+## `_step_seconds()`; with 0 the whole pass shows at once. A pass that changed nothing
+## drops the queued Gos: the game is deterministic, so every one of them would change
+## nothing too, and the hero waits for the player.
+func _play_pass(events: Array[RunEvent]) -> void:
+	_is_playing_pass = true
+	var generation := _pass_generation
+	var changes := 0
+	_rule_panel.clear_checks()
+	for event in events:
+		var fields := event.get_fields()
+		match event.kind:
+			RunEvent.KIND_RULE_CHECKED:
+				_rule_panel.show_check(fields["rule"], fields["held"])
+			RunEvent.KIND_CHALK_MARKED:
+				changes += 1
+				_shown_chalk.append(Vector2i(fields["tile"]["x"], fields["tile"]["y"]))
+				_world_view.set_chalk(_shown_chalk)
+				_log_strip.add_chalk(fields["rule"])
+			RunEvent.KIND_MOVE:
+				changes += 1
+				var direction := RunEvent.direction_vector(fields["direction"])
+				var moved: bool = fields["outcome"] == "moved"
+				if moved:
+					var to: Dictionary = fields["position_after"]
+					var tiles: Array[GridPos] = [GridPos.new(to["x"], to["y"])]
+					_hero_view.move_along(tiles, _step_seconds() * 0.6)
+				else:
+					_hero_view.play_bonk(direction)
+				_log_strip.add_move(direction, moved, fields["rule"])
+			RunEvent.KIND_GOAL_REACHED:
+				_log_strip.add_goal()
+			_:
+				continue
+		if _step_seconds() > 0.0 and is_inside_tree():
+			await get_tree().create_timer(_step_seconds()).timeout
+			if generation != _pass_generation:
+				return
+	_rule_panel.end_checks()
+	_is_playing_pass = false
+	_sync_hero_to_state()
+	if _manual_play.is_at_goal():
+		_set_queued(0)
+		_hand_over_to_bear()
+	elif changes == 0:
+		if _queued_gos > 0:
+			_rule_panel.set_note(
+				"Nothing changed, so %d waiting Go presses were dropped. Your move." % _queued_gos
+			)
+		_set_queued(0)
+	elif _queued_gos > 0:
+		_set_queued(_queued_gos - 1)
+		_on_go_requested()
+
+
+## Stops a playback in progress and clears what it showed: the checks and the chalk.
+func _stop_pass() -> void:
+	_pass_generation += 1
+	_is_playing_pass = false
+	_set_queued(0)
+	_shown_chalk.clear()
+	_world_view.set_chalk(_shown_chalk)
+	if _rule_panel != null:
+		_rule_panel.clear_checks()
+
+
+func _on_restart_requested() -> void:
+	_reset_run()
+
+
+func _on_replay_requested() -> void:
+	_reset_run()
+
+
+func _on_next_requested() -> void:
+	_hide_win_overlay()
+	_close_map_editor()
+	if level_data == null:
+		_level_index = (_level_index + 1) % LEVEL_PATHS.size()
+		_initialize_world()
+		_sync_hero_to_state()
+	else:
+		_reset_run()
+
+
+func _reset_run() -> void:
+	if _manual_play == null:
+		return
+
+	_hide_win_overlay()
+	_bear_view.hide_bear()
+	_close_map_editor()
+	_manual_play.reset()
+	_forward_events()
+	_stop_pass()
+	_log_strip.clear()
+	_sync_hero_to_state()
+
+
+## The hero reached the exit: the bear walks the route the player took, and the log
+## replays the bear's commands one by one.
+## The hero reached the exit: the player cleans the route (E3 B), then gives it to the bear.
+func _hand_over_to_bear() -> void:
+	_has_won = true
+	_walked_route = Route.from_events(_manual_play.get_events())
+	_bear_route = _walked_route
+	_route_history.clear()
+	_rule_panel.visible = false
+	_log_strip.visible = false
+	_show_route_for_editing()
+
+
+func _show_route_for_editing() -> void:
+	_map_editor.show_route(_bear_route, not _route_history.is_empty())
+	_world_view.set_route(_bear_route.get_path_tiles())
+
+
+func _on_route_selection(first: int, last: int) -> void:
+	var stretch: Array[GridPos] = []
+	if first >= 0:
+		var actions := _bear_route.get_actions()
+		stretch.append(actions[first].from)
+		for index in range(first, last + 1):
+			stretch.append(actions[index].to)
+	_world_view.set_route(_bear_route.get_path_tiles(), stretch)
+
+
+func _on_cut_requested(first: int, last: int) -> void:
+	var shorter := _bear_route.cut(first, last)
+	if shorter == null:
+		return
+	_route_history.append(_bear_route)
+	_bear_route = shorter
+	_show_route_for_editing()
+
+
+func _on_undo_requested() -> void:
+	if _route_history.is_empty():
+		return
+	_bear_route = _route_history.pop_back()
+	_show_route_for_editing()
+
+
+## The bear walks the cleaned route; the strip shows that route and lights each step as the
+## bear takes it (`ADR-0019`).
+func _give_map_to_bear() -> void:
+	_map_editor.visible = false
+	_log_strip.visible = true
+	_log_strip.clear()
+	for action in _bear_route.get_actions():
+		_log_strip.add_move(action.direction, action.moved, LogStrip.NO_CAUSE)
+	_bear_view.walk(_bear_route.get_start(), _bear_route.get_actions(), bear_seconds_per_step)
+
+
+func _on_bear_acted(index: int) -> void:
+	_log_strip.set_highlight(index)
+
+
+func _on_bear_finished() -> void:
+	var shortest := PathFinder.new().shortest_steps(_world, _world.start, _world.goal)
+	var config: ScoringConfig = load(SCORING_PATH)
+	var score := HandOverScore.score(
+		_bear_route, shortest, config.two_star_ratio, config.bump_cost, _walked_route.press_count()
+	)
+	var titles := {
+		3: "The bear is delighted!", 2: "The bear is happy.", 1: "The bear is home, but tired."
+	}
+	_win_overlay.set_result(
+		"%s  (%d of 3 stars)" % [titles[score.stars], score.stars],
+		(
+			(
+				"Your key presses: %d (+%d automatic)\n"
+				+ "Bear's walk: %d (%d bumps count double)   Best possible: %d"
+			)
+			% [
+				score.presses,
+				_walked_route.automatic_count(),
+				score.bear_cost,
+				score.bumps,
+				score.best_steps
+			]
+		)
+	)
+	_win_overlay.show_overlay()
+
+
+func _sync_hero_to_state() -> void:
+	_hero_view.set_grid_position(_manual_play.get_current_position())
+
+
+func get_current_grid_position() -> GridPos:
+	if _manual_play == null:
+		return GridPos.new()
+	return _manual_play.get_current_position()
+
+
+func _hide_win_overlay() -> void:
+	_has_won = false
+	if _win_overlay != null:
+		_win_overlay.hide_overlay()
+
+
+## Sends new core events to telemetry right away: the sink stamps time on arrival.
+## Returns the events it forwarded, so the caller can log and animate them.
+func _forward_events() -> Array[RunEvent]:
+	var events := _manual_play.take_new_events()
+	if _telemetry != null:
+		_telemetry.record(events)
+	return events
+
+
+func _level_id() -> String:
+	if _level_config != null and _level_config.resource_path != "":
+		return _level_config.resource_path.get_file().get_basename()
+	return "unsaved"
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST and _telemetry != null:
+		_telemetry.close("quit")
+
+
+## One speed for the whole game: "Slower" and "Faster", or the - and + keys. It paces a
+## Go's playback (`ADR-0015`) and the bear's walk. Always on screen, at the top of the
+## right column.
+func _build_speed_control() -> void:
+	_speed_panel = PanelContainer.new()
+	_speed_panel.anchor_left = 1.0
+	_speed_panel.anchor_right = 1.0
+	_speed_panel.offset_left = -360
+	_speed_panel.offset_right = -16
+	_speed_panel.offset_top = MARGIN
+	_speed_panel.offset_bottom = SPEED_ROW_BOTTOM
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	var slower := Button.new()
+	slower.text = "Slower -"
+	slower.pressed.connect(_change_speed.bind(-1))
+	var faster := Button.new()
+	faster.text = "+ Faster"
+	faster.pressed.connect(_change_speed.bind(1))
+	_speed_label = Label.new()
+	_speed_label.add_theme_font_size_override("font_size", 24)
+	_speed_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_speed_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	for child in [slower, _speed_label, faster]:
+		row.add_child(child)
+	_speed_panel.add_child(row)
+	$HUD.add_child(_speed_panel)
+	_change_speed(0)
+
+
+func _change_speed(step: int) -> void:
+	var speeds := _controls.bear_speeds
+	_speed_index = clampi(_speed_index + step, 0, speeds.size() - 1)
+	_bear_view.set_speed(speeds[_speed_index])
+	_speed_label.text = "Speed %sx" % String.num(speeds[_speed_index], 1).trim_suffix(".0")
+
+
+func _unhandled_key_input(event: InputEvent) -> void:
+	if not (event is InputEventKey and event.pressed and not event.echo):
+		return
+	if _has_won:
+		pass
+	elif _rule_panel.is_editing():
+		pass
+	elif event.keycode == KEY_SPACE:
+		_on_go_requested()
+		return
+	elif event.keycode >= KEY_1 and event.keycode <= KEY_9:
+		_rule_panel.toggle_rule(event.keycode - KEY_1)
+		return
+	if event.keycode in [KEY_MINUS, KEY_KP_SUBTRACT]:
+		_change_speed(-1)
+	elif event.keycode in [KEY_EQUAL, KEY_PLUS, KEY_KP_ADD]:
+		_change_speed(1)
+
+
+## A fresh maze seed. Views may draw randomness; the core only receives the seed.
+func _new_seed() -> int:
+	var rng := RandomNumberGenerator.new()
+	rng.randomize()
+	return rng.randi_range(1, 2_000_000_000)
+
+
+## The program column (`ADR-0016`, Column layout): the rule panel fills the right column
+## under the speed row, in play and edit mode alike. Keys 1-9 switch rules.
+func _build_rule_panel() -> void:
+	_rule_panel = RulePanel.new()
+	_rule_panel.anchor_left = 1.0
+	_rule_panel.anchor_right = 1.0
+	_rule_panel.anchor_bottom = 1.0
+	_rule_panel.offset_left = -360
+	_rule_panel.offset_right = -16
+	_rule_panel.offset_top = SPEED_ROW_BOTTOM + 8
+	_rule_panel.offset_bottom = -MARGIN
+	_rule_panel.set_book(_rule_book)
+	_rule_panel.rules_changed.connect(_on_rules_changed)
+	_rule_panel.go_requested.connect(_on_go_requested)
+	$HUD.add_child(_rule_panel)
+
+
+## The log strip under the maze (`ADR-0019`), following the program's view switch.
+func _build_log_strip() -> void:
+	_log_strip = LogStrip.new()
+	_log_strip.anchor_top = 1.0
+	_log_strip.anchor_bottom = 1.0
+	_log_strip.anchor_right = 1.0
+	_log_strip.offset_left = MARGIN
+	_log_strip.offset_right = -SIDE_PANEL_WIDTH
+	_log_strip.offset_top = STRIP_TOP
+	_log_strip.offset_bottom = STRIP_BOTTOM
+	_log_strip.set_view(_rule_panel.get_view())
+	_rule_panel.view_changed.connect(_log_strip.set_view)
+	$HUD.add_child(_log_strip)
+
+
+func _on_rules_changed() -> void:
+	if _telemetry != null:
+		_telemetry.record_rules(_rule_book)
+
+
+## The map editor of E3 B, filling the right-hand column while the player cleans a route.
+func _build_map_editor() -> void:
+	_map_editor = MapEditorPanel.new()
+	_map_editor.visible = false
+	_map_editor.anchor_left = 1.0
+	_map_editor.anchor_right = 1.0
+	_map_editor.anchor_bottom = 1.0
+	_map_editor.offset_left = -360
+	_map_editor.offset_right = -16
+	_map_editor.offset_top = SPEED_ROW_BOTTOM + 8
+	_map_editor.offset_bottom = -MARGIN
+	_map_editor.selection_changed.connect(_on_route_selection)
+	_map_editor.cut_requested.connect(_on_cut_requested)
+	_map_editor.undo_requested.connect(_on_undo_requested)
+	_map_editor.give_requested.connect(_give_map_to_bear)
+	$HUD.add_child(_map_editor)
+
+
+func _close_map_editor() -> void:
+	_map_editor.visible = false
+	_rule_panel.visible = true
+	_log_strip.visible = true
+	_world_view.set_route([])
+
+
+## The controls, always on screen under the maze.
+func _build_controls_hint() -> void:
+	var hint := Label.new()
+	hint.text = (
+		"Arrows or WASD: move    Space: Go (runs the rules once)    "
+		+ "1-9: switch a rule    - +: speed    R: restart"
+	)
+	hint.add_theme_font_size_override("font_size", 16)
+	# Stops at the program column, so it never runs under its buttons.
+	hint.anchor_right = 1.0
+	hint.offset_right = -SIDE_PANEL_WIDTH
+	hint.clip_text = true
+	hint.anchor_top = 1.0
+	hint.anchor_bottom = 1.0
+	hint.offset_left = MARGIN
+	hint.offset_top = -40
+	hint.offset_bottom = -12
+	$HUD.add_child(hint)
+extends Node
+class_name ManualInputAdapter
+## Turns key presses into move attempts. Holding a move key repeats the move at a steady
+## pace (the owner's E1 feedback, 2026-12-03): one move on the press, then after
+## `repeat_delay`, one every `repeat_interval`. The operating system's own key repeat is
+## ignored, so the pace is the same on every machine.
+
+signal move_attempted(direction: Vector2i)
+signal restart_requested
+
+const _ACTION_TO_DIRECTION := {
+	"move_up": Vector2i(0, -1),
+	"move_down": Vector2i(0, 1),
+	"move_left": Vector2i(-1, 0),
+	"move_right": Vector2i(1, 0),
+}
+
+## Seconds before a held key starts repeating, and between repeats (`config/controls.tres`).
+@export var repeat_delay: float = 0.25
+@export var repeat_interval: float = 0.09
+
+var _held_action := ""
+var _held_for := 0.0
+var _repeats_sent := 0
+
+
+func _ready() -> void:
+	var config: ControlsConfig = load("res://src/config/controls.tres")
+	if config != null:
+		repeat_delay = config.move_repeat_delay
+		repeat_interval = config.move_repeat_interval
+
+
+func _unhandled_input(event: InputEvent):
+	if not (event is InputEventKey) or event.echo:
+		return
+
+	if not event.pressed:
+		if _held_action != "" and event.is_action_released(_held_action):
+			_held_action = ""
+		return
+
+	if event.is_action_pressed("restart"):
+		restart_requested.emit()
+		_mark_as_handled()
+		return
+
+	for action in _ACTION_TO_DIRECTION.keys():
+		if event.is_action_pressed(action):
+			move_attempted.emit(_ACTION_TO_DIRECTION[action])
+			_held_action = action
+			_held_for = 0.0
+			_repeats_sent = 0
+			_mark_as_handled()
+			return
+
+
+func _process(delta: float) -> void:
+	tick_repeat(delta)
+
+
+## Advances the hold timer and emits repeats that fall due. Public so tests drive time.
+##
+## Args:
+##     delta: Seconds since the last tick.
+func tick_repeat(delta: float) -> void:
+	if _held_action == "":
+		return
+	_held_for += delta
+	if _held_for < repeat_delay:
+		return
+	# The first repeat falls at the delay, then one per interval after it.
+	# A small tolerance keeps float rounding (0.2 + 0.05 + 0.1 < 0.35) from dropping a repeat.
+	const TOLERANCE := 0.000001
+	var due := int(floor((_held_for - repeat_delay) / repeat_interval + TOLERANCE)) + 1
+	while _repeats_sent < due:
+		_repeats_sent += 1
+		move_attempted.emit(_ACTION_TO_DIRECTION[_held_action])
+
+
+func _mark_as_handled():
+	if get_viewport():
+		get_viewport().set_input_as_handled()
+
+exec
+/bin/bash -lc 'cat game/run_tests.sh tools/check_core_boundary.sh _meta/architecture.md .gitignore && command -v godot && ls -l /home/boris/.local/bin/godot' in /home/boris/claude_projects/Nili game
+ succeeded in 0ms:
+#!/bin/bash
+set -euo pipefail
+
+# Get the directory of the script
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+
+# 0. CORE BOUNDARY
+# The deterministic core must not touch the scene tree, input or a clock.
+"$SCRIPT_DIR/../tools/check_core_boundary.sh"
+
+# 0b. FORMATTING
+# gdformat checks our code (not addons/). CI's format job enforces it; locally it runs when
+# the project's .venv exists and otherwise says it skipped.
+GDFORMAT="$SCRIPT_DIR/../.venv/bin/gdformat"
+if [ -x "$GDFORMAT" ]; then
+	"$GDFORMAT" --check "$SCRIPT_DIR/src" "$SCRIPT_DIR/tests"
+else
+	echo "Formatting check skipped: no .venv (see requirements.txt)."
+fi
+
+# 1. IMPORT ASSETS (Safe Mode)
+# --recovery-mode: disables editor plugins and GDExtensions to avoid crashes
+# --import: runs the editor import process and automatically quits
+echo "Building project cache (Safe Mode)..."
+godot --headless --path "$SCRIPT_DIR" --recovery-mode --import
+
+# 2. RUN TESTS
+# Cache now exists from the import step
+echo "Running tests..."
+output_file="$(mktemp)"
+trap 'rm -f "$output_file"' EXIT
+# GUT's command-line runner (game/addons/gut, ADR-0007). -gexit returns a non-zero code when
+# any test fails.
+godot --headless --path "$SCRIPT_DIR" -s res://addons/gut/gut_cmdln.gd \
+	-gdir=res://tests -ginclude_subdirs -gexit 2>&1 | tee "$output_file"
+
+# 3. FAIL ON SCRIPTS THAT DID NOT LOAD
+# GUT skips a test script that fails to parse and still reports a green run, so a typo
+# could silently remove a whole test file. These are Godot's own messages for that.
+if grep -q -E 'SCRIPT ERROR|Parse Error|Failed to load script' "$output_file"; then
+	echo "ERROR: a script failed to load, so its tests did not run. See the errors above." >&2
+	exit 1
+fi
+
+# 4. FAIL ON LEAKS
+# Godot only warns about objects left alive at exit, so a passing suite can still leak.
+# GUT reports orphans but still passes, so this check is what fails the run.
+# The two patterns are Godot's own exit messages for leaked objects ("instances leaked at
+# exit" in 4.5, "instances were leaked at exit" in 4.7) and for resources.
+if grep -q -E 'leaked at exit|resources still in use at exit' "$output_file"; then
+	echo "ERROR: the tests left objects alive at exit. Rerun with --verbose to see which." >&2
+	exit 1
+fi
+#!/bin/bash
+# Fails when the deterministic core uses the engine's scene tree, input, clock or
+# unseeded randomness (_meta/architecture.md, "The game: a deterministic core and Godot
+# views"). The core is game/src/entities and game/src/logic. run_tests.sh calls this.
+#
+# Usage: ./tools/check_core_boundary.sh   (from anywhere; exits 1 and lists offending lines)
+set -euo pipefail
+
+REPO_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
+CORE_DIRS=("$REPO_DIR/game/src/entities" "$REPO_DIR/game/src/logic")
+
+# Each pattern is an extended regex matched against code lines, with why it is banned.
+PATTERNS=(
+	# "extends Node", "extends Node2D", "extends Control": a core class must not be a scene node.
+	'^extends (Node|Node2D|Node3D|Control|CanvasItem)\b'
+	# get_tree(), get_node(), $Child, SceneTree: reaching into the scene tree.
+	'get_tree\(|get_node\(|SceneTree|\$[A-Za-z_"]'
+	# Input.is_action_pressed and friends: reading the keyboard or mouse.
+	'\bInput\.'
+	# Time.get_ticks_msec(), OS.get_ticks_*, Time.get_unix_time*: any clock.
+	'\bTime\.|OS\.get_ticks'
+	# randi(), randf(), randomize(): the global, unseeded generator. A method on a seeded
+	# generator the caller passed in, such as rng.randi_range(), is allowed: the character
+	# before the name must not be "." or part of a word.
+	'(^|[^.A-Za-z0-9_])(randi|randf|randi_range|randf_range|randomize)\('
+	# await: waiting on frames or signals, which ties results to timing.
+	'\bawait\b'
+)
+
+found=0
+for pattern in "${PATTERNS[@]}"; do
+	# grep -v '^\s*#' drops comment lines, so prose about a banned call is not flagged.
+	if matches=$(grep -rnE --include='*.gd' "$pattern" "${CORE_DIRS[@]}" | grep -vE ':[0-9]+:\s*#'); then
+		echo "Core boundary broken (pattern: $pattern):"
+		echo "$matches"
+		found=1
+	fi
+done
+
+if [ "$found" -ne 0 ]; then
+	echo "ERROR: the core must not use the scene tree, input, a clock or unseeded randomness." >&2
+	exit 1
+fi
+echo "Core boundary check passed."
+---
+title: Architecture, how the game and the repository are shaped
+type: note
+status: active
+date_added: 2026-12-02
+---
+
+# Architecture
+
+How the game is built and where each kind of thing lives. Engineering standards are
+cited from `~/.claude/CLAUDE.md` § Code and `engineering-standard.md`, never restated.
+This file defines the intended architecture; `plans/bootstrap.md` tracks implementation.
+
+## The repository
+
+| Folder | Holds | In git |
+|---|---|---|
+| `game/` | The Godot project: code, scenes, levels, tests, export presets | yes |
+| `.github/workflows/` | CI (tests on every push and PR) and the web deploy | yes |
+| `tools/` | Developer scripts, such as the desktop shortcut installer | yes |
+| `design/` | Game knowledge: vision, curriculum, levels, telemetry events | yes |
+| `playtests/` | One dated record per playtest | after the repo is private |
+| `_meta/` | Governance: rules, standards, plans, decisions, audits, archive | yes |
+| `Raw/`, `Input/` | Source originals and the intake queue | never |
+
+## The game: a deterministic core and Godot views
+
+The one boundary that matters. Everything the game decides lives in the **core**; everything
+the player sees or touches lives in the **views**.
+
+- **Core.** The grid, the level, the hero's state, the program the player built, the
+  interpreter that runs it, and the result of each step. Plain GDScript classes. No `Node`,
+  `SceneTree`, `Input`, frame time, wall clock or unseeded randomness. Randomness, when
+  needed, comes from a seeded generator the caller passes in. Runs headless, so every rule
+  is testable without a scene.
+- **Views.** Scenes, UI, input, tweens, particles, sound. They read core state and call
+  core methods. A view never changes core state directly, and an animation never changes
+  an outcome (the "bonk" plays after the core has already said the move was blocked).
+- **Restart** restores a stored copy of the level's start state, so new state, such as an
+  inventory, resets with it.
+
+Why it matters here: replay, step-through debugging, tests and telemetry all need the same
+level and program to give the same run.
+
+## The event log
+
+One stream of events per run, made by the core as plain data: the program as it was when
+Go was pressed, each step taken, each blocked move, each sign read, the end result.
+
+- The **replay and step-through** views read it.
+- The **telemetry sink** sends or saves it (`ADR-0003`; the event list is `design/telemetry.md`).
+- **Golden tests** compare a run's events with a stored expected stream.
+
+The core only produces events. Sending, saving and showing them are view or data concerns.
+
+## Code layout under `game/src/`
+
+Packages are named for the game, per `~/.claude/CLAUDE.md` § Code (approved by the owner
+on 2026-12-02):
+
+| Package | Holds | Example |
+|---|---|---|
+| `entities/` | Values and things with fields, with their own behaviour | `GridPos`, `Level`, `Hero`, `Program` |
+| `logic/` | Rules and services over entities | movement, interpreter, run |
+| `views/` | Scenes, UI, input, animation, audio | `WorldView`, `HeroView`, action log |
+| `data/` | Loading levels, saves, the telemetry sink | level `Resource` loader |
+| `config/` | Tunables a person adjusts | tile size, step speed, step limit |
+| `utils/` | Small single-theme helpers, only when reused | — |
+
+Moving code into this layout follows `~/.claude/CLAUDE.md` § Refactoring: behaviour is
+pinned by tests before anything moves.
+
+## Levels are data
+
+A level is a Godot `Resource`: size, walls, start, goal, signs and allowed blocks. Levels
+stay data so they can be made without code, by the owner or by the player.
+
+## Platforms
+
+- **Web** is the playtest channel. It uses the Compatibility renderer with thread support
+  off (`game/export_presets.cfg`), so it needs no special server headers.
+- **Desktop** is the release target for Steam, behind the Steam gate (`ADR-0002`).
+# An allowlist, not a blocklist. Raw/ and Input/ hold source material and stay
+# local, so a new top-level folder stays out of git until it is named here.
+/*
+!/.gitignore
+!/.gitattributes
+!/.agent-setup.json
+!/CLAUDE.md
+!/AGENTS.md
+!/INDEX.md
+!/README.md
+!/.claude/
+!/.agents/
+!/.github/
+!/_meta/
+!/design/
+!/game/
+!/tools/
+!/requirements.txt
+# playtests/ is added only after the repo is private (bootstrap Phase 1).
+
+# Secrets. Never committed. See _meta/secrets-index.md.
+.env
+.env.*
+
+# Godot
+.godot/
+*.translation
+build/
+export/
+# Keep export dirs in repo so Godot and CI do not fail
+!game/build/
+!game/build/web/
+!game/build/web/.gitkeep
+# The /build skill shares the folder name; it is source, not export output.
+!/.claude/skills/build/
+
+# OS and editors
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Python tooling
+.venv/
+__pycache__/
+*.pyc
+
+# Claude Code local state
+.claude/settings.local.json
+.claude/worktrees/
+
+# Review ledgers keep JSON evidence; their locks are transient
+_meta/audits/**/*.lock
+/home/boris/.local/bin/godot
+lrwxrwxrwx 1 boris boris 67 Dec  2 22:00 /home/boris/.local/bin/godot -> /home/boris/.local/opt/godot/4.7.2/Godot_v4.7.2-stable_linux.x86_64
+
+exec
+/bin/bash -lc 'git status --short && git diff --name-only 5776371..HEAD && git ls-files _meta/audits' in /home/boris/claude_projects/Nili game
+ succeeded in 0ms:
+ M _meta/audits/second-opinion-review-2026-12-04/root-request.jsonl
+ M _meta/review-briefs.md
+?? _meta/audits/push-review-2026-12-04/
+?? _meta/audits/second-opinion-review-2026-12-04/console-3.log
+?? _meta/audits/second-opinion-review-2026-12-04/run-3/
+.claude/skills/build/SKILL.md
+.claude/skills/build/agents/openai.yaml
+.claude/skills/design/SKILL.md
+.claude/skills/handoff/SKILL.md
+.gitignore
+CLAUDE.md
+INDEX.md
+_meta/audits/design-batch-review-2026-12-04/brief-2.txt
+_meta/audits/design-batch-review-2026-12-04/brief.txt
+_meta/audits/design-batch-review-2026-12-04/console-2.log
+_meta/audits/design-batch-review-2026-12-04/console.log
+_meta/audits/design-batch-review-2026-12-04/review.md
+_meta/audits/design-batch-review-2026-12-04/root-request.jsonl
+_meta/audits/design-batch-review-2026-12-04/run-1/request.txt
+_meta/audits/design-batch-review-2026-12-04/run-1/result.md
+_meta/audits/design-batch-review-2026-12-04/run-1/run.json
+_meta/audits/design-batch-review-2026-12-04/run-1/snapshots.json
+_meta/audits/design-batch-review-2026-12-04/run-1/stderr.txt
+_meta/audits/design-batch-review-2026-12-04/run-1/stdout.txt
+_meta/audits/design-batch-review-2026-12-04/run-2/reads.jsonl
+_meta/audits/design-batch-review-2026-12-04/run-2/request.txt
+_meta/audits/design-batch-review-2026-12-04/run-2/result.md
+_meta/audits/design-batch-review-2026-12-04/run-2/run.json
+_meta/audits/design-batch-review-2026-12-04/run-2/snapshots.json
+_meta/audits/design-batch-review-2026-12-04/run-2/stderr.txt
+_meta/audits/design-batch-review-2026-12-04/run-2/stdout.txt
+_meta/audits/new-project-review-points-2026-12-04/console.log
+_meta/audits/new-project-review-points-2026-12-04/review.md
+_meta/audits/new-project-review-points-2026-12-04/root-request.jsonl
+_meta/audits/new-project-review-points-2026-12-04/run-1/reads.jsonl
+_meta/audits/new-project-review-points-2026-12-04/run-1/request.txt
+_meta/audits/new-project-review-points-2026-12-04/run-1/result.md
+_meta/audits/new-project-review-points-2026-12-04/run-1/run.json
+_meta/audits/new-project-review-points-2026-12-04/run-1/snapshots.json
+_meta/audits/new-project-review-points-2026-12-04/run-1/stderr.txt
+_meta/audits/new-project-review-points-2026-12-04/run-1/stdout.txt
+_meta/audits/play-check-review-2026-12-04/console.log
+_meta/audits/play-check-review-2026-12-04/review.md
+_meta/audits/play-check-review-2026-12-04/root-request.jsonl
+_meta/audits/play-check-review-2026-12-04/run-1/reads.jsonl
+_meta/audits/play-check-review-2026-12-04/run-1/request.txt
+_meta/audits/play-check-review-2026-12-04/run-1/result.md
+_meta/audits/play-check-review-2026-12-04/run-1/run.json
+_meta/audits/play-check-review-2026-12-04/run-1/snapshots.json
+_meta/audits/play-check-review-2026-12-04/run-1/stderr.txt
+_meta/audits/play-check-review-2026-12-04/run-1/stdout.txt
+_meta/audits/review-tool-live-read-2026-12-04/console.log
+_meta/audits/review-tool-live-read-2026-12-04/probe.txt
+_meta/audits/review-tool-live-read-2026-12-04/review.md
+_meta/audits/review-tool-live-read-2026-12-04/root-request.jsonl
+_meta/audits/review-tool-live-read-2026-12-04/run-1/request.txt
+_meta/audits/review-tool-live-read-2026-12-04/run-1/result.md
+_meta/audits/review-tool-live-read-2026-12-04/run-1/run.json
+_meta/audits/review-tool-live-read-2026-12-04/run-1/snapshots.json
+_meta/audits/review-tool-live-read-2026-12-04/run-1/stderr.txt
+_meta/audits/review-tool-live-read-2026-12-04/run-1/stdout.txt
+_meta/audits/second-opinion-review-2026-12-04/console-2.log
+_meta/audits/second-opinion-review-2026-12-04/console.log
+_meta/audits/second-opinion-review-2026-12-04/review.md
+_meta/audits/second-opinion-review-2026-12-04/root-request.jsonl
+_meta/audits/second-opinion-review-2026-12-04/run-1/reads.jsonl
+_meta/audits/second-opinion-review-2026-12-04/run-1/request.txt
+_meta/audits/second-opinion-review-2026-12-04/run-1/result.md
+_meta/audits/second-opinion-review-2026-12-04/run-1/run.json
+_meta/audits/second-opinion-review-2026-12-04/run-1/snapshots.json
+_meta/audits/second-opinion-review-2026-12-04/run-1/stderr.txt
+_meta/audits/second-opinion-review-2026-12-04/run-1/stdout.txt
+_meta/audits/second-opinion-review-2026-12-04/run-2/reads.jsonl
+_meta/audits/second-opinion-review-2026-12-04/run-2/request.txt
+_meta/audits/second-opinion-review-2026-12-04/run-2/result.md
+_meta/audits/second-opinion-review-2026-12-04/run-2/run.json
+_meta/audits/second-opinion-review-2026-12-04/run-2/snapshots.json
+_meta/audits/second-opinion-review-2026-12-04/run-2/stderr.txt
+_meta/audits/second-opinion-review-2026-12-04/run-2/stdout.txt
+_meta/brief.md
+_meta/core-rules.md
+_meta/decisions/ADR-0012-rule-cards.md
+_meta/decisions/ADR-0013-go-runs-once.md
+_meta/decisions/ADR-0014-rules-as-plain-ifs.md
+_meta/decisions/ADR-0015-pointer-steps-through-rules.md
+_meta/decisions/ADR-0016-three-program-layouts.md
+_meta/decisions/ADR-0017-log-of-causes-and-effects.md
+_meta/decisions/ADR-0018-hero-library-in-real-python.md
+_meta/decisions/ADR-0019-log-strip-follows-the-view.md
+_meta/decisions/ADR-0020-second-opinion-points.md
+_meta/engineering-standard.md
+_meta/plans/bootstrap.md
+_meta/review-briefs.md
+_meta/session-state.md
+design/concept.md
+design/curriculum.md
+design/requirements.md
+design/telemetry.md
+design/vision.md
+design/visual-language.md
+game/src/config/controls.tres
+game/src/config/controls_config.gd
+game/src/data/telemetry_sink.gd
+game/src/entities/chalk.gd
+game/src/entities/chalk.gd.uid
+game/src/entities/hand_over_score.gd
+game/src/entities/happening.gd
+game/src/entities/happening.gd.uid
+game/src/entities/route.gd
+game/src/entities/rule.gd
+game/src/entities/rule.gd.uid
+game/src/entities/rule_book.gd
+game/src/entities/rule_book.gd.uid
+game/src/entities/run_event.gd
+game/src/logic/corridor_reflex.gd
+game/src/logic/corridor_reflex.gd.uid
+game/src/logic/manual_play.gd
+game/src/logic/rule_runner.gd
+game/src/logic/rule_runner.gd.uid
+game/src/views/game_root.gd
+game/src/views/ui/action_log.gd
+game/src/views/ui/action_log.gd.uid
+game/src/views/ui/hud.tscn
+game/src/views/ui/log_strip.gd
+game/src/views/ui/log_strip.gd.uid
+game/src/views/ui/map_editor_panel.gd
+game/src/views/ui/map_editor_panel.gd.uid
+game/src/views/ui/rule_card.gd
+game/src/views/ui/rule_card.gd.uid
+game/src/views/ui/rule_panel.gd
+game/src/views/ui/rule_panel.gd.uid
+game/src/views/world/world_view.gd
+game/tests/integration/test_game_root_scene.gd
+game/tests/regression/golden/manual_play.txt
+game/tests/regression/test_manual_play_golden.gd
+game/tests/unit/test_corridor_reflex.gd
+game/tests/unit/test_hand_over.gd
+game/tests/unit/test_happenings.gd
+game/tests/unit/test_happenings.gd.uid
+game/tests/unit/test_log_strip.gd
+game/tests/unit/test_log_strip.gd.uid
+game/tests/unit/test_rules.gd
+game/tests/unit/test_rules.gd.uid
+game/tests/unit/test_run_events.gd
+game/tests/unit/test_telemetry_sink.gd
+game/tests/visual/game-screen-map.md
+game/tests/visual/play-check-rules.md
+game/tests/visual/play_check_driver.gd
+game/tests/visual/play_check_driver.gd.uid
+game/tests/visual/records/2026-12-04-rules.md
+_meta/audits/2026-12-02-founding-review.md
+_meta/audits/design-batch-review-2026-12-04/brief-2.txt
+_meta/audits/design-batch-review-2026-12-04/brief.txt
+_meta/audits/design-batch-review-2026-12-04/console-2.log
+_meta/audits/design-batch-review-2026-12-04/console.log
+_meta/audits/design-batch-review-2026-12-04/review.md
+_meta/audits/design-batch-review-2026-12-04/root-request.jsonl
+_meta/audits/design-batch-review-2026-12-04/run-1/request.txt
+_meta/audits/design-batch-review-2026-12-04/run-1/result.md
+_meta/audits/design-batch-review-2026-12-04/run-1/run.json
+_meta/audits/design-batch-review-2026-12-04/run-1/snapshots.json
+_meta/audits/design-batch-review-2026-12-04/run-1/stderr.txt
+_meta/audits/design-batch-review-2026-12-04/run-1/stdout.txt
+_meta/audits/design-batch-review-2026-12-04/run-2/reads.jsonl
+_meta/audits/design-batch-review-2026-12-04/run-2/request.txt
+_meta/audits/design-batch-review-2026-12-04/run-2/result.md
+_meta/audits/design-batch-review-2026-12-04/run-2/run.json
+_meta/audits/design-batch-review-2026-12-04/run-2/snapshots.json
+_meta/audits/design-batch-review-2026-12-04/run-2/stderr.txt
+_meta/audits/design-batch-review-2026-12-04/run-2/stdout.txt
+_meta/audits/new-project-review-points-2026-12-04/console.log
+_meta/audits/new-project-review-points-2026-12-04/review.md
+_meta/audits/new-project-review-points-2026-12-04/root-request.jsonl
+_meta/audits/new-project-review-points-2026-12-04/run-1/reads.jsonl
+_meta/audits/new-project-review-points-2026-12-04/run-1/request.txt
+_meta/audits/new-project-review-points-2026-12-04/run-1/result.md
+_meta/audits/new-project-review-points-2026-12-04/run-1/run.json
+_meta/audits/new-project-review-points-2026-12-04/run-1/snapshots.json
+_meta/audits/new-project-review-points-2026-12-04/run-1/stderr.txt
+_meta/audits/new-project-review-points-2026-12-04/run-1/stdout.txt
+_meta/audits/play-check-review-2026-12-04/console.log
+_meta/audits/play-check-review-2026-12-04/review.md
+_meta/audits/play-check-review-2026-12-04/root-request.jsonl
+_meta/audits/play-check-review-2026-12-04/run-1/reads.jsonl
+_meta/audits/play-check-review-2026-12-04/run-1/request.txt
+_meta/audits/play-check-review-2026-12-04/run-1/result.md
+_meta/audits/play-check-review-2026-12-04/run-1/run.json
+_meta/audits/play-check-review-2026-12-04/run-1/snapshots.json
+_meta/audits/play-check-review-2026-12-04/run-1/stderr.txt
+_meta/audits/play-check-review-2026-12-04/run-1/stdout.txt
+_meta/audits/review-tool-live-read-2026-12-04/console.log
+_meta/audits/review-tool-live-read-2026-12-04/probe.txt
+_meta/audits/review-tool-live-read-2026-12-04/review.md
+_meta/audits/review-tool-live-read-2026-12-04/root-request.jsonl
+_meta/audits/review-tool-live-read-2026-12-04/run-1/request.txt
+_meta/audits/review-tool-live-read-2026-12-04/run-1/result.md
+_meta/audits/review-tool-live-read-2026-12-04/run-1/run.json
+_meta/audits/review-tool-live-read-2026-12-04/run-1/snapshots.json
+_meta/audits/review-tool-live-read-2026-12-04/run-1/stderr.txt
+_meta/audits/review-tool-live-read-2026-12-04/run-1/stdout.txt
+_meta/audits/rules-review-2026-12-02/console-0.log
+_meta/audits/rules-review-2026-12-02/console-2.log
+_meta/audits/rules-review-2026-12-02/console-3.log
+_meta/audits/rules-review-2026-12-02/console-4.log
+_meta/audits/rules-review-2026-12-02/console.log
+_meta/audits/rules-review-2026-12-02/review.md
+_meta/audits/rules-review-2026-12-02/root-request.jsonl
+_meta/audits/rules-review-2026-12-02/run-1/reads.jsonl
+_meta/audits/rules-review-2026-12-02/run-1/request.txt
+_meta/audits/rules-review-2026-12-02/run-1/result.md
+_meta/audits/rules-review-2026-12-02/run-1/run.json
+_meta/audits/rules-review-2026-12-02/run-1/snapshots.json
+_meta/audits/rules-review-2026-12-02/run-1/stderr.txt
+_meta/audits/rules-review-2026-12-02/run-1/stdout.txt
+_meta/audits/rules-review-2026-12-02/run-2/reads.jsonl
+_meta/audits/rules-review-2026-12-02/run-2/request.txt
+_meta/audits/rules-review-2026-12-02/run-2/result.md
+_meta/audits/rules-review-2026-12-02/run-2/run.json
+_meta/audits/rules-review-2026-12-02/run-2/snapshots.json
+_meta/audits/rules-review-2026-12-02/run-2/stderr.txt
+_meta/audits/rules-review-2026-12-02/run-2/stdout.txt
+_meta/audits/rules-review-2026-12-02/run-3/reads.jsonl
+_meta/audits/rules-review-2026-12-02/run-3/request.txt
+_meta/audits/rules-review-2026-12-02/run-3/result.md
+_meta/audits/rules-review-2026-12-02/run-3/run.json
+_meta/audits/rules-review-2026-12-02/run-3/snapshots.json
+_meta/audits/rules-review-2026-12-02/run-3/stderr.txt
+_meta/audits/rules-review-2026-12-02/run-3/stdout.txt
+_meta/audits/rules-review-2026-12-02/run-4/reads.jsonl
+_meta/audits/rules-review-2026-12-02/run-4/request.txt
+_meta/audits/rules-review-2026-12-02/run-4/result.md
+_meta/audits/rules-review-2026-12-02/run-4/run.json
+_meta/audits/rules-review-2026-12-02/run-4/snapshots.json
+_meta/audits/rules-review-2026-12-02/run-4/stderr.txt
+_meta/audits/rules-review-2026-12-02/run-4/stdout.txt
+_meta/audits/rules-review-2026-12-02/session-ledger.json
+_meta/audits/scaffold-review-2026-12-02/console-2.log
+_meta/audits/scaffold-review-2026-12-02/console-3.log
+_meta/audits/scaffold-review-2026-12-02/console.log
+_meta/audits/scaffold-review-2026-12-02/review.md
+_meta/audits/scaffold-review-2026-12-02/root-request.jsonl
+_meta/audits/scaffold-review-2026-12-02/run-1/reads.jsonl
+_meta/audits/scaffold-review-2026-12-02/run-1/request.txt
+_meta/audits/scaffold-review-2026-12-02/run-1/result.md
+_meta/audits/scaffold-review-2026-12-02/run-1/run.json
+_meta/audits/scaffold-review-2026-12-02/run-1/snapshots.json
+_meta/audits/scaffold-review-2026-12-02/run-1/stderr.txt
+_meta/audits/scaffold-review-2026-12-02/run-1/stdout.txt
+_meta/audits/scaffold-review-2026-12-02/run-2/reads.jsonl
+_meta/audits/scaffold-review-2026-12-02/run-2/request.txt
+_meta/audits/scaffold-review-2026-12-02/run-2/result.md
+_meta/audits/scaffold-review-2026-12-02/run-2/run.json
+_meta/audits/scaffold-review-2026-12-02/run-2/snapshots.json
+_meta/audits/scaffold-review-2026-12-02/run-2/stderr.txt
+_meta/audits/scaffold-review-2026-12-02/run-2/stdout.txt
+_meta/audits/scaffold-review-2026-12-02/session-ledger.json
+_meta/audits/second-opinion-review-2026-12-04/console-2.log
+_meta/audits/second-opinion-review-2026-12-04/console.log
+_meta/audits/second-opinion-review-2026-12-04/review.md
+_meta/audits/second-opinion-review-2026-12-04/root-request.jsonl
+_meta/audits/second-opinion-review-2026-12-04/run-1/reads.jsonl
+_meta/audits/second-opinion-review-2026-12-04/run-1/request.txt
+_meta/audits/second-opinion-review-2026-12-04/run-1/result.md
+_meta/audits/second-opinion-review-2026-12-04/run-1/run.json
+_meta/audits/second-opinion-review-2026-12-04/run-1/snapshots.json
+_meta/audits/second-opinion-review-2026-12-04/run-1/stderr.txt
+_meta/audits/second-opinion-review-2026-12-04/run-1/stdout.txt
+_meta/audits/second-opinion-review-2026-12-04/run-2/reads.jsonl
+_meta/audits/second-opinion-review-2026-12-04/run-2/request.txt
+_meta/audits/second-opinion-review-2026-12-04/run-2/result.md
+_meta/audits/second-opinion-review-2026-12-04/run-2/run.json
+_meta/audits/second-opinion-review-2026-12-04/run-2/snapshots.json
+_meta/audits/second-opinion-review-2026-12-04/run-2/stderr.txt
+_meta/audits/second-opinion-review-2026-12-04/run-2/stdout.txt
+
+exec
+/bin/bash -lc "find game/src/views -type f -name '*.gd' && cat game/src/entities/route.gd game/src/entities/run_event.gd game/src/logic/manual_play.gd game/src/entities/grid_pos.gd game/src/data/telemetry_sink.gd" in /home/boris/claude_projects/Nili game
+ succeeded in 0ms:
+game/src/views/game_root.gd
+game/src/views/world/hero_view.gd
+game/src/views/world/bear_view.gd
+game/src/views/world/world_view.gd
+game/src/views/ui/rule_card.gd
+game/src/views/ui/win_overlay.gd
+game/src/views/ui/log_strip.gd
+game/src/views/ui/map_editor_panel.gd
+game/src/views/ui/rule_panel.gd
+game/src/views/input/manual_input_adapter.gd
+extends RefCounted
+class_name Route
+## What the hero did in its latest run: every move attempt in order, bumps included. The
+## bear repeats exactly these actions (`design/concept.md`, E1), so detours and bumps cost
+## it too.
+
+
+## One action: the direction tried, and whether the hero moved or bumped.
+class Action:
+	var direction: Vector2i
+	var moved: bool
+	var from: GridPos
+	var to: GridPos
+	## A reflex move: no key press.
+	var automatic: bool
+
+	func _init(
+		_direction: Vector2i, _moved: bool, _from: GridPos, _to: GridPos, _automatic: bool = false
+	):
+		direction = _direction
+		moved = _moved
+		from = _from
+		to = _to
+		automatic = _automatic
+
+
+var _start := GridPos.new()
+var _actions: Array[Action] = []
+
+
+## Builds the route of the latest run in an event stream: the moves read out of the
+## player's log (`Happening`, `ADR-0017`), whatever caused them.
+##
+## Args:
+##     events: A stream from `ManualPlay.get_events()`.
+## Returns:
+##     The start tile and every move attempt since the last `run_started`.
+static func from_events(events: Array[RunEvent]) -> Route:
+	var route := Route.new()
+	for event in events:
+		if event.kind == RunEvent.KIND_RUN_STARTED:
+			route._start = _to_pos(event.get_fields()["start"])
+	for happening in Happening.from_events(events):
+		for effect in happening.effects:
+			if effect.kind == Happening.Effect.KIND_MOVE:
+				route._actions.append(
+					Action.new(
+						effect.direction, effect.moved, effect.from, effect.to, happening.is_rule()
+					)
+				)
+	return route
+
+
+func get_start() -> GridPos:
+	return GridPos.new(_start.x, _start.y)
+
+
+## The actions in order. A copy of the list.
+func get_actions() -> Array[Action]:
+	return _actions.duplicate()
+
+
+## Everything the bear does: every move and every bump.
+func action_count() -> int:
+	return _actions.size()
+
+
+## Key presses: actions that were not automatic.
+func press_count() -> int:
+	var presses := 0
+	for action in _actions:
+		if not action.automatic:
+			presses += 1
+	return presses
+
+
+## Moves the reflex made, with no key press.
+func automatic_count() -> int:
+	return _actions.size() - press_count()
+
+
+## Whether actions `first` to `last` (inclusive) can be cut: the hero ends that stretch on
+## the tile where it started it, so the rest of the route still fits (experiment E3 B).
+func can_cut(first: int, last: int) -> bool:
+	if first < 0 or last >= _actions.size() or first > last:
+		return false
+	return _actions[first].from.equals(_actions[last].to)
+
+
+## A copy of the route without actions `first` to `last`; `null` when `can_cut` is false.
+func cut(first: int, last: int) -> Route:
+	if not can_cut(first, last):
+		return null
+	var shorter := Route.new()
+	shorter._start = get_start()
+	shorter._actions = _actions.slice(0, first) + _actions.slice(last + 1)
+	return shorter
+
+
+## The tiles the route passes, starting with the start tile; a bump adds no tile.
+func get_path_tiles() -> Array[GridPos]:
+	var tiles: Array[GridPos] = [get_start()]
+	for action in _actions:
+		if action.moved:
+			tiles.append(action.to)
+	return tiles
+
+
+func bump_count() -> int:
+	var bumps := 0
+	for action in _actions:
+		if not action.moved:
+			bumps += 1
+	return bumps
+
+
+static func _to_pos(point: Dictionary) -> GridPos:
+	return GridPos.new(point["x"], point["y"])
+extends RefCounted
+class_name RunEvent
+## One event in a run's event stream, made by the core as plain data
+## (`_meta/architecture.md`, The event log).
+##
+## The same stream feeds replay, golden tests and telemetry. Field names follow
+## `design/telemetry.md`, so the telemetry sink only adds its envelope. No clock: order is
+## the event's place in the stream.
+
+const KIND_RUN_STARTED := "run_started"
+const KIND_MOVE := "move"
+const KIND_GOAL_REACHED := "goal_reached"
+const KIND_CHALK_MARKED := "chalk_marked"
+## One rule checked during a Go (`ADR-0015`). Stays in the core's stream; telemetry does not
+## send it yet (`design/telemetry.md`).
+const KIND_RULE_CHECKED := "rule_checked"
+
+const SOURCE_MANUAL := "manual"
+const SOURCE_AUTO := "auto"
+
+const ENTRY_START := "start"
+const ENTRY_RESTART := "restart"
+
+## Telemetry names for `MoveResult.BlockReason` (`design/telemetry.md`, Manual moves).
+const BLOCK_REASON_NAMES := {
+	MoveResult.BlockReason.NONE: "none",
+	MoveResult.BlockReason.WALL: "wall",
+	MoveResult.BlockReason.OUT_OF_BOUNDS: "bounds",
+	MoveResult.BlockReason.INVALID_DIRECTION: "unknown",
+}
+
+var kind: String
+var _fields: Dictionary
+
+
+func _init(event_kind: String, fields: Dictionary):
+	kind = event_kind
+	_fields = fields.duplicate(true)
+
+
+## Builds the event that opens a run.
+##
+## Args:
+##     world: The level being played.
+##     entry: `ENTRY_START` for a fresh run, `ENTRY_RESTART` after a restart.
+## Returns:
+##     A `run_started` event with the level's size, start and goal.
+static func run_started(world: GridWorld, entry: String) -> RunEvent:
+	return (
+		RunEvent
+		. new(
+			KIND_RUN_STARTED,
+			{
+				"entry": entry,
+				"level_width": world.width,
+				"level_height": world.height,
+				"start": _position(world.start),
+				"goal": _position(world.goal),
+			}
+		)
+	)
+
+
+## Builds the event for one move attempt.
+##
+## Args:
+##     sequence_index: The attempt's place in the run, counting from 0.
+##     direction: The offset that was tried.
+##     result: What the core decided.
+##     rule_number: The rule that made the move, numbered from 1 as the player sees it;
+##         0 for a key press.
+## Returns:
+##     A `move` event with both positions, so a run can be rebuilt from any event. A
+##     rule's move is `source` "auto" and carries `rule`.
+static func move(
+	sequence_index: int, direction: Vector2i, result: MoveResult, rule_number: int = 0
+) -> RunEvent:
+	var fields := {
+		"sequence_index": sequence_index,
+		"direction": direction_name(direction),
+		"outcome": "moved" if result.is_moved() else "blocked",
+		"position_before": _position(result.start),
+		"position_after": _position(result.destination),
+		"blocked_reason": BLOCK_REASON_NAMES[result.block_reason],
+		"source": SOURCE_AUTO if rule_number > 0 else SOURCE_MANUAL,
+	}
+	if rule_number > 0:
+		fields["rule"] = rule_number
+	return RunEvent.new(KIND_MOVE, fields)
+
+
+## Rule `rule_number` chalked a tile (experiment E3).
+static func chalk_marked(tile: Vector2i, rule_number: int) -> RunEvent:
+	return RunEvent.new(
+		KIND_CHALK_MARKED, {"tile": {"x": tile.x, "y": tile.y}, "rule": rule_number}
+	)
+
+
+## Rule `rule_number` (from 1) was checked during a Go; `held` says whether its condition
+## held.
+static func rule_checked(rule_number: int, rule: Rule, held: bool) -> RunEvent:
+	return RunEvent.new(
+		KIND_RULE_CHECKED,
+		{"rule": rule_number, "condition": rule.condition, "action": rule.action, "held": held}
+	)
+
+
+static func goal_reached(steps_taken: int) -> RunEvent:
+	return RunEvent.new(KIND_GOAL_REACHED, {"steps_taken": steps_taken})
+
+
+## Names an offset as telemetry does: "up", "down", "left", "right", or "invalid".
+static func direction_name(direction: Vector2i) -> String:
+	match direction:
+		Vector2i.UP:
+			return "up"
+		Vector2i.DOWN:
+			return "down"
+		Vector2i.LEFT:
+			return "left"
+		Vector2i.RIGHT:
+			return "right"
+	return "invalid"
+
+
+## The offset for a telemetry direction name; `Vector2i.ZERO` for "invalid".
+static func direction_vector(name: String) -> Vector2i:
+	match name:
+		"up":
+			return Vector2i.UP
+		"down":
+			return Vector2i.DOWN
+		"left":
+			return Vector2i.LEFT
+		"right":
+			return Vector2i.RIGHT
+	return Vector2i.ZERO
+
+
+## Returns a copy of the event's fields, so a reader cannot change the stream.
+func get_fields() -> Dictionary:
+	return _fields.duplicate(true)
+
+
+## The event as one line of JSON with sorted keys, for golden files and sinks.
+func to_json() -> String:
+	var record := get_fields()
+	record["kind"] = kind
+	return JSON.stringify(record, "", true)
+
+
+static func _position(position: GridPos) -> Dictionary:
+	return {"x": position.x, "y": position.y}
+extends RefCounted
+class_name ManualPlay
+## One manual-play run on a level: where the hero is and faces, moving it, restarting it,
+## and the run's event stream. A key press moves the hero one tile and runs no rules. Go
+## runs the hero's rules once (`ADR-0013`): every switched-on rule, top to bottom, as a
+## plain `if` checked where the hero stands at that moment (`ADR-0014`). Each check is an
+## event (`ADR-0015`), and each move or chalk mark names the rule that made it (`ADR-0017`).
+##
+## Holds a copy of the start position and restores it on reset (`_meta/architecture.md`,
+## Restart). Every action adds to the event stream (`RunEvent`); a reset starts a new run.
+## Pure core: no Node, Input or clock.
+
+var _world: GridWorld
+var _movement_service: MovementService
+var _start_position: GridPos
+var _current_position: GridPos
+var _events: Array[RunEvent] = []
+var _undelivered_from := 0
+var _moves_in_run := 0
+## The way the hero faces: the last direction it tried, even when blocked (`ADR-0010`).
+var _facing := Vector2i.ZERO
+var _rules: RuleBook
+var _runner := RuleRunner.new()
+var _chalk := Chalk.new()
+
+
+func _init(world: GridWorld, movement_service: MovementService):
+	assert(world != null, "ManualPlay requires a world")
+	assert(movement_service != null, "ManualPlay requires a movement_service")
+	_world = world
+	_movement_service = movement_service
+	_start_position = GridPos.new(world.start.x, world.start.y)
+	_current_position = GridPos.new(_start_position.x, _start_position.y)
+	assert(
+		_world.is_within_bounds(Vector2i(_start_position.x, _start_position.y)),
+		"Start position must be within world bounds"
+	)
+	_start_run(RunEvent.ENTRY_START)
+
+
+## Tries one move and updates the hero's position when it succeeds.
+##
+## Args:
+##     direction: One of the four unit offsets (`ADR-0008`).
+## Returns:
+##     The `MoveResult`, moved or blocked with its reason.
+func try_move(direction: Vector2i) -> MoveResult:
+	return _apply_move(direction, 0)
+
+
+## Sets the hero's rules (a `RuleBook`), or none with `null`. The book is shared with the
+## rule panel, so switching a rule there takes effect on the next Go.
+func set_rules(rules: RuleBook) -> void:
+	_rules = rules
+
+
+## Go: runs the hero's rules once, from where it stands. Every switched-on rule is checked
+## in order where the previous one left the hero; each whose condition holds acts. The pass
+## ends early only when the hero reaches the goal.
+##
+## Returns:
+##     How many moves the rules made.
+func run_rules() -> int:
+	if _rules == null or is_at_goal():
+		return 0
+	var moves := 0
+	var rules := _rules.get_rules()
+	for index in rules.size():
+		var rule := rules[index]
+		if not rule.enabled:
+			continue
+		var number := index + 1
+		var held := _runner.holds(rule, _world, _chalk, _current_position, _facing)
+		_events.append(RunEvent.rule_checked(number, rule, held))
+		if not held:
+			continue
+		if _runner.chalks(rule, _world, _chalk, _current_position):
+			var tile := Vector2i(_current_position.x, _current_position.y)
+			_chalk.mark(tile)
+			_events.append(RunEvent.chalk_marked(tile, number))
+		var direction := _runner.move_for(rule, _world, _chalk, _current_position, _facing)
+		if direction != Vector2i.ZERO:
+			_apply_move(direction, number)
+			moves += 1
+		if is_at_goal():
+			break
+	return moves
+
+
+## The chalked tiles, sorted.
+func get_chalk() -> Array[Vector2i]:
+	return _chalk.get_tiles()
+
+
+## The way the hero faces; `Vector2i.ZERO` before its first move.
+func get_facing() -> Vector2i:
+	return _facing
+
+
+## Moves the hero; `rule_number` is the rule that made the move, or 0 for a key press.
+func _apply_move(direction: Vector2i, rule_number: int) -> MoveResult:
+	var result := _movement_service.try_move(_world, _current_position, direction)
+	if absi(direction.x) + absi(direction.y) == 1:
+		_facing = direction
+	_events.append(RunEvent.move(_moves_in_run, direction, result, rule_number))
+	_moves_in_run += 1
+	if result.is_moved():
+		_current_position = GridPos.new(result.destination.x, result.destination.y)
+		if is_at_goal():
+			_events.append(RunEvent.goal_reached(_moves_in_run))
+	return result
+
+
+## Puts the hero back on the start tile and begins a new run in the event stream.
+func reset() -> void:
+	_current_position = GridPos.new(_start_position.x, _start_position.y)
+	_facing = Vector2i.ZERO
+	_chalk.clear()
+	_start_run(RunEvent.ENTRY_RESTART)
+
+
+## Returns a copy, so a caller cannot move the hero by editing it.
+func get_current_position() -> GridPos:
+	return GridPos.new(_current_position.x, _current_position.y)
+
+
+func is_at_goal() -> bool:
+	return _world.is_goal(_current_position)
+
+
+## The whole event stream since this play began, across restarts.
+func get_events() -> Array[RunEvent]:
+	return _events.duplicate()
+
+
+## The events added since the last call, for a sink that forwards them once each.
+func take_new_events() -> Array[RunEvent]:
+	var fresh := _events.slice(_undelivered_from)
+	_undelivered_from = _events.size()
+	return fresh
+
+
+func _start_run(entry: String) -> void:
+	_moves_in_run = 0
+	_events.append(RunEvent.run_started(_world, entry))
+extends RefCounted
+class_name GridPos
+
+## Distance reported to a missing position: the largest int.
+const UNREACHABLE_DISTANCE := int(0x7fffffffffffffff)
+
+var x: int
+var y: int
+
+
+func _init(_x: int = 0, _y: int = 0):
+	self.x = _x
+	self.y = _y
+
+
+func translated(offset: Vector2i) -> GridPos:
+	return GridPos.new(x + offset.x, y + offset.y)
+
+
+func equals(other: GridPos) -> bool:
+	if other == null:
+		return false
+	return x == other.x and y == other.y
+
+
+func manhattan_distance_to(other: GridPos) -> int:
+	if other == null:
+		return UNREACHABLE_DISTANCE
+	return abs(other.x - x) + abs(other.y - y)
+
+
+func as_string() -> String:
+	return "GridPos(%d, %d)" % [x, y]
+extends RefCounted
+class_name TelemetrySink
+## Turns the core's run events into telemetry events (`design/telemetry.md`) and appends
+## them, one JSON object per line, to a local file for this session.
+##
+## The one place that emits telemetry: it checks each event's fields against an allowed
+## list and a size limit. Best effort: a failure prints a debug line and never reaches the
+## player or changes the game (core-rule 10).
+
+const SCHEMA_VERSION := 1
+const MAX_EVENT_BYTES := 4096
+const PLAYER_ID_FILE := "player_id.txt"
+
+## Telemetry's name for the core's run entry (`design/telemetry.md`, Level attempt).
+const ENTRY_NAMES := {RunEvent.ENTRY_START: "select", RunEvent.ENTRY_RESTART: "restart"}
+
+## The fields each event may carry beyond the envelope.
+const ALLOWED_PROPERTIES := {
+	"session_start": ["cold_start"],
+	"session_end": ["reason"],
+	"rules_changed": ["rules"],
+	"level_start": ["level_id", "attempt_id", "entry", "maze_seed"],
+	"level_win": ["level_id", "attempt_id", "steps_taken", "attempt_elapsed_ms"],
+	"level_fail": ["level_id", "attempt_id", "attempt_elapsed_ms", "reason"],
+	"manual_move":
+	[
+		"level_id",
+		"attempt_id",
+		"sequence_index",
+		"direction",
+		"outcome",
+		"position_before",
+		"position_after",
+		"blocked_reason"
+	],
+	"auto_move":
+	[
+		"level_id",
+		"attempt_id",
+		"sequence_index",
+		"direction",
+		"outcome",
+		"position_before",
+		"position_after",
+		"blocked_reason"
+	],
+}
+
+var _directory: String
+var _level_id: String
+var _maze_seed := 0
+var _clock
+var _ids
+var _app_version: String
+var _platform: String
+var _player_id: String
+var _session_id: String
+var _session_start_ms: int
+var _session_path: String
+var _attempt_id := ""
+var _attempt_start_ms := 0
+var _attempt_won := false
+
+
+## Opens a session and records `session_start`.
+##
+## Args:
+##     directory: Where files go, e.g. "user://telemetry".
+##     level_id: The level being played.
+##     clock: An object with `now_ms() -> int` (a `SteadyClock`, or a fake in tests).
+##     ids: An object with `next() -> String` (a `UuidSource`, or a fake in tests).
+##     app_version: The build's version, from the release tag.
+##     platform: "web" or "desktop".
+func _init(directory: String, level_id: String, clock, ids, app_version: String, platform: String):
+	_directory = directory
+	_level_id = level_id
+	_clock = clock
+	_ids = ids
+	_app_version = app_version
+	_platform = platform
+	_session_start_ms = _clock.now_ms()
+	DirAccess.make_dir_recursive_absolute(_directory)
+	_player_id = _load_or_create_player_id()
+	_session_id = _ids.next()
+	_session_path = "%s/session-%s.jsonl" % [_directory, _session_id]
+	_emit("session_start", {"cold_start": true})
+
+
+## A sink wired to this build: steady clock, random IDs, the version and platform.
+static func for_this_build(level_id: String) -> TelemetrySink:
+	var version := str(ProjectSettings.get_setting("application/config/version", ""))
+	if version == "":
+		version = "dev"  # a local build; release builds get the tag's version
+	var platform := "web" if OS.has_feature("web") else "desktop"
+	return TelemetrySink.new(
+		"user://telemetry", level_id, SteadyClock.new(), UuidSource.new(), version, platform
+	)
+
+
+## Records each core event as telemetry, in order.
+func record(events: Array[RunEvent]) -> void:
+	for event in events:
+		var fields := event.get_fields()
+		match event.kind:
+			RunEvent.KIND_RUN_STARTED:
+				_start_attempt(fields["entry"])
+			RunEvent.KIND_MOVE:
+				_record_move(fields)
+			RunEvent.KIND_GOAL_REACHED:
+				_attempt_won = true
+				_emit(
+					"level_win",
+					_attempt_fields(
+						{
+							"steps_taken": fields["steps_taken"],
+							"attempt_elapsed_ms": _attempt_elapsed()
+						}
+					)
+				)
+
+
+## Records the switched-on rules after the player changes them (experiments E2, E3), as
+## "condition->action" names from the fixed lists, in order. No free text.
+func record_rules(book: RuleBook) -> void:
+	var rules: Array[String] = []
+	for rule in book.get_enabled_rules():
+		rules.append("%s->%s" % [rule.condition, rule.action])
+	_emit("rules_changed", {"rules": rules})
+
+
+## Records `session_end`, best effort.
+##
+## Args:
+##     reason: "quit", "crash", "background" or "unknown".
+func close(reason: String) -> void:
+	_emit("session_end", {"reason": reason})
+
+
+## Switches to another level within the same session; the next `run_started` opens an
+## attempt on it.
+func change_level(level_id: String, maze_seed: int = 0) -> void:
+	_level_id = level_id
+	_maze_seed = maze_seed
+	_attempt_id = ""
+
+
+## Where this session's events are written.
+func get_session_path() -> String:
+	return _session_path
+
+
+func _start_attempt(entry: String) -> void:
+	if _attempt_id != "" and not _attempt_won and entry == RunEvent.ENTRY_RESTART:
+		_emit(
+			"level_fail",
+			_attempt_fields({"attempt_elapsed_ms": _attempt_elapsed(), "reason": "restart"})
+		)
+	_attempt_id = _ids.next()
+	_attempt_start_ms = _clock.now_ms()
+	_attempt_won = false
+	var start_fields := {"entry": ENTRY_NAMES.get(entry, "select")}
+	if _maze_seed != 0:
+		start_fields["maze_seed"] = _maze_seed
+	_emit("level_start", _attempt_fields(start_fields))
+
+
+func _record_move(fields: Dictionary) -> void:
+	var properties := _attempt_fields(
+		{
+			"sequence_index": fields["sequence_index"],
+			"direction": fields["direction"],
+			"outcome": fields["outcome"],
+			"position_before": fields["position_before"],
+			"position_after": fields["position_after"],
+		}
+	)
+	if fields["outcome"] == "blocked":
+		properties["blocked_reason"] = fields["blocked_reason"]
+	var is_auto: bool = fields.get("source") == RunEvent.SOURCE_AUTO
+	_emit("auto_move" if is_auto else "manual_move", properties)
+
+
+func _attempt_fields(extra: Dictionary) -> Dictionary:
+	var properties := {"level_id": _level_id, "attempt_id": _attempt_id}
+	properties.merge(extra)
+	return properties
+
+
+func _attempt_elapsed() -> int:
+	return _clock.now_ms() - _attempt_start_ms
+
+
+func _emit(event_name: String, properties: Dictionary) -> void:
+	var allowed: Array = ALLOWED_PROPERTIES.get(event_name, [])
+	for key in properties:
+		if not allowed.has(key):
+			print_debug("Telemetry: dropped %s, field %s is not allowed" % [event_name, key])
+			return
+	var record := {
+		"event_name": event_name,
+		"event_id": _ids.next(),
+		"schema_version": SCHEMA_VERSION,
+		"t_ms": _clock.now_ms() - _session_start_ms,
+		"player_id": _player_id,
+		"session_id": _session_id,
+		"app_version": _app_version,
+		"platform": _platform,
+		"telemetry_enabled": true,
+		"consent_version": "",
+	}
+	record.merge(properties)
+	var line := JSON.stringify(record, "", true)
+	if line.to_utf8_buffer().size() > MAX_EVENT_BYTES:
+		print_debug("Telemetry: dropped %s, over %d bytes" % [event_name, MAX_EVENT_BYTES])
+		return
+	_append_line(line)
+
+
+func _append_line(line: String) -> void:
+	var file := FileAccess.open(
+		_session_path,
+		FileAccess.READ_WRITE if FileAccess.file_exists(_session_path) else FileAccess.WRITE
+	)
+	if file == null:
+		print_debug(
+			"Telemetry: could not write %s (%s)" % [_session_path, FileAccess.get_open_error()]
+		)
+		return
+	file.seek_end()
+	file.store_line(line)
+	file.close()
+
+
+func _load_or_create_player_id() -> String:
+	var path := "%s/%s" % [_directory, PLAYER_ID_FILE]
+	if FileAccess.file_exists(path):
+		var stored := FileAccess.get_file_as_string(path).strip_edges()
+		if stored != "":
+			return stored
+	var fresh: String = _ids.next()
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	if file != null:
+		file.store_string(fresh)
+		file.close()
+	return fresh
+
+exec
+/bin/bash -lc 'cat _meta/decisions/ADR-0010-moves-and-facing.md _meta/decisions/ADR-0011-visible-maze.md && git diff 5776371..HEAD -- _meta/brief.md _meta/session-state.md && cat game/tests/regression/test_manual_play_golden.gd' in /home/boris/claude_projects/Nili game
+exec
+/bin/bash -lc "cat game/src/views/world/bear_view.gd game/src/views/world/hero_view.gd game/src/views/world/world_view.gd game/src/views/ui/win_overlay.gd game/src/views/game_root.tscn && sed -n '260,430p' game/src/views/game_root.gd" in /home/boris/claude_projects/Nili game
+ succeeded in 0ms:
+---
+title: ADR-0010 Absolute moves, and a hero that faces the way it last tried to go
+type: decision
+status: accepted
+date_added: 2026-12-03
+---
+
+# ADR-0010: Absolute moves, and a hero that faces the way it last tried to go
+
+**Decision.** Movement uses absolute commands: `move_up`, `move_down`, `move_left`,
+`move_right`, matching the arrow keys (`ADR-0008`). There is no turn-and-forward
+movement. The hero also has a **facing**: one of up, down, left, right. Every move
+attempt turns the hero to face that direction, including a blocked one, so bumping into a
+wall leaves the hero facing it.
+
+**Why.** Absolute moves are the intuitive choice for an 8-year-old: arrow keys and commands
+match one to one, and the recorder stage adds one idea, not two. The owner wants a world
+where orientation matters later: pressing a button means facing it, reading a sign means
+facing it, effects can come from the front, back or sides. Facing gives that without
+making movement relative.
+
+**What it enables later.** Interactions with the tile in front (press, read, open);
+"walk into the button" works as a blocked move that leaves the hero facing it. Sensors
+such as `look_ahead()` read the tile the hero faces.
+
+**Alternatives weighed.**
+- Turn and forward (Lightbot, Python's `turtle`): teaches relative direction, but breaks
+  the arrow-key match and adds a known stumbling point at this age.
+- Absolute moves with no facing: simplest, but forecloses front-facing interactions.
+
+**Open.** When facing is built: with the first interaction that needs it, or with the
+hero's art (block 4.4), whichever comes first. Its event fields are added then
+(`design/telemetry.md`).
+
+**Reversible?** Yes until levels rely on facing.
+
+**Source.** The owner's answer to design question 1 on 2026-12-03. That a blocked move
+also turns the hero is the agent's recommendation, a reversible detail.
+---
+title: ADR-0011 The player sees the whole maze; the hero senses only its neighbours
+type: decision
+status: accepted
+date_added: 2026-12-03
+---
+
+# ADR-0011: The player sees the whole maze; the hero senses only its neighbours
+
+**Decision.** Mazes are drawn whole, from above, like a maze-book page: the player can
+solve them by eye. The hero's rules, when they arrive, can sense only the tiles next to
+it (and, per `ADR-0010`, which way it faces). Programming is teaching a short-sighted hero
+what the player can see.
+
+**Why.** Solving a hard maze by eye is the fun the owner described. The gap between what
+the player sees and what the hero senses gives rules their reason, and makes memory (chalk
+marks, then thread) necessary for far dead ends (`design/concept.md`).
+
+**Alternative weighed.** Fog of war, as in a classic dungeon crawler: stronger exploration,
+but it loses solving by eye and makes the first memory problems harder for the player.
+
+**Forecloses.** Nothing: dark levels with a torch can arrive later as a twist.
+
+**Reversible?** Yes; levels built on it would need redesign.
+
+**Source.** The owner's answer on 2026-12-03 ("visible"), to proposal 1 of
+`design/concept.md`.
+diff --git a/_meta/brief.md b/_meta/brief.md
+index 7fcbd93..2e2e4ce 100644
+--- a/_meta/brief.md
++++ b/_meta/brief.md
+@@ -35,13 +35,13 @@ can try.
+ | id | Ask | Covered by | Status |
+ |---|---|---|---|
+ | B1 | Deep review of technology, structure, strategy, requirements, clarity | `_meta/audits/2026-12-02-founding-review.md` | done |
+-| B2 | Decide what to keep and change | Review answers; `_meta/decisions/ADR-0001` to `ADR-0004` | done |
++| B2 | Decide what to keep and change | Review answers; `_meta/decisions/ADR-0001` to `ADR-0012` | done |
+ | B3 | A standard dual project (Claude Code and Codex) | This scaffold; `.agent-setup.json`; Codex scope review closed | done, native checks pending |
+-| B4 | Old meta layer re-evaluated and recreated, not copied | core-rule 2; `ingestion-standard.md`; bootstrap Phase 1 | open |
++| B4 | Old meta layer re-evaluated and recreated, not copied | `_meta/ingestion-log.md` (every source logged); `design/` | done |
+ | B5 | Room to ingest references | `/ingest`, `Input/`, `Raw/` | done |
+ | B6 | Install Godot | Godot 4.7.2 at `~/.local/bin/godot` (`ADR-0001`, Version) | done |
+ | B7 | Repo visibility and hosting, a few dollars acceptable | `_meta/decisions/ADR-0005` | done |
+-| B8 | The daughter learns programming by playing | Phases 3–5; `/design`, `/playtest` | open |
+-| B9 | Telemetry to learn how the game is played | `ADR-0003`; bootstrap Phase 3 | open |
++| B8 | The daughter learns programming by playing | `design/concept.md`; experiments E1–E3 built; plan Phase 4–5 | in progress; her first playtest waits (4.1b) |
++| B9 | Telemetry to learn how the game is played | `ADR-0003`, `ADR-0009`; `design/telemetry.md`; local sink | in progress: local only |
+ | B10 | Maybe Steam, as an indie example | `ADR-0002`: a later gate | parked |
+ | B11 | Say when to switch to the new folder | `_meta/plans/bootstrap.md`, You are here | done |
+diff --git a/_meta/session-state.md b/_meta/session-state.md
+index b22bafd..0a108ec 100644
+--- a/_meta/session-state.md
++++ b/_meta/session-state.md
+@@ -2,39 +2,35 @@
+ 
+ Resume pointer. When it disagrees with the disk, the disk is right.
+ 
+-- **Date:** 2026-12-02
+-- **Session:** 2 (one long session after the scaffold)
+-- **Where work happens:** `~/claude_projects/Nili game/`
++- **Date:** 2026-12-04
++- **Session:** 2 closed (ran 2026-12-02 to 2026-12-04). Next is session 3.
+ - **Working mode:** the owner's keep-going rule (plan, You are here): block to block,
+   decisions recorded as made, stop only for something important or the plan's end.
+ 
+ ## What is live
+ 
+-- Phases 0–3 of `_meta/plans/bootstrap.md` are done except 1.4's formatter half and 3.4.
+-- Godot 4.7.2; tests run on GUT (`ADR-0007`); `./game/run_tests.sh` also checks the core
+-  boundary, failed script loads and leaks. 39 tests, two golden files.
+-- Code in `game/src/` packages `entities/`, `logic/`, `data/`, `views/`; example module
+-  `logic/manual_play.gd`. The core records a run's events; `TelemetrySink` writes them to
+-  `user://telemetry/`.
+-- Every queued source is ingested (`_meta/ingestion-log.md`): `design/vision.md`,
+-  `requirements.md`, `telemetry.md`, `research-notes.md`; ADR-0005 to ADR-0008; the release
+-  standard.
+-- Codex reviewed every standing-document change: `_meta/audits/rules-review-2026-12-02/`.
+-- The dock shortcut runs `tools/play.sh`.
++- Plan `_meta/plans/bootstrap.md`: Phases 0–3 done (3.4 parked, `ADR-0009`); Phase 4 has
++  experiments E1 (hand-over to the bear), E2 (corridor walker), E3 A–C (chalk rules, route
++  cleaning, rule builder) and rule cards built. Decisions ADR-0005 to ADR-0012.
++- The game: random mazes (seed kept), arrows to move, Space = Go (rules run), rule cards in
++  Pictures, Symbols, Words or Code views, map cleaning at the exit, the bear's score.
++  Play from the dock shortcut (`tools/play.sh`).
++- Code: `game/src/` packages `entities/`, `logic/`, `data/`, `views/`, `config/`; example
++  module `logic/manual_play.gd`. `./game/run_tests.sh`: 76 tests on GUT, two golden files,
++  plus core-boundary, load-error, leak and format checks. CI green at the last push.
++- Design: `design/concept.md` (the owner's loop and the experiments), `visual-language.md`,
++  `vision.md`, `requirements.md`, `telemetry.md`, `research-notes.md`.
++- Every queued source is ingested (`_meta/ingestion-log.md`). Codex reviewed the standing
++  documents changed this session (`_meta/audits/rules-review-2026-12-02/`).
+ 
+ ## Waiting on the owner
+ 
+-- Push: commits since `e792c1c` are local (core-rule 7). `git rev-list --count
++- Push: commits after `5776371` are local (core-rule 7); `git rev-list --count
+   origin/main..HEAD` gives the number.
+-- The E1 playtest with the player (block 4.1b).
+-
+-## Since then, 2026-12-03
+-
+-- Pushed; CI green with a new format job. ADR-0009 (telemetry local), ADR-0010 (absolute
+-  moves, a facing hero), ADR-0011 (visible maze). Formatter installed (`requirements.txt`).
+-- The owner's concept brainstorm is in `design/concept.md`. Experiment E1 (the hand-over)
+-  is built: play it from the dock shortcut.
++- Whether to allow pushes after each finished green block (a core-rule 7 change).
++- The player's first playtest (4.1b): postponed until the game is more mature.
+ 
+ ## Recommended next block
+ 
+-4.1b: playtest E1 with the player (`/playtest`), then decide E2.
++4.1h, picture cards in edit mode. Alternatives: 4.1i (icon log), 4.1j (icon test with the
++player, cheap evidence).
+extends GutTest
+## Golden tests for manual play, through the entry scene (bootstrap blocks 2.1 and 3.3).
+##
+## Plays a fixed move script on a fixed level and compares every observable result with
+## the stored transcript in golden/manual_play.txt: the core position, the hero view's
+## position, the win screen and the log strip (`ADR-0019`). It pinned the behaviour before the
+## Phase 2 reshape, so any change in what the player sees fails here. The second test pins
+## the core's event stream for the same script in golden/manual_play_events.jsonl.
+##
+## To regenerate after an intended change: run the suite with NILI_REGENERATE_GOLDEN=1.
+## The test then rewrites the file and still fails, so a regeneration can never pass as a
+## green run. Rerun without the variable and review the diff.
+
+const SCENE_PATH := "res://src/views/game_root.tscn"
+const GOLDEN_PATH := "res://tests/regression/golden/manual_play.txt"
+const EVENTS_GOLDEN_PATH := "res://tests/regression/golden/manual_play_events.jsonl"
+const REGENERATE_ENV := "NILI_REGENERATE_GOLDEN"
+const HEADER := "# Generated by tests/regression/test_manual_play_golden.gd with NILI_REGENERATE_GOLDEN=1; do not edit."
+
+## The fixed level: 4 wide, 3 high, two walls in column 1.
+##   S # . .
+##   . # . .
+##   . . . G
+const LEVEL_WIDTH := 4
+const LEVEL_HEIGHT := 3
+const LEVEL_START := Vector2i(0, 0)
+const LEVEL_GOAL := Vector2i(3, 2)
+const LEVEL_WALLS: Array[Vector2i] = [Vector2i(1, 0), Vector2i(1, 1)]
+
+## The move script. "restart" presses restart, "give" hands the map to the bear unchanged;
+## every other entry is a move direction.
+## Covers: out of bounds, a wall, plain moves, the goal, a move after winning, restart,
+## and more than six log entries (the log keeps the last six).
+const SCRIPT := [
+	"left",
+	"right",
+	"down",
+	"down",
+	"right",
+	"right",
+	"up",
+	"up",
+	"right",
+	"down",
+	"down",
+	"give",
+	"right",
+	"restart",
+	"down",
+]
+const DIRECTIONS := {
+	"left": Vector2i.LEFT,
+	"right": Vector2i.RIGHT,
+	"up": Vector2i.UP,
+	"down": Vector2i.DOWN,
+}
+
+
+func test_manual_play_matches_golden_transcript():
+	_compare_with_golden(_play_script()["transcript"], GOLDEN_PATH)
+
+
+func test_event_stream_matches_golden_file():
+	_compare_with_golden(_play_script()["events"], EVENTS_GOLDEN_PATH)
+
+
+func _compare_with_golden(actual: String, golden_path: String) -> void:
+	var golden_file := ProjectSettings.globalize_path(golden_path)
+
+	if OS.get_environment(REGENERATE_ENV) == "1":
+		_write_text(golden_file, actual)
+		fail_test(
+			"Regenerated %s. Rerun without %s and review the diff." % [golden_path, REGENERATE_ENV]
+		)
+		return
+
+	if not FileAccess.file_exists(golden_file):
+		fail_test("Missing %s. Run once with %s=1 to create it." % [golden_path, REGENERATE_ENV])
+		return
+
+	assert_eq(actual, FileAccess.get_file_as_string(golden_file), "output matches %s" % golden_path)
+
+
+## Plays the script once and returns {"transcript": what the player saw, "events": the
+## core's event stream as JSON lines}.
+func _play_script() -> Dictionary:
+	var game_root: Node2D = load(SCENE_PATH).instantiate()
+	game_root.level_data = _build_level()
+	game_root.telemetry_enabled = false
+	game_root.bear_seconds_per_step = 0.0
+	add_child_autofree(game_root)
+
+	var lines: Array[String] = [HEADER, _describe(game_root, 0, "start")]
+	for index in SCRIPT.size():
+		var step: String = SCRIPT[index]
+		if step == "restart":
+			game_root._on_restart_requested()
+		elif step == "give":
+			game_root._give_map_to_bear()
+		else:
+			game_root._on_move_attempted(DIRECTIONS[step])
+		lines.append(_describe(game_root, index + 1, step))
+
+	var event_lines: Array[String] = [HEADER]
+	for event in game_root._manual_play.get_events():
+		event_lines.append(event.to_json())
+	return {"transcript": "\n".join(lines) + "\n", "events": "\n".join(event_lines) + "\n"}
+
+
+func _build_level() -> LevelData:
+	var level := LevelData.new()
+	level.width = LEVEL_WIDTH
+	level.height = LEVEL_HEIGHT
+	level.start = LEVEL_START
+	level.goal = LEVEL_GOAL
+	level.walls = LEVEL_WALLS.duplicate()
+	return level
+
+
+func _describe(game_root: Node2D, step_index: int, step: String) -> String:
+	var core: GridPos = game_root.get_current_grid_position()
+	var view: GridPos = game_root.get_node("WorldView/HeroView").get_grid_position()
+	var won: bool = game_root.get_node("HUD/WinOverlay").visible
+	var log_text: String = game_root._log_strip.describe()
+	return (
+		"%02d %-7s core=(%d,%d) view=(%d,%d) won=%s log=[%s]"
+		% [
+			step_index,
+			step,
+			core.x,
+			core.y,
+			view.x,
+			view.y,
+			won,
+			log_text,
+		]
+	)
+
+
+func _write_text(path: String, text: String) -> void:
+	DirAccess.make_dir_recursive_absolute(path.get_base_dir())
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	file.store_string(text)
+	file.close()
+
+ succeeded in 0ms:
+extends Node2D
+class_name BearView
+## The bear of experiment E1: repeats the player's actions one by one, bumps included. A
+## bump is a big crash (the owner's E1 feedback): the bear lunges far into the wall,
+## bounces back and wobbles. A placeholder shape, a dark brown body with two ears, told
+## apart from the hero by shape and brightness, not by colour alone.
+
+signal acted(index: int)
+signal walk_finished
+
+@export var tile_size: float = 64.0
+@export var body_color: Color = Color(0.42, 0.26, 0.14)
+@export var muzzle_color: Color = Color(0.85, 0.72, 0.55)
+## How far into the wall the bear lunges on a bump, as a share of a tile.
+@export var bump_reach: float = 0.45
+
+var _tween: Tween
+var _speed := 1.0
+
+
+## Repeats the actions from the start tile; emits `acted` after each, then
+## `walk_finished`. With `seconds_per_action` at 0 it finishes at once (used by tests).
+func walk(start: GridPos, actions: Array[Route.Action], seconds_per_action: float) -> void:
+	_stop()
+	visible = true
+	position = _to_local(start)
+	rotation = 0.0
+	if seconds_per_action <= 0.0:
+		for index in actions.size():
+			position = _to_local(actions[index].to)
+			acted.emit(index)
+		walk_finished.emit()
+		return
+	_tween = create_tween()
+	_tween.set_speed_scale(_speed)
+	for index in actions.size():
+		var action: Route.Action = actions[index]
+		if action.moved:
+			_tween.tween_property(self, "position", _to_local(action.to), seconds_per_action)
+		else:
+			_add_crash(action, seconds_per_action)
+		_tween.tween_callback(acted.emit.bind(index))
+	_tween.tween_callback(walk_finished.emit)
+
+
+## Changes the replay speed, also in the middle of a walk (1.0 is normal).
+func set_speed(speed: float) -> void:
+	_speed = speed
+	if _tween != null and _tween.is_valid():
+		_tween.set_speed_scale(speed)
+
+
+func hide_bear() -> void:
+	_stop()
+	visible = false
+
+
+func _add_crash(action: Route.Action, seconds: float) -> void:
+	var home := _to_local(action.from)
+	var into_wall := home + Vector2(action.direction) * tile_size * bump_reach
+	_tween.tween_property(self, "position", into_wall, seconds * 0.5).set_trans(Tween.TRANS_QUAD)
+	(
+		_tween
+		. tween_property(self, "position", home, seconds * 0.8)
+		. set_trans(Tween.TRANS_BOUNCE)
+		. set_ease(Tween.EASE_OUT)
+	)
+	_tween.tween_property(self, "rotation", 0.35, seconds * 0.25)
+	_tween.tween_property(self, "rotation", -0.35, seconds * 0.25)
+	_tween.tween_property(self, "rotation", 0.0, seconds * 0.25)
+
+
+func _stop() -> void:
+	if _tween != null and _tween.is_running():
+		_tween.kill()
+	_tween = null
+
+
+func _to_local(tile: GridPos) -> Vector2:
+	return Vector2((tile.x + 0.5) * tile_size, (tile.y + 0.5) * tile_size)
+
+
+func _draw() -> void:
+	var radius := tile_size * 0.34
+	draw_circle(Vector2(-radius * 0.7, -radius * 0.7), radius * 0.4, body_color)
+	draw_circle(Vector2(radius * 0.7, -radius * 0.7), radius * 0.4, body_color)
+	draw_circle(Vector2.ZERO, radius, body_color)
+	draw_circle(Vector2(0, radius * 0.3), radius * 0.4, muzzle_color)
+extends Node2D
+class_name HeroView
+
+@export var tile_size: float = 64.0
+@export var hero_color: Color = Color(0.98, 0.78, 0.15)
+## A dark ring, so the hero stands out on the light floor.
+@export var outline_color: Color = Color(0.1, 0.1, 0.12)
+@export_range(0.0, 1.0, 0.01) var bonk_offset_ratio: float = 0.12
+@export_range(0.0, 1.0, 0.01) var bonk_out_duration: float = 0.06
+@export_range(0.0, 1.0, 0.01) var bonk_return_duration: float = 0.08
+
+var _grid_position := GridPos.new(0, 0)
+var _base_position := Vector2.ZERO
+var _bonk_tween: Tween
+var _walk_tween: Tween
+
+
+func set_grid_position(_position: GridPos) -> void:
+	_grid_position = GridPos.new(_position.x, _position.y)
+	_base_position = _grid_to_local(_grid_position)
+	_cancel_bonk()
+	if _walk_tween != null and _walk_tween.is_running():
+		_walk_tween.kill()
+	self.position = _base_position
+	queue_redraw()
+
+
+## Walks through tiles one by one (reflex moves), ending on the last; the grid position
+## is the last tile at once, so game logic never waits for the animation.
+func move_along(tiles: Array[GridPos], seconds_per_tile: float) -> void:
+	_cancel_bonk()
+	if _walk_tween != null and _walk_tween.is_running():
+		_walk_tween.kill()
+	_grid_position = GridPos.new(tiles[-1].x, tiles[-1].y)
+	_base_position = _grid_to_local(_grid_position)
+	if seconds_per_tile <= 0.0 or not is_inside_tree():
+		position = _base_position
+		return
+	_walk_tween = create_tween()
+	for tile in tiles:
+		_walk_tween.tween_property(self, "position", _grid_to_local(tile), seconds_per_tile)
+
+
+func get_grid_position() -> GridPos:
+	return GridPos.new(_grid_position.x, _grid_position.y)
+
+
+func _grid_to_local(pos: GridPos) -> Vector2:
+	return Vector2((pos.x + 0.5) * tile_size, (pos.y + 0.5) * tile_size)
+
+
+func play_bonk(direction: Vector2i) -> void:
+	if direction == Vector2i.ZERO:
+		return
+
+	var offset := Vector2(direction.x, direction.y) * tile_size * bonk_offset_ratio
+	_cancel_bonk()
+	self.position = _base_position
+
+	_bonk_tween = create_tween()
+	_bonk_tween.set_trans(Tween.TRANS_SINE)
+	_bonk_tween.set_ease(Tween.EASE_OUT)
+	_bonk_tween.tween_property(self, "position", _base_position + offset, bonk_out_duration)
+	_bonk_tween.tween_property(self, "position", _base_position, bonk_return_duration)
+	_bonk_tween.finished.connect(_on_bonk_finished)
+
+
+func _cancel_bonk() -> void:
+	if _bonk_tween != null and _bonk_tween.is_running():
+		_bonk_tween.kill()
+	_bonk_tween = null
+
+
+func _on_bonk_finished() -> void:
+	_bonk_tween = null
+	self.position = _base_position
+
+
+func _draw() -> void:
+	var radius := tile_size * 0.3
+	draw_circle(Vector2.ZERO, radius + maxf(tile_size * 0.06, 1.5), outline_color)
+	draw_circle(Vector2.ZERO, radius, hero_color)
+extends Node2D
+class_name WorldView
+
+@export var tile_size: float = 64.0
+## Dark walls on a light, paper-like floor, as in a maze book; the contrast holds in
+## greyscale, and the exit is marked by a flag shape, not by colour alone.
+@export var tile_color: Color = Color(0.93, 0.91, 0.85)
+@export var grid_line_color: Color = Color(0.84, 0.82, 0.76)
+@export var wall_color: Color = Color(0.16, 0.16, 0.22)
+@export var goal_color: Color = Color(0.20, 0.55, 0.85)
+@export var flag_color: Color = Color(1.0, 1.0, 1.0)
+## Grid lines only when tiles are big enough to need them.
+@export var min_tile_for_grid: float = 24.0
+
+var _world: GridWorld
+var _walls: Array[Vector2i] = []
+var _chalk: Array[Vector2i] = []
+var _route_points := PackedVector2Array()
+var _highlight_points := PackedVector2Array()
+## The route line (E3 B): told apart from walls and chalk by being a line; the selected
+## stretch is drawn thicker.
+@export var route_color: Color = Color(0.85, 0.45, 0.1)
+@export var highlight_color: Color = Color(0.05, 0.05, 0.08)
+## Chalk marks are drawn as a cross: a shape, not a colour.
+@export var chalk_color: Color = Color(0.35, 0.33, 0.4)
+
+
+func set_world(world: GridWorld) -> void:
+	_world = world
+	_walls = world.get_walls()
+	queue_redraw()
+
+
+func _draw() -> void:
+	if _world == null:
+		return
+
+	_draw_tiles()
+	_draw_walls()
+	_draw_goal()
+	_draw_chalk()
+	_draw_route()
+
+
+func _draw_tiles() -> void:
+	var full_width := _world.width * tile_size
+	var full_height := _world.height * tile_size
+
+	var total_rect := Rect2(0, 0, full_width, full_height)
+	draw_rect(total_rect, tile_color, true)
+
+	var lines := PackedVector2Array()
+
+	for x in range(_world.width + 1):
+		var x_px := x * tile_size
+		lines.append(Vector2(x_px, 0))
+		lines.append(Vector2(x_px, full_height))
+
+	for y in range(_world.height + 1):
+		var y_px := y * tile_size
+		lines.append(Vector2(0, y_px))
+		lines.append(Vector2(full_width, y_px))
+
+	if not lines.is_empty() and tile_size >= min_tile_for_grid:
+		draw_multiline(lines, grid_line_color)
+
+
+func _draw_walls() -> void:
+	for wall in _walls:
+		var rect := Rect2(
+			Vector2(wall.x * tile_size, wall.y * tile_size), Vector2(tile_size, tile_size)
+		)
+		draw_rect(rect, wall_color, true)
+
+
+func _draw_goal() -> void:
+	var goal := _world.goal
+	var rect := Rect2(
+		Vector2(goal.x * tile_size, goal.y * tile_size), Vector2(tile_size, tile_size)
+	)
+	draw_rect(rect, goal_color, true)
+	var pole_x := rect.position.x + tile_size * 0.3
+	var top := rect.position.y + tile_size * 0.15
+	var bottom := rect.position.y + tile_size * 0.85
+	draw_line(
+		Vector2(pole_x, top), Vector2(pole_x, bottom), flag_color, maxf(tile_size * 0.08, 1.0)
+	)
+	var flag := PackedVector2Array(
+		[
+			Vector2(pole_x, top),
+			Vector2(rect.position.x + tile_size * 0.8, top + tile_size * 0.17),
+			Vector2(pole_x, top + tile_size * 0.34),
+		]
+	)
+	draw_colored_polygon(flag, flag_color)
+
+
+## Shows the hero's chalk marks (experiment E3).
+func set_chalk(tiles: Array[Vector2i]) -> void:
+	_chalk = tiles.duplicate()
+	queue_redraw()
+
+
+func _draw_chalk() -> void:
+	var inset := tile_size * 0.25
+	var width := maxf(tile_size * 0.1, 1.5)
+	for tile in _chalk:
+		var corner := Vector2(tile.x * tile_size, tile.y * tile_size)
+		var a := corner + Vector2(inset, inset)
+		var b := corner + Vector2(tile_size - inset, tile_size - inset)
+		draw_line(a, b, chalk_color, width)
+		draw_line(Vector2(b.x, a.y), Vector2(a.x, b.y), chalk_color, width)
+
+
+## Shows the route as a line through tile centres, and a selected stretch thicker.
+func set_route(tiles: Array[GridPos], highlight: Array[GridPos] = []) -> void:
+	_route_points = _centres(tiles)
+	_highlight_points = _centres(highlight)
+	queue_redraw()
+
+
+func _centres(tiles: Array[GridPos]) -> PackedVector2Array:
+	var points := PackedVector2Array()
+	for tile in tiles:
+		points.append(Vector2((tile.x + 0.5) * tile_size, (tile.y + 0.5) * tile_size))
+	return points
+
+
+func _draw_route() -> void:
+	if _route_points.size() > 1:
+		draw_polyline(_route_points, route_color, maxf(tile_size * 0.12, 2.0))
+	if _highlight_points.size() > 1:
+		draw_polyline(_highlight_points, highlight_color, maxf(tile_size * 0.3, 4.0))
+extends Control
+class_name WinOverlay
+
+signal replay_pressed
+signal next_pressed
+
+@onready var _replay_button: Button = $PanelContainer/MarginContainer/Content/ReplayButton
+@onready var _next_button: Button = $PanelContainer/MarginContainer/Content/NextButton
+
+
+func _ready() -> void:
+	if _replay_button != null:
+		_replay_button.pressed.connect(_on_replay_pressed)
+	if _next_button != null:
+		_next_button.pressed.connect(_on_next_pressed)
+
+
+func show_overlay() -> void:
+	visible = true
+	if _replay_button != null:
+		_replay_button.grab_focus()
+
+
+## Sets the headline and the line under it, such as the hand-over score.
+func set_result(title: String, subtitle: String) -> void:
+	$PanelContainer/MarginContainer/Content/Title.text = title
+	$PanelContainer/MarginContainer/Content/Subtitle.text = subtitle
+
+
+func hide_overlay() -> void:
+	visible = false
+
+
+func _on_replay_pressed() -> void:
+	replay_pressed.emit()
+
+
+func _on_next_pressed() -> void:
+	next_pressed.emit()
+[gd_scene load_steps=6 format=3 uid="uid://gamerootscene"]
+
+[ext_resource type="Script" path="res://src/views/game_root.gd" id="1_uo7jo"]
+[ext_resource type="Script" path="res://src/views/input/manual_input_adapter.gd" id="2_3h0ew"]
+[ext_resource type="Script" path="res://src/views/world/world_view.gd" id="3_jmoxa"]
+[ext_resource type="Script" path="res://src/views/world/hero_view.gd" id="4_t86v0"]
+[ext_resource type="PackedScene" path="res://src/views/ui/hud.tscn" id="6_w80op"]
+
+[node name="GameRoot" type="Node2D"]
+script = ExtResource("1_uo7jo")
+
+[node name="ManualInputAdapter" type="Node" parent="."]
+script = ExtResource("2_3h0ew")
+
+[node name="WorldView" type="Node2D" parent="."]
+script = ExtResource("3_jmoxa")
+
+[node name="HeroView" type="Node2D" parent="WorldView"]
+script = ExtResource("4_t86v0")
+
+[node name="HUD" parent="." instance=ExtResource("6_w80op")]
+	_pass_generation += 1
+	_is_playing_pass = false
+	_set_queued(0)
+	_shown_chalk.clear()
+	_world_view.set_chalk(_shown_chalk)
+	if _rule_panel != null:
+		_rule_panel.clear_checks()
+
+
+func _on_restart_requested() -> void:
+	_reset_run()
+
+
+func _on_replay_requested() -> void:
+	_reset_run()
+
+
+func _on_next_requested() -> void:
+	_hide_win_overlay()
+	_close_map_editor()
+	if level_data == null:
+		_level_index = (_level_index + 1) % LEVEL_PATHS.size()
+		_initialize_world()
+		_sync_hero_to_state()
+	else:
+		_reset_run()
+
+
+func _reset_run() -> void:
+	if _manual_play == null:
+		return
+
+	_hide_win_overlay()
+	_bear_view.hide_bear()
+	_close_map_editor()
+	_manual_play.reset()
+	_forward_events()
+	_stop_pass()
+	_log_strip.clear()
+	_sync_hero_to_state()
+
+
+## The hero reached the exit: the bear walks the route the player took, and the log
+## replays the bear's commands one by one.
+## The hero reached the exit: the player cleans the route (E3 B), then gives it to the bear.
+func _hand_over_to_bear() -> void:
+	_has_won = true
+	_walked_route = Route.from_events(_manual_play.get_events())
+	_bear_route = _walked_route
+	_route_history.clear()
+	_rule_panel.visible = false
+	_log_strip.visible = false
+	_show_route_for_editing()
+
+
+func _show_route_for_editing() -> void:
+	_map_editor.show_route(_bear_route, not _route_history.is_empty())
+	_world_view.set_route(_bear_route.get_path_tiles())
+
+
+func _on_route_selection(first: int, last: int) -> void:
+	var stretch: Array[GridPos] = []
+	if first >= 0:
+		var actions := _bear_route.get_actions()
+		stretch.append(actions[first].from)
+		for index in range(first, last + 1):
+			stretch.append(actions[index].to)
+	_world_view.set_route(_bear_route.get_path_tiles(), stretch)
+
+
+func _on_cut_requested(first: int, last: int) -> void:
+	var shorter := _bear_route.cut(first, last)
+	if shorter == null:
+		return
+	_route_history.append(_bear_route)
+	_bear_route = shorter
+	_show_route_for_editing()
+
+
+func _on_undo_requested() -> void:
+	if _route_history.is_empty():
+		return
+	_bear_route = _route_history.pop_back()
+	_show_route_for_editing()
+
+
+## The bear walks the cleaned route; the strip shows that route and lights each step as the
+## bear takes it (`ADR-0019`).
+func _give_map_to_bear() -> void:
+	_map_editor.visible = false
+	_log_strip.visible = true
+	_log_strip.clear()
+	for action in _bear_route.get_actions():
+		_log_strip.add_move(action.direction, action.moved, LogStrip.NO_CAUSE)
+	_bear_view.walk(_bear_route.get_start(), _bear_route.get_actions(), bear_seconds_per_step)
+
+
+func _on_bear_acted(index: int) -> void:
+	_log_strip.set_highlight(index)
+
+
+func _on_bear_finished() -> void:
+	var shortest := PathFinder.new().shortest_steps(_world, _world.start, _world.goal)
+	var config: ScoringConfig = load(SCORING_PATH)
+	var score := HandOverScore.score(
+		_bear_route, shortest, config.two_star_ratio, config.bump_cost, _walked_route.press_count()
+	)
+	var titles := {
+		3: "The bear is delighted!", 2: "The bear is happy.", 1: "The bear is home, but tired."
+	}
+	_win_overlay.set_result(
+		"%s  (%d of 3 stars)" % [titles[score.stars], score.stars],
+		(
+			(
+				"Your key presses: %d (+%d automatic)\n"
+				+ "Bear's walk: %d (%d bumps count double)   Best possible: %d"
+			)
+			% [
+				score.presses,
+				_walked_route.automatic_count(),
+				score.bear_cost,
+				score.bumps,
+				score.best_steps
+			]
+		)
+	)
+	_win_overlay.show_overlay()
+
+
+func _sync_hero_to_state() -> void:
+	_hero_view.set_grid_position(_manual_play.get_current_position())
+
+
+func get_current_grid_position() -> GridPos:
+	if _manual_play == null:
+		return GridPos.new()
+	return _manual_play.get_current_position()
+
+
+func _hide_win_overlay() -> void:
+	_has_won = false
+	if _win_overlay != null:
+		_win_overlay.hide_overlay()
+
+
+## Sends new core events to telemetry right away: the sink stamps time on arrival.
+## Returns the events it forwarded, so the caller can log and animate them.
+func _forward_events() -> Array[RunEvent]:
+	var events := _manual_play.take_new_events()
+	if _telemetry != null:
+		_telemetry.record(events)
+	return events
+
+
+func _level_id() -> String:
+	if _level_config != null and _level_config.resource_path != "":
+		return _level_config.resource_path.get_file().get_basename()
+	return "unsaved"
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST and _telemetry != null:
+		_telemetry.close("quit")
+
+
+## One speed for the whole game: "Slower" and "Faster", or the - and + keys. It paces a
+## Go's playback (`ADR-0015`) and the bear's walk. Always on screen, at the top of the
+## right column.
+func _build_speed_control() -> void:
+	_speed_panel = PanelContainer.new()
+	_speed_panel.anchor_left = 1.0
+
+exec
+/bin/bash -lc './tools/check_core_boundary.sh && if [ -x .venv/bin/gdformat ]; then .venv/bin/gdformat --check game/src game/tests; fi' in /home/boris/claude_projects/Nili game
+ succeeded in 915ms:
+Core boundary check passed.
+47 files would be left unchanged
+
+exec
+/bin/bash -lc "python3 -c 'import subprocess,re,collections; paths=subprocess.check_output([\"git\",\"diff\",\"--name-only\",\"5776371..HEAD\",\"--\",\"_meta/audits/\"]).decode().splitlines(); pattern=re.compile(r\"school|address|location|recording|\\.mp[34]|\\.wav|\\.m4a|\\.png|\\.jpg|\\.jpeg|\\.webm|\\.ogg\",re.I); total=0; hits=[]
+for path in paths:
+ data=subprocess.check_output([\"git\",\"show\",\"HEAD:\"+path]).decode(\"utf-8\",errors=\"replace\"); total+=len(data)
+ for n,line in enumerate(data.splitlines(),1):
+  for match in pattern.finditer(line):
+   snippet=line[max(0,match.start()-90):min(len(line),match.end()+140)]
+   hits.append((path,n,snippet))
+print(\"Privacy scan:\",len(paths),\"tracked changed audit files;\",total,\"characters;\",len(hits),\"candidate mentions\")
+for path,n,snippet in hits:
+ print(str(path)+\":\"+str(n)+\": \"+snippet)'" in /home/boris/claude_projects/Nili game
+ succeeded in 14ms:
+Privacy scan: 75 tracked changed audit files; 386919 characters; 25 candidate mentions
+_meta/audits/design-batch-review-2026-12-04/run-2/snapshots.json:5: k shows they\nneed two.\n\n## The rules that override everything\n\n1. **Raw material and recordings never reach a remote.** `.gitignore` is an allowlist.\n   Her name and age may appear where they help explain the game; photos, video, voi
+_meta/audits/design-batch-review-2026-12-04/run-2/snapshots.json:5: ame and age may appear where they help explain the game; photos, video, voice\n   and her school never go into a tracked file (core-rule 5).\n2. **Nothing is pushed while the repo is public,** unless the owner says so for that push\n   
+_meta/audits/design-batch-review-2026-12-04/run-2/snapshots.json:10: \n   Plans close; decisions stay.\n\n## Privacy and publication\n\n5. **Name and age yes; recordings and location no** (`ADR-0006`). Records may name the\n   player and give her age where it helps explain the game. No tracked file holds a 
+_meta/audits/design-batch-review-2026-12-04/run-2/snapshots.json:10: e; decisions stay.\n\n## Privacy and publication\n\n5. **Name and age yes; recordings and location no** (`ADR-0006`). Records may name the\n   player and give her age where it helps explain the game. No tracked file holds a photo,\n   vid
+_meta/audits/design-batch-review-2026-12-04/run-2/snapshots.json:10: er age where it helps explain the game. No tracked file holds a photo,\n   video or voice recording of a child, a school, or anything that locates her. Other\n   children are \"player 2\", \"player 3\".\n6. **Raw material never reaches a r
+_meta/audits/design-batch-review-2026-12-04/run-2/snapshots.json:10: plain the game. No tracked file holds a photo,\n   video or voice recording of a child, a school, or anything that locates her. Other\n   children are \"player 2\", \"player 3\".\n6. **Raw material never reaches a remote.** `.gitignore`
+_meta/audits/design-batch-review-2026-12-04/run-2/snapshots.json:35: ve is its own block.\n\n**Why.** Public costs nothing and keeps the working Pages deploy. Recordings and locating\ndetails stay out of the repo (core-rule 5), and raw material stays local (core-rule 6), so\nprivacy does not need a private 
+_meta/audits/design-batch-review-2026-12-04/run-2/snapshots.json:40:  the game: the vision, the curriculum, levels, playtest\nrecords. Photos, video and voice recordings of any child, her school, and anything that\nlocates her stay out of tracked files. Other children are \"player 2\", \"player 3\".\nTeleme
+_meta/audits/design-batch-review-2026-12-04/run-2/snapshots.json:40: rriculum, levels, playtest\nrecords. Photos, video and voice recordings of any child, her school, and anything that\nlocates her stay out of tracked files. Other children are \"player 2\", \"player 3\".\nTelemetry keeps its own stricter
+_meta/audits/design-batch-review-2026-12-04/run-2/snapshots.json:135: product.\n\n## Rules\n\n1. **No names, no free text, no fingerprints.** No names, emails, addresses, photos, voice,\n   or text typed by the player. No raw user-agent strings or device-derived values.\n2. **Random IDs only,** made by the
+_meta/audits/new-project-review-points-2026-12-04/run-1/snapshots.json:5: me and path (under the project root named in the global instructions\n\u00a7 Local filing locations), whether it produces artifacts for someone\noutside the project (\u2192 the `deliverables` module), whether it ships software and\ntests 
+_meta/audits/new-project-review-points-2026-12-04/run-1/snapshots.json:5: ve as files \u2192 KB / engineering.**\n- **Produces a judgment per question, improves by recording what it got wrong \u2192\n  Research / advisor.**\n\nState the archetype and *why*, in one sentence, referencing the signal that decided\ni
+_meta/audits/new-project-review-points-2026-12-04/run-1/snapshots.json:5: gister\n\nAdd a row to the inventory named in the global instructions \u00a7 Local filing locations: name, archetype, one line on what is\ndistinctive, exemplar status (`no` for anything new). Then:\n\n```bash\npython3 ~/.claude/skills/ne
+_meta/audits/new-project-review-points-2026-12-04/run-1/snapshots.json:10: project is *about* something\nParkside has `## This house, identity anchor`: the specific address, so a session\ncan never confuse this house with a generic one. Include when the project has a\nconcrete subject that must not drift. Skip 
+_meta/audits/new-project-review-points-2026-12-04/run-1/stderr.txt:262: t/SKILL.md:137:Add a row to the inventory named in the global instructions § Local filing locations: name, archetype, one line on what is
+_meta/audits/new-project-review-points-2026-12-04/run-1/stderr.txt:333: t/SKILL.md:137:Add a row to the inventory named in the global instructions § Local filing locations: name, archetype, one line on what is
+_meta/audits/second-opinion-review-2026-12-04/run-1/snapshots.json:15: k shows they\nneed two.\n\n## The rules that override everything\n\n1. **Raw material and recordings never reach a remote.** `.gitignore` is an allowlist.\n   Her name and age may appear where they help explain the game; photos, video, voi
+_meta/audits/second-opinion-review-2026-12-04/run-1/snapshots.json:15: ame and age may appear where they help explain the game; photos, video, voice\n   and her school never go into a tracked file (core-rule 5).\n2. **Nothing is pushed while the repo is public,** unless the owner says so for that push\n   
+_meta/audits/second-opinion-review-2026-12-04/run-1/snapshots.json:20: \n   Plans close; decisions stay.\n\n## Privacy and publication\n\n5. **Name and age yes; recordings and location no** (`ADR-0006`). Records may name the\n   player and give her age where it helps explain the game. No tracked file holds a 
+_meta/audits/second-opinion-review-2026-12-04/run-1/snapshots.json:20: e; decisions stay.\n\n## Privacy and publication\n\n5. **Name and age yes; recordings and location no** (`ADR-0006`). Records may name the\n   player and give her age where it helps explain the game. No tracked file holds a photo,\n   vid
+_meta/audits/second-opinion-review-2026-12-04/run-1/snapshots.json:20: er age where it helps explain the game. No tracked file holds a photo,\n   video or voice recording of a child, a school, or anything that locates her. Other\n   children are \"player 2\", \"player 3\".\n6. **Raw material never reaches a r
+_meta/audits/second-opinion-review-2026-12-04/run-1/snapshots.json:20: plain the game. No tracked file holds a photo,\n   video or voice recording of a child, a school, or anything that locates her. Other\n   children are \"player 2\", \"player 3\".\n6. **Raw material never reaches a remote.** `.gitignore`
+_meta/audits/second-opinion-review-2026-12-04/run-2/result.md:9: - `_meta/audits/<name>-<date>/` defines a reusable evidence location.
+_meta/audits/second-opinion-review-2026-12-04/run-2/stderr.txt:238: - `_meta/audits/<name>-<date>/` defines a reusable evidence location.
+_meta/audits/second-opinion-review-2026-12-04/run-2/stdout.txt:9: - `_meta/audits/<name>-<date>/` defines a reusable evidence location.
+
+codex
+I found playback mismatches: edits can change cards while an older pass is shown, and the bear’s highlight follows completed steps. The boundary and format checks pass. The full suite writes caches and test files, so I cannot run it read-only.
+exec
+/bin/bash -lc "nl -ba game/src/views/game_root.gd | sed -n '123,151p;175,269p;350,368p;459,479p;524,533p' && nl -ba game/src/views/ui/rule_panel.gd | sed -n '131,150p;222,252p' && nl -ba game/src/views/ui/rule_card.gd | sed -n '270,303p' && nl -ba game/src/views/world/world_view.gd | sed -n '114,140p' && nl -ba game/tests/integration/test_game_root_scene.gd | sed -n '48,79p' && nl -ba game/tests/unit/test_rules.gd | sed -n '295,370p'" in /home/boris/claude_projects/Nili game
+ succeeded in 0ms:
+   123		_fit_to_screen()
+   124		_bear_view.hide_bear()
+   125		_log_strip.clear()
+   126	
+   127	
+   128	## Sizes the maze to the screen (levels with tile size 0), also after a window resize.
+   129	func _fit_to_screen() -> void:
+   130		var tile := _level_config.tile_size
+   131		if tile <= 0.0:
+   132			tile = _fitted_tile_size(_world)
+   133			_world_view.position = Vector2(MARGIN, MARGIN)
+   134		_world_view.tile_size = tile
+   135		_world_view.queue_redraw()
+   136		_hero_view.tile_size = tile
+   137		_bear_view.tile_size = tile
+   138		_bear_view.queue_redraw()
+   139		if _manual_play != null:
+   140			_sync_hero_to_state()
+   141	
+   142	
+   143	func _fitted_tile_size(world: GridWorld) -> float:
+   144		var viewport := get_viewport_rect().size if is_inside_tree() else FALLBACK_VIEWPORT
+   145		var available := viewport - Vector2(SIDE_PANEL_WIDTH + 2 * MARGIN, BOTTOM_RESERVED + MARGIN)
+   146		return maxf(floorf(minf(available.x / world.width, available.y / world.height)), MIN_TILE_SIZE)
+   147	
+   148	
+   149	func _load_level_data() -> LevelData:
+   150		if level_data != null:
+   151			return level_data
+   175	
+   176	
+   177	## Go (Space): the hero runs its rules once from where it stands, then the pass plays back.
+   178	## A Go pressed during a playback waits its turn, so no press is lost; the Go button shows
+   179	## how many wait.
+   180	func _on_go_requested() -> void:
+   181		if _manual_play == null or _has_won:
+   182			return
+   183		if _is_playing_pass:
+   184			_set_queued(_queued_gos + 1)
+   185			return
+   186		_rule_panel.set_note("")
+   187		_manual_play.run_rules()
+   188		_play_pass(_forward_events())
+   189	
+   190	
+   191	func _set_queued(count: int) -> void:
+   192		_queued_gos = count
+   193		if _rule_panel != null:
+   194			_rule_panel.set_queued(count)
+   195	
+   196	
+   197	## Seconds per playback step at the chosen speed.
+   198	func _step_seconds() -> float:
+   199		return rule_seconds_per_step / _controls.bear_speeds[_speed_index]
+   200	
+   201	
+   202	## Plays one Go back from its events: the pointer moves to each rule checked and shows
+   203	## "yes" or "no"; a rule's move or chalk mark follows its "yes". Each step waits
+   204	## `_step_seconds()`; with 0 the whole pass shows at once. A pass that changed nothing
+   205	## drops the queued Gos: the game is deterministic, so every one of them would change
+   206	## nothing too, and the hero waits for the player.
+   207	func _play_pass(events: Array[RunEvent]) -> void:
+   208		_is_playing_pass = true
+   209		var generation := _pass_generation
+   210		var changes := 0
+   211		_rule_panel.clear_checks()
+   212		for event in events:
+   213			var fields := event.get_fields()
+   214			match event.kind:
+   215				RunEvent.KIND_RULE_CHECKED:
+   216					_rule_panel.show_check(fields["rule"], fields["held"])
+   217				RunEvent.KIND_CHALK_MARKED:
+   218					changes += 1
+   219					_shown_chalk.append(Vector2i(fields["tile"]["x"], fields["tile"]["y"]))
+   220					_world_view.set_chalk(_shown_chalk)
+   221					_log_strip.add_chalk(fields["rule"])
+   222				RunEvent.KIND_MOVE:
+   223					changes += 1
+   224					var direction := RunEvent.direction_vector(fields["direction"])
+   225					var moved: bool = fields["outcome"] == "moved"
+   226					if moved:
+   227						var to: Dictionary = fields["position_after"]
+   228						var tiles: Array[GridPos] = [GridPos.new(to["x"], to["y"])]
+   229						_hero_view.move_along(tiles, _step_seconds() * 0.6)
+   230					else:
+   231						_hero_view.play_bonk(direction)
+   232					_log_strip.add_move(direction, moved, fields["rule"])
+   233				RunEvent.KIND_GOAL_REACHED:
+   234					_log_strip.add_goal()
+   235				_:
+   236					continue
+   237			if _step_seconds() > 0.0 and is_inside_tree():
+   238				await get_tree().create_timer(_step_seconds()).timeout
+   239				if generation != _pass_generation:
+   240					return
+   241		_rule_panel.end_checks()
+   242		_is_playing_pass = false
+   243		_sync_hero_to_state()
+   244		if _manual_play.is_at_goal():
+   245			_set_queued(0)
+   246			_hand_over_to_bear()
+   247		elif changes == 0:
+   248			if _queued_gos > 0:
+   249				_rule_panel.set_note(
+   250					"Nothing changed, so %d waiting Go presses were dropped. Your move." % _queued_gos
+   251				)
+   252			_set_queued(0)
+   253		elif _queued_gos > 0:
+   254			_set_queued(_queued_gos - 1)
+   255			_on_go_requested()
+   256	
+   257	
+   258	## Stops a playback in progress and clears what it showed: the checks and the chalk.
+   259	func _stop_pass() -> void:
+   260		_pass_generation += 1
+   261		_is_playing_pass = false
+   262		_set_queued(0)
+   263		_shown_chalk.clear()
+   264		_world_view.set_chalk(_shown_chalk)
+   265		if _rule_panel != null:
+   266			_rule_panel.clear_checks()
+   267	
+   268	
+   269	func _on_restart_requested() -> void:
+   350		_log_strip.visible = true
+   351		_log_strip.clear()
+   352		for action in _bear_route.get_actions():
+   353			_log_strip.add_move(action.direction, action.moved, LogStrip.NO_CAUSE)
+   354		_bear_view.walk(_bear_route.get_start(), _bear_route.get_actions(), bear_seconds_per_step)
+   355	
+   356	
+   357	func _on_bear_acted(index: int) -> void:
+   358		_log_strip.set_highlight(index)
+   359	
+   360	
+   361	func _on_bear_finished() -> void:
+   362		var shortest := PathFinder.new().shortest_steps(_world, _world.start, _world.goal)
+   363		var config: ScoringConfig = load(SCORING_PATH)
+   364		var score := HandOverScore.score(
+   365			_bear_route, shortest, config.two_star_ratio, config.bump_cost, _walked_route.press_count()
+   366		)
+   367		var titles := {
+   368			3: "The bear is delighted!", 2: "The bear is happy.", 1: "The bear is home, but tired."
+   459		_speed_label.text = "Speed %sx" % String.num(speeds[_speed_index], 1).trim_suffix(".0")
+   460	
+   461	
+   462	func _unhandled_key_input(event: InputEvent) -> void:
+   463		if not (event is InputEventKey and event.pressed and not event.echo):
+   464			return
+   465		if _has_won:
+   466			pass
+   467		elif _rule_panel.is_editing():
+   468			pass
+   469		elif event.keycode == KEY_SPACE:
+   470			_on_go_requested()
+   471			return
+   472		elif event.keycode >= KEY_1 and event.keycode <= KEY_9:
+   473			_rule_panel.toggle_rule(event.keycode - KEY_1)
+   474			return
+   475		if event.keycode in [KEY_MINUS, KEY_KP_SUBTRACT]:
+   476			_change_speed(-1)
+   477		elif event.keycode in [KEY_EQUAL, KEY_PLUS, KEY_KP_ADD]:
+   478			_change_speed(1)
+   479	
+   524	
+   525	## The map editor of E3 B, filling the right-hand column while the player cleans a route.
+   526	func _build_map_editor() -> void:
+   527		_map_editor = MapEditorPanel.new()
+   528		_map_editor.visible = false
+   529		_map_editor.anchor_left = 1.0
+   530		_map_editor.anchor_right = 1.0
+   531		_map_editor.anchor_bottom = 1.0
+   532		_map_editor.offset_left = -360
+   533		_map_editor.offset_right = -16
+   131	## moves to it.
+   132	func show_check(rule_number: int, held: bool) -> void:
+   133		_checks[rule_number] = RuleCard.CHECK_YES if held else RuleCard.CHECK_NO
+   134		_pointer = rule_number
+   135		_refresh()
+   136		if rule_number - 1 < _rows.get_child_count():
+   137			_keep_in_view.call_deferred(_rows.get_child(rule_number - 1))
+   138	
+   139	
+   140	## Scrolls the program so the pointer's rule shows, once the rows have their layout.
+   141	func _keep_in_view(row: Control) -> void:
+   142		if is_instance_valid(row) and row.is_inside_tree():
+   143			_scroll.ensure_control_visible(row)
+   144	
+   145	
+   146	## The pointer leaves the program; the yes and no marks stay until `clear_checks`.
+   147	func end_checks() -> void:
+   148		_pointer = 0
+   149		_refresh()
+   150	
+   222	
+   223	
+   224	func _refresh() -> void:
+   225		if _book == null:
+   226			return
+   227		for child in _rows.get_children():
+   228			_rows.remove_child(child)
+   229			child.queue_free()
+   230		var rules := _book.get_rules()
+   231		var show_code := _view == "code" and not _editing
+   232		if not show_code:
+   233			for index in rules.size():
+   234				_rows.add_child(
+   235					_edit_row(index, rules[index]) if _editing else _play_row(index, rules[index])
+   236				)
+   237		_edit_button.text = "Done" if _editing else "Edit rules"
+   238		_add_button.visible = _editing
+   239		_python.visible = show_code or _editing
+   240		_python.text = _book.to_python({} if _editing else _checks)
+   241	
+   242	
+   243	func _play_row(index: int, rule: Rule) -> Control:
+   244		var row := HBoxContainer.new()
+   245		var pointer := Label.new()
+   246		pointer.text = ">" if _pointer == index + 1 else " "
+   247		pointer.custom_minimum_size = Vector2(14, 0)
+   248		pointer.add_theme_font_size_override("font_size", 22)
+   249		row.add_child(pointer)
+   250		var switch := CheckBox.new()
+   251		switch.focus_mode = Control.FOCUS_NONE
+   252		switch.button_pressed = rule.enabled
+   270	func _draw_back(when_rect: Rect2, do_rect: Rect2, alpha: float) -> void:
+   271		var top := 36.0
+   272		_text(
+   273			Rule.CONDITION_WORDS[rule.condition],
+   274			Rect2(when_rect.position, Vector2(when_rect.size.x, top)),
+   275			15,
+   276			alpha
+   277		)
+   278		_text(
+   279			"if %s():" % rule.condition,
+   280			Rect2(when_rect.position + Vector2(0, top), Vector2(when_rect.size.x, size.y - top)),
+   281			12,
+   282			alpha
+   283		)
+   284		var inner := _do_inner(do_rect)
+   285		_text(
+   286			Rule.ACTION_WORDS[rule.action],
+   287			Rect2(inner.position, Vector2(inner.size.x, top - 6)),
+   288			15,
+   289			alpha
+   290		)
+   291		_text(
+   292			"%s()" % rule.action,
+   293			Rect2(inner.position + Vector2(0, top - 6), Vector2(inner.size.x, inner.size.y - top + 6)),
+   294			12,
+   295			alpha
+   296		)
+   297	
+   298	
+   299	func _text(text: String, rect: Rect2, font_size: int, alpha: float) -> void:
+   300		var font := ThemeDB.fallback_font
+   301		var width := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+   302		var origin := Vector2(
+   303			rect.position.x + maxf((rect.size.x - width) * 0.5, 2.0),
+   114	
+   115	## Shows the route as a line through tile centres, and a selected stretch thicker.
+   116	func set_route(tiles: Array[GridPos], highlight: Array[GridPos] = []) -> void:
+   117		_route_points = _centres(tiles)
+   118		_highlight_points = _centres(highlight)
+   119		queue_redraw()
+   120	
+   121	
+   122	func _centres(tiles: Array[GridPos]) -> PackedVector2Array:
+   123		var points := PackedVector2Array()
+   124		for tile in tiles:
+   125			points.append(Vector2((tile.x + 0.5) * tile_size, (tile.y + 0.5) * tile_size))
+   126		return points
+   127	
+   128	
+   129	func _draw_route() -> void:
+   130		if _route_points.size() > 1:
+   131			draw_polyline(_route_points, route_color, maxf(tile_size * 0.12, 2.0))
+   132		if _highlight_points.size() > 1:
+   133			draw_polyline(_highlight_points, highlight_color, maxf(tile_size * 0.3, 4.0))
+    48		)
+    49		game_root.free()
+    50	
+    51	
+    52	func test_cutting_a_bump_before_the_bear_walks_drops_it_from_the_bears_walk():
+    53		var game_root: Node2D = _create_game_root()
+    54		var start: GridPos = game_root.get_current_grid_position()
+    55		game_root._on_move_attempted(Vector2i.RIGHT)
+    56		var after_bump: GridPos = game_root.get_current_grid_position()
+    57		assert_true(after_bump.equals(start), "the demo level blocks right at the start")
+    58		# Demo level: start (1, 1), goal (4, 3), walls (2, 1), (2, 2), (3, 3).
+    59		var path := [
+    60			Vector2i.UP,
+    61			Vector2i.RIGHT,
+    62			Vector2i.RIGHT,
+    63			Vector2i.DOWN,
+    64			Vector2i.DOWN,
+    65			Vector2i.RIGHT,
+    66			Vector2i.DOWN
+    67		]
+    68		for direction in path:
+    69			game_root._on_move_attempted(direction)
+    70		assert_true(game_root._has_won, "reached the goal")
+    71		game_root._on_cut_requested(0, 0)
+    72		assert_eq(game_root._bear_route.bump_count(), 0, "the bump is cut")
+    73		assert_eq(game_root._walked_route.bump_count(), 1, "the walked route keeps it")
+    74		game_root.free()
+    75	
+    76	
+    77	func test_go_plays_one_pass_back_on_the_cards_and_in_the_log():
+    78		# In the tree, so the action log's label exists and records lines.
+    79		var scene: PackedScene = load("res://src/views/game_root.tscn")
+   295		book.move(0, -1)
+   296		assert_eq(
+   297			book.get_rules()[0].condition, Rule.CONDITION_LEADS_NOWHERE, "nothing moves past the top"
+   298		)
+   299		book.remove_at(0)
+   300		assert_eq(book.size(), 2)
+   301	
+   302	
+   303	func test_the_rule_panel_edits_the_book_and_its_python():
+   304		var book := RuleBook.starter()
+   305		var panel := RulePanel.new()
+   306		panel.set_book(book)
+   307		var changes := [0]
+   308		panel.rules_changed.connect(func(): changes[0] += 1)
+   309		panel.toggle_rule(1)
+   310		assert_true(book.get_rules()[1].enabled, "key 2 switches rule 2")
+   311		panel.set_editing(true)
+   312		panel.set_action(1, Rule.ACTION_TURN_BACK)
+   313		assert_eq(book.get_rules()[1].action, Rule.ACTION_TURN_BACK)
+   314		panel.add_rule()
+   315		assert_eq(book.size(), 4)
+   316		panel.move_rule(3, -1)
+   317		panel.remove_rule(0)
+   318		assert_eq(book.size(), 3)
+   319		assert_eq(changes[0], 5, "every edit is reported")
+   320		assert_eq(panel.get_python(), book.to_python(), "the python shown is the book's")
+   321		assert_true(panel.get_python().contains("hero.turn_back()"))
+   322		panel.free()
+   323	
+   324	
+   325	func test_the_rule_panel_shows_each_check_as_yes_or_no():
+   326		var book := _starter_on()
+   327		var panel := RulePanel.new()
+   328		panel.set_book(book)
+   329		panel.show_check(1, true)
+   330		panel.show_check(3, false)
+   331		assert_eq(panel.get_check(1), RuleCard.CHECK_YES, "rule 1 said yes")
+   332		assert_eq(panel.get_check(3), RuleCard.CHECK_NO, "rule 3 said no")
+   333		assert_eq(panel.get_check(2), RuleCard.CHECK_NONE, "rule 2 was not reached")
+   334		assert_eq(panel.get_pointer(), 3, "the pointer is on the last rule checked")
+   335		panel.set_view("code")
+   336		assert_true(panel.get_python().contains("hero.dead_end():  # no"), "code view marks it too")
+   337		panel.clear_checks()
+   338		assert_eq(panel.get_check(1), RuleCard.CHECK_NONE)
+   339		assert_eq(panel.get_pointer(), 0, "no pointer")
+   340		panel.free()
+   341	
+   342	
+   343	func test_go_runs_the_rules_from_where_the_hero_stands():
+   344		var play := _play(false)
+   345		assert_eq(play.run_rules(), 0, "no rules, no moves")
+   346		play.set_rules(_walker())
+   347		assert_eq(play.run_rules(), 1, "from the start: one tile right")
+   348		assert_true(play.get_current_position().equals(GridPos.new(1, 0)))
+   349		assert_eq(Route.from_events(play.get_events()).press_count(), 0, "Go is not a key press")
+   350	
+   351	
+   352	func test_the_rule_panel_switches_views_and_cards_flip():
+   353		var book := RuleBook.starter()
+   354		var panel := RulePanel.new()
+   355		panel.set_book(book)
+   356		assert_eq(panel.get_view(), RuleCard.VIEW_PICTURES, "pictures first (ADR-0012)")
+   357		panel.set_view("code")
+   358		assert_eq(panel.get_view(), "code")
+   359		var card := RuleCard.new(book.get_rules()[0])
+   360		assert_false(card.is_flipped())
+   361		card.flip()
+   362		assert_true(card.is_flipped(), "a click turns it over")
+   363		card.set_view(RuleCard.VIEW_SYMBOLS)
+   364		assert_false(card.is_flipped(), "a new view shows the face")
+   365		for condition in Rule.CONDITIONS:
+   366			assert_true(RuleCard.PICTURES.has(condition), "%s has a picture" % condition)
+   367		card.free()
+   368		panel.free()
+
+exec
+/bin/bash -lc "git grep -n -E 'give_map|on_undo|map_editor|set_route|_on_bear_acted|move_rule|set_condition|\\.cut\\(' -- game/tests && nl -ba game/src/entities/route.gd | sed -n '81,110p' && nl -ba game/src/logic/rule_runner.gd | sed -n '10,75p' && nl -ba game/src/views/world/bear_view.gd | sed -n '25,51p' && cat game/project.godot .github/workflows/ci.yml .github/workflows/deploy-web.yml" in /home/boris/claude_projects/Nili game
+ succeeded in 0ms:
+game/tests/regression/test_manual_play_golden.gd:99:			game_root._give_map_to_bear()
+game/tests/unit/test_hand_over.gd:212:	var clean := route.cut(0, 2)
+game/tests/unit/test_hand_over.gd:219:	assert_null(route.cut(0, 0), "an invalid cut gives nothing")
+game/tests/unit/test_hand_over.gd:225:	var clean := HandOverScore.score(route.cut(0, 2), 3, 1.5, 2)
+game/tests/unit/test_hand_over.gd:232:	var clean := HandOverScore.score(route.cut(0, 2), 3, 1.5, 2, route.press_count())
+game/tests/unit/test_rules.gd:316:	panel.move_rule(3, -1)
+game/tests/unit/test_rules.gd:317:	panel.remove_rule(0)
+game/tests/visual/play_check_driver.gd:79:	panel.set_condition(3, Rule.CONDITION_LEADS_NOWHERE)
+game/tests/visual/play_check_driver.gd:81:	panel.move_rule(3, -1)
+game/tests/visual/play_check_driver.gd:109:	_game._give_map_to_bear()
+    81	
+    82	## Whether actions `first` to `last` (inclusive) can be cut: the hero ends that stretch on
+    83	## the tile where it started it, so the rest of the route still fits (experiment E3 B).
+    84	func can_cut(first: int, last: int) -> bool:
+    85		if first < 0 or last >= _actions.size() or first > last:
+    86			return false
+    87		return _actions[first].from.equals(_actions[last].to)
+    88	
+    89	
+    90	## A copy of the route without actions `first` to `last`; `null` when `can_cut` is false.
+    91	func cut(first: int, last: int) -> Route:
+    92		if not can_cut(first, last):
+    93			return null
+    94		var shorter := Route.new()
+    95		shorter._start = get_start()
+    96		shorter._actions = _actions.slice(0, first) + _actions.slice(last + 1)
+    97		return shorter
+    98	
+    99	
+   100	## The tiles the route passes, starting with the start tile; a bump adds no tile.
+   101	func get_path_tiles() -> Array[GridPos]:
+   102		var tiles: Array[GridPos] = [get_start()]
+   103		for action in _actions:
+   104			if action.moved:
+   105				tiles.append(action.to)
+   106		return tiles
+   107	
+   108	
+   109	func bump_count() -> int:
+   110		var bumps := 0
+    10	
+    11	## Whether `rule`'s condition holds where the hero stands. Never on the goal.
+    12	##
+    13	## Args:
+    14	##     rule: The rule to check.
+    15	##     world: The level, for walls and bounds.
+    16	##     chalk: The marks; chalked tiles count as walls.
+    17	##     position: Where the hero stands.
+    18	##     facing: The way the hero faces; the way back is its opposite.
+    19	## Returns:
+    20	##     True when the condition holds.
+    21	func holds(rule: Rule, world: GridWorld, chalk: Chalk, position: GridPos, facing: Vector2i) -> bool:
+    22		if world.is_goal(position):
+    23			return false
+    24		var tile := Vector2i(position.x, position.y)
+    25		match rule.condition:
+    26			Rule.CONDITION_ONE_WAY_ON:
+    27				return ways_on(world, chalk, tile, facing).size() == 1
+    28			Rule.CONDITION_DEAD_END:
+    29				return ways_on(world, chalk, tile, facing).is_empty()
+    30			Rule.CONDITION_LEADS_NOWHERE:
+    31				var unchalked := 0
+    32				for direction in MazeGenerator.DIRECTIONS:
+    33					var next := tile + direction
+    34					if world.is_walkable(next) and not chalk.is_marked(next):
+    35						unchalked += 1
+    36				return unchalked <= 1
+    37		return false
+    38	
+    39	
+    40	## The way `rule`'s action moves the hero, or `Vector2i.ZERO` for no move: a chalk action,
+    41	## "take it" with no single way on, or "turn back" with no way back.
+    42	func move_for(
+    43		rule: Rule, world: GridWorld, chalk: Chalk, position: GridPos, facing: Vector2i
+    44	) -> Vector2i:
+    45		var tile := Vector2i(position.x, position.y)
+    46		match rule.action:
+    47			Rule.ACTION_TAKE_THAT_WAY:
+    48				var ways := ways_on(world, chalk, tile, facing)
+    49				if ways.size() == 1:
+    50					return ways[0]
+    51			Rule.ACTION_TURN_BACK:
+    52				if facing != Vector2i.ZERO and world.is_walkable(tile - facing):
+    53					return -facing
+    54		return Vector2i.ZERO
+    55	
+    56	
+    57	## Whether `rule`'s action chalks the hero's tile: a chalk action on an unmarked tile that
+    58	## is not the goal.
+    59	func chalks(rule: Rule, world: GridWorld, chalk: Chalk, position: GridPos) -> bool:
+    60		return (
+    61			rule.action == Rule.ACTION_CHALK_HERE
+    62			and not chalk.is_marked(Vector2i(position.x, position.y))
+    63			and not world.is_goal(position)
+    64		)
+    65	
+    66	
+    67	## The open neighbours except the way back and chalked tiles.
+    68	func ways_on(world: GridWorld, chalk: Chalk, tile: Vector2i, facing: Vector2i) -> Array[Vector2i]:
+    69		var ways: Array[Vector2i] = []
+    70		for direction in MazeGenerator.DIRECTIONS:
+    71			var next := tile + direction
+    72			if direction != -facing and world.is_walkable(next) and not chalk.is_marked(next):
+    73				ways.append(direction)
+    74		return ways
+    25		visible = true
+    26		position = _to_local(start)
+    27		rotation = 0.0
+    28		if seconds_per_action <= 0.0:
+    29			for index in actions.size():
+    30				position = _to_local(actions[index].to)
+    31				acted.emit(index)
+    32			walk_finished.emit()
+    33			return
+    34		_tween = create_tween()
+    35		_tween.set_speed_scale(_speed)
+    36		for index in actions.size():
+    37			var action: Route.Action = actions[index]
+    38			if action.moved:
+    39				_tween.tween_property(self, "position", _to_local(action.to), seconds_per_action)
+    40			else:
+    41				_add_crash(action, seconds_per_action)
+    42			_tween.tween_callback(acted.emit.bind(index))
+    43		_tween.tween_callback(walk_finished.emit)
+    44	
+    45	
+    46	## Changes the replay speed, also in the middle of a walk (1.0 is normal).
+    47	func set_speed(speed: float) -> void:
+    48		_speed = speed
+    49		if _tween != null and _tween.is_valid():
+    50			_tween.set_speed_scale(speed)
+    51	
+; Engine configuration file.
+; It's best edited using the editor UI and not directly,
+; since the parameters that go here are not all obvious.
+;
+; Format:
+;   [section] ; section goes between []
+;   param=value ; assign values to parameters
+
+config_version=5
+
+[application]
+
+config/name="Nili game"
+run/main_scene="uid://rvt36nsxd01h"
+config/features=PackedStringArray("4.7", "GL Compatibility")
+config/icon="res://icon.svg"
+
+[display]
+
+window/size/viewport_width=1280
+window/size/viewport_height=720
+window/size/mode=2
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+
+[input]
+
+move_up={
+"deadzone": null,
+"events": [Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":-1,"window_id":0,"alt_pressed":false,"shift_pressed":false,"ctrl_pressed":false,"meta_pressed":false,"pressed":false,"keycode":0,"physical_keycode":4194320,"key_label":0,"unicode":0,"location":0,"echo":false,"script":null)
+, Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":-1,"window_id":0,"alt_pressed":false,"shift_pressed":false,"ctrl_pressed":false,"meta_pressed":false,"pressed":false,"keycode":0,"physical_keycode":87,"key_label":0,"unicode":119,"location":0,"echo":false,"script":null)
+]
+}
+move_down={
+"deadzone": null,
+"events": [Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":-1,"window_id":0,"alt_pressed":false,"shift_pressed":false,"ctrl_pressed":false,"meta_pressed":false,"pressed":false,"keycode":0,"physical_keycode":4194322,"key_label":0,"unicode":0,"location":0,"echo":false,"script":null)
+, Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":-1,"window_id":0,"alt_pressed":false,"shift_pressed":false,"ctrl_pressed":false,"meta_pressed":false,"pressed":false,"keycode":0,"physical_keycode":83,"key_label":0,"unicode":115,"location":0,"echo":false,"script":null)
+]
+}
+move_left={
+"deadzone": null,
+"events": [Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":-1,"window_id":0,"alt_pressed":false,"shift_pressed":false,"ctrl_pressed":false,"meta_pressed":false,"pressed":false,"keycode":0,"physical_keycode":4194319,"key_label":0,"unicode":0,"location":0,"echo":false,"script":null)
+, Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":-1,"window_id":0,"alt_pressed":false,"shift_pressed":false,"ctrl_pressed":false,"meta_pressed":false,"pressed":false,"keycode":0,"physical_keycode":65,"key_label":0,"unicode":97,"location":0,"echo":false,"script":null)
+]
+}
+move_right={
+"deadzone": null,
+"events": [Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":-1,"window_id":0,"alt_pressed":false,"shift_pressed":false,"ctrl_pressed":false,"meta_pressed":false,"pressed":false,"keycode":0,"physical_keycode":4194321,"key_label":0,"unicode":0,"location":0,"echo":false,"script":null)
+, Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":-1,"window_id":0,"alt_pressed":false,"shift_pressed":false,"ctrl_pressed":false,"meta_pressed":false,"pressed":false,"keycode":0,"physical_keycode":68,"key_label":0,"unicode":100,"location":0,"echo":false,"script":null)
+]
+}
+restart={
+"deadzone": null,
+"events": [Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":-1,"window_id":0,"alt_pressed":false,"shift_pressed":false,"ctrl_pressed":false,"meta_pressed":false,"pressed":false,"keycode":0,"physical_keycode":82,"key_label":0,"unicode":114,"location":0,"echo":false,"script":null)
+]
+}
+
+[rendering]
+
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [ main ]
+
+defaults:
+  run:
+    shell: bash
+    
+env:
+  GODOT_VERSION: 4.7.2
+  PROJECT_PATH: game
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    container: barichello/godot-ci:4.7.2
+
+    steps:
+      - name: Checkout repo (with LFS)
+        uses: actions/checkout@v4
+        with:
+          lfs: true
+
+      - name: Enforce GDScript tabs-only indentation
+        run: |
+          set -euo pipefail
+          # Match any NON-empty line whose leading indentation contains at least one space.
+          # (Tabs are allowed; spaces in the indentation prefix are not.)
+          pattern=$'^[\t ]* [\t ]*[^ \t]'
+          # addons/ is vendored third-party code kept unchanged (ADR-0007), so it is not checked.
+          offenders=$(grep -nR --include='*.gd' --include='*.gdshader' --exclude-dir=addons -E "$pattern" "${PROJECT_PATH}" || true)
+          if [ -n "$offenders" ]; then
+            echo "ERROR: Found space characters in leading indentation in GDScript. Use tabs only."
+            echo
+            echo "$offenders"
+            echo
+            echo "Fix: convert indentation to tabs in Godot (Edit -> Convert Indent to Tabs) or your editor."
+            exit 1
+          fi
+
+      # Use clean Godot user dirs to avoid cached state impacting tests.
+      - name: Use clean Godot user dirs
+        run: |
+          echo "XDG_CONFIG_HOME=$GITHUB_WORKSPACE/.xdg/config" >> $GITHUB_ENV
+          echo "XDG_CACHE_HOME=$GITHUB_WORKSPACE/.xdg/cache" >> $GITHUB_ENV
+          echo "XDG_DATA_HOME=$GITHUB_WORKSPACE/.xdg/data" >> $GITHUB_ENV
+
+      # Ensure font config is present; missing libfontconfig can break headless init.
+      - name: Install runtime deps
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends fontconfig libfontconfig1
+          fc-cache -f -v || true
+
+      - name: Run headless tests
+        working-directory: ${{ env.PROJECT_PATH }}
+        run: ./run_tests.sh
+
+  format:
+    # gdformat (gdtoolkit, pinned in requirements.txt) must leave our code unchanged.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install gdtoolkit
+        run: pip install -r requirements.txt
+
+      - name: Check GDScript formatting
+        run: gdformat --check game/src game/tests
+name: Build & Deploy Web
+
+on:
+  push:
+    tags:
+      - "v*"
+
+env:
+  GODOT_VERSION: 4.7.2
+  EXPORT_PRESET: Web
+  PROJECT_PATH: game
+  EXPORT_DIR: game/build/web
+  RELEASE_VERSION: ""
+
+# Two release tags pushed close together deploy one after the other, never at once.
+concurrency:
+  group: deploy-web
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    container: barichello/godot-ci:4.7.2
+
+    steps:
+      - name: Checkout repo (with LFS)
+        uses: actions/checkout@v4
+        with:
+          lfs: true
+
+      - name: Require CI to have succeeded for this commit
+        uses: actions/github-script@v7
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          script: |
+            const owner = context.repo.owner;
+            const repo = context.repo.repo;
+            const sha = context.sha;
+            const workflowId = 'ci.yml';
+
+            const { data } = await github.rest.actions.listWorkflowRuns({
+              owner,
+              repo,
+              workflow_id: workflowId,
+              head_sha: sha,
+              per_page: 1,
+            });
+
+            const run = data.workflow_runs[0];
+            if (!run) {
+              core.setFailed(`No CI workflow run found for commit ${sha}. Run CI on the commit before tagging a release.`);
+              return;
+            }
+
+            if (run.status !== 'completed' || run.conclusion !== 'success') {
+              core.setFailed(`CI workflow run for ${sha} is not successful (status: ${run.status}, conclusion: ${run.conclusion}). Tag only after CI passes.`);
+            }
+
+      - name: Derive release version from tag
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          echo "RELEASE_VERSION=${VERSION}" >> "$GITHUB_ENV"
+
+      - name: Show release version
+        run: echo "Releasing version ${RELEASE_VERSION} from tag ${GITHUB_REF_NAME}"
+
+      # Godot sometimes touches editor caches even in --headless.
+      # Using fresh XDG dirs reduces flaky crashes and "doc cache" behavior.
+      - name: Use clean Godot user dirs
+        run: |
+          echo "XDG_CONFIG_HOME=$GITHUB_WORKSPACE/.xdg/config" >> $GITHUB_ENV
+          echo "XDG_CACHE_HOME=$GITHUB_WORKSPACE/.xdg/cache" >> $GITHUB_ENV
+          echo "XDG_DATA_HOME=$GITHUB_WORKSPACE/.xdg/data" >> $GITHUB_ENV
+
+      # Fix: libfontconfig.so.1 missing in the container → can destabilize editor/theme init.
+      - name: Install runtime deps
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends fontconfig libfontconfig1
+          fc-cache -f -v || true
+
+      # CRITICAL FIX HERE:
+      # We move templates into the CUSTOM XDG path defined above, not the default path.
+      - name: Setup export templates
+        run: |
+          # Create the folder inside your custom .xdg/data directory
+          mkdir -p "$XDG_DATA_HOME/godot/export_templates"
+          
+          # Move templates from the container default to your custom location
+          mv /root/.local/share/godot/export_templates/${GODOT_VERSION}.stable \
+             "$XDG_DATA_HOME/godot/export_templates/${GODOT_VERSION}.stable"
+
+      - name: Ensure export folder exists
+        run: |
+          mkdir -p "${EXPORT_DIR}"
+
+      - name: Set project version from tag
+        run: |
+          if [ -z "${RELEASE_VERSION}" ]; then
+            echo "Release version could not be derived from tag ${GITHUB_REF_NAME}" >&2
+            exit 1
+          fi
+
+          PROJECT_FILE="${PROJECT_PATH}/project.godot"
+          if grep -q '^config/version=' "$PROJECT_FILE"; then
+            sed -i "s/^config\/version=.*/config\/version=\"${RELEASE_VERSION}\"/" "$PROJECT_FILE"
+          else
+            if ! grep -q '^\[application\]' "$PROJECT_FILE"; then
+              echo "[application] section not found in ${PROJECT_FILE}" >&2
+              exit 1
+            fi
+
+            awk -v ver="$RELEASE_VERSION" '
+              BEGIN { inserted = 0 }
+              /^\[application\]$/ {
+                print
+                print "config/version=\"" ver "\""
+                inserted = 1
+                next
+              }
+              { print }
+              END {
+                if (inserted == 0) {
+                  exit 1
+                }
+              }
+            ' "$PROJECT_FILE" >"${PROJECT_FILE}.tmp" && mv "${PROJECT_FILE}.tmp" "$PROJECT_FILE"
+          fi
+
+      - name: Prepare artifact folders
+        run: |
+          mkdir -p artifacts/logs artifacts/web_export
+
+      - name: Export Web
+        run: |
+          set -o pipefail
+          godot --headless --verbose --path "${PROJECT_PATH}" \
+                --export-release "${EXPORT_PRESET}" 2>&1 | tee artifacts/logs/export.log
+
+      - name: Deploy to gh-pages
+        uses: JamesIves/github-pages-deploy-action@v4
+        with:
+          branch: gh-pages
+          folder: game/build/web
+          clean: true
+        if: success()
+
+      - name: Tar web export for debugging
+        if: always()
+        run: |
+          if [ -d "${EXPORT_DIR}" ] && [ "$(ls -A ${EXPORT_DIR})" ]; then
+            tar -czf artifacts/web_export/web-export.tar.gz -C "${EXPORT_DIR}" .
+          fi
+
+      - name: Upload export logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: export-logs
+          path: artifacts/logs/export.log
+          retention-days: 7
+
+      - name: Upload web export artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: web-export
+          path: artifacts/web_export/web-export.tar.gz
+          if-no-files-found: ignore
+          retention-days: 7
+
+exec
+/bin/bash -lc "git grep -n -E 'CorridorReflex|corridor_reflex.gd|ActionLog|action_log.gd|auto_seconds_per_tile|set_reflex|has_reflex' -- game tools .github || true; git diff --stat 5776371..HEAD -- game/src game/tests" in /home/boris/claude_projects/Nili game
+ succeeded in 0ms:
+ game/src/config/controls.tres                      |   2 +-
+ game/src/config/controls_config.gd                 |   5 +-
+ game/src/data/telemetry_sink.gd                    |  10 +
+ game/src/entities/chalk.gd                         |  30 ++
+ game/src/entities/chalk.gd.uid                     |   1 +
+ game/src/entities/hand_over_score.gd               |  10 +-
+ game/src/entities/happening.gd                     | 121 +++++++
+ game/src/entities/happening.gd.uid                 |   1 +
+ game/src/entities/route.gd                         |  47 ++-
+ game/src/entities/rule.gd                          |  56 +++
+ game/src/entities/rule.gd.uid                      |   1 +
+ game/src/entities/rule_book.gd                     |  86 +++++
+ game/src/entities/rule_book.gd.uid                 |   1 +
+ game/src/entities/run_event.gd                     |  53 ++-
+ game/src/logic/corridor_reflex.gd                  |  32 --
+ game/src/logic/corridor_reflex.gd.uid              |   1 -
+ game/src/logic/manual_play.gd                      |  74 ++--
+ game/src/logic/rule_runner.gd                      |  74 ++++
+ game/src/logic/rule_runner.gd.uid                  |   1 +
+ game/src/views/game_root.gd                        | 391 ++++++++++++++++-----
+ game/src/views/ui/action_log.gd                    |  87 -----
+ game/src/views/ui/action_log.gd.uid                |   1 -
+ game/src/views/ui/hud.tscn                         |  61 +---
+ game/src/views/ui/log_strip.gd                     | 265 ++++++++++++++
+ game/src/views/ui/log_strip.gd.uid                 |   1 +
+ game/src/views/ui/map_editor_panel.gd              | 108 ++++++
+ game/src/views/ui/map_editor_panel.gd.uid          |   1 +
+ game/src/views/ui/rule_card.gd                     | 333 ++++++++++++++++++
+ game/src/views/ui/rule_card.gd.uid                 |   1 +
+ game/src/views/ui/rule_panel.gd                    | 305 ++++++++++++++++
+ game/src/views/ui/rule_panel.gd.uid                |   1 +
+ game/src/views/world/world_view.gd                 |  49 +++
+ game/tests/integration/test_game_root_scene.gd     | 134 +++++++
+ game/tests/regression/golden/manual_play.txt       |  29 +-
+ game/tests/regression/test_manual_play_golden.gd   |  13 +-
+ game/tests/unit/test_corridor_reflex.gd            | 100 ------
+ game/tests/unit/test_hand_over.gd                  |  43 +++
+ game/tests/unit/test_happenings.gd                 | 137 ++++++++
+ game/tests/unit/test_happenings.gd.uid             |   1 +
+ game/tests/unit/test_log_strip.gd                  |  81 +++++
+ game/tests/unit/test_log_strip.gd.uid              |   1 +
+ game/tests/unit/test_rules.gd                      | 368 +++++++++++++++++++
+ ...st_corridor_reflex.gd.uid => test_rules.gd.uid} |   0
+ game/tests/unit/test_run_events.gd                 |  50 +++
+ game/tests/unit/test_telemetry_sink.gd             |  23 +-
+ game/tests/visual/game-screen-map.md               |  40 +++
+ game/tests/visual/play-check-rules.md              |  38 ++
+ game/tests/visual/play_check_driver.gd             | 168 +++++++++
+ game/tests/visual/play_check_driver.gd.uid         |   1 +
+ game/tests/visual/records/2026-12-04-rules.md      |  45 +++
+ 50 files changed, 3026 insertions(+), 456 deletions(-)
+
+codex
+Seven findings. I recommend fixing edits during playback first; they can discard valid queued Gos.
+
+1. **[P2] Editing during playback invalidates queue cancellation.** [game_root.gd:247](/home/boris/claude_projects/Nili%20game/game/src/views/game_root.gd:247) drops queued Gos based on the old program, although rule controls remain active.
+   **Example:** On the demo level, move Up then Left to `(0,0)`. Enable only rule 1, press Go twice, then enable rule 2 during playback. The queued Go is dropped, although rule 2 would move down.
+   **Fix:** Lock rule edits during playback. Deferring edits until the pass ends would also preserve their intent.
+
+2. **[P2] Code view loses the execution pointer and automatic scrolling.** [rule_panel.gd:231](/home/boris/claude_projects/Nili%20game/game/src/views/ui/rule_panel.gd:231) removes every row, while pointer drawing and scrolling require those rows.
+   **Example:** With 20 enabled rules, later checks update text below the visible area without bringing the current rule into view.
+   **Fix:** Render identifiable code rows and scroll the current row into view.
+
+3. **[P2] Resizing leaves the route drawn at its old scale.** [world_view.gd:117](/home/boris/claude_projects/Nili%20game/game/src/views/world/world_view.gd:117) caches pixel coordinates, but resizing changes `tile_size` without rebuilding them.
+   **Example:** After tiles shrink from 32 to 16 pixels, tile `(1,1)` moves to `(24,24)`; its route point remains `(48,48)`.
+   **Fix:** Keep route tiles and calculate their pixel positions using the current tile size.
+
+4. **[P2] The bear’s highlight trails its current action.** [game_root.gd:357](/home/boris/claude_projects/Nili%20game/game/src/views/game_root.gd:357) highlights an action when `BearView.acted` fires, which happens after that action finishes.
+   **Example:** The first move has no highlight; during the second move, the first cell is highlighted.
+   **Fix:** Signal and highlight each action before its animation starts.
+
+5. **[P2] Flipped cards show different Python from Code view.** [rule_card.gd:279](/home/boris/claude_projects/Nili%20game/game/src/views/ui/rule_card.gd:279) omits `hero.` from both calls.
+   **Example:** Rule 2’s back shows `if only_one_way_on():` and `take_that_way()`; Code view calls methods on `hero`.
+   **Fix:** Derive both representations from `Rule.to_python()`.
+
+6. **[P2] The route-cleaning integration test never runs the cleaned route.** [test_game_root_scene.gd:71](/home/boris/claude_projects/Nili%20game/game/tests/integration/test_game_root_scene.gd:71) checks stored routes, then frees the scene before handoff.
+   **Example:** Changing `_give_map_to_bear()` to animate `_walked_route` would leave this test passing, while restoring the removed bump.
+   **Fix:** Complete handoff and assert the bear’s emitted action count and resulting score.
+
+7. **[P3] Route path results expose mutable internal positions.** [route.gd:105](/home/boris/claude_projects/Nili%20game/game/src/entities/route.gd:105) returns each action’s original `GridPos`, contrary to the engineering standard’s copy requirement.
+   **Example:** `route.get_path_tiles()[1].x = 99` changes the stored route and the bear’s destination.
+   **Fix:** Return new `GridPos` values for every path tile.
+
+The core-boundary check passed. Formatting passed: 47 files unchanged. Full-suite, visual and deliberate-break checks remain **unverified** because they write files.
+
+No core nondeterminism was found. A targeted privacy scan of 75 changed tracked audit files found no prohibited player data. No files were changed.
+tokens used
+166,891

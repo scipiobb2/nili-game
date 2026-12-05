@@ -1,0 +1,97 @@
+{
+  "author": "claude",
+  "automatic_memory": false,
+  "caller_session_id": "96ee4a9a-5464-4957-b49f-0768a6852f92",
+  "caller_session_ledger": "/tmp/claude-1000/-home-boris-claude-projects-Nili-game/96ee4a9a-5464-4957-b49f-0768a6852f92/scratchpad/session-ledger.json",
+  "cwd": "/home/boris/claude_projects/Nili game",
+  "desktop": {
+    "cwd": "/home/boris/claude_projects/Nili game",
+    "delivery_mode": "open",
+    "delivery_status": "open-requested",
+    "error": null,
+    "session_id": "01a24429-d2a8-75a1-a0f3-082ac6263378",
+    "target": "codex",
+    "uri": "codex://threads/01a24429-d2a8-75a1-a0f3-082ac6263378",
+    "visibility": "not-verified"
+  },
+  "effort_verification": "Native startup header",
+  "elapsed_seconds": 242.45,
+  "executable": "/usr/lib/chatgpt/resources/codex",
+  "exit_code": 0,
+  "files": [
+    {
+      "path": "/home/boris/claude_projects/Nili game/_meta/audits/push-review-2026-12-04/diff-core.patch",
+      "sha256": "ff2204d64fc6f4d6d1ae624f1274b5a6579cfa5c387fc620982bc3c748c7638b"
+    },
+    {
+      "path": "/home/boris/claude_projects/Nili game/_meta/audits/push-review-2026-12-04/diff-design.patch",
+      "sha256": "e828c8fc3a7dcd859da07c6f41f1845949ec6b6f1028f8e828700f9bf9a45a3a"
+    },
+    {
+      "path": "/home/boris/claude_projects/Nili game/_meta/audits/push-review-2026-12-04/diff-governance.patch",
+      "sha256": "bd7017d664742aaba2c13e3f40ad09e7cb2d42c9c579ac1f7d00629323ce5b16"
+    },
+    {
+      "path": "/home/boris/claude_projects/Nili game/_meta/audits/push-review-2026-12-04/diff-tests.patch",
+      "sha256": "32b9c346ce6f4e9b7fdf0b1431b72f94953fe51cf8ec0af256c7227538650a9c"
+    },
+    {
+      "path": "/home/boris/claude_projects/Nili game/_meta/audits/push-review-2026-12-04/diff-views.patch",
+      "sha256": "038f42502a89f7948a22d3b516bdecc7673f8bfe0559b54478c43f6676920db1"
+    },
+    {
+      "path": "/home/boris/claude_projects/Nili game/_meta/audits/push-review-2026-12-04/log.txt",
+      "sha256": "83673ab5a3a0a086ca64391014793bb4ad53d551eb8dfdbf629ef401109c559b"
+    },
+    {
+      "path": "/home/boris/claude_projects/Agent compatibility/_meta/evidence/codex-judge-nili-game-2026-12-02/approval.json",
+      "sha256": "758d9e21887092bbd14d615f3ec84a0a68ce01ac7558499495f4fd330b739784"
+    }
+  ],
+  "files_read": [
+    "/home/boris/claude_projects/Nili game/_meta/audits/push-review-2026-12-04/diff-core.patch",
+    "/home/boris/claude_projects/Nili game/_meta/audits/push-review-2026-12-04/diff-design.patch",
+    "/home/boris/claude_projects/Nili game/_meta/audits/push-review-2026-12-04/diff-governance.patch",
+    "/home/boris/claude_projects/Nili game/_meta/audits/push-review-2026-12-04/diff-tests.patch",
+    "/home/boris/claude_projects/Nili game/_meta/audits/push-review-2026-12-04/diff-views.patch",
+    "/home/boris/claude_projects/Nili game/_meta/audits/push-review-2026-12-04/log.txt"
+  ],
+  "files_required": [
+    "/home/boris/claude_projects/Nili game/_meta/audits/push-review-2026-12-04/diff-core.patch",
+    "/home/boris/claude_projects/Nili game/_meta/audits/push-review-2026-12-04/diff-design.patch",
+    "/home/boris/claude_projects/Nili game/_meta/audits/push-review-2026-12-04/diff-governance.patch",
+    "/home/boris/claude_projects/Nili game/_meta/audits/push-review-2026-12-04/diff-tests.patch",
+    "/home/boris/claude_projects/Nili game/_meta/audits/push-review-2026-12-04/diff-views.patch",
+    "/home/boris/claude_projects/Nili game/_meta/audits/push-review-2026-12-04/log.txt"
+  ],
+  "finished_at": "2026-12-05T03:09:23.711192+00:00",
+  "judge_policy": {
+    "approval": {
+      "path": "/home/boris/claude_projects/Agent compatibility/_meta/evidence/codex-judge-nili-game-2026-12-02/approval.json",
+      "sha256": "758d9e21887092bbd14d615f3ec84a0a68ce01ac7558499495f4fd330b739784"
+    },
+    "mode": "guarded_read_only",
+    "project_root": "/home/boris/claude_projects/Nili game",
+    "strict_tool_exclusion_verified": false
+  },
+  "kind": "acceptance",
+  "launch": 1,
+  "level": null,
+  "native_session_persistence": true,
+  "replacements": [],
+  "reported_effort": "high",
+  "reported_model": "gpt-6.1-sol",
+  "requested_effort": "high",
+  "requested_max_turns": null,
+  "requested_model": "gpt-6.1-sol",
+  "review_eligible": true,
+  "session_grant": null,
+  "session_id": "01a24429-d2a8-75a1-a0f3-082ac6263378",
+  "session_launch": 8,
+  "session_launch_ceiling": 25,
+  "started_at": "2026-12-05T03:05:21.260690+00:00",
+  "status": "completed",
+  "target": "codex",
+  "timeout_seconds": 900,
+  "version": "codex-cli 0.171.0-alpha.13.2"
+}

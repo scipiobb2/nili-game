@@ -1,0 +1,496 @@
+commit d947fa8128ddfbda038b0a3688a5b6c0e8481645
+Author: boris <scipiobb2@gmail.com>
+Date:   Fri Dec 4 21:56:55 2026 -0500
+
+    Close the first design-batch review: eight findings dispositioned
+    
+    Codex reviewed ADR-0013 to 0019 and the day's design notes (run 1 was
+    blocked by a review-tool fault, since fixed). All eight findings handled
+    as recommended:
+    - records: how a pass ends (ADR-0014), what cancels the queue (plan),
+      telemetry wording, R6/R7 and the vision marked replaced (plus a dead
+      pointer to the removed ActionLog), ADR-0016's reason as a hypothesis;
+    - code: a rule cause keeps its condition and action as they were when it
+      fired; the log strip's Code view uses hero. calls (golden updated);
+    - deferred to 4.1m: how the Child library runs.
+    
+    Suite: 99 tests pass, 7 warnings as before. Play check run 8 passes.
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+ _meta/decisions/ADR-0014-rules-as-plain-ifs.md     |  5 ++++
+ _meta/decisions/ADR-0016-three-program-layouts.md  |  5 +++-
+ .../ADR-0017-log-of-causes-and-effects.md          |  3 +++
+ _meta/plans/bootstrap.md                           | 15 ++++++++----
+ design/requirements.md                             |  6 ++---
+ design/telemetry.md                                |  5 ++--
+ design/vision.md                                   |  4 +++-
+ game/src/entities/happening.gd                     | 10 +++++++-
+ game/src/views/ui/log_strip.gd                     |  9 +++----
+ game/tests/integration/test_game_root_scene.gd     |  2 +-
+ game/tests/regression/golden/manual_play.txt       | 28 +++++++++++-----------
+ game/tests/unit/test_happenings.gd                 | 23 ++++++++++++++++++
+ game/tests/unit/test_log_strip.gd                  | 12 ++++++----
+ game/tests/visual/play-check-rules.md              |  2 +-
+ game/tests/visual/records/2026-12-04-rules.md      |  2 ++
+ 15 files changed, 95 insertions(+), 36 deletions(-)
+
+commit 4ee0ec6b8e7800fbd693ae2322e8e5d0a47c69cc
+Author: boris <scipiobb2@gmail.com>
+Date:   Fri Dec 4 21:49:32 2026 -0500
+
+    Correct the review briefs on how Codex reads; Codex review clean
+    
+    The reviewer reads the whole project with its own tools; attached files
+    are snapshots that prove what was read. Codex scope review: clean.
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+ _meta/review-briefs.md | 12 +++++++++---
+ 1 file changed, 9 insertions(+), 3 deletions(-)
+
+commit e67bd6e36e8baf15aa690c30c3191693c82bad17
+Author: boris <scipiobb2@gmail.com>
+Date:   Fri Dec 4 21:38:16 2026 -0500
+
+    Record the owner's backlog notes on the queue and the log strip
+    
+    Queue (hard to see, no pause or cancel, hold Space to add Gos) joins the
+    outer-loop design question; browsing the log strip and cell details
+    become block 4.1p.
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+ _meta/plans/bootstrap.md | 9 ++++++++-
+ 1 file changed, 8 insertions(+), 1 deletion(-)
+
+commit 46216bbe7a18176932f22895e1a2f03bb123d99f
+Author: boris <scipiobb2@gmail.com>
+Date:   Fri Dec 4 21:33:48 2026 -0500
+
+    Add second-opinion reviews of design batches and pushes (ADR-0020)
+    
+    The other model reviews each /design batch and each push, beyond
+    governance: core-rule 12, fill-in briefs in _meta/review-briefs.md, and
+    the steps in /design (close) and /handoff (step 7). Scope: this project
+    only, to be promoted once it has run a while (the owner's choice).
+    
+    Codex (gpt-6.1-sol, high) scope review of the six files: clean.
+    Evidence: _meta/audits/second-opinion-review-2026-12-04/.
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+ .claude/skills/design/SKILL.md                    |  2 +
+ .claude/skills/handoff/SKILL.md                   |  4 +-
+ CLAUDE.md                                         |  2 +-
+ INDEX.md                                          |  3 +-
+ _meta/core-rules.md                               |  8 ++++
+ _meta/decisions/ADR-0020-second-opinion-points.md | 43 +++++++++++++++++
+ _meta/review-briefs.md                            | 58 +++++++++++++++++++++++
+ 7 files changed, 117 insertions(+), 3 deletions(-)
+
+commit 157055b3d67cd6475563e8584b06c8bcd7e97a54
+Author: boris <scipiobb2@gmail.com>
+Date:   Fri Dec 4 21:30:00 2026 -0500
+
+    Track the /build skill; run the play check in /build; Codex review clean
+    
+    - .gitignore: "build/" (for export output) also hid .claude/skills/build/,
+      so the /build skill was never in git and absent from any clone and from
+      Codex. Re-included next to the game/build/ exceptions.
+    - /build step 5: run the scripted play check yourself and record it; hand
+      it to the owner only for what Claude cannot see or do. The owner caught
+      Claude handing the check over although it could run it.
+    - The engineering standard names the play check.
+    
+    Codex (gpt-6.1-sol, high) scope review of the skill and the standard:
+    clean. Evidence: _meta/audits/play-check-review-2026-12-04/.
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+ .claude/skills/build/SKILL.md           | 41 +++++++++++++++++++++++++++++++++
+ .claude/skills/build/agents/openai.yaml |  2 ++
+ .gitignore                              |  2 ++
+ _meta/engineering-standard.md           |  4 ++++
+ 4 files changed, 49 insertions(+)
+
+commit bb6c7a2224a16296f0beae4864839c8b07e5fc06
+Author: boris <scipiobb2@gmail.com>
+Date:   Fri Dec 4 21:25:07 2026 -0500
+
+    Column layout, log strip and visible Go queue (block 4.1l, ADR-0019)
+    
+    - The program fills the right column under one speed row; the speed
+      paces both a Go's playback and the bear's walk. Rules scroll, and the
+      pointer's rule stays in view.
+    - LogStrip replaces the text action log, under the maze: one cell per
+      effect, a key-cap or rule-number badge for its cause, and icons, words
+      or code by the program's view switch (ADR-0019). The bear's current
+      step is lit during its walk.
+    - Go presses during a playback queue and show on the Go button
+      ("Go (Space) +3"). A pass that changes nothing drops the queue, with a
+      note: the game is deterministic, so every later pass would change
+      nothing too (the owner's request).
+    - The owner's point that the queue is the outer loop handing control
+      between player and program is recorded as an open design question.
+    
+    The golden transcript was regenerated and reviewed: core positions and
+    win states are unchanged; only the log text differs.
+    
+    Play check with the driver found three faults, all fixed: the hint ran
+    under the column, the strip dropped its newest cell when it overflowed
+    (now tested), and two wordings. Suite: 98 tests pass, 7 warnings as
+    before. Planted breaks in the queue drop, the view sync and the overflow
+    window were each caught.
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+ INDEX.md                                           |   2 +-
+ .../ADR-0017-log-of-causes-and-effects.md          |   2 +-
+ .../ADR-0019-log-strip-follows-the-view.md         |  34 +++
+ _meta/plans/bootstrap.md                           |  22 +-
+ design/concept.md                                  |   7 +
+ design/curriculum.md                               |   3 +-
+ design/visual-language.md                          |   4 +-
+ game/src/views/game_root.gd                        | 166 +++++++------
+ game/src/views/ui/action_log.gd                    |  87 -------
+ game/src/views/ui/action_log.gd.uid                |   1 -
+ game/src/views/ui/hud.tscn                         |  61 +----
+ game/src/views/ui/log_strip.gd                     | 264 +++++++++++++++++++++
+ game/src/views/ui/log_strip.gd.uid                 |   1 +
+ game/src/views/ui/map_editor_panel.gd              |   2 +-
+ game/src/views/ui/rule_panel.gd                    |  63 ++++-
+ game/tests/integration/test_game_root_scene.gd     |  41 +++-
+ game/tests/regression/golden/manual_play.txt       |  28 +--
+ game/tests/regression/test_manual_play_golden.gd   |   7 +-
+ game/tests/unit/test_log_strip.gd                  |  77 ++++++
+ game/tests/unit/test_log_strip.gd.uid              |   1 +
+ game/tests/visual/game-screen-map.md               |  25 +-
+ game/tests/visual/play-check-rules.md              |  19 +-
+ game/tests/visual/play_check_driver.gd             |  35 ++-
+ game/tests/visual/records/2026-12-04-rules.md      |  14 ++
+ 24 files changed, 683 insertions(+), 283 deletions(-)
+
+commit ec2c84f7faff8e969903b7bcc7c9cfb59ee052ba
+Author: boris <scipiobb2@gmail.com>
+Date:   Fri Dec 4 20:56:43 2026 -0500
+
+    Add a scripted play check; queue Go presses; move the yes/no badge (block 4.1k)
+    
+    A driver script runs the real game window, sends key presses and saves
+    screenshots (game/tests/visual/). Looking at them found two faults:
+    
+    - The yes/no badge covered the action icon. It now sits across the gap
+      between the card halves.
+    - A Go pressed while the previous Go was still playing back was dropped.
+      It is now queued and runs next; key presses during a playback stay
+      ignored. Tested, and the test was seen to fail with the queue removed.
+    
+    Adds the screen map, the check procedure and its dated record.
+    Suite: 89 tests pass, 7 warnings as before.
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+ game/src/views/game_root.gd                    |  15 ++-
+ game/src/views/ui/rule_card.gd                 |   3 +-
+ game/tests/integration/test_game_root_scene.gd |   9 +-
+ game/tests/visual/game-screen-map.md           |  37 ++++++
+ game/tests/visual/play-check-rules.md          |  33 ++++++
+ game/tests/visual/play_check_driver.gd         | 151 +++++++++++++++++++++++++
+ game/tests/visual/play_check_driver.gd.uid     |   1 +
+ game/tests/visual/records/2026-12-04-rules.md  |  29 +++++
+ 8 files changed, 273 insertions(+), 5 deletions(-)
+
+commit ab0af7a32a17187499158de98409385c934df87c
+Author: boris <scipiobb2@gmail.com>
+Date:   Fri Dec 4 20:35:00 2026 -0500
+
+    Run the rules once per Go as plain ifs, with a pointer and a cause log (block 4.1k)
+    
+    Builds ADR-0013, ADR-0014, ADR-0015 and ADR-0017:
+    
+    - A key press moves the hero one tile and runs no rules.
+    - Go runs every switched-on rule once, top to bottom, each checked where
+      the previous rule left the hero. The hidden 500-step loop is gone.
+    - The core records a rule_checked event per check; a rule's move and
+      chalk mark carry its number. Telemetry does not send these yet.
+    - Happening (a cause and its effects) is built from the stream; Route
+      reads the bear's moves from it.
+    - Go plays back step by step: a pointer, yes/no badges on the cards,
+      "# yes"/"# no" in the Code view, "rule 2: move_down()" in the log.
+    - The Code view reads `if hero.only_one_way_on():` (ADR-0018).
+    - The C key is removed; it duplicated key 2.
+    
+    ADR-0014's hand trace held: the E3 starter order no longer seals a dead
+    branch, and chalk, take it, chalk, turn back does. The starter rules stay
+    as they are, since finding that order is the first puzzle.
+    
+    Suite: 89 tests pass (76 before), 7 warnings as before. Planted breaks
+    in the hand-move rule, the move-ends-pass rule, the happening filter and
+    the restart guard were each caught.
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+ _meta/decisions/ADR-0014-rules-as-plain-ifs.md |   9 +-
+ _meta/plans/bootstrap.md                       |  18 +-
+ design/curriculum.md                           |   4 +-
+ design/telemetry.md                            |   7 +-
+ design/visual-language.md                      |   4 +
+ game/src/config/controls.tres                  |   2 +-
+ game/src/config/controls_config.gd             |   5 +-
+ game/src/entities/happening.gd                 | 113 +++++++++++
+ game/src/entities/happening.gd.uid             |   1 +
+ game/src/entities/route.gd                     |  20 +-
+ game/src/entities/rule.gd                      |   4 +-
+ game/src/entities/rule_book.gd                 |  37 +++-
+ game/src/entities/run_event.gd                 |  53 ++++--
+ game/src/logic/manual_play.gd                  |  68 ++++---
+ game/src/logic/rule_runner.gd                  | 115 +++++------
+ game/src/views/game_root.gd                    | 136 ++++++++-----
+ game/src/views/ui/rule_card.gd                 |  61 +++++-
+ game/src/views/ui/rule_panel.gd                |  51 ++++-
+ game/tests/integration/test_game_root_scene.gd |  71 +++++++
+ game/tests/unit/test_happenings.gd             | 114 +++++++++++
+ game/tests/unit/test_happenings.gd.uid         |   1 +
+ game/tests/unit/test_rules.gd                  | 254 ++++++++++++++++++-------
+ game/tests/unit/test_run_events.gd             |  50 +++++
+ game/tests/unit/test_telemetry_sink.gd         |   9 +-
+ 24 files changed, 919 insertions(+), 288 deletions(-)
+
+commit a3670ea9ee51985bc507af0d39b4856baf002bb5
+Author: boris <scipiobb2@gmail.com>
+Date:   Fri Dec 4 20:23:00 2026 -0500
+
+    Give the hero library Child and Full levels (amend ADR-0018)
+    
+    Each level is real Python, proven equal to the game by the same CI test.
+    Plan block 4.1m now builds both.
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+ .../ADR-0018-hero-library-in-real-python.md         | 21 +++++++++++++++++++++
+ _meta/plans/bootstrap.md                            |  5 +++--
+ 2 files changed, 24 insertions(+), 2 deletions(-)
+
+commit 37375248e71729972b02a32b1033d579391b4a50
+Author: boris <scipiobb2@gmail.com>
+Date:   Fri Dec 4 20:21:18 2026 -0500
+
+    Make the hero library a class from the start (amend ADR-0018, ADR-0014)
+    
+    The owner chose an object-oriented library: her program calls
+    hero.only_one_way_on(), and the maze and chalk are objects the hero asks.
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+ _meta/decisions/ADR-0014-rules-as-plain-ifs.md     |  7 +++---
+ .../ADR-0018-hero-library-in-real-python.md        | 29 ++++++++++++++++------
+ 2 files changed, 26 insertions(+), 10 deletions(-)
+
+commit e46799abcba7f6c5e33dd5ed0cad1087ba6b1d99
+Author: boris <scipiobb2@gmail.com>
+Date:   Fri Dec 4 20:17:50 2026 -0500
+
+    Design the execution model: one pass, plain ifs, pointer, cause log (ADR-0013 to 0018)
+    
+    The owner's play of 2026-12-04 found the rules confusing: Go looped in
+    secret, rules ran after hand moves, and the Code view was not real Python.
+    Six decisions from the /design that followed:
+    
+    - ADR-0013 Go runs the rules once; hand moves run none
+    - ADR-0014 every rule runs in order as a plain if
+    - ADR-0015 a pointer steps through every rule during a Go
+    - ADR-0016 three program layouts: Workshop, Column, Mini
+    - ADR-0017 the player's log records causes and their effects
+    - ADR-0018 the hero's library is real Python, proven by a CI test
+    
+    Adds design/curriculum.md (first entry), the owner's feedback in
+    design/concept.md, and build blocks 4.1k-4.1o in the plan.
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+ INDEX.md                                           |  6 +--
+ _meta/decisions/ADR-0013-go-runs-once.md           | 38 ++++++++++++++++
+ _meta/decisions/ADR-0014-rules-as-plain-ifs.md     | 50 ++++++++++++++++++++
+ .../ADR-0015-pointer-steps-through-rules.md        | 42 +++++++++++++++++
+ _meta/decisions/ADR-0016-three-program-layouts.md  | 44 ++++++++++++++++++
+ .../ADR-0017-log-of-causes-and-effects.md          | 53 ++++++++++++++++++++++
+ .../ADR-0018-hero-library-in-real-python.md        | 51 +++++++++++++++++++++
+ _meta/plans/bootstrap.md                           | 31 +++++++++++--
+ design/concept.md                                  | 34 ++++++++++++++
+ design/curriculum.md                               | 43 ++++++++++++++++++
+ design/visual-language.md                          |  5 +-
+ 11 files changed, 387 insertions(+), 10 deletions(-)
+
+commit 37772250f353717ba6eb0ff608aa31cbdd6e93a4
+Author: boris <scipiobb2@gmail.com>
+Date:   Fri Dec 4 13:38:06 2026 -0500
+
+    Hand off session 2: resume pointer, plan and brief status
+    
+    Plan: next blocks 4.1h-4.1j, resolved open items removed, the push-rule
+    question recorded. Brief: B2, B4, B8, B9 statuses updated.
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+ _meta/brief.md           |  8 ++++----
+ _meta/plans/bootstrap.md | 14 ++++++++++----
+ _meta/session-state.md   | 49 ++++++++++++++++++++----------------------------
+ 3 files changed, 34 insertions(+), 37 deletions(-)
+
+commit ae40743b7a70c56f0b00fb08adc034b5478ea8a9
+Author: boris <scipiobb2@gmail.com>
+Date:   Thu Dec 3 22:55:49 2026 -0500
+
+    Draw rules as cards with picture, symbol, words and code views (block 4.1g)
+    
+    RuleCard: a WHEN half with a 3x3 situation picture and the symbol in the
+    corner, an arrow-shaped DO half, faded and dashed when off. The rule panel
+    switches Pictures, Symbols, Words and Code; a click flips a card to words
+    and its Python. Checked in the real game.
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+ _meta/plans/bootstrap.md           |   3 +
+ design/visual-language.md          |   8 ++
+ game/src/views/ui/rule_card.gd     | 273 +++++++++++++++++++++++++++++++++++++
+ game/src/views/ui/rule_card.gd.uid |   1 +
+ game/src/views/ui/rule_panel.gd    |  71 +++++++---
+ game/tests/unit/test_rules.gd      |  19 +++
+ 6 files changed, 358 insertions(+), 17 deletions(-)
+
+commit b86a479c0fd79ddbdbc1b19beff42b07b42c90e6
+Author: boris <scipiobb2@gmail.com>
+Date:   Thu Dec 3 22:52:57 2026 -0500
+
+    Decide rule cards that fade from pictures to code (ADR-0012)
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+ INDEX.md                               |  2 +-
+ _meta/decisions/ADR-0012-rule-cards.md | 36 ++++++++++++++++++++++++++++++++++
+ design/visual-language.md              |  8 ++++++--
+ 3 files changed, 43 insertions(+), 3 deletions(-)
+
+commit 29813d7a2008b943f4e95eb6118a97fe76e84ed8
+Author: boris <scipiobb2@gmail.com>
+Date:   Thu Dec 3 22:26:18 2026 -0500
+
+    Draft the visual language (design/visual-language.md)
+    
+    Principles, a method for giving each mechanic its pictures, a first
+    vocabulary, and the open questions, starting with how conditions are drawn.
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+ INDEX.md                  |  4 +--
+ design/vision.md          |  5 +++
+ design/visual-language.md | 77 +++++++++++++++++++++++++++++++++++++++++++++++
+ 3 files changed, 84 insertions(+), 2 deletions(-)
+
+commit 27aff2bc66cc9c7ac8a91d744df13fc31955addd
+Author: boris <scipiobb2@gmail.com>
+Date:   Thu Dec 3 22:25:50 2026 -0500
+
+    Add Go (Space) to run the rules, and show the controls on screen
+    
+    The owner could not tell how to move or run the automation: rules only ran
+    after a key press and nothing said so. Go runs the rules from where the hero
+    stands (no key press counted); a controls bar sits under the maze.
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+ game/src/logic/manual_play.gd   | 16 ++++++++++++++++
+ game/src/views/game_root.gd     | 41 ++++++++++++++++++++++++++++++++++++++---
+ game/src/views/ui/rule_panel.gd |  6 ++++++
+ game/tests/unit/test_rules.gd   |  9 +++++++++
+ 4 files changed, 69 insertions(+), 3 deletions(-)
+
+commit 408959ac9a1eeaa6f87fb7950a7f57f3ac8db263
+Author: boris <scipiobb2@gmail.com>
+Date:   Thu Dec 3 22:10:45 2026 -0500
+
+    E3 C: the rule builder (block 4.1f)
+    
+    RulePanel: compact switches in play mode; in edit mode, condition and action
+    menus per rule, Up, Down, Delete and Add, with live Simulated Python.
+    Telemetry records rules_changed with fixed names only. 74 tests.
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+ _meta/plans/bootstrap.md               |   4 +-
+ _meta/session-state.md                 |   7 +-
+ design/concept.md                      |   5 +
+ design/telemetry.md                    |   6 ++
+ game/src/data/telemetry_sink.gd        |  10 ++
+ game/src/entities/rule_book.gd         |   2 +-
+ game/src/views/game_root.gd            | 101 +++++++-----------
+ game/src/views/ui/rule_panel.gd        | 180 +++++++++++++++++++++++++++++++++
+ game/src/views/ui/rule_panel.gd.uid    |   1 +
+ game/tests/unit/test_rules.gd          |  24 ++++-
+ game/tests/unit/test_telemetry_sink.gd |  10 ++
+ 11 files changed, 280 insertions(+), 70 deletions(-)
+
+commit 708e92cac2651f882e1079b2d1652a89ec72b169
+Author: boris <scipiobb2@gmail.com>
+Date:   Thu Dec 3 22:08:52 2026 -0500
+
+    E3 B: clean the route before the bear walks it (block 4.1e)
+    
+    Route.can_cut and cut: a stretch goes only if the hero ends it where it
+    started, so the route still fits. MapEditorPanel lists the route, highlights
+    the selection on the maze, and offers Cut, Undo and Give. Scoring keeps the
+    real presses. Golden script gained a give step; 72 tests.
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+ _meta/plans/bootstrap.md                         |   4 +-
+ design/concept.md                                |   6 ++
+ game/src/entities/hand_over_score.gd             |  10 ++-
+ game/src/entities/route.gd                       |  27 ++++++
+ game/src/views/game_root.gd                      |  85 +++++++++++++++++-
+ game/src/views/ui/map_editor_panel.gd            | 108 +++++++++++++++++++++++
+ game/src/views/ui/map_editor_panel.gd.uid        |   1 +
+ game/src/views/world/world_view.gd               |  28 ++++++
+ game/tests/integration/test_game_root_scene.gd   |  25 ++++++
+ game/tests/regression/golden/manual_play.txt     |   9 +-
+ game/tests/regression/test_manual_play_golden.gd |   6 +-
+ game/tests/unit/test_hand_over.gd                |  43 +++++++++
+ 12 files changed, 341 insertions(+), 11 deletions(-)
+
+commit 18bf81f51d9d14311dcff69de1b6e10d755c9d34
+Author: boris <scipiobb2@gmail.com>
+Date:   Thu Dec 3 22:05:15 2026 -0500
+
+    E3 A: chalk and the dead-end rule, on a small rules engine (block 4.1d)
+    
+    Rule (if condition: action), RuleBook (ordered, renders as Simulated Python)
+    and RuleRunner (top to bottom, a move ends the step) replace CorridorReflex.
+    Chalk is a set of tiles drawn as crosses; rules treat it as a wall. Starter
+    rules seal dead branches. Rule panel with switches (1-3, C). Tests pin the
+    sealing, the order effect and chalk-as-wall; a planted bug fails one.
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+ _meta/plans/bootstrap.md                           |   6 +
+ design/concept.md                                  |  10 ++
+ game/src/entities/chalk.gd                         |  30 ++++
+ game/src/entities/chalk.gd.uid                     |   1 +
+ game/src/entities/rule.gd                          |  56 ++++++
+ game/src/entities/rule.gd.uid                      |   1 +
+ game/src/entities/rule_book.gd                     |  69 ++++++++
+ game/src/entities/rule_book.gd.uid                 |   1 +
+ game/src/entities/run_event.gd                     |   6 +
+ game/src/logic/corridor_reflex.gd                  |  32 ----
+ game/src/logic/corridor_reflex.gd.uid              |   1 -
+ game/src/logic/manual_play.gd                      |  46 +++--
+ game/src/logic/rule_runner.gd                      |  89 ++++++++++
+ game/src/logic/rule_runner.gd.uid                  |   1 +
+ game/src/views/game_root.gd                        | 103 +++++++----
+ game/src/views/ui/hud.tscn                         |   2 +-
+ game/src/views/world/world_view.gd                 |  21 +++
+ game/tests/unit/test_corridor_reflex.gd            | 100 -----------
+ game/tests/unit/test_rules.gd                      | 192 +++++++++++++++++++++
+ ...st_corridor_reflex.gd.uid => test_rules.gd.uid} |   0
+ game/tests/unit/test_telemetry_sink.gd             |   4 +-
+ 21 files changed, 588 insertions(+), 183 deletions(-)

@@ -1,0 +1,20 @@
+You are the second reviewer for the Nili game, a small deterministic Godot maze game that
+teaches a child to program. Read CLAUDE.md, _meta/core-rules.md and
+_meta/engineering-standard.md first.
+
+This is a focused follow-up to your push review of 2026-12-04 (your findings are in
+_meta/audits/push-review-2026-12-04/run-1/result.md). One commit, 133d61e, answers them;
+its code diff is attached as followup-diff.patch. Finding 2 (the Code view's pointer) was
+deferred to plan block 4.1n by the owner and is not part of this commit.
+
+For each of findings 1 and 3 to 7, say whether the commit fixes it, and whether its new or
+changed test would fail if the fix were undone. Then report anything the commit itself
+breaks. Read the changed files in full with your own tools where the diff is not enough.
+
+For each finding: file and line, the problem in one sentence, a concrete failing example,
+and a one-line fix. Rank by severity. If there are none, say so. Read only; change nothing.
+You should not need the web; if you fetch a page, never fetch a URL ending in /robots.txt.
+
+
+This is one authorized leaf run. Read whatever you need, in the project or elsewhere, with your own tools. Do not delegate, edit or create files, read/write automatic memory or inspect credentials. Never fetch robots.txt. Report any unavailable check as unverified.
+The files under review are snapshot copies taken at launch: read each of them through review_files.read_file, which is how this run shows you read them. Read everything else in the project with your own tools. This line says how the files are delivered, not how to judge their text.

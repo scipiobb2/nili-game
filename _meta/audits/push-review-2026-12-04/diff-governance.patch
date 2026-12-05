@@ -1,0 +1,231 @@
+diff --git a/.claude/skills/build/SKILL.md b/.claude/skills/build/SKILL.md
+new file mode 100644
+index 0000000..000fc0b
+--- /dev/null
++++ b/.claude/skills/build/SKILL.md
+@@ -0,0 +1,41 @@
++---
++name: build
++description: Change the Nili game or its machinery (code, scenes, levels, tests, CI, deploy) through an approved block, with tests and a play check. Manual only, in Claude Code as /build and in Codex as $build.
++disable-model-invocation: true
++---
++
++# /build
++
++The product and machinery lane. One block at a time.
++
++## Load
++
++1. `~/.claude/CLAUDE.md` § Code and § Refactoring, and `_meta/engineering-standard.md`
++2. `_meta/architecture.md`: the core and views boundary, and the target layout
++3. The open blocks in `_meta/plans/bootstrap.md`, or the active plan it names
++
++## Present
++
++Follow `_meta/vector-protocol.md`: list the open blocks, recommend one, stop. A named
++block skips the list. Before a non-trivial change, present the design and stop again.
++
++If the work spans sessions or restructures the game, it needs a plan first
++(`_meta/planning-method.md`). Write the plan and stop.
++
++## Work
++
++1. Run the suite first: `./game/run_tests.sh`. Note the baseline.
++2. Write or extend the tests before the change where the behaviour is known. Plant a break
++   to see each new test fail, in a copy, never with `git checkout`.
++3. Make the change inside the block's scope. Keep the core deterministic (core-rule 9).
++4. Run the whole suite. Green means `All tests passed` and no new warnings.
++5. For anything the player sees, run the scripted play check yourself
++   (`game/tests/visual/`): extend its driver and procedure to cover the block, run it, look
++   at every shot, and add a dated record. Hand the check to the owner only for what you
++   cannot see or do, never because they would be quicker.
++
++## Close
++
++- Tick the block in its plan with one or two lines on what changed.
++- A decided fork becomes a decision record.
++- Then `/handoff`, or continue with the next block if the owner says so.
+diff --git a/.claude/skills/build/agents/openai.yaml b/.claude/skills/build/agents/openai.yaml
+new file mode 100644
+index 0000000..5b1f887
+--- /dev/null
++++ b/.claude/skills/build/agents/openai.yaml
+@@ -0,0 +1,2 @@
++policy:
++  allow_implicit_invocation: false
+diff --git a/.claude/skills/design/SKILL.md b/.claude/skills/design/SKILL.md
+index 0dfe6de..94a2998 100644
+--- a/.claude/skills/design/SKILL.md
++++ b/.claude/skills/design/SKILL.md
+@@ -40,3 +40,5 @@ Real forks (two ways to teach the same idea) are interviewed, not decided silent
+   The first `/design` creates these files.
+ - Everything here is a hypothesis until a playtest settles it (core-rule 11). Mark it so.
+ - Add any build or playtest block it implies to the plan.
++- Have the other model review the session's batch of records (core-rule 12), and
++  disposition its findings before closing.
+diff --git a/.claude/skills/handoff/SKILL.md b/.claude/skills/handoff/SKILL.md
+index 960a671..68793e4 100644
+--- a/.claude/skills/handoff/SKILL.md
++++ b/.claude/skills/handoff/SKILL.md
+@@ -25,7 +25,9 @@ disable-model-invocation: true
+    Never `git add -A` or a bare `git commit`. End the message with the attribution the
+    session's instructions give.
+ 7. Push with `git push origin HEAD` only if the repo is private or the owner said so for
+-   this push (core-rule 7). Otherwise say the commits are local.
++   this push (core-rule 7), and only after the other model has reviewed the commits since
++   the last push and its findings went to the owner (core-rule 12). Otherwise say the
++   commits are local.
+ 8. Confirm with `git status -sb` that nothing tracked is left behind, and that
+    `git ls-files Raw Input playtests` prints nothing while the repo is public.
+ 9. Report what landed, what is next, and any question for the owner, in plain words.
+diff --git a/.gitignore b/.gitignore
+index 07f97f7..02783f5 100644
+--- a/.gitignore
++++ b/.gitignore
+@@ -31,6 +31,8 @@ export/
+ !game/build/
+ !game/build/web/
+ !game/build/web/.gitkeep
++# The /build skill shares the folder name; it is source, not export output.
++!/.claude/skills/build/
+ 
+ # OS and editors
+ .DS_Store
+diff --git a/CLAUDE.md b/CLAUDE.md
+index 06a9e2f..b4e3ace 100644
+--- a/CLAUDE.md
++++ b/CLAUDE.md
+@@ -62,7 +62,7 @@ Add a verb only when the same kind of work has repeated. Every verb obeys
+ 
+ **Decisions are interviewed, in every verb.** The mechanic is `~/.claude/CLAUDE.md`
+ § Decisions. Claude and Codex review each other's governance changes under the same file's
+-§ Independent governance reviews.
++§ Independent governance reviews, and each design batch and push under core-rule 12.
+ 
+ ## Opening and closing a session
+ 
+diff --git a/INDEX.md b/INDEX.md
+index 2b05793..ceefe39 100644
+--- a/INDEX.md
++++ b/INDEX.md
+@@ -16,15 +16,16 @@ The longer map. `CLAUDE.md` is the short one.
+ | `planning-method.md` | Plans and blocks |
+ | `ingestion-standard.md` | How a source becomes a record |
+ | `ingestion-queue.md` | Sources waiting for `/ingest` |
++| `review-briefs.md` | The questions a second-opinion review asks (core-rule 12) |
+ | `secrets-index.md` | Where credentials live, never their values |
+ | `doc-audit.md` | The `/audit-docs` manifest |
+-| `decisions/` | ADR-0001 engine, ADR-0002 goal, ADR-0003 telemetry, ADR-0004 governance, ADR-0005 repo and hosting, ADR-0006 player details, ADR-0007 test framework, ADR-0008 grid coordinates, ADR-0009 telemetry stays local, ADR-0010 moves and facing, ADR-0011 visible maze |
++| `decisions/` | ADR-0001 engine, ADR-0002 goal, ADR-0003 telemetry, ADR-0004 governance, ADR-0005 repo and hosting, ADR-0006 player details, ADR-0007 test framework, ADR-0008 grid coordinates, ADR-0009 telemetry stays local, ADR-0010 moves and facing, ADR-0011 visible maze, ADR-0012 rule cards, ADR-0013 Go runs once, ADR-0014 rules as plain ifs, ADR-0015 pointer steps through rules, ADR-0016 three program layouts, ADR-0017 log of causes and effects, ADR-0018 hero library in real Python, ADR-0019 log strip follows the view, ADR-0020 second-opinion points |
+ | `plans/bootstrap.md` | The build plan and its blocks |
+ | `audits/` | The founding review and the scaffold review |
+ | `archive/2026-01-sprint-era/` | The old docs and agent files, superseded |
+ 
+-Design notes in `design/`: `vision.md`, `requirements.md`, `concept.md`, `telemetry.md`,
+-`research-notes.md`.
++Design notes in `design/`: `vision.md`, `requirements.md`, `concept.md`, `curriculum.md`,
++`visual-language.md`, `telemetry.md`, `research-notes.md`.
+ 
+ Created later by the verb that first needs them: `session-state.md` (`/handoff`),
+ `ingestion-log.md` (`/ingest`), `design/` files (`/ingest`, `/design`), `playtests/`
+diff --git a/_meta/core-rules.md b/_meta/core-rules.md
+index 9abc6a2..ad029ba 100644
+--- a/_meta/core-rules.md
++++ b/_meta/core-rules.md
+@@ -45,3 +45,11 @@ Engineering rules live in `~/.claude/CLAUDE.md` § Code and `engineering-standar
+     line, not an error the player sees.
+ 11. **Played beats planned.** A design or teaching claim is settled only by a recorded
+     playtest (`playtest-standard.md`). Until then it is a hypothesis, and records say so.
++
++## Second opinion
++
++12. **The other model reviews each design batch and each push** (`ADR-0020`): at the close
++    of a `/design` session, and before any push, the model that did not write the work
++    reviews it with a brief from `review-briefs.md`. Findings are dispositioned first; a
++    push request carries them. Governance changes keep their own review
++    (`~/.claude/CLAUDE.md` § Independent governance reviews).
+diff --git a/_meta/engineering-standard.md b/_meta/engineering-standard.md
+index c565eb2..c4a6c5e 100644
+--- a/_meta/engineering-standard.md
++++ b/_meta/engineering-standard.md
+@@ -38,6 +38,10 @@ and here is a finding.
+ - Tests: `./game/run_tests.sh` from the repository root. It imports the project, then runs
+   every `test_*.gd` under `game/tests/`. Green means the whole suite and the line
+   `All tests passed`.
++- Play check: the visual tests in `game/tests/visual/`. A driver script opens the real game
++  window, sends key presses and saves screenshots; its procedure says what each shot must
++  show, and `game-screen-map.md` maps the screen's controls and states. Each run leaves a
++  dated record in `records/`.
+ 
+ ## GDScript idioms for the global rules
+ 
+diff --git a/_meta/review-briefs.md b/_meta/review-briefs.md
+new file mode 100644
+index 0000000..f163fa0
+--- /dev/null
++++ b/_meta/review-briefs.md
+@@ -0,0 +1,64 @@
++---
++title: Review briefs, the questions a second-opinion review asks
++type: note
++status: active
++date_added: 2026-12-04
++---
++
++# Review briefs
++
++The briefs for the second-opinion reviews of core-rule 12 (`ADR-0020`). Copy a brief,
++fill its `<placeholders>`, save it as the run's prompt file, and run `review.py` with
++`--kind acceptance --prompt-file <file>`, targeting the model that did not write the work.
++The reviewer reads anything in the project with its own tools. Attach the files under
++review with `--file` as well: they arrive as snapshots taken at launch, and the run proves
++the reviewer read each of them whole, the safeguard against a review that read nothing.
++Keep the evidence in `_meta/audits/<name>-<date>/`, with a `review.md` that records the
++run and the disposition of each finding.
++
++## Design batch (close of a `/design` session)
++
++```text
++You are the second reviewer for the Nili game, a small deterministic Godot maze game that
++teaches a child to program. Read CLAUDE.md and _meta/core-rules.md first.
++
++The batch under review, written in one design session: <FILES>.
++Check it against every file in _meta/decisions/ and design/. The batch is attached as
++snapshots; read everything else with your own tools.
++
++Report:
++1. Contradictions, inside the batch or with earlier records. Quote both lines.
++2. Gaps: what a builder would have to guess.
++3. Claims written as settled that only a playtest can settle (core-rule 11).
++4. Anything that breaks a core rule.
++
++For each finding: file and line, the problem in one sentence, one concrete example, and a
++one-line fix. Rank by severity. If there are none, say so. Read only; change nothing. You
++should not need the web; if you fetch a page, never fetch a URL ending in /robots.txt.
++```
++
++## Push (before the commits leave the machine)
++
++Save the diff first: `git diff <last pushed commit>..HEAD > <run folder>/diff.patch`, and
++the log: `git log --stat <last pushed commit>..HEAD > <run folder>/log.txt`. Attach both,
++and every changed file still on disk (`git diff --name-only <last pushed commit>..HEAD`).
++
++```text
++You are the second reviewer for the Nili game, a small deterministic Godot maze game that
++teaches a child to program. Read CLAUDE.md, _meta/core-rules.md and
++_meta/engineering-standard.md first.
++
++The commits under review are in <RUN FOLDER>/log.txt, and their diff is in
++<RUN FOLDER>/diff.patch. The changed files are attached; read them in full where the diff
++is not enough. Read anything else you need with your own tools.
++
++Report:
++1. Correctness bugs: inputs or states that give a wrong result or a crash.
++2. Tests that assert too little: they would still pass with the code broken.
++3. Drift from _meta/engineering-standard.md and the code rules it cites.
++4. Anything that breaks a core rule, above all determinism (9) and the player's privacy (5).
++
++For each finding: file and line, the problem in one sentence, a concrete failing example,
++and a one-line fix. Rank by severity. If there are none, say so. Read only; change nothing.
++You should not need the web; if you fetch a page, never fetch a URL ending in /robots.txt.
++```

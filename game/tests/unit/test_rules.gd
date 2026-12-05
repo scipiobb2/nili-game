@@ -376,4 +376,12 @@ func test_the_card_back_shows_the_same_python_as_the_code_view():
 		PackedStringArray(["if hero.only_one_way_on():", "hero.take_that_way()"]),
 		"the back calls the hero, as the Code view does (ADR-0018)"
 	)
+	var drawn := []
+	for line in card.back_layout(Rect2(0, 0, 140, 76), Rect2(150, 0, 100, 76)):
+		drawn.append(line[0])
+	assert_eq(
+		drawn,
+		["one way on", "if hero.only_one_way_on():", "take it", "hero.take_that_way()"],
+		"what the back draws, words and code"
+	)
 	card.free()

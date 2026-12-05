@@ -1,0 +1,831 @@
+diff --git a/game/src/config/controls.tres b/game/src/config/controls.tres
+index f489fed..7d8bb42 100644
+--- a/game/src/config/controls.tres
++++ b/game/src/config/controls.tres
+@@ -6,6 +6,6 @@
+ script = ExtResource("1_ctl")
+ move_repeat_delay = 0.25
+ move_repeat_interval = 0.09
+-auto_seconds_per_tile = 0.05
++rule_seconds_per_step = 0.35
+ bear_seconds_per_action = 0.15
+ bear_speeds = Array[float]([0.5, 1.0, 2.0, 4.0, 8.0])
+diff --git a/game/src/config/controls_config.gd b/game/src/config/controls_config.gd
+index 75c1a80..a89b4ee 100644
+--- a/game/src/config/controls_config.gd
++++ b/game/src/config/controls_config.gd
+@@ -5,8 +5,9 @@ class_name ControlsConfig
+ ## Holding a move key: wait this long, then repeat the move every interval (seconds).
+ @export var move_repeat_delay: float = 0.25
+ @export var move_repeat_interval: float = 0.09
+-## The hero's time per tile when the reflex walks it.
+-@export var auto_seconds_per_tile: float = 0.05
++## During a Go: how long the pointer stays on each rule, and each move a rule makes takes
++## (`ADR-0015`).
++@export var rule_seconds_per_step: float = 0.35
+ ## The bear's time per action at 1x speed, and the speeds the player can choose.
+ @export var bear_seconds_per_action: float = 0.15
+ @export var bear_speeds: Array[float] = [0.5, 1.0, 2.0, 4.0, 8.0]
+diff --git a/game/src/data/telemetry_sink.gd b/game/src/data/telemetry_sink.gd
+index 3435901..3941a49 100644
+--- a/game/src/data/telemetry_sink.gd
++++ b/game/src/data/telemetry_sink.gd
+@@ -18,6 +18,7 @@ const ENTRY_NAMES := {RunEvent.ENTRY_START: "select", RunEvent.ENTRY_RESTART: "r
+ const ALLOWED_PROPERTIES := {
+ 	"session_start": ["cold_start"],
+ 	"session_end": ["reason"],
++	"rules_changed": ["rules"],
+ 	"level_start": ["level_id", "attempt_id", "entry", "maze_seed"],
+ 	"level_win": ["level_id", "attempt_id", "steps_taken", "attempt_elapsed_ms"],
+ 	"level_fail": ["level_id", "attempt_id", "attempt_elapsed_ms", "reason"],
+@@ -118,6 +119,15 @@ func record(events: Array[RunEvent]) -> void:
+ 				)
+ 
+ 
++## Records the switched-on rules after the player changes them (experiments E2, E3), as
++## "condition->action" names from the fixed lists, in order. No free text.
++func record_rules(book: RuleBook) -> void:
++	var rules: Array[String] = []
++	for rule in book.get_enabled_rules():
++		rules.append("%s->%s" % [rule.condition, rule.action])
++	_emit("rules_changed", {"rules": rules})
++
++
+ ## Records `session_end`, best effort.
+ ##
+ ## Args:
+diff --git a/game/src/entities/chalk.gd b/game/src/entities/chalk.gd
+new file mode 100644
+index 0000000..60720a1
+--- /dev/null
++++ b/game/src/entities/chalk.gd
+@@ -0,0 +1,30 @@
++extends RefCounted
++class_name Chalk
++## Chalk marks on the floor: the hero's memory of tiles that lead nowhere (experiment E3,
++## `design/concept.md`). A set of tiles, the first data structure the player meets. Rules
++## treat a marked tile like a wall; the player can still walk onto it by hand.
++
++var _marks := {}
++
++
++func mark(tile: Vector2i) -> void:
++	_marks[tile] = true
++
++
++func is_marked(tile: Vector2i) -> bool:
++	return _marks.has(tile)
++
++
++## The marked tiles, sorted so their order is the same on every run.
++func get_tiles() -> Array[Vector2i]:
++	var tiles: Array[Vector2i] = []
++	for tile in _marks:
++		tiles.append(tile)
++	tiles.sort_custom(
++		func(a: Vector2i, b: Vector2i): return a.y < b.y or (a.y == b.y and a.x < b.x)
++	)
++	return tiles
++
++
++func clear() -> void:
++	_marks.clear()
+diff --git a/game/src/entities/chalk.gd.uid b/game/src/entities/chalk.gd.uid
+new file mode 100644
+index 0000000..c2b74e6
+--- /dev/null
++++ b/game/src/entities/chalk.gd.uid
+@@ -0,0 +1 @@
++uid://dof05bj36idui
+diff --git a/game/src/entities/hand_over_score.gd b/game/src/entities/hand_over_score.gd
+index b21f9ea..446740c 100644
+--- a/game/src/entities/hand_over_score.gd
++++ b/game/src/entities/hand_over_score.gd
+@@ -21,13 +21,19 @@ var stars: int
+ ##     two_star_ratio: Bear actions up to this multiple of `shortest` earn two stars
+ ##         (from `config/scoring.tres`); exactly `shortest` earns three.
+ ##     bump_cost: What one bump costs the bear, in moves (`config/scoring.tres`).
++##     presses_override: The player's real key presses when `route` was cleaned
++##         (experiment E3 B); below 0 means count them from `route`.
+ ## Returns:
+ ##     The score.
+ static func score(
+-	route: Route, shortest: int, two_star_ratio: float, bump_cost: int = 2
++	route: Route,
++	shortest: int,
++	two_star_ratio: float,
++	bump_cost: int = 2,
++	presses_override: int = -1
+ ) -> HandOverScore:
+ 	var result := HandOverScore.new()
+-	result.presses = route.press_count()
++	result.presses = presses_override if presses_override >= 0 else route.press_count()
+ 	result.bear_actions = route.action_count()
+ 	result.bumps = route.bump_count()
+ 	result.best_steps = shortest
+diff --git a/game/src/entities/happening.gd b/game/src/entities/happening.gd
+new file mode 100644
+index 0000000..89d0566
+--- /dev/null
++++ b/game/src/entities/happening.gd
+@@ -0,0 +1,121 @@
++extends RefCounted
++class_name Happening
++## One entry of the player's log: a cause and its effects (`ADR-0017`). Causes now are a
++## key press or a rule that fired; effects are moves (bumps included) and chalk marks.
++## Later kinds (an enemy, a push, a pickup) are new cause or effect types; the shape stays.
++##
++## Built from the core's event stream, which also keeps every rule check. The player's log
++## holds only what happened: a rule that held but did nothing is not a happening.
++
++const CAUSE_KEY_PRESS := "key_press"
++const CAUSE_RULE := "rule"
++
++
++## One thing a cause did to the world.
++class Effect:
++	const KIND_MOVE := "move"
++	const KIND_CHALK := "chalk"
++
++	var kind: String
++	## A move: the direction tried, whether the hero moved (false: a bump), and both tiles.
++	var direction := Vector2i.ZERO
++	var moved := false
++	var from := GridPos.new()
++	var to := GridPos.new()
++	## A chalk mark: the tile marked.
++	var tile := Vector2i.ZERO
++
++	static func move(
++		move_direction: Vector2i, did_move: bool, from_tile: GridPos, to_tile: GridPos
++	) -> Effect:
++		var effect := Effect.new()
++		effect.kind = KIND_MOVE
++		effect.direction = move_direction
++		effect.moved = did_move
++		effect.from = from_tile
++		effect.to = to_tile
++		return effect
++
++	static func chalk(marked: Vector2i) -> Effect:
++		var effect := Effect.new()
++		effect.kind = KIND_CHALK
++		effect.tile = marked
++		return effect
++
++
++var cause: String
++## The rule that fired, numbered from 1 as the player sees it; 0 for a key press.
++var rule_number: int
++## The rule as it was when it fired (its condition and action names), so the cause stays
++## true after the player reorders or edits the rules; empty for a key press.
++var rule_condition := ""
++var rule_action := ""
++var effects: Array[Effect] = []
++
++
++func _init(happening_cause: String, number: int = 0):
++	cause = happening_cause
++	rule_number = number
++
++
++func is_rule() -> bool:
++	return cause == CAUSE_RULE
++
++
++## The player's log of the latest run in an event stream.
++##
++## Args:
++##     events: Core events, such as `ManualPlay.get_events()` or a slice of new ones.
++## Returns:
++##     One happening per key press and per rule firing that changed something, in order.
++##     A `run_started` event starts the list again.
++static func from_events(events: Array[RunEvent]) -> Array[Happening]:
++	var happenings: Array[Happening] = []
++	var firing: Happening = null
++	for event in events:
++		var fields := event.get_fields()
++		match event.kind:
++			RunEvent.KIND_RUN_STARTED:
++				happenings = []
++				firing = null
++			RunEvent.KIND_RULE_CHECKED:
++				firing = null
++				if fields["held"]:
++					firing = Happening.new(CAUSE_RULE, fields["rule"])
++					firing.rule_condition = fields["condition"]
++					firing.rule_action = fields["action"]
++			RunEvent.KIND_MOVE:
++				var effect := Effect.move(
++					RunEvent.direction_vector(fields["direction"]),
++					fields["outcome"] == "moved",
++					_to_pos(fields["position_before"]),
++					_to_pos(fields["position_after"])
++				)
++				if fields.has("rule"):
++					firing = _attach(happenings, firing, fields["rule"], effect)
++				else:
++					var press := Happening.new(CAUSE_KEY_PRESS)
++					press.effects.append(effect)
++					happenings.append(press)
++			RunEvent.KIND_CHALK_MARKED:
++				var tile: Dictionary = fields["tile"]
++				firing = _attach(
++					happenings, firing, fields["rule"], Effect.chalk(Vector2i(tile["x"], tile["y"]))
++				)
++	return happenings
++
++
++## Adds `effect` to the firing of rule `number`, opening it in the log on its first effect.
++static func _attach(
++	happenings: Array[Happening], firing: Happening, number: int, effect: Effect
++) -> Happening:
++	if firing == null or firing.rule_number != number:
++		firing = Happening.new(CAUSE_RULE, number)
++	if firing.effects.is_empty():
++		happenings.append(firing)
++	firing.effects.append(effect)
++	return firing
++
++
++static func _to_pos(point: Dictionary) -> GridPos:
++	return GridPos.new(point["x"], point["y"])
+diff --git a/game/src/entities/happening.gd.uid b/game/src/entities/happening.gd.uid
+new file mode 100644
+index 0000000..807b9a8
+--- /dev/null
++++ b/game/src/entities/happening.gd.uid
+@@ -0,0 +1 @@
++uid://bm5f4x74k0l05
+diff --git a/game/src/entities/route.gd b/game/src/entities/route.gd
+index 1da7f90..6381061 100644
+--- a/game/src/entities/route.gd
++++ b/game/src/entities/route.gd
+@@ -28,7 +28,8 @@ var _start := GridPos.new()
+ var _actions: Array[Action] = []
+ 
+ 
+-## Builds the route of the latest run in an event stream.
++## Builds the route of the latest run in an event stream: the moves read out of the
++## player's log (`Happening`, `ADR-0017`), whatever caused them.
+ ##
+ ## Args:
+ ##     events: A stream from `ManualPlay.get_events()`.
+@@ -37,19 +38,14 @@ var _actions: Array[Action] = []
+ static func from_events(events: Array[RunEvent]) -> Route:
+ 	var route := Route.new()
+ 	for event in events:
+-		var fields := event.get_fields()
+-		match event.kind:
+-			RunEvent.KIND_RUN_STARTED:
+-				route._start = _to_pos(fields["start"])
+-				route._actions = []
+-			RunEvent.KIND_MOVE:
++		if event.kind == RunEvent.KIND_RUN_STARTED:
++			route._start = _to_pos(event.get_fields()["start"])
++	for happening in Happening.from_events(events):
++		for effect in happening.effects:
++			if effect.kind == Happening.Effect.KIND_MOVE:
+ 				route._actions.append(
+ 					Action.new(
+-						RunEvent.direction_vector(fields["direction"]),
+-						fields["outcome"] == "moved",
+-						_to_pos(fields["position_before"]),
+-						_to_pos(fields["position_after"]),
+-						fields.get("source", RunEvent.SOURCE_MANUAL) == RunEvent.SOURCE_AUTO
++						effect.direction, effect.moved, effect.from, effect.to, happening.is_rule()
+ 					)
+ 				)
+ 	return route
+@@ -83,6 +79,33 @@ func automatic_count() -> int:
+ 	return _actions.size() - press_count()
+ 
+ 
++## Whether actions `first` to `last` (inclusive) can be cut: the hero ends that stretch on
++## the tile where it started it, so the rest of the route still fits (experiment E3 B).
++func can_cut(first: int, last: int) -> bool:
++	if first < 0 or last >= _actions.size() or first > last:
++		return false
++	return _actions[first].from.equals(_actions[last].to)
++
++
++## A copy of the route without actions `first` to `last`; `null` when `can_cut` is false.
++func cut(first: int, last: int) -> Route:
++	if not can_cut(first, last):
++		return null
++	var shorter := Route.new()
++	shorter._start = get_start()
++	shorter._actions = _actions.slice(0, first) + _actions.slice(last + 1)
++	return shorter
++
++
++## The tiles the route passes, starting with the start tile; a bump adds no tile.
++func get_path_tiles() -> Array[GridPos]:
++	var tiles: Array[GridPos] = [get_start()]
++	for action in _actions:
++		if action.moved:
++			tiles.append(action.to)
++	return tiles
++
++
+ func bump_count() -> int:
+ 	var bumps := 0
+ 	for action in _actions:
+diff --git a/game/src/entities/rule.gd b/game/src/entities/rule.gd
+new file mode 100644
+index 0000000..a231637
+--- /dev/null
++++ b/game/src/entities/rule.gd
+@@ -0,0 +1,56 @@
++extends RefCounted
++class_name Rule
++## One reflex rule: "if <condition>: <action>", switched on or off. The hero runs its rules
++## each step, top to bottom (`RuleRunner`). Conditions sense only the tiles next to the
++## hero (`ADR-0011`) and its facing (`ADR-0010`).
++
++const CONDITION_ONE_WAY_ON := "only_one_way_on"
++const CONDITION_DEAD_END := "dead_end"
++const CONDITION_LEADS_NOWHERE := "leads_nowhere"
++const CONDITIONS: Array[String] = [
++	CONDITION_ONE_WAY_ON, CONDITION_DEAD_END, CONDITION_LEADS_NOWHERE
++]
++
++const ACTION_TAKE_THAT_WAY := "take_that_way"
++const ACTION_TURN_BACK := "turn_back"
++const ACTION_CHALK_HERE := "chalk_here"
++const ACTIONS: Array[String] = [ACTION_TAKE_THAT_WAY, ACTION_TURN_BACK, ACTION_CHALK_HERE]
++## Actions that move the hero; a move ends the step.
++const MOVING_ACTIONS: Array[String] = [ACTION_TAKE_THAT_WAY, ACTION_TURN_BACK]
++
++## What each condition means, in words the player reads beside the code.
++const CONDITION_WORDS := {
++	CONDITION_ONE_WAY_ON: "one way on",
++	CONDITION_DEAD_END: "dead end",
++	CONDITION_LEADS_NOWHERE: "leads nowhere",
++}
++const ACTION_WORDS := {
++	ACTION_TAKE_THAT_WAY: "take it",
++	ACTION_TURN_BACK: "turn back",
++	ACTION_CHALK_HERE: "chalk it",
++}
++
++var condition: String
++var action: String
++var enabled: bool
++
++
++func _init(rule_condition: String, rule_action: String, is_enabled: bool = true):
++	assert(CONDITIONS.has(rule_condition), "Unknown condition %s" % rule_condition)
++	assert(ACTIONS.has(rule_action), "Unknown action %s" % rule_action)
++	condition = rule_condition
++	action = rule_action
++	enabled = is_enabled
++
++
++func moves() -> bool:
++	return MOVING_ACTIONS.has(action)
++
++
++## The rule as Python, two lines: the hero is an object (`ADR-0018`).
++func to_python() -> String:
++	return "if hero.%s():\n    hero.%s()" % [condition, action]
++
++
++func duplicate_rule() -> Rule:
++	return Rule.new(condition, action, enabled)
+diff --git a/game/src/entities/rule.gd.uid b/game/src/entities/rule.gd.uid
+new file mode 100644
+index 0000000..2492dde
+--- /dev/null
++++ b/game/src/entities/rule.gd.uid
+@@ -0,0 +1 @@
++uid://cdqvwuj2j2fgv
+diff --git a/game/src/entities/rule_book.gd b/game/src/entities/rule_book.gd
+new file mode 100644
+index 0000000..ab3242c
+--- /dev/null
++++ b/game/src/entities/rule_book.gd
+@@ -0,0 +1,86 @@
++extends RefCounted
++class_name RuleBook
++## The hero's rules in order: the player's program (experiments E2 and E3). Edited in the
++## rule panel; run once per Go by `ManualPlay`, top to bottom, each as a plain `if`.
++
++## The first line of the program as Python.
++const PYTHON_HEADER := "# Go runs these once, top to bottom."
++
++var _rules: Array[Rule] = []
++
++
++## The three rules of experiment E3: chalk it, take it, turn back. Run as plain `if`s this
++## order no longer seals a dead branch (`ADR-0014`); finding a rule order that does is the
++## first puzzle (`design/curriculum.md`). All start switched off, so a new game plays by
++## hand (E1).
++static func starter() -> RuleBook:
++	var book := RuleBook.new()
++	book._rules = [
++		Rule.new(Rule.CONDITION_LEADS_NOWHERE, Rule.ACTION_CHALK_HERE, false),
++		Rule.new(Rule.CONDITION_ONE_WAY_ON, Rule.ACTION_TAKE_THAT_WAY, false),
++		Rule.new(Rule.CONDITION_DEAD_END, Rule.ACTION_TURN_BACK, false),
++	]
++	return book
++
++
++## The rules in order. The list is a copy; the rules themselves are shared, so the panel
++## can switch them.
++func get_rules() -> Array[Rule]:
++	return _rules.duplicate()
++
++
++func get_enabled_rules() -> Array[Rule]:
++	var enabled: Array[Rule] = []
++	for rule in _rules:
++		if rule.enabled:
++			enabled.append(rule)
++	return enabled
++
++
++func has_enabled_rules() -> bool:
++	return not get_enabled_rules().is_empty()
++
++
++func add(rule: Rule) -> void:
++	_rules.append(rule)
++
++
++func remove_at(index: int) -> void:
++	_rules.remove_at(index)
++
++
++## Moves a rule up (-1) or down (+1); nothing happens past either end.
++func move(index: int, step: int) -> void:
++	var target := index + step
++	if index < 0 or index >= _rules.size() or target < 0 or target >= _rules.size():
++		return
++	var rule := _rules[index]
++	_rules[index] = _rules[target]
++	_rules[target] = rule
++
++
++func size() -> int:
++	return _rules.size()
++
++
++## The switched-on rules as Python, the way Go runs them.
++##
++## Args:
++##     notes: Optional comments to end a rule's `if` line with, by rule number from 1,
++##         such as {3: "no"} for "# no" (the pointer of `ADR-0015`).
++## Returns:
++##     The program, one rule per two lines, under a header comment.
++func to_python(notes: Dictionary = {}) -> String:
++	var lines: Array[String] = [PYTHON_HEADER]
++	if not has_enabled_rules():
++		lines.append("# (no rules on: the hero waits for you)")
++	for index in _rules.size():
++		var rule := _rules[index]
++		if not rule.enabled:
++			continue
++		var text := rule.to_python()
++		if notes.has(index + 1):
++			var parts := text.split("\n")
++			text = "%s  # %s\n%s" % [parts[0], notes[index + 1], parts[1]]
++		lines.append(text)
++	return "\n".join(lines)
+diff --git a/game/src/entities/rule_book.gd.uid b/game/src/entities/rule_book.gd.uid
+new file mode 100644
+index 0000000..a6306dc
+--- /dev/null
++++ b/game/src/entities/rule_book.gd.uid
+@@ -0,0 +1 @@
++uid://bqj6fn7tuxq7m
+diff --git a/game/src/entities/run_event.gd b/game/src/entities/run_event.gd
+index 3739682..0bf81d9 100644
+--- a/game/src/entities/run_event.gd
++++ b/game/src/entities/run_event.gd
+@@ -10,6 +10,10 @@ class_name RunEvent
+ const KIND_RUN_STARTED := "run_started"
+ const KIND_MOVE := "move"
+ const KIND_GOAL_REACHED := "goal_reached"
++const KIND_CHALK_MARKED := "chalk_marked"
++## One rule checked during a Go (`ADR-0015`). Stays in the core's stream; telemetry does not
++## send it yet (`design/telemetry.md`).
++const KIND_RULE_CHECKED := "rule_checked"
+ 
+ const SOURCE_MANUAL := "manual"
+ const SOURCE_AUTO := "auto"
+@@ -63,26 +67,41 @@ static func run_started(world: GridWorld, entry: String) -> RunEvent:
+ ##     sequence_index: The attempt's place in the run, counting from 0.
+ ##     direction: The offset that was tried.
+ ##     result: What the core decided.
+-##     source: `SOURCE_MANUAL` for a key press, `SOURCE_AUTO` for a reflex move.
++##     rule_number: The rule that made the move, numbered from 1 as the player sees it;
++##         0 for a key press.
+ ## Returns:
+-##     A `move` event with both positions, so a run can be rebuilt from any event.
++##     A `move` event with both positions, so a run can be rebuilt from any event. A
++##     rule's move is `source` "auto" and carries `rule`.
+ static func move(
+-	sequence_index: int, direction: Vector2i, result: MoveResult, source: String = SOURCE_MANUAL
++	sequence_index: int, direction: Vector2i, result: MoveResult, rule_number: int = 0
+ ) -> RunEvent:
+-	return (
+-		RunEvent
+-		. new(
+-			KIND_MOVE,
+-			{
+-				"sequence_index": sequence_index,
+-				"direction": direction_name(direction),
+-				"outcome": "moved" if result.is_moved() else "blocked",
+-				"position_before": _position(result.start),
+-				"position_after": _position(result.destination),
+-				"blocked_reason": BLOCK_REASON_NAMES[result.block_reason],
+-				"source": source,
+-			}
+-		)
++	var fields := {
++		"sequence_index": sequence_index,
++		"direction": direction_name(direction),
++		"outcome": "moved" if result.is_moved() else "blocked",
++		"position_before": _position(result.start),
++		"position_after": _position(result.destination),
++		"blocked_reason": BLOCK_REASON_NAMES[result.block_reason],
++		"source": SOURCE_AUTO if rule_number > 0 else SOURCE_MANUAL,
++	}
++	if rule_number > 0:
++		fields["rule"] = rule_number
++	return RunEvent.new(KIND_MOVE, fields)
++
++
++## Rule `rule_number` chalked a tile (experiment E3).
++static func chalk_marked(tile: Vector2i, rule_number: int) -> RunEvent:
++	return RunEvent.new(
++		KIND_CHALK_MARKED, {"tile": {"x": tile.x, "y": tile.y}, "rule": rule_number}
++	)
++
++
++## Rule `rule_number` (from 1) was checked during a Go; `held` says whether its condition
++## held.
++static func rule_checked(rule_number: int, rule: Rule, held: bool) -> RunEvent:
++	return RunEvent.new(
++		KIND_RULE_CHECKED,
++		{"rule": rule_number, "condition": rule.condition, "action": rule.action, "held": held}
+ 	)
+ 
+ 
+diff --git a/game/src/logic/corridor_reflex.gd b/game/src/logic/corridor_reflex.gd
+deleted file mode 100644
+index 37eaf23..0000000
+--- a/game/src/logic/corridor_reflex.gd
++++ /dev/null
+@@ -1,32 +0,0 @@
+-extends RefCounted
+-class_name CorridorReflex
+-## Experiment E2's reflex (`design/concept.md`): when the hero has exactly one way on, not
+-## counting the way it came, it takes it. That covers corridors and single corners, the
+-## owner's example "if right and ahead are blocked, go left". It senses only the tiles next
+-## to the hero (`ADR-0011`) and uses the hero's facing (`ADR-0010`).
+-
+-## The most automatic moves in a row, so a hand-made loop can never run forever.
+-var max_steps: int
+-
+-
+-func _init(max_steps_in_a_row: int = 500):
+-	max_steps = max_steps_in_a_row
+-
+-
+-## Picks the next automatic move, if there is exactly one.
+-##
+-## Args:
+-##     world: The level, for walls and bounds.
+-##     position: Where the hero stands.
+-##     facing: The way the hero faces; the way back is its opposite.
+-## Returns:
+-##     The single way on, or `Vector2i.ZERO` at a junction, a dead end or the goal.
+-func next_direction(world: GridWorld, position: GridPos, facing: Vector2i) -> Vector2i:
+-	if world.is_goal(position):
+-		return Vector2i.ZERO
+-	var tile := Vector2i(position.x, position.y)
+-	var ways: Array[Vector2i] = []
+-	for direction in MazeGenerator.DIRECTIONS:
+-		if direction != -facing and world.is_walkable(tile + direction):
+-			ways.append(direction)
+-	return ways[0] if ways.size() == 1 else Vector2i.ZERO
+diff --git a/game/src/logic/corridor_reflex.gd.uid b/game/src/logic/corridor_reflex.gd.uid
+deleted file mode 100644
+index b8e59cb..0000000
+--- a/game/src/logic/corridor_reflex.gd.uid
++++ /dev/null
+@@ -1 +0,0 @@
+-uid://bchbir8drpkj4
+diff --git a/game/src/logic/manual_play.gd b/game/src/logic/manual_play.gd
+index 170ae38..d252048 100644
+--- a/game/src/logic/manual_play.gd
++++ b/game/src/logic/manual_play.gd
+@@ -1,8 +1,10 @@
+ extends RefCounted
+ class_name ManualPlay
+ ## One manual-play run on a level: where the hero is and faces, moving it, restarting it,
+-## and the run's event stream. With a reflex set (experiment E2), each manual move may be
+-## followed by automatic ones.
++## and the run's event stream. A key press moves the hero one tile and runs no rules. Go
++## runs the hero's rules once (`ADR-0013`): every switched-on rule, top to bottom, as a
++## plain `if` checked where the hero stands at that moment (`ADR-0014`). Each check is an
++## event (`ADR-0015`), and each move or chalk mark names the rule that made it (`ADR-0017`).
+ ##
+ ## Holds a copy of the start position and restores it on reset (`_meta/architecture.md`,
+ ## Restart). Every action adds to the event stream (`RunEvent`); a reset starts a new run.
+@@ -17,7 +19,9 @@ var _undelivered_from := 0
+ var _moves_in_run := 0
+ ## The way the hero faces: the last direction it tried, even when blocked (`ADR-0010`).
+ var _facing := Vector2i.ZERO
+-var _reflex: CorridorReflex
++var _rules: RuleBook
++var _runner := RuleRunner.new()
++var _chalk := Chalk.new()
+ 
+ 
+ func _init(world: GridWorld, movement_service: MovementService):
+@@ -41,19 +45,51 @@ func _init(world: GridWorld, movement_service: MovementService):
+ ## Returns:
+ ##     The `MoveResult`, moved or blocked with its reason.
+ func try_move(direction: Vector2i) -> MoveResult:
+-	var result := _apply_move(direction, RunEvent.SOURCE_MANUAL)
+-	if result.is_moved() and _reflex != null:
+-		_run_reflex()
+-	return result
++	return _apply_move(direction, 0)
++
+ 
++## Sets the hero's rules (a `RuleBook`), or none with `null`. The book is shared with the
++## rule panel, so switching a rule there takes effect on the next Go.
++func set_rules(rules: RuleBook) -> void:
++	_rules = rules
+ 
+-## Turns the automatic reflex on (a `CorridorReflex`) or off (`null`).
+-func set_reflex(reflex: CorridorReflex) -> void:
+-	_reflex = reflex
++
++## Go: runs the hero's rules once, from where it stands. Every switched-on rule is checked
++## in order where the previous one left the hero; each whose condition holds acts. The pass
++## ends early only when the hero reaches the goal.
++##
++## Returns:
++##     How many moves the rules made.
++func run_rules() -> int:
++	if _rules == null or is_at_goal():
++		return 0
++	var moves := 0
++	var rules := _rules.get_rules()
++	for index in rules.size():
++		var rule := rules[index]
++		if not rule.enabled:
++			continue
++		var number := index + 1
++		var held := _runner.holds(rule, _world, _chalk, _current_position, _facing)
++		_events.append(RunEvent.rule_checked(number, rule, held))
++		if not held:
++			continue
++		if _runner.chalks(rule, _world, _chalk, _current_position):
++			var tile := Vector2i(_current_position.x, _current_position.y)
++			_chalk.mark(tile)
++			_events.append(RunEvent.chalk_marked(tile, number))
++		var direction := _runner.move_for(rule, _world, _chalk, _current_position, _facing)
++		if direction != Vector2i.ZERO:
++			_apply_move(direction, number)
++			moves += 1
++		if is_at_goal():
++			break
++	return moves
+ 
+ 
+-func has_reflex() -> bool:
+-	return _reflex != null
++## The chalked tiles, sorted.
++func get_chalk() -> Array[Vector2i]:
++	return _chalk.get_tiles()
+ 
+ 
+ ## The way the hero faces; `Vector2i.ZERO` before its first move.
+@@ -61,11 +97,12 @@ func get_facing() -> Vector2i:
+ 	return _facing
+ 
+ 
+-func _apply_move(direction: Vector2i, source: String) -> MoveResult:
++## Moves the hero; `rule_number` is the rule that made the move, or 0 for a key press.
++func _apply_move(direction: Vector2i, rule_number: int) -> MoveResult:
+ 	var result := _movement_service.try_move(_world, _current_position, direction)
+ 	if absi(direction.x) + absi(direction.y) == 1:
+ 		_facing = direction
+-	_events.append(RunEvent.move(_moves_in_run, direction, result, source))
++	_events.append(RunEvent.move(_moves_in_run, direction, result, rule_number))
+ 	_moves_in_run += 1
+ 	if result.is_moved():
+ 		_current_position = GridPos.new(result.destination.x, result.destination.y)
+@@ -74,18 +111,11 @@ func _apply_move(direction: Vector2i, source: String) -> MoveResult:
+ 	return result
+ 
+ 
+-func _run_reflex() -> void:
+-	for _step in _reflex.max_steps:
+-		var direction := _reflex.next_direction(_world, _current_position, _facing)
+-		if direction == Vector2i.ZERO:
+-			return
+-		_apply_move(direction, RunEvent.SOURCE_AUTO)
+-
+-
+ ## Puts the hero back on the start tile and begins a new run in the event stream.
+ func reset() -> void:
+ 	_current_position = GridPos.new(_start_position.x, _start_position.y)
+ 	_facing = Vector2i.ZERO
++	_chalk.clear()
+ 	_start_run(RunEvent.ENTRY_RESTART)
+ 
+ 
+diff --git a/game/src/logic/rule_runner.gd b/game/src/logic/rule_runner.gd
+new file mode 100644
+index 0000000..05692f4
+--- /dev/null
++++ b/game/src/logic/rule_runner.gd
+@@ -0,0 +1,74 @@
++extends RefCounted
++class_name RuleRunner
++## What the hero's rules sense and do (`ADR-0014`). It answers two questions for one rule
++## where the hero stands: does its condition hold, and which way does its action move the
++## hero. `ManualPlay` runs the pass itself: every switched-on rule, top to bottom, once per
++## Go (`ADR-0013`), each checked where the previous rule left the hero.
++##
++## "Ways on" are the open neighbours except the way back and chalked tiles.
++
++
++## Whether `rule`'s condition holds where the hero stands. Never on the goal.
++##
++## Args:
++##     rule: The rule to check.
++##     world: The level, for walls and bounds.
++##     chalk: The marks; chalked tiles count as walls.
++##     position: Where the hero stands.
++##     facing: The way the hero faces; the way back is its opposite.
++## Returns:
++##     True when the condition holds.
++func holds(rule: Rule, world: GridWorld, chalk: Chalk, position: GridPos, facing: Vector2i) -> bool:
++	if world.is_goal(position):
++		return false
++	var tile := Vector2i(position.x, position.y)
++	match rule.condition:
++		Rule.CONDITION_ONE_WAY_ON:
++			return ways_on(world, chalk, tile, facing).size() == 1
++		Rule.CONDITION_DEAD_END:
++			return ways_on(world, chalk, tile, facing).is_empty()
++		Rule.CONDITION_LEADS_NOWHERE:
++			var unchalked := 0
++			for direction in MazeGenerator.DIRECTIONS:
++				var next := tile + direction
++				if world.is_walkable(next) and not chalk.is_marked(next):
++					unchalked += 1
++			return unchalked <= 1
++	return false
++
++
++## The way `rule`'s action moves the hero, or `Vector2i.ZERO` for no move: a chalk action,
++## "take it" with no single way on, or "turn back" with no way back.
++func move_for(
++	rule: Rule, world: GridWorld, chalk: Chalk, position: GridPos, facing: Vector2i
++) -> Vector2i:
++	var tile := Vector2i(position.x, position.y)
++	match rule.action:
++		Rule.ACTION_TAKE_THAT_WAY:
++			var ways := ways_on(world, chalk, tile, facing)
++			if ways.size() == 1:
++				return ways[0]
++		Rule.ACTION_TURN_BACK:
++			if facing != Vector2i.ZERO and world.is_walkable(tile - facing):
++				return -facing
++	return Vector2i.ZERO
++
++
++## Whether `rule`'s action chalks the hero's tile: a chalk action on an unmarked tile that
++## is not the goal.
++func chalks(rule: Rule, world: GridWorld, chalk: Chalk, position: GridPos) -> bool:
++	return (
++		rule.action == Rule.ACTION_CHALK_HERE
++		and not chalk.is_marked(Vector2i(position.x, position.y))
++		and not world.is_goal(position)
++	)
++
++
++## The open neighbours except the way back and chalked tiles.
++func ways_on(world: GridWorld, chalk: Chalk, tile: Vector2i, facing: Vector2i) -> Array[Vector2i]:
++	var ways: Array[Vector2i] = []
++	for direction in MazeGenerator.DIRECTIONS:
++		var next := tile + direction
++		if direction != -facing and world.is_walkable(next) and not chalk.is_marked(next):
++			ways.append(direction)
++	return ways
+diff --git a/game/src/logic/rule_runner.gd.uid b/game/src/logic/rule_runner.gd.uid
+new file mode 100644
+index 0000000..c2e8f96
+--- /dev/null
++++ b/game/src/logic/rule_runner.gd.uid
+@@ -0,0 +1 @@
++uid://cg3i8g1uf7njd

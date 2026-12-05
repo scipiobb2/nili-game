@@ -1,0 +1,911 @@
+diff --git a/_meta/decisions/ADR-0012-rule-cards.md b/_meta/decisions/ADR-0012-rule-cards.md
+new file mode 100644
+index 0000000..ec38563
+--- /dev/null
++++ b/_meta/decisions/ADR-0012-rule-cards.md
+@@ -0,0 +1,36 @@
++---
++title: ADR-0012 Rule cards fade from pictures to symbols to words to code
++type: decision
++status: accepted
++date_added: 2026-12-03
++---
++
++# ADR-0012: Rule cards fade from pictures to symbols to words to code
++
++**Decision.** A rule is shown as a card with a WHEN half and a DO half.
++
++- **Face:** a picture of the situation (the hero and the tiles round it) where one can be
++  drawn, with the condition's symbol in the corner, like the suit on a playing card.
++- **Back:** the words and the Simulated Python line. Clicking a card flips it.
++- **View switch:** the whole program can be seen as Pictures, Symbols, Words or Code. One
++  stored program; switching never changes it.
++- **Fading:** easy conditions have pictures. Complex later ones arrive with a symbol only,
++  which is itself worth getting used to. Nothing hides a picture automatically.
++
++**Why.** The owner's direction of 2026-12-03: start with pictures, keep the symbol there,
++turn the card over to see words, and let the player switch between picture, symbol and
++word assembly, so the representations help each other and the transition. It matches
++"concreteness fading" (concrete, then iconic, then abstract) from learning research; the
++name and gist are from memory and were not re-checked on 2026-12-03.
++
++**Alternatives weighed.**
++- Pictures only: clearest at first, but they run out as conditions grow complex.
++- Symbols only: compact, but every symbol must be learned cold.
++- Word blocks: familiar from block-coding games, but they bring back reading.
++- Hiding pictures after a number of uses: a guess; a playtest can justify it later.
++
++**Forecloses.** Nothing; each view is a rendering of the same rules.
++
++**Reversible?** Yes.
++
++**Source.** The owner's answer to design question 1 of `design/visual-language.md`.
+diff --git a/_meta/decisions/ADR-0013-go-runs-once.md b/_meta/decisions/ADR-0013-go-runs-once.md
+new file mode 100644
+index 0000000..6811fb5
+--- /dev/null
++++ b/_meta/decisions/ADR-0013-go-runs-once.md
+@@ -0,0 +1,38 @@
++---
++title: ADR-0013 Go runs the rules once; repeating is a card of its own
++type: decision
++status: accepted
++date_added: 2026-12-04
++---
++
++# ADR-0013: Go runs the rules once; repeating is a card of its own
++
++**Decision.**
++
++- One press of Go runs the hero's rule list once, top to bottom: one pass.
++- Hand moves never run rules. A key press moves the hero one tile and nothing else.
++- Nothing repeats in secret. Repeating arrives later as its own card, shown in code as a
++  `while` loop, with its own picture and symbol.
++
++**Why.** The owner's play of 2026-12-04 (`design/concept.md`). Go repeated the rules until
++none moved the hero, up to 500 steps, while the Code view showed only `if` lines. And
++rules ran after every hand move, so Up onto a chalked tile bounced straight back. The
++owner's reading: one Go is one step of control flow, "if this, then this"; repeating is a
++separate idea to introduce on purpose. With this decision the screen matches the code.
++Pressing Go again and again is tedious, which is the reason to want the repeat card
++(`design/vision.md`: loops come from tedium). That teaching claim is untested until a
++playtest (core-rule 11).
++
++**Alternatives weighed.**
++- Go keeps looping, with `while not at_goal():` shown above the rules from the start:
++  honest, but the loop is handed to her before she wants one.
++- Keep the old behaviour and explain it better: the bounce and the hidden loop stay.
++
++**Forecloses.** For this track, rules (`if`) come before repeat. That answers, here, the
++vision's open question of which comes first. Hand-made levels could still order them
++differently.
++
++**Reversible?** Yes. The behaviour is a few lines in `game/src/logic/manual_play.gd`.
++
++**Source.** The owner's answer "1" to decision A of the execution-model `/design`,
++2026-12-04.
+diff --git a/_meta/decisions/ADR-0014-rules-as-plain-ifs.md b/_meta/decisions/ADR-0014-rules-as-plain-ifs.md
+new file mode 100644
+index 0000000..74842c7
+--- /dev/null
++++ b/_meta/decisions/ADR-0014-rules-as-plain-ifs.md
+@@ -0,0 +1,57 @@
++---
++title: ADR-0014 By default every rule runs, in order, as a plain if
++type: decision
++status: accepted
++date_added: 2026-12-04
++---
++
++# ADR-0014: By default every rule runs, in order, as a plain if
++
++**Decision.**
++
++- In one pass (`ADR-0013`), the rules run top to bottom. Each rule checks its condition
++  where the hero stands at that moment. Every rule whose condition holds acts. No rule
++  ends the pass early.
++- The Code view shows exactly that, as plain Python:
++  ```python
++  if hero.leads_nowhere(): hero.chalk_here()
++  if hero.only_one_way_on(): hero.take_that_way()
++  if hero.dead_end(): hero.turn_back()
++  ```
++  The `hero.` calls follow `ADR-0018` (the library is a class).
++- Other ways to combine rules ("end turn" as `return`, "otherwise" as `elif`, repeat as
++  `while`) are not rejected. They are structures the player earns later, one at a time.
++  Their order is an open design question (`_meta/plans/bootstrap.md`, Open decisions).
++
++**Why.** The owner, 2026-12-04: all three structures are valid code and worth teaching.
++The default should be the most natural reading for a layman: one rule acts, then the
++next, then the next. Rules that contradict each other are the player's to notice and fix.
++
++**Consequences.**
++- Reaching the goal ends the pass: the run is over, so later rules are not checked (built
++  and tested in block 4.1k, `test_reaching_the_goal_ends_the_pass_and_is_recorded`). A
++  rule's move never bumps, because "take it" and "turn back" move only onto an open
++  tile; stop-on-bump (`design/requirements.md`, R7) belongs to the recorder. Added after
++  the design-batch review of 2026-12-04.
++- One Go can move the hero several tiles. Showing each rule as it runs is required, not
++  optional (the next decision of the same `/design`).
++- The E3 starter order (chalk, take it, turn back) no longer seals a dead branch: the hero
++  enters the dead end and turns back in the same pass, before the chalk rule runs again.
++  A chalk rule straight after the walker restores the seal: chalk it, take it, chalk it,
++  turn back seals a two-tile branch in two Gos. Both are tested since block 4.1k
++  (`game/tests/unit/test_rules.gd`, `test_the_e3_starter_order_no_longer_seals_a_branch`
++  and `test_a_chalk_rule_after_the_walker_seals_the_branch`).
++- The old behaviour, where a move ended the pass, is replaced (block 4.1k).
++
++**Alternatives weighed.**
++- One move per turn, shown as `return`: keeps the E3 starter rules working, but adds an
++  idea before she needs it. Kept as a later structure.
++- First match wins (`if`/`elif`): the classic lesson, but chalking takes a whole Go and a
++  chalk rule keeps matching a tile it already marked. Kept as a later structure.
++
++**Forecloses.** Nothing. Each structure is a different way to run the same rules.
++
++**Reversible?** Yes.
++
++**Source.** The owner's answer to decision B of the execution-model `/design`,
++2026-12-04 (`design/concept.md`).
+diff --git a/_meta/decisions/ADR-0015-pointer-steps-through-rules.md b/_meta/decisions/ADR-0015-pointer-steps-through-rules.md
+new file mode 100644
+index 0000000..f307f07
+--- /dev/null
++++ b/_meta/decisions/ADR-0015-pointer-steps-through-rules.md
+@@ -0,0 +1,42 @@
++---
++title: ADR-0015 During a Go, a pointer steps through every rule
++type: decision
++status: accepted
++date_added: 2026-12-04
++---
++
++# ADR-0015: During a Go, a pointer steps through every rule
++
++**Decision.**
++
++- During a Go, a pointer moves down the rules one at a time, like a debugger's current
++  line.
++- A rule whose condition holds shows a tick and the word "yes", then its action plays on
++  the maze. A rule whose condition fails dims and shows a cross and "no". Then the
++  pointer moves on.
++- Meaning never rests on colour alone: the tick, the cross and the word carry it.
++- The core records each check as an event (for example "rule 3 checked, did not hold").
++  The views only play those events back, so the simulation stays deterministic and
++  replay and telemetry see what she saw.
++- The pace has a speed control, like the bear's.
++
++**Why.** Under plain `if`s (`ADR-0014`) one Go can move the hero several tiles. Without a
++visible pointer the order of rules, and why a rule did nothing, cannot be seen. The owner
++chose this on 2026-12-04, with one concern: where it is drawn (below).
++
++**Open: where it is drawn.** The owner, 2026-12-04: the rule panel may not have room for
++many rules, and may not be visible enough. The program might need its own area beside the
++maze, with a view for designing, one for running and perhaps one for the bear's replay.
++That layout is the next decision of this `/design`; this record covers only the pointer.
++
++**Alternatives weighed.**
++- Only the rules that act flash: faster, but skipped rules stay invisible.
++- A thought bubble over the hero with the acting rule: keeps eyes on the maze, but hides
++  the order. It may be added on top later.
++
++**Forecloses.** Nothing.
++
++**Reversible?** Yes.
++
++**Source.** The owner's answer to decision C of the execution-model `/design`,
++2026-12-04.
+diff --git a/_meta/decisions/ADR-0016-three-program-layouts.md b/_meta/decisions/ADR-0016-three-program-layouts.md
+new file mode 100644
+index 0000000..6dbcb79
+--- /dev/null
++++ b/_meta/decisions/ADR-0016-three-program-layouts.md
+@@ -0,0 +1,47 @@
++---
++title: ADR-0016 The program has three layouts the player switches between
++type: decision
++status: accepted
++date_added: 2026-12-04
++---
++
++# ADR-0016: The program has three layouts the player switches between
++
++**Decision.** The program (the rule cards, ADR-0012) can be shown at three sizes. The
++player switches between them at any time; the maze can be run in all three.
++
++| Layout | Program | Maze | For |
++|---|---|---|---|
++| **Workshop** | Big, most of the screen | Small, still runnable | Long, complex programs; grown-up challenges |
++| **Column** | The whole right column, full height | Large | Building and running side by side; the default |
++| **Mini** | Minimized to a slim strip | Full size | Solving by hand, watching the maze |
++
++- One stored program; each layout only renders it, so switching never changes it.
++- In Column layout the action log moves under the maze as a strip of icons (block 4.1i).
++- The pointer of ADR-0015 shows in every layout. In Mini, how it shows is decided when
++  Mini is built.
++
++**Why.** The owner, 2026-12-04. The rule panel held about three cards (368 of 720
++pixels, cards 76 pixels tall). Later programs may need a whole workshop screen, and the
++owner wants the game to be fun for grown-ups too, who will want the workshop big and the
++maze small. A child solving by hand probably wants the maze big: a hypothesis until a
++playtest (core-rule 11). Playtest question: in which layout does she follow a Go best,
++and does she switch on her own? The decision stands either way: one fixed layout cannot
++serve both a long program and a big maze.
++
++**Build order (a recommendation, reversible).** Column first, since it is the default and
++unblocks the pointer and drag-and-drop; Workshop when programs outgrow the column; Mini
++last.
++
++**Alternatives weighed.**
++- Column only: simplest, but runs out of room for complex programs.
++- Workshop only: most room, but while designing she loses sight of the maze situations
++  the cards picture.
++- Cards in a row under the maze: keeps the maze wide, but works against top-to-bottom code.
++
++**Forecloses.** Nothing; each layout is view code.
++
++**Reversible?** Yes.
++
++**Source.** The owner's answer to decision D of the execution-model `/design`,
++2026-12-04.
+diff --git a/_meta/decisions/ADR-0017-log-of-causes-and-effects.md b/_meta/decisions/ADR-0017-log-of-causes-and-effects.md
+new file mode 100644
+index 0000000..f6fb84d
+--- /dev/null
++++ b/_meta/decisions/ADR-0017-log-of-causes-and-effects.md
+@@ -0,0 +1,56 @@
++---
++title: ADR-0017 The player's log records causes and their effects
++type: decision
++status: accepted
++date_added: 2026-12-04
++---
++
++# ADR-0017: The player's log records causes and their effects
++
++**Decision.**
++
++- The player's log holds only things that happened. Each entry is one **cause** with
++  its **effects**:
++  - causes now: a key press, a rule that fired (by its number). Later: an enemy, a trap.
++  - effects now: a move, a chalk mark, a bump. Later: a push, a pickup, a hit.
++- Causes are first-class. A later mechanic can act on causes without touching moves, for
++  example an enemy whose disease removes every firing of one kind of rule, with its
++  effects.
++- The bear reads only the effects: its route is the moves, whatever caused them.
++- New kinds of cause or effect are added as new types; the entry's shape stays.
++- **Two layers.** The core's internal event stream keeps everything, including every rule
++  check that did not hold. It drives the pointer (`ADR-0015`), replay and telemetry. The
++  player's log is built from it and holds only what happened.
++- **First view:** the icon strip under the maze shows each effect with its cause as a
++  badge, a key cap for a key press or the rule's number (`ADR-0019`).
++
++**Why.** The owner, 2026-12-04: the move and the rule that made it are two separate
++things, because later they can be changed separately (an enemy affecting rules, the bear
++changing moves). Pushes, pickups and fights will join them. Internal checks belong to the
++software, like telemetry, not to the game's log. Before this, a move carried only a flag,
++manual or automatic (`game/src/entities/run_event.gd`); nothing said which rule made it.
++
++**Consequences.**
++- A rule cause keeps the rule's number, condition and action as they were when it fired,
++  so a badge stays true after she reorders or edits the rules; the details of block 4.1p
++  show them (design-batch review, 2026-12-04).
++- The route and the map editor (`game/src/entities/route.gd`) read moves out of the
++  entries instead of a flat move list.
++- The entry's field names cross into telemetry, so they get a test on their keys
++  (`~/.claude/CLAUDE.md` § Refactoring).
++- Built in the same block as the pointer: both need the core to record which rule fired.
++
++**Alternatives weighed.**
++- Each move carries a `cause` field: simpler, but a cause with several effects, or none,
++  has no home, and removing causes means editing moves.
++- Every rule check in the player's log: the full trace, but long, and it buries the
++  bear's route. It may come back later as a trace view in the Workshop layout
++  (`ADR-0016`).
++
++**Forecloses.** Nothing. Entries flatten back into a plain move list.
++
++**Reversible?** Yes, while the shape stays inside the game; once telemetry data is kept
++with it, old records keep the shape they were written in.
++
++**Source.** The owner's answer to decision E of the execution-model `/design`,
++2026-12-04.
+diff --git a/_meta/decisions/ADR-0018-hero-library-in-real-python.md b/_meta/decisions/ADR-0018-hero-library-in-real-python.md
+new file mode 100644
+index 0000000..1634a6c
+--- /dev/null
++++ b/_meta/decisions/ADR-0018-hero-library-in-real-python.md
+@@ -0,0 +1,87 @@
++---
++title: ADR-0018 The hero's library is real Python, proven equal to the game by a test
++type: decision
++status: accepted
++date_added: 2026-12-04
++---
++
++# ADR-0018: The hero's library is real Python, proven equal to the game by a test
++
++**Decision.**
++
++- The Code view has a second page, the hero's library. It defines every condition and
++  action in plain Python, down to the hero's primitives: `is_open`, `is_chalked`, `back`,
++  `move`, `chalk`. The primitives are the hero's body and are not defined further.
++- The library is one `.py` file in the repository. The game displays that file as it is.
++- A CI test runs the program and the library in real Python against a small mock maze,
++  and compares each run with the game's run on the same mazes, event by event. Drift
++  fails the build.
++- The game still interprets the rules itself; no Python runs inside the game
++  (`ADR-0001` holds).
++
++- **The library is a class from the start** (amended 2026-12-04, the owner's choice). The
++  hero is an object; her program calls it: `if hero.only_one_way_on(): hero.take_that_way()`.
++  The maze and the chalk are objects the hero asks, so a reader sees where each answer
++  comes from. Inheritance, a later topic (`design/concept.md`), then has a base.
++
++Example, at the grown-up level:
++
++```python
++class Hero:
++    DIRECTIONS = (UP, DOWN, LEFT, RIGHT)
++
++    def __init__(self, maze, chalk):
++        self.maze = maze
++        self.chalk = chalk
++
++    def ways_on(self):
++        return [d for d in self.DIRECTIONS
++                if d != self.back()
++                and self.maze.is_open(self.position + d)
++                and not self.chalk.is_marked(self.position + d)]
++
++    def only_one_way_on(self):
++        return len(self.ways_on()) == 1
++```
++
++Plain functions were weighed for the library: the shortest program text, but every card's
++code would change at a later switch to classes.
++
++- **The library has levels** (amended 2026-12-04, the owner's choice). Each level is its
++  own real-Python file; the first two are Child and Full. A simpler level zooms out (lower
++  methods count as given, shown without a body) and uses plainer syntax (no `__init__`
++  on show, a loop instead of a comprehension). The CI test runs every level and checks
++  that each gives the same runs as the game, so simplifying stays deterministic.
++
++Example, at the Child level:
++
++```python
++class Hero:
++    def only_one_way_on(self):
++        return self.count_open_ways() == 1
++
++    def turn_back(self):
++        self.move(self.back())
++```
++
++Weighed for the levels: our own simplified language compiled to Python (a compiler to
++keep, and she would learn something that is not Python), and a tool that simplifies the
++full library automatically (fragile, and may read worse than hand-written code).
++
++**Why.** The owner, 2026-12-04: the Code view should be actual Python with proper
++definitions, and deterministic. Only code that runs can prove the shown code behaves like
++the game. CI already has a Python 3.12 job (`.github/workflows/ci.yml`), so nothing new is
++installed.
++
++**Alternatives weighed.**
++- A hand-written library with no executable check: cheaper, but the shown code can drift
++  from the game silently, the fault this `/design` set out to fix.
++- Names with one-line descriptions: cheapest, but not proper definitions.
++
++**Forecloses.** Nothing. It keeps a later desktop "expert mode" with real Python
++(`ADR-0001`, Forecloses) within reach.
++
++**Reversible?** Yes.
++
++**Source.** The owner's answer to decision F of the execution-model `/design`,
++2026-12-04.
+diff --git a/_meta/decisions/ADR-0019-log-strip-follows-the-view.md b/_meta/decisions/ADR-0019-log-strip-follows-the-view.md
+new file mode 100644
+index 0000000..308bab8
+--- /dev/null
++++ b/_meta/decisions/ADR-0019-log-strip-follows-the-view.md
+@@ -0,0 +1,34 @@
++---
++title: ADR-0019 The log is a strip of icons that follows the view switch
++type: decision
++status: accepted
++date_added: 2026-12-04
++---
++
++# ADR-0019: The log is a strip of icons that follows the view switch
++
++**Decision.**
++
++- The player's log (`ADR-0017`) is drawn under the maze as a strip, one cell per effect:
++  a move, a bump, a chalk mark, the goal.
++- Each cell carries its cause as a badge: a key cap for a key press, a circle with the
++  rule's number for a rule. Shape tells them apart, not colour.
++- The program's view switch (`ADR-0012`) governs the strip too: Pictures and Symbols draw
++  icons (an arrow, an arrow with a stop bar, a chalk cross, a flag); Words writes "up",
++  "bonk", "chalk"; Code writes `move_up()`, `chalk_here()`.
++- While the bear walks, the strip shows its route and lights up each cell in turn.
++
++**Why.** The owner's choice of 2026-12-04, answering the open question "the log: icons,
++words, or both" in `design/visual-language.md`. One switch for cards and log keeps the
++fading from pictures to code in one place, and the Code view keeps showing her moves as
++code lines, as the old text log did.
++
++**Alternatives weighed.**
++- Icons only: simplest, but the log stops showing moves as code.
++- Icons plus a toggle back to the text log: two logs to keep in step.
++
++**Forecloses.** Nothing.
++
++**Reversible?** Yes; it is one view.
++
++**Source.** The owner's answer "1" before block 4.1l, 2026-12-04.
+diff --git a/_meta/decisions/ADR-0020-second-opinion-points.md b/_meta/decisions/ADR-0020-second-opinion-points.md
+new file mode 100644
+index 0000000..d7aeca2
+--- /dev/null
++++ b/_meta/decisions/ADR-0020-second-opinion-points.md
+@@ -0,0 +1,43 @@
++---
++title: ADR-0020 The other model reviews each design batch and each push
++type: decision
++status: accepted
++date_added: 2026-12-04
++---
++
++# ADR-0020: The other model reviews each design batch and each push
++
++**Decision.** Beyond governance reviews (`~/.claude/CLAUDE.md` § Independent governance
++reviews), the model that did not write the work gives a second opinion at two points:
++
++1. **The close of each `/design` session:** the batch of new or changed decision records
++   and design notes, checked for contradictions with each other and with earlier
++   decisions, gaps, and claims stated as settled that a playtest has not settled.
++2. **Before each push:** the commits since the last push, checked for correctness, tests
++   that assert too little, and drift from the engineering standard. The findings go to the
++   owner with the push request.
++
++- Claude-authored work goes to Codex; Codex-authored work goes to Claude.
++- Each run uses `review.py` with kind `acceptance` and a brief from
++  `_meta/review-briefs.md`, and keeps its evidence in `_meta/audits/`, like a governance
++  review.
++- Findings are dispositioned (fixed, kept with a reason, or brought to the owner) before
++  the batch closes or the push happens.
++
++**Scope.** This project only (the owner, 2026-12-04). Promote it to `~/.claude/CLAUDE.md`
++for every dual project once it has shown how often it fires and what a run costs.
++
++**Why.** The owner, 2026-12-04: the point of running two models is a second opinion, not
++only on governance. These two points are where a mistake gets expensive: decisions get
++built on, and a push goes public.
++
++**Alternatives weighed.**
++- A review after every build block: earlier catches, but about twice the runs (each can
++  take up to 15 minutes) and it interrupts the block-to-block working mode.
++- Reviews only on request: cheapest, but the second opinion then depends on remembering.
++
++**Forecloses.** Nothing.
++
++**Reversible?** Yes.
++
++**Source.** The owner's answer "as recommended" on 2026-12-04.
+diff --git a/_meta/plans/bootstrap.md b/_meta/plans/bootstrap.md
+index ef2a545..af324a4 100644
+--- a/_meta/plans/bootstrap.md
++++ b/_meta/plans/bootstrap.md
+@@ -11,12 +11,12 @@ date_added: 2026-12-02
+ 
+ | | |
+ |---|---|
+-| Phase | 0–3 done on 2026-12-02, except 1.4's formatter and 3.4 (both wait for the owner). Phase 4 starts with the 4.1 design interview |
++| Phase | 0–3 done (3.4 parked, `ADR-0009`). Phase 4: experiments E1–E3 and rule cards built on 2026-12-03; execution model designed 2026-12-04 (`ADR-0013` to `ADR-0018`); 4.1k and 4.1l built 2026-12-04; next: the owner picks |
+ | Working mode | The owner, 2026-12-02: go from block to block without stopping; record each decision as it is made; stop only for something important (a choice about what the player meets, money, anything hard to undo) or when the plan is done. This is the plan-wide `auto-start` of `vector-protocol.md`; each push still needs the owner's yes (core-rule 7) |
+ | Where to work | `~/claude_projects/Nili game/`. Open sessions here and run `/start` |
+ | Old folder | `~/PycharmProjects/nili-game` is the pre-scaffold clone. Not used any more; the owner may delete it once this folder is confirmed |
+ | Pushed | The repo stays public (`ADR-0005`), so each push needs the owner's yes (core-rule 7) |
+-| Godot | 4.7.2 installed (4.5.1 kept in `~/.local/opt/godot/`); suite green, 21 tests |
++| Godot | 4.7.2 installed (4.5.1 kept in `~/.local/opt/godot/`); suite: `./game/run_tests.sh` |
+ 
+ ## The problem
+ 
+@@ -113,6 +113,53 @@ with a use-case class and a DTO (a plain copy of state passed between layers).
+ - [x] 4.1c Build experiment E2, the corridor reflex (`design/concept.md`): a reflex she can
+   switch on that keeps the hero walking down corridors and round single corners; automatic
+   moves cost no key press. Done 2026-12-03, with random mazes (a new seed per maze).
++- [x] 4.1d E3 A: chalk and the dead-end rule (`design/concept.md`). Done 2026-12-03: a rules
++  engine (`Rule`, `RuleBook`, `RuleRunner`) runs "if condition: action" rules top to bottom;
++  three starter rules (leads nowhere: chalk it; one way on: take it; dead end: turn back)
++  seal dead branches with chalk; switches 1-3 and C.
++- [x] 4.1e E3 B: cut detours from the route before the bear walks. Done 2026-12-03: at the
++  exit a map editor lists the route; a stretch can be cut only if the hero ends it where it
++  started (a detour, a bump); undo; the bear walks the cleaned route; presses stay real.
++- [x] 4.1f E3 C: the rule builder (choose condition, action and order). Done 2026-12-03:
++  "Edit rules" opens a builder in the right column: condition and action menus per rule,
++  Up, Down, Delete, Add; Simulated Python updates live; telemetry records `rules_changed`.
++- [x] 4.1g Rule cards (`ADR-0012`). Done 2026-12-03: `RuleCard` draws each rule with a
++  WHEN half (3x3 situation picture plus symbol) and an arrow-shaped DO half; Pictures,
++  Symbols, Words and Code views; click flips a card to words and Python.
++- [x] 4.1k The execution model (`ADR-0013`, `ADR-0014`, `ADR-0015`, `ADR-0017`). Done
++  2026-12-04: Go runs the switched-on rules once as plain `if`s; key presses run none; the
++  core records `rule_checked` events and names the rule on each move and chalk mark;
++  `Happening` builds the cause-and-effect log and `Route` reads moves from it; Go plays
++  back step by step (pointer, yes/no badges, `rule 2: move_down()` in the log); the Code
++  view reads `if hero.only_one_way_on():`; the C key is gone. ADR-0014's hand trace held;
++  the starter rules stay as they are, since finding the sealing order is the puzzle.
++- [x] 4.1l The Column layout (`ADR-0016`, `ADR-0019`). Done 2026-12-04: the program fills
++  the right column under one speed row (Go playback and the bear); rules scroll and the
++  pointer's rule stays in view; the old action log is replaced by `LogStrip` under the maze
++  (icons, words or code by the view switch, key cap or rule-number badges, the bear's
++  step lit). Go presses during a playback queue and show on the Go button ("Go (Space)
++  +3"); a pass that changes nothing drops the queue with a note (the owner's request).
++  Play check: `game/tests/visual/play-check-rules.md`.
++- [ ] 4.1m The hero's library (`ADR-0018`): a `Hero` class in real Python at two levels,
++  Child and Full, each one `.py` file shown in the Code view, and a CI test that runs every
++  level against a mock maze and compares runs with the game. Settle first how the Child
++  file runs although it shows lower methods without bodies (design-batch review,
++  2026-12-04): most likely the Child class inherits them from a base class the Child view
++  does not show.
++- [ ] 4.1h Picture cards in edit mode: build rules by choosing cards, not words. After 4.1l;
++  drag or tap is still open (`design/visual-language.md`), the owner leans to drag.
++- [x] 4.1i The action log as a strip of icons. Folded into 4.1l and done there, 2026-12-04.
++- [ ] 4.1n The Workshop and Mini layouts (`ADR-0016`), when programs outgrow the column.
++- [ ] 4.1o `/design` scoring and rewards: paying to edit the route, earning from the bear's
++  walk, losing for bumps and extra steps (`design/concept.md`, the owner's play of
++  2026-12-04, point 5).
++- [ ] 4.1p The log strip, browsable (the owner's notes, 2026-12-04; backlog, not urgent):
++  the "+N" cell opens the earlier cells, and tapping a cell shows its details: what it
++  was in words and code, and the rule that caused it, with that rule's condition and
++  action as they were when it fired. More details will join as causes and effects grow
++  (`ADR-0017`).
++- [ ] 4.1j The five-minute icon test with the player (`design/visual-language.md`, The
++  method): show each picture and symbol alone, ask what it means.
+ - [ ] 4.2 Recorder: queue moves, press Go, watch them run with the current step highlighted.
+ - [ ] 4.3 Levels as data, with a simple level select.
+ - [ ] 4.4 Bonk, win and step effects; first sounds. The world is drawn with rectangles
+@@ -142,14 +189,34 @@ both once there is evidence:
+   surfaces them; `/design` settles them.
+ - From the vision (`design/vision.md`), for `/design`:
+   - Repeat before `if`, or the other way? The source says both: its roadmap and concept
+-    order put loops first, its stage list puts `if` first.
+-  - When generated mazes arrive, next to hand-made levels the player can design.
++    order put loops first, its stage list puts `if` first. Answered for the rules track
++    on 2026-12-04: `if` first, repeat as its own later card (`ADR-0013`).
++  - The ladder of structures (`ADR-0014`): in what order she earns "end turn" (`return`),
++    "otherwise" (`elif`) and repeat (`while`) after plain `if`s, and what problem makes
++    each one wanted. Needs a short look at how other programming games order them,
++    before the second structure is built.
++  - The queue of Gos as the outer loop (the owner, 2026-12-04): queued Gos are a global
++    `for`, dropping them when nothing changed is a `break`, and a global `while` would
++    follow. This loop is special: it hands control between the player and the program,
++    like a game's main loop. Open: how she sets a count in advance, how the queue is
++    shown and managed, and running N passes without the playback to see the board after
++    step N. A `/design` topic tied to the ladder above; block 4.1l built only the plain
++    visible queue. The owner's notes from playing it, 2026-12-04: the queue is hard to
++    see ("Go (Space) +3" on the button is easy to miss); there is no way to pause or
++    cancel it partway (only R, which also restarts the run); and holding Space should
++    keep adding Gos, as pressing it again and again does. As built, "changes nothing"
++    means the pass made no move and no chalk mark (a rule's move cannot bump, and facing
++    changes only with a move); a rule can still say yes, as the chalk rule does on a
++    tile it already marked (design-batch review, 2026-12-04).
++  - Hand-made levels the player designs, next to the random generated mazes.
+   - The game's name. The source calls it "Code Crawler / Maze Coder".
+ - The hero's name. The first hello-world scene in the setup notes said "Hello Momo!";
+   the reports use "Momo" and "doggy" as examples.
+ - Story and characters: a mascot, who introduces each idea, worlds. None exists yet.
+-- The win screen's "Replay" restarts the level; R15's replay rewatches a run. One needs
+-  a new name.
++- The visual language's open questions (`design/visual-language.md`): how cards are
++  assembled (drag or tap), the log as icons, when code view appears.
++- A standing push permission after each finished block with green tests: a change to
++  core-rule 7, offered to the owner on 2026-12-03, unanswered.
+ - From the requirements (`design/requirements.md`):
+   - Which device she plays on: laptop browser, Chromebook, or a tablet with touch. Touch
+     changes how drag-and-drop works. A gamepad matters only at the Steam gate.
+diff --git a/design/concept.md b/design/concept.md
+index a335c3c..cc8e549 100644
+--- a/design/concept.md
++++ b/design/concept.md
+@@ -116,3 +116,65 @@ presses. The rule shows in the side panel as Simulated Python. Reflex moves are
+ `auto:`, animated, free of key presses, and repeated by the bear. Off by default, so E1
+ plays as before. Question for its playtest: does saving key presses make her want more
+ rules?
++
++## E3, the owner chose all three, 2026-12-03
++
++Built in order A, B, C, one experiment per step. A is built: a small rules engine where
++each rule is "if condition: action", run top to bottom each step, a move ending the step.
++The starter rules are "leads nowhere: chalk it", "one way on: take it", "dead end: turn
++back". Together they seal a dead branch: the hero chalks the dead end, turns back, chalks
++each branch tile on the way out, and stops at the junction. Order matters (turning back
++first leaves no chalk), which C lets her discover. All rules start off, so a new game
++plays by hand.
++
++B is built: at the exit, a map editor lists the route with each line's end tile and
++draws it on the maze. A stretch can be cut only when the hero ends it on the tile where it
++started, so a cut never breaks the route: a detour into a dead end and back, or a single
++bump (which costs the bear two). Undo, then "Give the map to the bear". The score keeps
++the real key presses.
++
++C is built: "Edit rules" turns the rule panel into a builder filling the right-hand column.
++Each rule has a condition menu and an action menu (any pairing allowed, so odd rules can
++be tried), with Up, Down and Delete; "+ Add rule" adds one. The Simulated Python updates
++as she edits. Play mode keeps the compact switches, so the log stays big while playing.
++
++## E3 and the rule cards, the owner's play, 2026-12-04
++
++The owner played the build with rule cards and raised six points. The code facts beside
++each were checked in `game/src/` the same day.
++
++1. **The X marks confuse.** With rule 1 ("leads nowhere: chalk it") off, Up onto a chalked
++   tile bounced back down. Cause: the rules run after every hand move
++   (`logic/manual_play.gd`, `try_move`), and rule 3 ("dead end: turn back") treats chalk as
++   a wall. Switching rule 1 off stops new marks; old marks stay and other rules read them.
++2. **The Code view is not real Python.** `if only_one_way_on(): take_that_way()` hides two
++   things: Go repeats the rules until none moves the hero (up to 500 steps), and a move
++   ends the pass. The owner wants it to be actual Python, with proper definitions.
++3. **The C key** switches rule 2, the same as key 2. A leftover from E2's single walker.
++4. **Go and loops.** The owner's view: one Go is one step in the control flow, "if this,
++   then this". Repeating automatically is a separate thing, a loop, to be introduced on
++   purpose with its own picture or symbol. Rule 2 should become a loop rather than an if.
++5. **Scoring.** Editing the route before the hand-over is free, which is unfair. Ideas:
++   pay points to edit; earn points when the bear walks; lose them for bumps and for steps
++   over the best route. Games need winning and rewards, perhaps accumulated.
++6. **Rule order is invisible.** A fourth rule "one way on: turn back" never fires, because
++   rule 2 has the same condition and its move ends the pass. The game should show which
++   rule fires on each Go. The action log lists moves, not rules; whether rules belong in it
++   is open (they do not matter to the bear today, maybe later).
++
++Points 1, 2, 4 and 6 are one question, the execution model: when rules run, how often, and
++what the screen shows. `/design` takes it first; point 5 is a later `/design`; point 3 is a
++small build.
++
++Decided the same day: Go runs the rules once and hand moves run none (`ADR-0013`); by
++default every rule runs in order as a plain `if` (`ADR-0014`). The owner on the second:
++all three ways of combining rules (plain `if`s, end turn, first match) are valid code, to
++be earned stage by stage, and capabilities arrive step by step; the default is the most
++natural one for a layman.
++
++Later the same day the owner asked that Space presses queue ("press space 10 times, it
++performs 10 steps"), that the queue be visible, and that it be cancelled once a pass
++fires nothing, "so you're back to manual". Built in block 4.1l, cancelling when a pass
++changes nothing. The owner then named the queue a global `for` loop, with a global
++`while` to come, special because it controls the switch between automatic and manual.
++Recorded as an open design question (`_meta/plans/bootstrap.md`, Open decisions).
+diff --git a/design/curriculum.md b/design/curriculum.md
+new file mode 100644
+index 0000000..8898a70
+--- /dev/null
++++ b/design/curriculum.md
+@@ -0,0 +1,44 @@
++---
++title: Curriculum, what each mechanic teaches and how the player meets it
++type: design
++status: draft
++date_added: 2026-12-04
++---
++
++# Curriculum
++
++One entry per mechanic or concept, in the order the player meets them. Every entry is a
++hypothesis until a playtest settles it (core-rule 11). Decisions live in their records;
++this file says what they teach.
++
++## Rules, first rung: plain `if`s, run once per Go
++
++Settled by the execution-model `/design` of 2026-12-04: `ADR-0013` to `ADR-0018`. The
++owner's play that started it is in `design/concept.md`.
++
++- **The concept it teaches:** a program is a list of instructions run in order, top to
++  bottom. Each rule is `if condition: action`. Every rule whose condition holds acts,
++  checked where the hero stands at that moment. One Go runs the list once.
++- **The concept it assumes:** moving the hero by hand with the arrow keys, and that the
++  bear repeats the route (E1).
++- **How she meets it:** she switches rules on, or builds them from cards, and presses Go.
++  A pointer steps down the cards: "yes" with a tick, then the hero acts; "no" with a
++  cross. Pressing Go again and again to cross a long corridor is the tedium that will make
++  repeat welcome later.
++- **Blocks allowed:** the three conditions (one way on, dead end, leads nowhere) and the
++  three actions (take it, turn back, chalk it). No step limit at this rung: one Go is one
++  pass.
++- **Failure:** rules that contradict each other both act; that is hers to notice. A rule
++  that never fires shows "no" every time. The E3 starter order no longer seals a dead
++  branch under plain `if`s (`ADR-0014`, tested); finding an order that does, a chalk rule
++  straight after the walker (chalk it, take it, chalk it, turn back), is the first puzzle.
++- **What to watch in a playtest:** does she follow the pointer, and can she say why a rule
++  did nothing? Does she reorder rules on purpose? Does pressing Go repeatedly make her ask
++  for something that repeats?
++
++## Next rungs (open)
++
++After plain `if`s she earns "end turn" (`return`), "otherwise" (`elif`) and repeat
++(`while`), each from a problem that makes it wanted. Their order is an open decision
++(`_meta/plans/bootstrap.md`, Open decisions). The queue of Gos (block 4.1l) may be the
++bridge to repeat: pressing Space N times is a count she sets by hand.
+diff --git a/design/requirements.md b/design/requirements.md
+index a170eb5..9fd15c1 100644
+--- a/design/requirements.md
++++ b/design/requirements.md
+@@ -43,8 +43,8 @@ Each requirement has the check that proves it.
+ | R3 | **One command, one tile** | Each step gives exactly one tile move or one named failure |
+ | R4 | **Deterministic** | The same level and program give the same event stream (core-rule 9) |
+ | R5 | **Highlight** the running step | Exactly one step is active and marked at any time |
+-| R6 | **Log** each step in words and as a command name (`move_left()`) | Every executed step adds one readable log line |
+-| R7 | **Stop on failure** with a pointer and a friendly hint | On a bump, the run stops within one step and points at that step |
++| R6 | **Log** each step in words and as a command name (`move_left()`) | Every executed step adds one readable log line. Replaced 2026-12-04 by `ADR-0019`: one strip cell per step, read as icons, words or code by the view switch |
++| R7 | **Stop on failure** with a pointer and a friendly hint | On a bump, the run stops within one step and points at that step. For the recorder (block 4.2); a rule's move cannot bump (`ADR-0014`) |
+ | R8 | **Step-through** | She can advance one step at a time, with no timing involved |
+ | R9 | **A small command set** | About 5 commands; every first-milestone level is solvable with them |
+ | R10 | **Win with celebration** | Reaching the goal shows a distinct win screen with sound and effects |
+@@ -78,7 +78,7 @@ builds a requirement uses these as its tests.
+   removed and the queue can be cleared, and the queue stays readable.
+ - **R3 and R4:** walking into a wall leaves the hero on the same tile with a "blocked"
+   result that reaches the screen, never a silent failure.
+-- **R6 Log:** keeps the last 16 entries in large text, in a tall panel (`ActionLog.max_entries`).
++- **R6 Log:** replaced by the log strip (`ADR-0019`, `game/src/views/ui/log_strip.gd`): the newest cells always show, earlier ones are counted as "+N". The old text panel (`ActionLog`) was removed in block 4.1l.
+ - **R7 Stop on failure, and Stop:** a Stop button halts a run and leaves the world
+   consistent; a run past the step limit stops with a friendly message.
+ - **R10 Win:** the win screen offers Next and Replay, with Replay focused. Today both
+diff --git a/design/telemetry.md b/design/telemetry.md
+index 8c2ccc0..0597df0 100644
+--- a/design/telemetry.md
++++ b/design/telemetry.md
+@@ -88,7 +88,13 @@ Optional, for debugging: `build_sha` (short commit), `content_version` (level pa
+ |---|---|---|
+ | `manual_move` | Every arrow-key move attempt | `level_id`, `attempt_id`, `sequence_index`, `direction`: `up`, `down`, `left`, `right`; `outcome`: `moved`, `blocked`; `position_before` and `position_after` as `{x, y}`; `blocked_reason`: `wall`, `bounds`, `rule`, `unknown` |
+ 
+-| `auto_move` | Every move the corridor reflex makes (experiment E2), with no key press | The same fields as `manual_move` |
++| `auto_move` | Every move a rule makes during a Go (`ADR-0013`), with no key press | The same fields as `manual_move` |
++
++Since block 4.1k the core's stream also holds `rule_checked` events (one per rule checked
++during a Go, `ADR-0015`), and a rule's `move` and `chalk_marked` events carry the rule's
++number in `rule`. `auto_move` is still sent as above; what is not sent is the
++`rule_checked` events and the `rule` field: no question in "What it must answer" needs
++them yet. Adding them is a change to this list.
+ 
+ Both positions are sent so a run can be rebuilt even when an event is lost.
+ In the core's event stream both are `move` events; the field `source` (`manual` or `auto`)
+@@ -118,6 +124,12 @@ it must answer" when its feature is built. Recorder: `record_mode_enter`,
+ `tutorial_hint_used`. Settings: `settings_changed`, `telemetry_enabled`,
+ `telemetry_disabled`. Generation: `maze_generated`, `maze_generation_failed`.
+ 
++### Rules (experiments E2, E3)
++
++| Event | When | Fields |
++|---|---|---|
++| `rules_changed` | The player switches, edits, adds, removes or reorders a rule | `rules`: the switched-on rules in order, as `condition->action` names from the fixed lists |
++
+ ### Errors
+ 
+ | Event | When | Fields |
+diff --git a/design/vision.md b/design/vision.md
+index bb877ab..dfd8949 100644
+--- a/design/vision.md
++++ b/design/vision.md
+@@ -82,7 +82,9 @@ Failure must be visible and fixable.
+ - A failed run stops on the failing block, with a bonk and a hint.
+ - Replay: the whole run, step by step, and back a few steps along a timeline.
+ - Shown on the map: the path taken (a ghost trail), bumps, signs read, which way each `if`
+-  went (true or false in the log).
++  went (true or false in the log; for rules, replaced 2026-12-04: the yes or no shows on
++  each card as the pointer passes, `ADR-0015`, and the log keeps only what happened,
++  `ADR-0017`).
+ - A read-aloud button that speaks the program ("First, I move left..."), so she spots her
+   own bug without being told the answer.
+ 
+@@ -200,6 +202,11 @@ The owner's brainstorm of 2026-12-03 reshapes the core loop: hard mazes by hand,
+ handed to a character who walks it back, rules that save key presses. It is in
+ `design/concept.md`, undecided.
+ 
++## How it looks
++
++The visual language (pictures first, rules as assembled cards, conditions drawn as the
++situation) is in `design/visual-language.md`, draft.
++
+ ## Research behind it
+ 
+ The games to learn from, the teaching theory, and design ideas not yet adopted are in
+diff --git a/design/visual-language.md b/design/visual-language.md
+new file mode 100644
+index 0000000..1e1d14f
+--- /dev/null
++++ b/design/visual-language.md
+@@ -0,0 +1,96 @@
++---
++title: Visual language, how the game shows programs without reading
++type: design
++status: draft
++date_added: 2026-12-03
++---
++
++# Visual language
++
++How the game shows moves, rules, memory and programs as pictures a young player can
++assemble, before any final art exists. Started from the owner's request of 2026-12-03:
++reading is boring and not fun for children, so the game needs a visual language of icons
++and assembly. Draft: every choice here is a proposal until the owner decides or a playtest
++settles it (core-rule 11).
++
++## Principles
++
++1. **Pictures first, words second, code third.** Every concept has an icon. Words are an
++   optional label under it. Simulated Python is a third view of the same program
++   (`ADR-0001`), for older players or when she is curious.
++2. **A rule is a card you assemble.** Two halves that snap together: a WHEN half (what the
++   hero senses) and a DO half (what it does). A program is a stack of cards, read top to
++   bottom, like Lego bricks.
++3. **Show the situation, not a word for it.** A condition is drawn as a tiny map of the
++   hero and the tiles round it: "one way on" is the hero with walls on three sides and one
++   open arrow. She matches pictures to what she sees in the maze; no reading needed.
++4. **Shape carries meaning; colour only helps.** Sensing, moving and memory each have a
++   shape family (for example round, arrow, square). Colour repeats it but never carries it
++   alone (`design/requirements.md`, Accessible). The check: every screen still reads in
++   greyscale.
++5. **Cause and effect light up.** When a rule fires, its card bounces and the hero shows a
++   thought bubble with the card's picture. The log is a strip of icons, not lines of text.
++6. **The same few pictures everywhere.** The arrow in the log is the arrow on the card is
++   the arrow on the key hint. One concept, one icon, used in every place.
++7. **Memory you can see.** Chalk is a mark on the floor; later the thread is a line she
++   can follow; a backpack has visible slots (an array) where items sit.
++
++## The method
++
++How a new mechanic gets its pictures, so the language stays one language:
++
++1. **Vocabulary first.** Before a mechanic is built, it gets a row in the vocabulary table
++   below: concept, icon idea, shape family, word, Simulated Python.
++2. **Programmer art from a fixed grammar.** Until real art arrives, icons are drawn in code
++   from simple shapes (circles, arrows, squares, lines), one line width, so they look like
++   one set. Real art later replaces the drawing, not the meaning.
++3. **Ask the player.** A five-minute check before building: show her the icon alone and ask
++   what she thinks it means. If she guesses wrong twice, the icon changes, not her.
++4. **Three views, one program.** Pictures (cards), pictures with words, and code view, all
++   editing the same stored rules, so switching never loses work.
++
++## Vocabulary (first draft)
++
++| Concept | Icon idea | Shape family | Word | Simulated Python |
++|---|---|---|---|---|
++| Move up, down, left, right | A bold arrow | Arrow (moving) | "up" | `move_up()` |
++| Bump | The hero with a star burst against a wall | Arrow with a stop bar | "bonk" | (a blocked move) |
++| One way on | Hero, three walls, one open arrow | Round (sensing): a 3x3 tile picture | "one way" | `only_one_way_on()` |
++| Dead end | Hero, walls on all sides but behind | Round: a 3x3 picture | "dead end" | `dead_end()` |
++| Leads nowhere | Hero on a tile whose exits are walls or chalk | Round: a 3x3 picture with chalk | "nowhere" | `leads_nowhere()` |
++| Take that way | An arrow following the one open way | Arrow | "go" | `take_that_way()` |
++| Turn back | A U-turn arrow | Arrow | "back" | `turn_back()` |
++| Chalk here | A chalk stick drawing an X | Square (memory) | "chalk" | `chalk_here()` |
++| A rule | A card: WHEN half and DO half joined | Card | "rule" | `if ...:` |
++| Run the rules | A play triangle | Button | "Go" | (one pass of the rules, `ADR-0013`) |
++| The bear's map | A rolled paper map | Item | "map" | (the route) |
++| Cut a detour | Scissors over a loop of path | Tool | "cut" | (an edit) |
++
++## Decided
++
++- **Cards fade from pictures to symbols to words to code** (`ADR-0012`): face = picture plus
++  the symbol in the corner; back = words and Python; a view switch shows the whole program
++  as Pictures, Symbols, Words or Code; complex conditions arrive symbol-only.
++- **The log is a strip of icons that follows the view switch** (`ADR-0019`): arrows, an
++  arrow with a stop bar for a bump, a chalk cross, a flag; words or code in those views;
++  a key cap or a rule-number circle for the cause.
++
++## Built so far, 2026-12-03
++
++Rule cards in the rule panel's play mode: the WHEN half a rounded box with a 3x3 picture
++(walls dark, the hero ringed, the one way on an arrow, the way back dashed, chalk as X)
++and the symbol in the corner; the DO half an arrow shape with the action's icon. Views:
++Pictures, Symbols, Words, Code; a click flips a card to words and Python. Edit mode still
++uses word menus.
++
++2026-12-04 (block 4.1k): during a Go a ">" pointer and a heavy frame mark the rule being
++read; each card shows a badge with a tick and "yes" or a cross and "no", and a "no" card
++dims. The Code view ends each checked rule's `if` line with `# yes` or `# no`.
++
++## Open questions
++
++- **How cards are assembled:** dragging cards into a stack, or tapping slots to choose.
++  Dragging teaches "building"; tapping is easier on a tablet. The owner leans to dragging
++  (2026-12-04): rules are placed in a structure, not only switched on and off.
++- **When code view appears:** always visible small, behind a button, or unlocked later.
++- **Icon test with the player:** when to run the first five-minute check.
