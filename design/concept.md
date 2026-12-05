@@ -137,3 +137,37 @@ C is built: "Edit rules" turns the rule panel into a builder filling the right-h
 Each rule has a condition menu and an action menu (any pairing allowed, so odd rules can
 be tried), with Up, Down and Delete; "+ Add rule" adds one. The Simulated Python updates
 as she edits. Play mode keeps the compact switches, so the log stays big while playing.
+
+## E3 and the rule cards, the owner's play, 2026-12-04
+
+The owner played the build with rule cards and raised six points. The code facts beside
+each were checked in `game/src/` the same day.
+
+1. **The X marks confuse.** With rule 1 ("leads nowhere: chalk it") off, Up onto a chalked
+   tile bounced back down. Cause: the rules run after every hand move
+   (`logic/manual_play.gd`, `try_move`), and rule 3 ("dead end: turn back") treats chalk as
+   a wall. Switching rule 1 off stops new marks; old marks stay and other rules read them.
+2. **The Code view is not real Python.** `if only_one_way_on(): take_that_way()` hides two
+   things: Go repeats the rules until none moves the hero (up to 500 steps), and a move
+   ends the pass. The owner wants it to be actual Python, with proper definitions.
+3. **The C key** switches rule 2, the same as key 2. A leftover from E2's single walker.
+4. **Go and loops.** The owner's view: one Go is one step in the control flow, "if this,
+   then this". Repeating automatically is a separate thing, a loop, to be introduced on
+   purpose with its own picture or symbol. Rule 2 should become a loop rather than an if.
+5. **Scoring.** Editing the route before the hand-over is free, which is unfair. Ideas:
+   pay points to edit; earn points when the bear walks; lose them for bumps and for steps
+   over the best route. Games need winning and rewards, perhaps accumulated.
+6. **Rule order is invisible.** A fourth rule "one way on: turn back" never fires, because
+   rule 2 has the same condition and its move ends the pass. The game should show which
+   rule fires on each Go. The action log lists moves, not rules; whether rules belong in it
+   is open (they do not matter to the bear today, maybe later).
+
+Points 1, 2, 4 and 6 are one question, the execution model: when rules run, how often, and
+what the screen shows. `/design` takes it first; point 5 is a later `/design`; point 3 is a
+small build.
+
+Decided the same day: Go runs the rules once and hand moves run none (`ADR-0013`); by
+default every rule runs in order as a plain `if` (`ADR-0014`). The owner on the second:
+all three ways of combining rules (plain `if`s, end turn, first match) are valid code, to
+be earned stage by stage, and capabilities arrive step by step; the default is the most
+natural one for a layman.

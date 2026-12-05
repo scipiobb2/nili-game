@@ -1,0 +1,50 @@
+---
+title: ADR-0014 By default every rule runs, in order, as a plain if
+type: decision
+status: accepted
+date_added: 2026-12-04
+---
+
+# ADR-0014: By default every rule runs, in order, as a plain if
+
+**Decision.**
+
+- In one pass (`ADR-0013`), the rules run top to bottom. Each rule checks its condition
+  where the hero stands at that moment. Every rule whose condition holds acts. No rule
+  ends the pass early.
+- The Code view shows exactly that, as plain Python:
+  ```python
+  if leads_nowhere(): chalk_here()
+  if only_one_way_on(): take_that_way()
+  if dead_end(): turn_back()
+  ```
+- Other ways to combine rules ("end turn" as `return`, "otherwise" as `elif`, repeat as
+  `while`) are not rejected. They are structures the player earns later, one at a time.
+  Their order is an open design question (`_meta/plans/bootstrap.md`, Open decisions).
+
+**Why.** The owner, 2026-12-04: all three structures are valid code and worth teaching.
+The default should be the most natural reading for a layman: one rule acts, then the
+next, then the next. Rules that contradict each other are the player's to notice and fix.
+
+**Consequences.**
+- One Go can move the hero several tiles. Showing each rule as it runs is required, not
+  optional (the next decision of the same `/design`).
+- The E3 starter order (chalk, take it, turn back) no longer seals a dead branch: the hero
+  enters the dead end and turns back in the same pass, before the chalk rule runs again.
+  A chalk rule after each move rule should restore the seal. Both claims come from a hand
+  trace on 2026-12-04 and need a test when this is built.
+- The old behaviour, where a move ended the pass (`game/src/logic/rule_runner.gd`), is
+  replaced.
+
+**Alternatives weighed.**
+- One move per turn, shown as `return`: keeps the E3 starter rules working, but adds an
+  idea before she needs it. Kept as a later structure.
+- First match wins (`if`/`elif`): the classic lesson, but chalking takes a whole Go and a
+  chalk rule keeps matching a tile it already marked. Kept as a later structure.
+
+**Forecloses.** Nothing. Each structure is a different way to run the same rules.
+
+**Reversible?** Yes.
+
+**Source.** The owner's answer to decision B of the execution-model `/design`,
+2026-12-04 (`design/concept.md`).

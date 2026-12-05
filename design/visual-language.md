@@ -62,7 +62,7 @@ How a new mechanic gets its pictures, so the language stays one language:
 | Turn back | A U-turn arrow | Arrow | "back" | `turn_back()` |
 | Chalk here | A chalk stick drawing an X | Square (memory) | "chalk" | `chalk_here()` |
 | A rule | A card: WHEN half and DO half joined | Card | "rule" | `if ...:` |
-| Run the rules | A play triangle | Button | "Go" | (the hero's loop) |
+| Run the rules | A play triangle | Button | "Go" | (one pass of the rules, `ADR-0013`) |
 | The bear's map | A rolled paper map | Item | "map" | (the route) |
 | Cut a detour | Scissors over a loop of path | Tool | "cut" | (an edit) |
 
@@ -83,7 +83,8 @@ uses word menus.
 ## Open questions
 
 - **How cards are assembled:** dragging cards into a stack, or tapping slots to choose.
-  Dragging teaches "building"; tapping is easier on a tablet.
+  Dragging teaches "building"; tapping is easier on a tablet. The owner leans to dragging
+  (2026-12-04): rules are placed in a structure, not only switched on and off.
 - **The log:** a film strip of icons, words, or both side by side.
 - **When code view appears:** always visible small, behind a button, or unlocked later.
 - **Icon test with the player:** when to run the first five-minute check.

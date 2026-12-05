@@ -11,12 +11,12 @@ date_added: 2026-12-02
 
 | | |
 |---|---|
-| Phase | 0–3 done (3.4 parked, `ADR-0009`). Phase 4: experiments E1–E3 and rule cards built on 2026-12-03; next 4.1h–4.1j |
+| Phase | 0–3 done (3.4 parked, `ADR-0009`). Phase 4: experiments E1–E3 and rule cards built on 2026-12-03; execution model designed 2026-12-04 (`ADR-0013` to `ADR-0018`); next 4.1k |
 | Working mode | The owner, 2026-12-02: go from block to block without stopping; record each decision as it is made; stop only for something important (a choice about what the player meets, money, anything hard to undo) or when the plan is done. This is the plan-wide `auto-start` of `vector-protocol.md`; each push still needs the owner's yes (core-rule 7) |
 | Where to work | `~/claude_projects/Nili game/`. Open sessions here and run `/start` |
 | Old folder | `~/PycharmProjects/nili-game` is the pre-scaffold clone. Not used any more; the owner may delete it once this folder is confirmed |
 | Pushed | The repo stays public (`ADR-0005`), so each push needs the owner's yes (core-rule 7) |
-| Godot | 4.7.2 installed (4.5.1 kept in `~/.local/opt/godot/`); suite green, 21 tests |
+| Godot | 4.7.2 installed (4.5.1 kept in `~/.local/opt/godot/`); suite: `./game/run_tests.sh` |
 
 ## The problem
 
@@ -126,8 +126,24 @@ with a use-case class and a DTO (a plain copy of state passed between layers).
 - [x] 4.1g Rule cards (`ADR-0012`). Done 2026-12-03: `RuleCard` draws each rule with a
   WHEN half (3x3 situation picture plus symbol) and an arrow-shaped DO half; Pictures,
   Symbols, Words and Code views; click flips a card to words and Python.
-- [ ] 4.1h Picture cards in edit mode: build rules by choosing cards, not words.
-- [ ] 4.1i The action log as a strip of icons.
+- [ ] 4.1k The execution model (`ADR-0013`, `ADR-0014`, `ADR-0015`, `ADR-0017`), from the
+  `/design` of 2026-12-04 (`design/curriculum.md`). Go runs the rules once; hand moves run
+  none; every rule runs as a plain `if`; the core records each rule check and builds a log
+  of causes and effects; the route and the map editor read moves from it; a pointer steps
+  through the cards; the Code view shows the plain `if`s. Test the hand trace in
+  `ADR-0014` and re-order the starter rules if it holds. Remove the C key (it duplicates
+  key 2).
+- [ ] 4.1l The Column layout (`ADR-0016`): the program fills the right column; the log moves
+  under the maze as a strip of icons, each effect badged with its cause. Takes over 4.1i.
+- [ ] 4.1m The hero's library (`ADR-0018`): one `.py` file shown in the Code view, and a CI
+  test that runs it in real Python against a mock maze and compares runs with the game.
+- [ ] 4.1h Picture cards in edit mode: build rules by choosing cards, not words. After 4.1l;
+  drag or tap is still open (`design/visual-language.md`), the owner leans to drag.
+- [ ] 4.1i The action log as a strip of icons. Folded into 4.1l on 2026-12-04.
+- [ ] 4.1n The Workshop and Mini layouts (`ADR-0016`), when programs outgrow the column.
+- [ ] 4.1o `/design` scoring and rewards: paying to edit the route, earning from the bear's
+  walk, losing for bumps and extra steps (`design/concept.md`, the owner's play of
+  2026-12-04, point 5).
 - [ ] 4.1j The five-minute icon test with the player (`design/visual-language.md`, The
   method): show each picture and symbol alone, ask what it means.
 - [ ] 4.2 Recorder: queue moves, press Go, watch them run with the current step highlighted.
@@ -159,7 +175,12 @@ both once there is evidence:
   surfaces them; `/design` settles them.
 - From the vision (`design/vision.md`), for `/design`:
   - Repeat before `if`, or the other way? The source says both: its roadmap and concept
-    order put loops first, its stage list puts `if` first.
+    order put loops first, its stage list puts `if` first. Answered for the rules track
+    on 2026-12-04: `if` first, repeat as its own later card (`ADR-0013`).
+  - The ladder of structures (`ADR-0014`): in what order she earns "end turn" (`return`),
+    "otherwise" (`elif`) and repeat (`while`) after plain `if`s, and what problem makes
+    each one wanted. Needs a short look at how other programming games order them,
+    before the second structure is built.
   - Hand-made levels the player designs, next to the random generated mazes.
   - The game's name. The source calls it "Code Crawler / Maze Coder".
 - The hero's name. The first hello-world scene in the setup notes said "Hello Momo!";
