@@ -22,7 +22,7 @@ date_added: 2026-12-04
   check that did not hold. It drives the pointer (`ADR-0015`), replay and telemetry. The
   player's log is built from it and holds only what happened.
 - **First view:** the icon strip under the maze shows each effect with its cause as a
-  badge, a hand for a key press or the rule's number.
+  badge, a key cap for a key press or the rule's number (`ADR-0019`).
 
 **Why.** The owner, 2026-12-04: the move and the rule that made it are two separate
 things, because later they can be changed separately (an enemy affecting rules, the bear

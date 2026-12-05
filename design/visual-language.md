@@ -71,6 +71,9 @@ How a new mechanic gets its pictures, so the language stays one language:
 - **Cards fade from pictures to symbols to words to code** (`ADR-0012`): face = picture plus
   the symbol in the corner; back = words and Python; a view switch shows the whole program
   as Pictures, Symbols, Words or Code; complex conditions arrive symbol-only.
+- **The log is a strip of icons that follows the view switch** (`ADR-0019`): arrows, an
+  arrow with a stop bar for a bump, a chalk cross, a flag; words or code in those views;
+  a key cap or a rule-number circle for the cause.
 
 ## Built so far, 2026-12-03
 
@@ -89,6 +92,5 @@ dims. The Code view ends each checked rule's `if` line with `# yes` or `# no`.
 - **How cards are assembled:** dragging cards into a stack, or tapping slots to choose.
   Dragging teaches "building"; tapping is easier on a tablet. The owner leans to dragging
   (2026-12-04): rules are placed in a structure, not only switched on and off.
-- **The log:** a film strip of icons, words, or both side by side.
 - **When code view appears:** always visible small, behind a button, or unlocked later.
 - **Icon test with the player:** when to run the first five-minute check.

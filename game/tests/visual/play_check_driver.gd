@@ -87,16 +87,33 @@ func _run() -> void:
 	await _pass_end()
 	await _shot("09-seal-go-2")
 
-	# The walker alone: one tile per Go.
-	await _keys([KEY_1, KEY_3, KEY_4, KEY_RIGHT, KEY_SPACE])
+	# The walker alone at the junction: four Gos queued, the first changes nothing, so the
+	# other three are dropped.
+	await _keys([KEY_1, KEY_3, KEY_4])
+	for press in 4:
+		await _key(KEY_SPACE)
+	await _shot("10-queue-shown")
 	await _pass_end()
-	await _shot("10-walker-one-tile")
-	print(
-		"PLAY CHECK DONE at ",
-		_game.get_current_grid_position().x,
-		",",
-		_game.get_current_grid_position().y
-	)
+	await _shot("11-queue-dropped")
+
+	# One tile per Go along the corridor; six queued Gos walk it to the goal.
+	await _keys([KEY_RIGHT, KEY_SPACE])
+	await _pass_end()
+	await _shot("12-walker-one-tile")
+	var at: GridPos = _game.get_current_grid_position()
+	print("WALKER AT ", at.x, ",", at.y)
+	for press in 6:
+		await _key(KEY_SPACE)
+	await _pass_end()
+	await _shot("13-goal-map-editor")
+	_game._give_map_to_bear()
+	await _settle(0.6)
+	await _shot("14-bear-walking-strip-lit")
+	_game._rule_panel.set_view("code")
+	await _settle(0.1)
+	await _shot("15-strip-in-code-view")
+	at = _game.get_current_grid_position()
+	print("PLAY CHECK DONE at ", at.x, ",", at.y)
 	quit()
 
 

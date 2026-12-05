@@ -171,3 +171,10 @@ default every rule runs in order as a plain `if` (`ADR-0014`). The owner on the 
 all three ways of combining rules (plain `if`s, end turn, first match) are valid code, to
 be earned stage by stage, and capabilities arrive step by step; the default is the most
 natural one for a layman.
+
+Later the same day the owner asked that Space presses queue ("press space 10 times, it
+performs 10 steps"), that the queue be visible, and that it be cancelled once a pass
+fires nothing, "so you're back to manual". Built in block 4.1l, cancelling when a pass
+changes nothing. The owner then named the queue a global `for` loop, with a global
+`while` to come, special because it controls the switch between automatic and manual.
+Recorded as an open design question (`_meta/plans/bootstrap.md`, Open decisions).

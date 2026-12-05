@@ -72,7 +72,7 @@ func show_route(route: Route, can_undo: bool) -> void:
 		if not action.moved:
 			text += "  BONK"
 		elif action.automatic:
-			text += "  (auto)"
+			text += "  (rule)"
 		text += "   -> %d, %d" % [action.to.x, action.to.y]
 		_list.add_item(text)
 	_undo_button.disabled = not can_undo

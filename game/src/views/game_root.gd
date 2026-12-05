@@ -13,9 +13,16 @@ const LEVEL_PATHS: Array[String] = [
 ]
 const SCORING_PATH := "res://src/config/scoring.tres"
 const CONTROLS_PATH := "res://src/config/controls.tres"
-## Screen space kept free for the log panel on the right, and the margin round the maze.
+## Screen space kept free for the program column on the right (`ADR-0016`), and the margin
+## round the maze.
 const SIDE_PANEL_WIDTH := 376.0
 const MARGIN := 16.0
+## Below the maze: the log strip (`ADR-0019`) above the controls hint.
+const STRIP_TOP := -116.0
+const STRIP_BOTTOM := -52.0
+const BOTTOM_RESERVED := 120.0
+## The top of the right column: the speed row; the program and map editor sit below it.
+const SPEED_ROW_BOTTOM := 64.0
 const MIN_TILE_SIZE := 8.0
 ## Used before the scene is in a tree (some tests call `_ready` directly).
 const FALLBACK_VIEWPORT := Vector2(1152, 648)
@@ -64,7 +71,7 @@ var _shown_chalk: Array[Vector2i] = []
 @onready var _input_adapter: ManualInputAdapter = $ManualInputAdapter
 @onready var _world_view: WorldView = $WorldView
 @onready var _hero_view: HeroView = $WorldView/HeroView
-@onready var _action_log: ActionLog = $HUD/ActionLog
+var _log_strip: LogStrip
 @onready var _win_overlay: WinOverlay = $HUD/WinOverlay
 
 
@@ -81,6 +88,7 @@ func _ready() -> void:
 	_bear_view.walk_finished.connect(_on_bear_finished)
 	_build_speed_control()
 	_build_rule_panel()
+	_build_log_strip()
 	_build_map_editor()
 	_build_controls_hint()
 	if is_inside_tree():
@@ -114,7 +122,7 @@ func _initialize_world() -> void:
 	_stop_pass()
 	_fit_to_screen()
 	_bear_view.hide_bear()
-	_action_log.clear_entries()
+	_log_strip.clear()
 
 
 ## Sizes the maze to the screen (levels with tile size 0), also after a window resize.
@@ -134,7 +142,7 @@ func _fit_to_screen() -> void:
 
 func _fitted_tile_size(world: GridWorld) -> float:
 	var viewport := get_viewport_rect().size if is_inside_tree() else FALLBACK_VIEWPORT
-	var available := viewport - Vector2(SIDE_PANEL_WIDTH + 2 * MARGIN, 2 * MARGIN)
+	var available := viewport - Vector2(SIDE_PANEL_WIDTH + 2 * MARGIN, BOTTOM_RESERVED + MARGIN)
 	return maxf(floorf(minf(available.x / world.width, available.y / world.height)), MIN_TILE_SIZE)
 
 
@@ -153,36 +161,53 @@ func _on_move_attempted(direction: Vector2i) -> void:
 	if _manual_play == null or _has_won or _is_playing_pass:
 		return
 	_rule_panel.clear_checks()
+	_rule_panel.set_note("")
 	var result := _manual_play.try_move(direction)
 	_forward_events()
-	_action_log.add_entry(direction, result)
+	_log_strip.add_move(direction, result.is_moved(), 0)
 	if result.is_blocked():
 		_hero_view.play_bonk(direction)
 		return
 	_sync_hero_to_state()
 	if _manual_play.is_at_goal():
-		_action_log.add_goal_entry()
+		_log_strip.add_goal()
 		_hand_over_to_bear()
 
 
 ## Go (Space): the hero runs its rules once from where it stands, then the pass plays back.
-## A Go pressed during a playback waits its turn, so no press is lost.
+## A Go pressed during a playback waits its turn, so no press is lost; the Go button shows
+## how many wait.
 func _on_go_requested() -> void:
 	if _manual_play == null or _has_won:
 		return
 	if _is_playing_pass:
-		_queued_gos += 1
+		_set_queued(_queued_gos + 1)
 		return
+	_rule_panel.set_note("")
 	_manual_play.run_rules()
 	_play_pass(_forward_events())
 
 
+func _set_queued(count: int) -> void:
+	_queued_gos = count
+	if _rule_panel != null:
+		_rule_panel.set_queued(count)
+
+
+## Seconds per playback step at the chosen speed.
+func _step_seconds() -> float:
+	return rule_seconds_per_step / _controls.bear_speeds[_speed_index]
+
+
 ## Plays one Go back from its events: the pointer moves to each rule checked and shows
 ## "yes" or "no"; a rule's move or chalk mark follows its "yes". Each step waits
-## `rule_seconds_per_step`; with 0 the whole pass shows at once.
+## `_step_seconds()`; with 0 the whole pass shows at once. A pass that changed nothing
+## drops the queued Gos: the game is deterministic, so every one of them would change
+## nothing too, and the hero waits for the player.
 func _play_pass(events: Array[RunEvent]) -> void:
 	_is_playing_pass = true
 	var generation := _pass_generation
+	var changes := 0
 	_rule_panel.clear_checks()
 	for event in events:
 		var fields := event.get_fields()
@@ -190,38 +215,43 @@ func _play_pass(events: Array[RunEvent]) -> void:
 			RunEvent.KIND_RULE_CHECKED:
 				_rule_panel.show_check(fields["rule"], fields["held"])
 			RunEvent.KIND_CHALK_MARKED:
-				var tile := Vector2i(fields["tile"]["x"], fields["tile"]["y"])
-				_shown_chalk.append(tile)
+				changes += 1
+				_shown_chalk.append(Vector2i(fields["tile"]["x"], fields["tile"]["y"]))
 				_world_view.set_chalk(_shown_chalk)
-				_action_log.add_line(
-					"  rule %d: chalk_here() at %d, %d" % [fields["rule"], tile.x, tile.y]
-				)
+				_log_strip.add_chalk(fields["rule"])
 			RunEvent.KIND_MOVE:
-				var line := "  rule %d: move_%s()" % [fields["rule"], fields["direction"]]
-				if fields["outcome"] == "moved":
+				changes += 1
+				var direction := RunEvent.direction_vector(fields["direction"])
+				var moved: bool = fields["outcome"] == "moved"
+				if moved:
 					var to: Dictionary = fields["position_after"]
 					var tiles: Array[GridPos] = [GridPos.new(to["x"], to["y"])]
-					_hero_view.move_along(tiles, rule_seconds_per_step * 0.6)
+					_hero_view.move_along(tiles, _step_seconds() * 0.6)
 				else:
-					line += " - blocked"
-					_hero_view.play_bonk(RunEvent.direction_vector(fields["direction"]))
-				_action_log.add_line(line)
+					_hero_view.play_bonk(direction)
+				_log_strip.add_move(direction, moved, fields["rule"])
 			RunEvent.KIND_GOAL_REACHED:
-				_action_log.add_goal_entry()
+				_log_strip.add_goal()
 			_:
 				continue
-		if rule_seconds_per_step > 0.0 and is_inside_tree():
-			await get_tree().create_timer(rule_seconds_per_step).timeout
+		if _step_seconds() > 0.0 and is_inside_tree():
+			await get_tree().create_timer(_step_seconds()).timeout
 			if generation != _pass_generation:
 				return
 	_rule_panel.end_checks()
 	_is_playing_pass = false
 	_sync_hero_to_state()
 	if _manual_play.is_at_goal():
-		_queued_gos = 0
+		_set_queued(0)
 		_hand_over_to_bear()
+	elif changes == 0:
+		if _queued_gos > 0:
+			_rule_panel.set_note(
+				"Nothing changed, so %d waiting Go presses were dropped. Your move." % _queued_gos
+			)
+		_set_queued(0)
 	elif _queued_gos > 0:
-		_queued_gos -= 1
+		_set_queued(_queued_gos - 1)
 		_on_go_requested()
 
 
@@ -229,7 +259,7 @@ func _play_pass(events: Array[RunEvent]) -> void:
 func _stop_pass() -> void:
 	_pass_generation += 1
 	_is_playing_pass = false
-	_queued_gos = 0
+	_set_queued(0)
 	_shown_chalk.clear()
 	_world_view.set_chalk(_shown_chalk)
 	if _rule_panel != null:
@@ -261,12 +291,11 @@ func _reset_run() -> void:
 
 	_hide_win_overlay()
 	_bear_view.hide_bear()
-	_speed_panel.visible = false
 	_close_map_editor()
 	_manual_play.reset()
 	_forward_events()
 	_stop_pass()
-	_action_log.clear_entries()
+	_log_strip.clear()
 	_sync_hero_to_state()
 
 
@@ -279,7 +308,7 @@ func _hand_over_to_bear() -> void:
 	_bear_route = _walked_route
 	_route_history.clear()
 	_rule_panel.visible = false
-	_action_log.visible = false
+	_log_strip.visible = false
 	_show_route_for_editing()
 
 
@@ -314,24 +343,22 @@ func _on_undo_requested() -> void:
 	_show_route_for_editing()
 
 
-## The bear walks the cleaned route while the log replays its commands.
+## The bear walks the cleaned route; the strip shows that route and lights each step as the
+## bear takes it (`ADR-0019`).
 func _give_map_to_bear() -> void:
 	_map_editor.visible = false
-	_action_log.visible = true
-	_action_log.clear_entries()
-	_action_log.add_line("The bear repeats your moves:")
-	_speed_panel.visible = true
+	_log_strip.visible = true
+	_log_strip.clear()
+	for action in _bear_route.get_actions():
+		_log_strip.add_move(action.direction, action.moved, LogStrip.NO_CAUSE)
 	_bear_view.walk(_bear_route.get_start(), _bear_route.get_actions(), bear_seconds_per_step)
 
 
 func _on_bear_acted(index: int) -> void:
-	var action: Route.Action = _bear_route.get_actions()[index]
-	var command := "bear: move_%s()" % RunEvent.direction_name(action.direction)
-	_action_log.add_line(command if action.moved else command + " - BONK!")
+	_log_strip.set_highlight(index)
 
 
 func _on_bear_finished() -> void:
-	_speed_panel.visible = false
 	var shortest := PathFinder.new().shortest_steps(_world, _world.start, _world.goal)
 	var config: ScoringConfig = load(SCORING_PATH)
 	var score := HandOverScore.score(
@@ -395,19 +422,17 @@ func _notification(what: int) -> void:
 		_telemetry.close("quit")
 
 
-## The bear's speed control: "Slower" and "Faster" buttons, or the - and + keys, shown
-## while the bear walks.
+## One speed for the whole game: "Slower" and "Faster", or the - and + keys. It paces a
+## Go's playback (`ADR-0015`) and the bear's walk. Always on screen, at the top of the
+## right column.
 func _build_speed_control() -> void:
 	_speed_panel = PanelContainer.new()
-	_speed_panel.visible = false
 	_speed_panel.anchor_left = 1.0
 	_speed_panel.anchor_right = 1.0
-	_speed_panel.anchor_top = 1.0
-	_speed_panel.anchor_bottom = 1.0
 	_speed_panel.offset_left = -360
 	_speed_panel.offset_right = -16
-	_speed_panel.offset_top = -100
-	_speed_panel.offset_bottom = -16
+	_speed_panel.offset_top = MARGIN
+	_speed_panel.offset_bottom = SPEED_ROW_BOTTOM
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 12)
 	var slower := Button.new()
@@ -431,7 +456,7 @@ func _change_speed(step: int) -> void:
 	var speeds := _controls.bear_speeds
 	_speed_index = clampi(_speed_index + step, 0, speeds.size() - 1)
 	_bear_view.set_speed(speeds[_speed_index])
-	_speed_label.text = "Bear %sx" % String.num(speeds[_speed_index], 1).trim_suffix(".0")
+	_speed_label.text = "Speed %sx" % String.num(speeds[_speed_index], 1).trim_suffix(".0")
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
@@ -447,8 +472,6 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	elif event.keycode >= KEY_1 and event.keycode <= KEY_9:
 		_rule_panel.toggle_rule(event.keycode - KEY_1)
 		return
-	if not _speed_panel.visible:
-		return
 	if event.keycode in [KEY_MINUS, KEY_KP_SUBTRACT]:
 		_change_speed(-1)
 	elif event.keycode in [KEY_EQUAL, KEY_PLUS, KEY_KP_ADD]:
@@ -462,33 +485,36 @@ func _new_seed() -> int:
 	return rng.randi_range(1, 2_000_000_000)
 
 
-## The rule panel (E2, E3): switches in play mode, the rule builder in edit mode, which
-## takes the whole right-hand column. Keys 1-9 switch rules.
+## The program column (`ADR-0016`, Column layout): the rule panel fills the right column
+## under the speed row, in play and edit mode alike. Keys 1-9 switch rules.
 func _build_rule_panel() -> void:
 	_rule_panel = RulePanel.new()
 	_rule_panel.anchor_left = 1.0
 	_rule_panel.anchor_right = 1.0
-	_rule_panel.anchor_top = 1.0
 	_rule_panel.anchor_bottom = 1.0
 	_rule_panel.offset_left = -360
 	_rule_panel.offset_right = -16
-	_rule_panel.offset_bottom = -112
+	_rule_panel.offset_top = SPEED_ROW_BOTTOM + 8
+	_rule_panel.offset_bottom = -MARGIN
 	_rule_panel.set_book(_rule_book)
-	_rule_panel.edit_mode_changed.connect(_on_rule_editing)
 	_rule_panel.rules_changed.connect(_on_rules_changed)
 	_rule_panel.go_requested.connect(_on_go_requested)
 	$HUD.add_child(_rule_panel)
-	_on_rule_editing(false)
 
 
-func _on_rule_editing(editing: bool) -> void:
-	if editing:
-		_rule_panel.anchor_top = 0.0
-		_rule_panel.offset_top = 16
-	else:
-		_rule_panel.anchor_top = 1.0
-		_rule_panel.offset_top = -480
-	_action_log.visible = not editing
+## The log strip under the maze (`ADR-0019`), following the program's view switch.
+func _build_log_strip() -> void:
+	_log_strip = LogStrip.new()
+	_log_strip.anchor_top = 1.0
+	_log_strip.anchor_bottom = 1.0
+	_log_strip.anchor_right = 1.0
+	_log_strip.offset_left = MARGIN
+	_log_strip.offset_right = -SIDE_PANEL_WIDTH
+	_log_strip.offset_top = STRIP_TOP
+	_log_strip.offset_bottom = STRIP_BOTTOM
+	_log_strip.set_view(_rule_panel.get_view())
+	_rule_panel.view_changed.connect(_log_strip.set_view)
+	$HUD.add_child(_log_strip)
 
 
 func _on_rules_changed() -> void:
@@ -505,8 +531,8 @@ func _build_map_editor() -> void:
 	_map_editor.anchor_bottom = 1.0
 	_map_editor.offset_left = -360
 	_map_editor.offset_right = -16
-	_map_editor.offset_top = 16
-	_map_editor.offset_bottom = -16
+	_map_editor.offset_top = SPEED_ROW_BOTTOM + 8
+	_map_editor.offset_bottom = -MARGIN
 	_map_editor.selection_changed.connect(_on_route_selection)
 	_map_editor.cut_requested.connect(_on_cut_requested)
 	_map_editor.undo_requested.connect(_on_undo_requested)
@@ -517,7 +543,7 @@ func _build_map_editor() -> void:
 func _close_map_editor() -> void:
 	_map_editor.visible = false
 	_rule_panel.visible = true
-	_action_log.visible = not _rule_panel.is_editing()
+	_log_strip.visible = true
 	_world_view.set_route([])
 
 
@@ -525,10 +551,14 @@ func _close_map_editor() -> void:
 func _build_controls_hint() -> void:
 	var hint := Label.new()
 	hint.text = (
-		"Arrows or WASD: move     Space: Go (the hero runs its rules once)     "
-		+ "1-9: switch a rule     R: restart"
+		"Arrows or WASD: move    Space: Go (runs the rules once)    "
+		+ "1-9: switch a rule    - +: speed    R: restart"
 	)
-	hint.add_theme_font_size_override("font_size", 18)
+	hint.add_theme_font_size_override("font_size", 16)
+	# Stops at the program column, so it never runs under its buttons.
+	hint.anchor_right = 1.0
+	hint.offset_right = -SIDE_PANEL_WIDTH
+	hint.clip_text = true
 	hint.anchor_top = 1.0
 	hint.anchor_bottom = 1.0
 	hint.offset_left = MARGIN

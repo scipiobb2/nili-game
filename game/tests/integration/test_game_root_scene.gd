@@ -94,8 +94,8 @@ func test_go_plays_one_pass_back_on_the_cards_and_in_the_log():
 	assert_eq(panel.get_check(2), RuleCard.CHECK_YES, "rule 2 said yes")
 	assert_eq(panel.get_check(1), RuleCard.CHECK_NONE, "rule 1 is off, never checked")
 	assert_eq(panel.get_pointer(), 0, "the pointer leaves when the pass ends")
-	var log: ActionLog = game_root._action_log
-	assert_eq(log._entries[-1], "  rule 2: move_down()", "the log names the rule")
+	var strip: LogStrip = game_root._log_strip
+	assert_true(strip.describe().ends_with("rule 2: move_down()"), "the strip names the rule")
 	var hero_grid: GridPos = game_root.get_node("WorldView/HeroView").get_grid_position()
 	assert_eq(Vector2i(hero_grid.x, hero_grid.y), Vector2i(0, 1), "the view follows")
 	game_root._on_move_attempted(Vector2i.RIGHT)
@@ -143,7 +143,40 @@ func test_restart_stops_a_playback():
 	assert_false(game_root._is_playing_pass, "restart stops it")
 	await wait_seconds(0.4)
 	assert_eq(game_root._rule_panel.get_check(2), RuleCard.CHECK_NONE, "no marks come back")
-	var log: ActionLog = game_root._action_log
-	assert_eq(log._entries, [], "the stopped pass writes nothing into the new run's log")
+	var strip: LogStrip = game_root._log_strip
+	assert_eq(strip.entry_count(), 0, "the stopped pass writes nothing into the new run's log")
 	var hero_grid: GridPos = game_root.get_node("WorldView/HeroView").get_grid_position()
 	assert_eq(Vector2i(hero_grid.x, hero_grid.y), Vector2i(1, 1), "the hero stays on the start")
+
+
+func test_the_view_switch_governs_cards_and_log_strip():
+	var game_root: Node2D = _create_game_root()
+	game_root._rule_panel.set_view("code")
+	assert_eq(game_root._log_strip.get_view(), "code", "one switch for both (ADR-0019)")
+	game_root.free()
+
+
+func test_the_speed_control_paces_the_go_playback_too():
+	var game_root: Node2D = _create_game_root()
+	game_root.rule_seconds_per_step = 0.4
+	var at_one: float = game_root._step_seconds()
+	game_root._change_speed(1)
+	assert_almost_eq(game_root._step_seconds(), at_one / 2.0, 0.0001, "2x halves each step")
+	assert_true(game_root._speed_panel.visible, "always on screen, not only for the bear")
+	game_root.free()
+
+
+func test_a_pass_that_changes_nothing_drops_the_waiting_gos():
+	var game_root := _timed_game_root()
+	game_root._on_go_requested()
+	for press in 3:
+		game_root._on_go_requested()
+	assert_eq(game_root._rule_panel.get_queued(), 3, "the Go button shows 3 waiting")
+	await wait_seconds(0.6)
+	var checks := 0
+	for event in game_root._manual_play.get_events():
+		if event.kind == RunEvent.KIND_RULE_CHECKED:
+			checks += 1
+	assert_eq(checks, 2, "pass 1 moved; pass 2 changed nothing, so passes 3 to 5 never ran")
+	assert_eq(game_root._rule_panel.get_queued(), 0)
+	assert_true(game_root._rule_panel.get_note().contains("2 waiting Go presses were dropped"))

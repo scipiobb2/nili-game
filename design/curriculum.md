@@ -40,4 +40,5 @@ owner's play that started it is in `design/concept.md`.
 
 After plain `if`s she earns "end turn" (`return`), "otherwise" (`elif`) and repeat
 (`while`), each from a problem that makes it wanted. Their order is an open decision
-(`_meta/plans/bootstrap.md`, Open decisions).
+(`_meta/plans/bootstrap.md`, Open decisions). The queue of Gos (block 4.1l) may be the
+bridge to repeat: pressing Space N times is a count she sets by hand.

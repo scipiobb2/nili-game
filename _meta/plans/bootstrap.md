@@ -11,7 +11,7 @@ date_added: 2026-12-02
 
 | | |
 |---|---|
-| Phase | 0–3 done (3.4 parked, `ADR-0009`). Phase 4: experiments E1–E3 and rule cards built on 2026-12-03; execution model designed 2026-12-04 (`ADR-0013` to `ADR-0018`); 4.1k built 2026-12-04; next 4.1l |
+| Phase | 0–3 done (3.4 parked, `ADR-0009`). Phase 4: experiments E1–E3 and rule cards built on 2026-12-03; execution model designed 2026-12-04 (`ADR-0013` to `ADR-0018`); 4.1k and 4.1l built 2026-12-04; next: the owner picks |
 | Working mode | The owner, 2026-12-02: go from block to block without stopping; record each decision as it is made; stop only for something important (a choice about what the player meets, money, anything hard to undo) or when the plan is done. This is the plan-wide `auto-start` of `vector-protocol.md`; each push still needs the owner's yes (core-rule 7) |
 | Where to work | `~/claude_projects/Nili game/`. Open sessions here and run `/start` |
 | Old folder | `~/PycharmProjects/nili-game` is the pre-scaffold clone. Not used any more; the owner may delete it once this folder is confirmed |
@@ -133,16 +133,19 @@ with a use-case class and a DTO (a plain copy of state passed between layers).
   back step by step (pointer, yes/no badges, `rule 2: move_down()` in the log); the Code
   view reads `if hero.only_one_way_on():`; the C key is gone. ADR-0014's hand trace held;
   the starter rules stay as they are, since finding the sealing order is the puzzle.
-- [ ] 4.1l The Column layout (`ADR-0016`): the program fills the right column; the log moves
-  under the maze as a strip of icons, each effect badged with its cause. Takes over 4.1i.
-  Also the speed control for a Go's playback (`ADR-0015`), left out of 4.1k for room; its
-  pace is `rule_seconds_per_step` in `config/controls.tres` until then.
+- [x] 4.1l The Column layout (`ADR-0016`, `ADR-0019`). Done 2026-12-04: the program fills
+  the right column under one speed row (Go playback and the bear); rules scroll and the
+  pointer's rule stays in view; the old action log is replaced by `LogStrip` under the maze
+  (icons, words or code by the view switch, key cap or rule-number badges, the bear's
+  step lit). Go presses during a playback queue and show on the Go button ("Go (Space)
+  +3"); a pass that changes nothing drops the queue with a note (the owner's request).
+  Play check: `game/tests/visual/play-check-rules.md`.
 - [ ] 4.1m The hero's library (`ADR-0018`): a `Hero` class in real Python at two levels,
   Child and Full, each one `.py` file shown in the Code view, and a CI test that runs every
   level against a mock maze and compares runs with the game.
 - [ ] 4.1h Picture cards in edit mode: build rules by choosing cards, not words. After 4.1l;
   drag or tap is still open (`design/visual-language.md`), the owner leans to drag.
-- [ ] 4.1i The action log as a strip of icons. Folded into 4.1l on 2026-12-04.
+- [x] 4.1i The action log as a strip of icons. Folded into 4.1l and done there, 2026-12-04.
 - [ ] 4.1n The Workshop and Mini layouts (`ADR-0016`), when programs outgrow the column.
 - [ ] 4.1o `/design` scoring and rewards: paying to edit the route, earning from the bear's
   walk, losing for bumps and extra steps (`design/concept.md`, the owner's play of
@@ -184,6 +187,13 @@ both once there is evidence:
     "otherwise" (`elif`) and repeat (`while`) after plain `if`s, and what problem makes
     each one wanted. Needs a short look at how other programming games order them,
     before the second structure is built.
+  - The queue of Gos as the outer loop (the owner, 2026-12-04): queued Gos are a global
+    `for`, dropping them when nothing changed is a `break`, and a global `while` would
+    follow. This loop is special: it hands control between the player and the program,
+    like a game's main loop. Open: how she sets a count in advance, how the queue is
+    shown and managed, and running N passes without the playback to see the board after
+    step N. A `/design` topic tied to the ladder above; block 4.1l built only the plain
+    visible queue.
   - Hand-made levels the player designs, next to the random generated mazes.
   - The game's name. The source calls it "Code Crawler / Maze Coder".
 - The hero's name. The first hello-world scene in the setup notes said "Hello Momo!";

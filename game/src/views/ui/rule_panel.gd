@@ -9,12 +9,14 @@ class_name RulePanel
 signal rules_changed
 signal edit_mode_changed(editing: bool)
 signal go_requested
+signal view_changed(view: String)
 
 var _book: RuleBook
 var _editing := false
 var _view := RuleCard.VIEW_PICTURES
 var _view_buttons := {}
 var _rows: VBoxContainer
+var _scroll: ScrollContainer
 var _python: Label
 var _edit_button: Button
 var _add_button: Button
@@ -22,6 +24,10 @@ var _add_button: Button
 var _checks := {}
 ## The rule number being read now; 0 for none.
 var _pointer := 0
+var _go_button: Button
+## A short message under the header, such as why queued Gos were dropped.
+var _note: Label
+var _queued := 0
 
 
 func _init() -> void:
@@ -35,13 +41,17 @@ func _init() -> void:
 	_edit_button = Button.new()
 	_edit_button.focus_mode = Control.FOCUS_NONE
 	_edit_button.pressed.connect(func(): set_editing(not _editing))
-	var go := Button.new()
-	go.text = "Go (Space)"
-	go.focus_mode = Control.FOCUS_NONE
-	go.pressed.connect(func(): go_requested.emit())
+	_go_button = Button.new()
+	_go_button.focus_mode = Control.FOCUS_NONE
+	_go_button.pressed.connect(func(): go_requested.emit())
 	header.add_child(title)
-	header.add_child(go)
+	header.add_child(_go_button)
 	header.add_child(_edit_button)
+	_note = Label.new()
+	_note.autowrap_mode = TextServer.AUTOWRAP_WORD
+	_note.add_theme_font_size_override("font_size", 15)
+	_note.visible = false
+	set_queued(0)
 	var views := HBoxContainer.new()
 	var group := ButtonGroup.new()
 	for spec in [
@@ -66,7 +76,16 @@ func _init() -> void:
 	_add_button.pressed.connect(add_rule)
 	_python = Label.new()
 	_python.add_theme_font_size_override("font_size", 15)
-	for child in [header, views, _rows, _add_button, _python]:
+	# The rules scroll when there are more than the column holds (`ADR-0016`).
+	_scroll = ScrollContainer.new()
+	_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	var program := VBoxContainer.new()
+	program.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	for child in [_rows, _add_button, _python]:
+		program.add_child(child)
+	_scroll.add_child(program)
+	for child in [header, _note, views, _scroll]:
 		box.add_child(child)
 	add_child(box)
 
@@ -76,12 +95,14 @@ func set_book(book: RuleBook) -> void:
 	_refresh()
 
 
-## Shows the rules as "pictures", "symbols", "words", or the whole program as "code".
+## Shows the rules as "pictures", "symbols", "words", or the whole program as "code". The
+## log strip follows the same switch (`ADR-0019`), through `view_changed`.
 func set_view(view: String) -> void:
 	_view = view
 	for key in _view_buttons:
 		_view_buttons[key].set_pressed_no_signal(key == view)
 	_refresh()
+	view_changed.emit(view)
 
 
 func get_view() -> String:
@@ -112,6 +133,14 @@ func show_check(rule_number: int, held: bool) -> void:
 	_checks[rule_number] = RuleCard.CHECK_YES if held else RuleCard.CHECK_NO
 	_pointer = rule_number
 	_refresh()
+	if rule_number - 1 < _rows.get_child_count():
+		_keep_in_view.call_deferred(_rows.get_child(rule_number - 1))
+
+
+## Scrolls the program so the pointer's rule shows, once the rows have their layout.
+func _keep_in_view(row: Control) -> void:
+	if is_instance_valid(row) and row.is_inside_tree():
+		_scroll.ensure_control_visible(row)
 
 
 ## The pointer leaves the program; the yes and no marks stay until `clear_checks`.
@@ -133,6 +162,26 @@ func get_check(rule_number: int) -> String:
 
 func get_pointer() -> int:
 	return _pointer
+
+
+## Shows how many Go presses wait their turn on the Go button: "Go (Space) +3".
+func set_queued(count: int) -> void:
+	_queued = count
+	_go_button.text = "Go (Space)" + (" +%d" % count if count > 0 else "")
+
+
+func get_queued() -> int:
+	return _queued
+
+
+## Shows a short message under the header; an empty text hides it.
+func set_note(text: String) -> void:
+	_note.text = text
+	_note.visible = text != ""
+
+
+func get_note() -> String:
+	return _note.text
 
 
 func set_condition(index: int, condition: String) -> void:
