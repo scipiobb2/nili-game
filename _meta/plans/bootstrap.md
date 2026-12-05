@@ -135,8 +135,9 @@ with a use-case class and a DTO (a plain copy of state passed between layers).
   key 2).
 - [ ] 4.1l The Column layout (`ADR-0016`): the program fills the right column; the log moves
   under the maze as a strip of icons, each effect badged with its cause. Takes over 4.1i.
-- [ ] 4.1m The hero's library (`ADR-0018`): one `.py` file shown in the Code view, and a CI
-  test that runs it in real Python against a mock maze and compares runs with the game.
+- [ ] 4.1m The hero's library (`ADR-0018`): a `Hero` class in real Python at two levels,
+  Child and Full, each one `.py` file shown in the Code view, and a CI test that runs every
+  level against a mock maze and compares runs with the game.
 - [ ] 4.1h Picture cards in edit mode: build rules by choosing cards, not words. After 4.1l;
   drag or tap is still open (`design/visual-language.md`), the owner leans to drag.
 - [ ] 4.1i The action log as a strip of icons. Folded into 4.1l on 2026-12-04.

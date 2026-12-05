@@ -47,6 +47,27 @@ class Hero:
 Plain functions were weighed for the library: the shortest program text, but every card's
 code would change at a later switch to classes.
 
+- **The library has levels** (amended 2026-12-04, the owner's choice). Each level is its
+  own real-Python file; the first two are Child and Full. A simpler level zooms out (lower
+  methods count as given, shown without a body) and uses plainer syntax (no `__init__`
+  on show, a loop instead of a comprehension). The CI test runs every level and checks
+  that each gives the same runs as the game, so simplifying stays deterministic.
+
+Example, at the Child level:
+
+```python
+class Hero:
+    def only_one_way_on(self):
+        return self.count_open_ways() == 1
+
+    def turn_back(self):
+        self.move(self.back())
+```
+
+Weighed for the levels: our own simplified language compiled to Python (a compiler to
+keep, and she would learn something that is not Python), and a tool that simplifies the
+full library automatically (fragile, and may read worse than hand-written code).
+
 **Why.** The owner, 2026-12-04: the Code view should be actual Python with proper
 definitions, and deterministic. Only code that runs can prove the shown code behaves like
 the game. CI already has a Python 3.12 job (`.github/workflows/ci.yml`), so nothing new is
