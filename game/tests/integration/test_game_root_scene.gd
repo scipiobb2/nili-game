@@ -179,6 +179,26 @@ func test_the_speed_control_paces_the_go_playback_too():
 	game_root.free()
 
 
+# Arrow keys and Space belong to the hero during play. A control that can take keyboard
+# focus (by a click) swallows them: an arrow moves the focus to the next button instead of
+# the hero, and Space presses the focused button instead of Go (the owner, 2026-12-07).
+func test_no_control_on_screen_during_play_can_take_keyboard_focus():
+	var game_root: Node2D = _create_game_root()
+	var focusable: Array[String] = []
+	_collect_focusable(game_root.get_node("HUD"), focusable)
+	assert_eq(focusable, [] as Array[String], "every visible control is FOCUS_NONE in play")
+	game_root.free()
+
+
+func _collect_focusable(node: Node, found: Array[String]) -> void:
+	if node is CanvasItem and not node.visible:
+		return
+	if node is Control and node.focus_mode != Control.FOCUS_NONE:
+		found.append("%s (%s)" % [node.name, node.get_class()])
+	for child in node.get_children():
+		_collect_focusable(child, found)
+
+
 func test_a_pass_that_changes_nothing_drops_the_waiting_gos():
 	var game_root := _timed_game_root()
 	game_root._on_go_requested()

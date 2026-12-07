@@ -439,11 +439,15 @@ func _build_speed_control() -> void:
 	_speed_panel.offset_bottom = SPEED_ROW_BOTTOM
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 12)
+	# FOCUS_NONE, as in the rule panel: a button that keeps focus after a click swallows
+	# the arrow keys and Space the hero needs.
 	var slower := Button.new()
 	slower.text = "Slower -"
+	slower.focus_mode = Control.FOCUS_NONE
 	slower.pressed.connect(_change_speed.bind(-1))
 	var faster := Button.new()
 	faster.text = "+ Faster"
+	faster.focus_mode = Control.FOCUS_NONE
 	faster.pressed.connect(_change_speed.bind(1))
 	_speed_label = Label.new()
 	_speed_label.add_theme_font_size_override("font_size", 24)
