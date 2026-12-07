@@ -160,6 +160,14 @@ with a use-case class and a DTO (a plain copy of state passed between layers).
   was in words and code, and the rule that caused it, with that rule's condition and
   action as they were when it fired. More details will join as causes and effects grow
   (`ADR-0017`).
+- [ ] 4.1q `/design` how a rule knows which way is "on" (the owner, 2026-12-07; backlog):
+  mid-corridor, "one way on: take it" goes the way the last move went. As built, every
+  move sets the hero's facing (`ADR-0010`), a bump into a wall included, and "the way
+  back" is the opposite of facing (`game/src/logic/rule_runner.gd`, `ways_on`). So after
+  Left the rule walks on left; after a bump Up in a left-right corridor both sides count
+  and the rule says "no"; at the start, with no facing yet, every side counts. The hero is
+  drawn as a plain circle, so facing is invisible. Open: is facing the right input, should
+  a bump turn the hero, and how she sees which way the hero faces.
 - [ ] 4.1j The five-minute icon test with the player (`design/visual-language.md`, The
   method): show each picture and symbol alone, ask what it means.
 - [ ] 4.2 Recorder: queue moves, press Go, watch them run with the current step highlighted.
