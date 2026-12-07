@@ -2,35 +2,38 @@
 
 Resume pointer. When it disagrees with the disk, the disk is right.
 
-- **Date:** 2026-12-04
-- **Session:** 2 closed (ran 2026-12-02 to 2026-12-04). Next is session 3.
-- **Working mode:** the owner's keep-going rule (plan, You are here): block to block,
-  decisions recorded as made, stop only for something important or the plan's end.
+- **Date:** 2026-12-07
+- **Session:** 3 closed (ran 2026-12-04 to 2026-12-07). Next is session 4.
+- **Working mode:** the owner's keep-going rule (plan, You are here); every design fork is
+  interviewed; each push needs the owner's yes (core-rule 7) and a review (core-rule 12).
 
 ## What is live
 
-- Plan `_meta/plans/bootstrap.md`: Phases 0–3 done (3.4 parked, `ADR-0009`); Phase 4 has
-  experiments E1 (hand-over to the bear), E2 (corridor walker), E3 A–C (chalk rules, route
-  cleaning, rule builder) and rule cards built. Decisions ADR-0005 to ADR-0012.
-- The game: random mazes (seed kept), arrows to move, Space = Go (rules run), rule cards in
-  Pictures, Symbols, Words or Code views, map cleaning at the exit, the bear's score.
-  Play from the dock shortcut (`tools/play.sh`).
-- Code: `game/src/` packages `entities/`, `logic/`, `data/`, `views/`, `config/`; example
-  module `logic/manual_play.gd`. `./game/run_tests.sh`: 76 tests on GUT, two golden files,
-  plus core-boundary, load-error, leak and format checks. CI green at the last push.
-- Design: `design/concept.md` (the owner's loop and the experiments), `visual-language.md`,
-  `vision.md`, `requirements.md`, `telemetry.md`, `research-notes.md`.
-- Every queued source is ingested (`_meta/ingestion-log.md`). Codex reviewed the standing
-  documents changed this session (`_meta/audits/rules-review-2026-12-02/`).
+- Plan `_meta/plans/bootstrap.md`: Phase 4 has E1–E3, rule cards, and blocks 4.1k (rules
+  run once per Go as plain ifs, a pointer, a cause-and-effect log) and 4.1l (Column
+  layout, log strip, one speed control, a visible Go queue) built. Decisions ADR-0013 to
+  ADR-0020; the curriculum's first entry in `design/curriculum.md`.
+- The game: Space runs the rules once and plays the pass back; key presses run no rules;
+  rule edits lock during a playback; Space presses queue and drop when nothing changes.
+- Tests: `./game/run_tests.sh`, 105 passing. Play check: `game/tests/visual/` (a driver
+  takes screenshots of the real window; procedure and dated records there).
+- Second opinions (`ADR-0020`, core-rule 12): Codex reviews each design batch and each
+  push, with briefs from `_meta/review-briefs.md`. The first of each closed on
+  2026-12-04, with records in `_meta/audits/`. Codex reads the whole project with its
+  own tools; the review tool was fixed in `~/.claude` (`f1f475a`).
+- Pushed to GitHub up to `0889c4b` on 2026-12-07; the handoff commit after it is local.
 
 ## Waiting on the owner
 
-- Push: commits after `5776371` are local (core-rule 7); `git rev-list --count
-  origin/main..HEAD` gives the number.
-- Whether to allow pushes after each finished green block (a core-rule 7 change).
+- The outer-loop design: the queue as the loop that hands control between player and
+  program (seeing, pausing and cancelling it, holding Space, a set count, running N
+  passes without playback), with the order of later structures (plan, Open decisions).
+- The session "Define second-opinion points in existing projects" waits for answers on
+  eight other projects; its Commerce branch is unmerged.
 - The player's first playtest (4.1b): postponed until the game is more mature.
 
 ## Recommended next block
 
-4.1h, picture cards in edit mode. Alternatives: 4.1i (icon log), 4.1j (icon test with the
-player, cheap evidence).
+A `/design` session on the outer loop and the ladder of structures: block 4.1h (picture
+cards in edit mode) builds on its answer. Alternatives: 4.1m (the hero's library in real
+Python, independent), 4.1p (a browsable log strip).
