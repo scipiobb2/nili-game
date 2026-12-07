@@ -33,7 +33,9 @@ Engineering rules live in `~/.claude/CLAUDE.md` § Code and `engineering-standar
 6. **Raw material never reaches a remote.** `.gitignore` is an allowlist, so a new
    top-level folder stays local until named there.
 7. **No push while the repo is public,** unless the owner says so for that push. Bootstrap
-   Phase 1 settles visibility and hosting.
+   Phase 1 settles visibility and hosting. **Commits need no ask** (the owner, 2026-12-07):
+   a finished unit of work with a green suite is committed by named paths in the session
+   that made it. Only the push waits for the owner.
 8. **Other children play only with their parent's agreement,** and their sessions follow
    the same telemetry rules (`ADR-0003`).
 
