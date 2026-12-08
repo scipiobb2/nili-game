@@ -248,8 +248,8 @@ both once there is evidence:
     order is block 4.1x, once all of them can be played.
   - The queue of Gos as the outer loop: answered 2026-12-07 (`ADR-0021`). The queue
     stays a control; her first loop is a "Repeat ×N" card around the rules, then
-    `while`. Still open: running N passes without the playback (settle when the card is
-    built). The queue's handling is block 4.1t.
+    `while`. Every pass plays back (settled 2026-12-07). The queue's handling is block
+    4.1t.
   - Hand-made levels the player designs, next to the random generated mazes.
   - The game's name. The source calls it "Code Crawler / Maze Coder".
 - The hero's name. The first hello-world scene in the setup notes said "Hello Momo!";

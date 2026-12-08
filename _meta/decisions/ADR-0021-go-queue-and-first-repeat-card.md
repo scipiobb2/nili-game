@@ -55,8 +55,9 @@ tedium makes her ask for repeat is untested until a playtest (core-rule 11).
   by pass.
 
 **Open.**
-- Running N passes without the playback, to see the board after pass N: a setting of the
-  Repeat card or of the speed control. Settle when the card is built.
+- Running N passes without the playback: settled 2026-12-07 (the owner, "1, as you
+  recommended"). Every pass plays back at the chosen speed; the speed control covers
+  long runs. A skip-to-the-end control waits until long loops feel slow in play.
 - Where Repeat sits in the teaching ladder: answered as a build order by `ADR-0022`; the
   teaching order is plan block 4.1x.
 
