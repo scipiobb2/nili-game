@@ -536,7 +536,9 @@ func test_each_repeat_pass_shows_its_count_and_the_screen_follows_the_core():
 			rule_moves += 1
 	assert_gt(rule_moves, 0, "the walker moved")
 	assert_eq(
-		game_root._log_strip.entry_count(), rule_moves + 2, "two key presses, then every rule move"
+		game_root._log_strip.entry_count(),
+		rule_moves + 3,
+		"two key presses, one Go cell (ADR-0026), then every rule move"
 	)
 
 
@@ -585,4 +587,36 @@ func test_a_go_shows_a_skipped_rule():
 		game_root._rule_panel.get_check(3), RuleCard.CHECK_SKIPPED, "so turn back was skipped"
 	)
 	assert_eq(rules.size(), 3)
+	game_root.free()
+
+
+func _strip_text(game_root: Node2D) -> String:
+	return game_root._log_strip.describe()
+
+
+# ADR-0026: a Go with no rule on still leaves a cell, marked "nothing happened", and a note.
+func test_a_go_with_no_rule_on_says_nothing_happened():
+	var game_root: Node2D = _create_game_root()
+	game_root._on_go_requested()
+	assert_eq(_strip_text(game_root), "# Go: nothing happened", "one Go cell, marked empty")
+	assert_eq(
+		game_root._rule_panel.get_note(),
+		"No rule is switched on. Press 1-9 or Edit rules to switch one on."
+	)
+	game_root.free()
+
+
+# ADR-0026: a Go that moves keeps a plain Go cell before its moves; a Repeat run is one Go.
+func test_a_go_cell_starts_each_go_once_even_for_a_repeat():
+	var game_root: Node2D = _create_game_root()
+	game_root._on_move_attempted(Vector2i.UP)
+	game_root._on_move_attempted(Vector2i.LEFT)
+	game_root._rule_panel.toggle_rule(1)
+	game_root._rule_book.set_repeat(3)
+	game_root._on_go_requested()
+	var text := _strip_text(game_root)
+	assert_eq(text.count("# Go"), 1, "one Go cell for the whole Repeat run")
+	assert_false(text.contains("nothing happened"), "this Go moved the hero")
+	assert_true(text.find("# Go") < text.find("rule 2:"), "the Go cell comes before its moves")
+	assert_eq(game_root._rule_panel.get_note(), "", "rules are on: no note")
 	game_root.free()

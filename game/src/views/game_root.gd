@@ -193,6 +193,9 @@ func _on_go_requested() -> void:
 		return
 	_rule_panel.set_note("")
 	_go_changes = 0
+	_log_strip.add_go()
+	if not _rule_book.has_enabled_rules():
+		_rule_panel.set_note("No rule is switched on. Press 1-9 or Edit rules to switch one on.")
 	_manual_play.run_rules()
 	_play_pass(_forward_events())
 
@@ -277,6 +280,8 @@ func _play_pass(events: Array[RunEvent]) -> void:
 	_rule_panel.show_pass(0, 0)
 	_is_playing_pass = false
 	_rule_panel.set_locked(false)
+	if _go_changes == 0:
+		_log_strip.mark_last_go_empty()
 	if _manual_play.is_at_goal():
 		_set_queued(0)
 		_hand_over_to_bear()

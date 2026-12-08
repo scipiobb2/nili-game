@@ -224,12 +224,12 @@ with a use-case class and a DTO (a plain copy of state passed between layers).
 - [ ] 4.1x `/design` the teaching ladder (`ADR-0022`): where she meets each structure and
   what problem makes it wanted, after the owner has played 4.1u to 4.1w. "End turn" joins
   when functions are built (`ADR-0022`).
-- [ ] 4.1y A Go always shows that it ran (the owner's play, 2026-12-08). Today a Go that
+- [x] 4.1y A Go always shows that it ran (the owner's play, 2026-12-08). Today a Go that
   changes nothing shows only a small "no" badge, and with no rule on it shows nothing at
   all, so pressing Space seems to do nothing. Proposed: every Go adds a "Go" cell to the
   log strip, a pass that changes nothing marks it "nothing happened", and a Go with no
-  rule on leaves a note naming the way to switch one on. `/design` the choice with the
-  owner first.
+  rule on leaves a note naming the way to switch one on.
+  Done 2026-12-08 as proposed (`ADR-0026`, the owner's "those recommended").
 - [ ] 4.1z Pictures for the loop and "otherwise" cards. The Repeat ×N, Repeat until stuck
   and "otherwise" controls were built as plain text and buttons to try the mechanics
   first (`ADR-0022`); they get a look of their own in the visual language

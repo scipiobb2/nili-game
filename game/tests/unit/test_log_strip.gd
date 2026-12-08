@@ -79,3 +79,19 @@ func test_the_newest_cell_always_shows_when_the_strip_overflows():
 	strip.set_highlight(0)
 	assert_eq(strip.visible_range(5), Vector2i(0, 4), "the bear's lit step stays in view")
 	strip.free()
+
+
+# ADR-0026: the Go cell in each view, and its "nothing happened" form.
+func test_a_go_cell_reads_go_and_can_say_nothing_happened():
+	var strip := LogStrip.new()
+	strip.add_go()
+	strip.add_move(Vector2i.RIGHT, true, 2)
+	strip.add_go()
+	assert_eq(strip.entry_text(0, "code"), "# Go")
+	assert_eq(strip.entry_text(0, RuleCard.VIEW_WORDS), "Go")
+	strip.mark_last_go_empty()
+	assert_eq(strip.entry_text(0, "code"), "# Go", "only the last Go is marked")
+	assert_eq(strip.entry_text(2, "code"), "# Go: nothing happened")
+	assert_eq(strip.entry_text(2, RuleCard.VIEW_WORDS), "nothing")
+	assert_eq(strip.entry_text(2, RuleCard.VIEW_PICTURES), "", "pictures draw an icon instead")
+	strip.free()

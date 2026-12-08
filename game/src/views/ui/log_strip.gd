@@ -2,7 +2,8 @@ extends Control
 class_name LogStrip
 ## The player's log as a strip under the maze (`ADR-0019`): one cell per effect (a move, a
 ## bump, a chalk mark, the goal), each with its cause as a badge: a key cap for a key press,
-## a circle with the rule's number for a rule (`ADR-0017`). Shape tells them apart, never
+## a circle with the rule's number for a rule (`ADR-0017`). Every Go starts with a "Go" cell,
+## which says "nothing happened" when the Go changed nothing (`ADR-0026`). Shape tells them apart, never
 ## colour alone. The program's view switch decides how cells read: icons in Pictures and
 ## Symbols, words in Words, code in Code. While the bear walks, one cell is lit at a time.
 ## Placeholder art drawn in code from the card's shapes (`design/visual-language.md`).
@@ -14,6 +15,7 @@ const KIND_MOVE := "move"
 const KIND_BUMP := "bump"
 const KIND_CHALK := "chalk"
 const KIND_GOAL := "goal"
+const KIND_GO := "go"
 
 ## Cell width by view, in pixels: code needs room for `move_right()`.
 const CELL_WIDTHS := {
@@ -39,6 +41,8 @@ class Entry:
 	var direction := Vector2i.ZERO
 	## 0 for a key press, the rule's number from 1, or `NO_CAUSE`.
 	var cause: int
+	## A Go cell whose Go changed nothing (`ADR-0026`).
+	var empty := false
 
 	func _init(entry_kind: String, entry_direction: Vector2i, entry_cause: int):
 		kind = entry_kind
@@ -67,6 +71,20 @@ func add_chalk(rule_number: int) -> void:
 
 func add_goal() -> void:
 	_add(Entry.new(KIND_GOAL, Vector2i.ZERO, NO_CAUSE))
+
+
+## A Go starts (`ADR-0026`).
+func add_go() -> void:
+	_add(Entry.new(KIND_GO, Vector2i.ZERO, NO_CAUSE))
+
+
+## The last Go changed nothing: its cell says so.
+func mark_last_go_empty() -> void:
+	for index in range(_entries.size() - 1, -1, -1):
+		if _entries[index].kind == KIND_GO:
+			_entries[index].empty = true
+			queue_redraw()
+			return
 
 
 func clear() -> void:
@@ -112,6 +130,8 @@ func entry_text(index: int, view: String) -> String:
 				return "hero.chalk_here()"
 			KIND_GOAL:
 				return "hero.goal_reached()"
+			KIND_GO:
+				return "# Go: nothing happened" if entry.empty else "# Go"
 	if view == RuleCard.VIEW_WORDS:
 		match entry.kind:
 			KIND_MOVE:
@@ -122,6 +142,8 @@ func entry_text(index: int, view: String) -> String:
 				return "chalk"
 			KIND_GOAL:
 				return "goal"
+			KIND_GO:
+				return "nothing" if entry.empty else "Go"
 	return ""
 
 
@@ -218,6 +240,26 @@ func _draw_icon(entry: Entry, rect: Rect2) -> void:
 				RuleCard.CHALK,
 				4.0
 			)
+		KIND_GO:
+			# A play triangle; outlined with a dash beside it when the Go changed nothing.
+			var points := PackedVector2Array(
+				[
+					centre + Vector2(-half * 0.6, -half * 0.8),
+					centre + Vector2(half * 0.7, 0),
+					centre + Vector2(-half * 0.6, half * 0.8),
+				]
+			)
+			if entry.empty:
+				points.append(points[0])
+				draw_polyline(points, RuleCard.INK, 2.5)
+				draw_line(
+					centre + Vector2(half * 0.85, half * 0.8),
+					centre + Vector2(half * 1.35, half * 0.8),
+					RuleCard.INK,
+					3.0
+				)
+			else:
+				draw_colored_polygon(points, RuleCard.INK)
 		KIND_GOAL:
 			var foot := centre + Vector2(-half * 0.5, half)
 			var top := centre + Vector2(-half * 0.5, -half)
