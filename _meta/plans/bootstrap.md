@@ -11,7 +11,7 @@ date_added: 2026-12-02
 
 | | |
 |---|---|
-| Phase | 0–3 done (3.4 parked, `ADR-0009`). Phase 4: experiments E1–E3 and rule cards built on 2026-12-03; execution model designed 2026-12-04 (`ADR-0013` to `ADR-0018`); 4.1k and 4.1l built 2026-12-04; outer-loop `/design` open 2026-12-07: the queue and the first loop decided (`ADR-0021`), the ladder next |
+| Phase | 0–3 done (3.4 parked, `ADR-0009`). Phase 4: experiments E1–E3 and rule cards built on 2026-12-03; execution model designed 2026-12-04 (`ADR-0013` to `ADR-0018`); 4.1k and 4.1l built 2026-12-04; outer-loop `/design` closed 2026-12-07 (`ADR-0021`, `ADR-0022`); next: bug blocks 4.1r and 4.1s, then 4.1t |
 | Working mode | The owner, 2026-12-02: go from block to block without stopping; record each decision as it is made; stop only for something important (a choice about what the player meets, money, anything hard to undo) or when the plan is done. This is the plan-wide `auto-start` of `vector-protocol.md`; each push still needs the owner's yes (core-rule 7) |
 | Where to work | `~/claude_projects/Nili game/`. Open sessions here and run `/start` |
 | Old folder | `~/PycharmProjects/nili-game` is the pre-scaffold clone. Not used any more; the owner may delete it once this folder is confirmed |
@@ -188,6 +188,12 @@ with a use-case class and a DTO (a plain copy of state passed between layers).
 - [ ] 4.1u The "Repeat ×N" card (`ADR-0021`, `design/curriculum.md`): wraps the whole rule
   list, N set before Go, the count shown going down; the loop runs in the core and its
   passes are events. After 4.1h, so it is built as a picture card.
+- [ ] 4.1v The "repeat until nothing changes" card (`while`, `ADR-0022`): the queue's drop
+  rule as code she chose. After 4.1u.
+- [ ] 4.1w The "otherwise" card (`elif`, first match wins, `ADR-0022`): only one rule acts
+  per pass. After 4.1v. "End turn" waits for the first function (a later phase).
+- [ ] 4.1x `/design` the teaching ladder (`ADR-0022`): where she meets each structure and
+  what problem makes it wanted, after the owner has played 4.1u to 4.1w.
 - [ ] 4.1j The five-minute icon test with the player (`design/visual-language.md`, The
   method): show each picture and symbol alone, ask what it means.
 - [ ] 4.2 Recorder: queue moves, press Go, watch them run with the current step highlighted.
@@ -221,11 +227,9 @@ both once there is evidence:
   - Repeat before `if`, or the other way? The source says both: its roadmap and concept
     order put loops first, its stage list puts `if` first. Answered for the rules track
     on 2026-12-04: `if` first, repeat as its own later card (`ADR-0013`).
-  - The ladder of structures (`ADR-0014`): in what order she earns "end turn" (`return`),
-    "otherwise" (`elif`) and "repeat until nothing changes" (`while`) after plain `if`s
-    and Repeat ×N (`ADR-0021`), and what problem makes each one wanted. The look at other
-    games was done 2026-12-07 (recorded in `ADR-0021`'s Why); the next decision of the
-    outer-loop `/design`.
+  - The ladder of structures: answered 2026-12-07 as a build order only (`ADR-0022`):
+    `while`, then "otherwise", then "end turn" with the first function. The teaching
+    order is block 4.1x, once all of them can be played.
   - The queue of Gos as the outer loop: answered 2026-12-07 (`ADR-0021`). The queue
     stays a control; her first loop is a "Repeat ×N" card around the rules, then
     `while`. Still open: running N passes without the playback (settle when the card is

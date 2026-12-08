@@ -57,8 +57,9 @@ Settled by the outer-loop `/design` of 2026-12-07: `ADR-0021`. Not built yet.
   something that repeats? Does she set N from the maze (counting corridors) or by trial?
   Does she read the count going down?
 
-## Next rungs (open)
+## Next rungs (built first, placed later)
 
-After Repeat ×N: "repeat until nothing changes" (`while`), "end turn" (`return`) and
-"otherwise" (`elif`), each from a problem that makes it wanted. Their order is an open
-decision (`_meta/plans/bootstrap.md`, Open decisions).
+After Repeat ×N come "repeat until nothing changes" (`while`), "otherwise" (`elif`) and
+"end turn" (with the first function). They are built in that order, but where she meets
+each one is planned once all of them can be played (`ADR-0022`). Each gets its full entry
+here when that planning is done.
