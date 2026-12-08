@@ -1,7 +1,7 @@
 # Push review, 2026-12-08
 
-**Status:** fixes done; the editor play check passed (2026-12-08); the owner's yes to push
-is due. Run 1: ten
+**Status:** closed. Pushed `3689a6b..26a9ed9` on 2026-12-08 with the owner's yes ("push
+as recommended"), without a third review. Run 1: ten
 findings, fixed. Run 2 (follow-up on the fixes, block 4.1y and the scroll fix): nine
 findings, fixed; its two partial verdicts on run 1 are its findings 1 and 3.
 
