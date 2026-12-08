@@ -1,6 +1,7 @@
 # Push review, 2026-12-07
 
-**Status:** fixes done; waiting for the owner's yes to push. Run 1: six findings, fixed.
+**Status:** closed. Pushed `0889c4b..3689a6b` on 2026-12-07 with the owner's yes ("push
+as recommended"), without a third review. Run 1: six findings, fixed.
 Run 2 (follow-up on the fixes and block 4.1u): seven findings, fixed; its partial verdict
 on run 1's finding 3 is its finding 4.
 
