@@ -174,6 +174,12 @@ with a use-case class and a DTO (a plain copy of state passed between layers).
   Go key, presses it; the run resets on the same maze and "Next maze" is gone with the
   overlay. R does the same on purpose. Fix the flow, not only the key: what ends a win
   screen, and how she always reaches the next maze.
+- [ ] 4.1s Bug: the map editor's keys do not select lines (the owner, 2026-12-07;
+  backlog). Checked in the real window the same day: in the list (`map_editor_panel.gd`,
+  an `ItemList` in multi-select mode) Up and Down move only the outline, Enter does
+  nothing, and Space selects the outlined line, a key nobody would guess. A detour needs a
+  first and a last line, which today only click and shift-click give. Open: which keys
+  select and extend, and whether she expects arrows to move a line rather than select it.
 - [ ] 4.1j The five-minute icon test with the player (`design/visual-language.md`, The
   method): show each picture and symbol alone, ask what it means.
 - [ ] 4.2 Recorder: queue moves, press Go, watch them run with the current step highlighted.
