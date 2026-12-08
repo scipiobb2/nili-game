@@ -168,6 +168,12 @@ with a use-case class and a DTO (a plain copy of state passed between layers).
   and the rule says "no"; at the start, with no facing yet, every side counts. The hero is
   drawn as a plain circle, so facing is invisible. Open: is facing the right input, should
   a bump turn the hero, and how she sees which way the hero faces.
+- [ ] 4.1r Bug: the win screen vanishes and the same maze starts again (the owner,
+  2026-12-07; backlog). Cause, checked in the real window the same day: the overlay gives
+  "Play again" keyboard focus (`win_overlay.gd`, `show_overlay`), so the next Space, her
+  Go key, presses it; the run resets on the same maze and "Next maze" is gone with the
+  overlay. R does the same on purpose. Fix the flow, not only the key: what ends a win
+  screen, and how she always reaches the next maze.
 - [ ] 4.1j The five-minute icon test with the player (`design/visual-language.md`, The
   method): show each picture and symbol alone, ask what it means.
 - [ ] 4.2 Recorder: queue moves, press Go, watch them run with the current step highlighted.
