@@ -24,6 +24,9 @@ const VIEW_WORDS := "words"
 const CHECK_NONE := "none"
 const CHECK_YES := "yes"
 const CHECK_NO := "no"
+## Not checked: an earlier rule in its "otherwise" chain held (`ADR-0025`). A dash and the
+## word.
+const CHECK_SKIPPED := "skipped"
 
 ## The situation each condition stands for, as a 3x3 picture with the hero in the middle,
 ## facing up. "#" wall, "." open, "^" the one way on, "b" the way back (dashed), "x" chalk.
@@ -48,6 +51,9 @@ var _check := CHECK_NONE
 var _is_pointed := false
 ## Which halves this card draws.
 var half := HALF_BOTH
+## Whether the rule joins the chain above it (`ADR-0025`): the card carries an "otherwise"
+## tag.
+var in_chain := false
 ## Play-mode cards flip on a click; edit-mode cards and pieces report a tap instead.
 var flips_on_click := true
 ## Set when a drag starts after the press, so the release is not taken for a tap.
@@ -120,7 +126,7 @@ func _notification(what: int) -> void:
 func _draw() -> void:
 	if rule == null:
 		return
-	var alpha := 1.0 if rule.enabled and _check != CHECK_NO else 0.45
+	var alpha := 1.0 if rule.enabled and _check not in [CHECK_NO, CHECK_SKIPPED] else 0.45
 	if half != HALF_BOTH:
 		_draw_half(alpha)
 		return
@@ -150,9 +156,12 @@ func _draw() -> void:
 		_draw_action(rule.action, _do_inner(do_rect), alpha)
 	if not rule.enabled:
 		_text("off", Rect2(when_rect.position + Vector2(4, 2), Vector2(40, 18)), 13, 1.0)
+	if in_chain:
+		_draw_chain_tag(when_rect)
 	if _check != CHECK_NONE:
 		# Across the gap between the halves: empty in every view, so it hides no picture.
-		_draw_check_badge(Rect2(Vector2(size.x * 0.57 - 29, 2), Vector2(58, 24)))
+		var width := 84.0 if _check == CHECK_SKIPPED else 58.0
+		_draw_check_badge(Rect2(Vector2(size.x * 0.57 - width * 0.5, 2), Vector2(width, 24)))
 	if _is_pointed:
 		var frame := StyleBoxFlat.new()
 		frame.draw_center = false
@@ -204,7 +213,14 @@ func _draw_check_badge(rect: Rect2) -> void:
 	badge.border_color = INK
 	draw_style_box(badge, rect)
 	var mark := Rect2(rect.position + Vector2(5, 5), Vector2(14, 14))
-	if _check == CHECK_YES:
+	if _check == CHECK_SKIPPED:
+		draw_line(
+			mark.position + Vector2(0, mark.size.y * 0.5),
+			mark.position + Vector2(mark.size.x, mark.size.y * 0.5),
+			INK,
+			3.0
+		)
+	elif _check == CHECK_YES:
 		draw_polyline(
 			PackedVector2Array(
 				[
@@ -224,6 +240,19 @@ func _draw_check_badge(rect: Rect2) -> void:
 		15,
 		1.0
 	)
+
+
+## "otherwise" on a paper tag along the bottom of the WHEN half, so a chained rule reads as
+## part of the chain above it in every view.
+func _draw_chain_tag(when_rect: Rect2) -> void:
+	var tag := Rect2(when_rect.position + Vector2(4, when_rect.size.y - 20), Vector2(78, 17))
+	var box := StyleBoxFlat.new()
+	box.bg_color = PAPER
+	box.set_corner_radius_all(4)
+	box.set_border_width_all(1)
+	box.border_color = INK
+	draw_style_box(box, tag)
+	_text("otherwise", tag, 12, 1.0)
 
 
 func _draw_when_box(rect: Rect2, alpha: float) -> void:

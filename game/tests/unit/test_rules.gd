@@ -473,7 +473,7 @@ func test_a_dropped_piece_or_rule_changes_the_program():
 func _snapshot(book: RuleBook) -> Array:
 	var state := [book.get_repeat()]
 	for rule in book.get_rules():
-		state.append([rule.condition, rule.action, rule.enabled])
+		state.append([rule.condition, rule.action, rule.enabled, rule.otherwise])
 	return state
 
 
@@ -491,6 +491,7 @@ func test_pieces_cannot_change_a_locked_program():
 	panel.tap_rule(2)
 	panel.set_repeat(3)
 	panel.toggle_rule(0)
+	panel.set_otherwise(1, true)
 	assert_eq(_snapshot(book), before, "no field, order, switch or count changed")
 	panel.free()
 
@@ -760,3 +761,101 @@ func test_a_round_that_only_chalks_is_not_stuck():
 		play.run_next_pass()
 	assert_eq(play.get_chalk(), [Vector2i(0, 0)] as Array[Vector2i], "round 1 chalked the start")
 	assert_eq(_passes(play.get_events()).size(), 2, "round 2 found it marked and changed nothing")
+
+
+func _chain(pairs: Array, otherwise_at: Array) -> RuleBook:
+	var book := _book(pairs)
+	for index in otherwise_at:
+		book.get_rules()[index].otherwise = true
+	return book
+
+
+# ADR-0025: once a rule in a chain holds, the rest of that chain is skipped; a rule without
+# "otherwise" starts a new chain and is checked.
+func test_otherwise_skips_the_rest_of_a_chain_once_a_rule_holds():
+	var play := _play(false)
+	(
+		play
+		. set_rules(
+			_chain(
+				[
+					[Rule.CONDITION_ONE_WAY_ON, Rule.ACTION_TAKE_THAT_WAY],
+					[Rule.CONDITION_DEAD_END, Rule.ACTION_TURN_BACK],
+					[Rule.CONDITION_LEADS_NOWHERE, Rule.ACTION_CHALK_HERE],
+				],
+				[1]
+			)
+		)
+	)
+	play.run_rules()
+	var events := play.get_events().slice(1)
+	assert_eq(
+		_kinds(events),
+		[
+			RunEvent.KIND_RULE_CHECKED,
+			RunEvent.KIND_MOVE,
+			RunEvent.KIND_RULE_SKIPPED,
+			RunEvent.KIND_RULE_CHECKED,
+		],
+		"rule 1 holds and moves, rule 2 is skipped, rule 3 starts a new chain"
+	)
+	assert_eq(events[2].get_fields()["rule"], 2)
+	assert_eq(events[3].get_fields()["rule"], 3)
+
+
+func test_a_chain_goes_on_while_its_rules_do_not_hold():
+	var play := _play(false)
+	(
+		play
+		. set_rules(
+			_chain(
+				[
+					[Rule.CONDITION_DEAD_END, Rule.ACTION_TURN_BACK],
+					[Rule.CONDITION_ONE_WAY_ON, Rule.ACTION_TAKE_THAT_WAY],
+				],
+				[1]
+			)
+		)
+	)
+	assert_eq(play.run_rules(), 1, "rule 1 says no, so rule 2 is checked and walks")
+	assert_false(RunEvent.KIND_RULE_SKIPPED in _kinds(play.get_events()), "nothing skipped")
+
+
+func test_otherwise_reads_as_elif_and_never_starts_the_program():
+	var book := _chain(
+		[
+			[Rule.CONDITION_ONE_WAY_ON, Rule.ACTION_TAKE_THAT_WAY],
+			[Rule.CONDITION_DEAD_END, Rule.ACTION_TURN_BACK],
+		],
+		[1]
+	)
+	assert_eq(
+		book.to_python({2: "skipped"}),
+		(
+			RuleBook.PYTHON_HEADER
+			+ "\nif hero.only_one_way_on():\n    hero.take_that_way()"
+			+ "\nelif hero.dead_end():  # skipped\n    hero.turn_back()"
+		)
+	)
+	book.get_rules()[0].enabled = false
+	assert_false(book.continues_chain(1), "with rule 1 off, rule 2 starts the program")
+	assert_true(book.to_python().contains("\nif hero.dead_end():"), "as an if, not an elif")
+
+
+func test_the_rule_panel_shows_skips_and_switches_otherwise():
+	var book := _starter_on()
+	var panel := RulePanel.new()
+	panel.set_book(book)
+	panel.show_skip(2)
+	assert_eq(panel.get_check(2), RuleCard.CHECK_SKIPPED)
+	assert_eq(panel.get_pointer(), 2, "the pointer stops on a skipped rule")
+	panel.set_editing(true)
+	var switches: Array[CheckBox] = []
+	for node in panel.find_children("*", "CheckBox", true, false):
+		if node.text == "otherwise":
+			switches.append(node)
+	assert_eq(switches.size(), book.size() - 1, "every rule but the first has the switch")
+	switches[0].toggled.emit(true)
+	assert_true(book.get_rules()[1].otherwise, "the switch sets rule 2's otherwise")
+	assert_true(panel.get_python().contains("elif hero."), "and the code shows elif")
+	panel.free()

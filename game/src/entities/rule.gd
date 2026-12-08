@@ -33,6 +33,8 @@ const ACTION_WORDS := {
 var condition: String
 var action: String
 var enabled: bool
+## "Otherwise" (`ADR-0025`): this rule joins the chain of the rule above it, `elif` in code.
+var otherwise := false
 
 
 func _init(rule_condition: String, rule_action: String, is_enabled: bool = true):
@@ -53,4 +55,6 @@ func to_python() -> String:
 
 
 func duplicate_rule() -> Rule:
-	return Rule.new(condition, action, enabled)
+	var copy := Rule.new(condition, action, enabled)
+	copy.otherwise = otherwise
+	return copy

@@ -568,3 +568,21 @@ func test_the_round_limit_shows_a_note():
 		"Stopped after 30 rounds: the hero never got stuck. Is it going back and forth?"
 	)
 	game_root.free()
+
+
+# ADR-0025: a Go shows a skipped rule on its card.
+func test_a_go_shows_a_skipped_rule():
+	var game_root: Node2D = _create_game_root()
+	game_root._on_move_attempted(Vector2i.UP)
+	game_root._on_move_attempted(Vector2i.LEFT)
+	var rules: Array[Rule] = game_root._rule_book.get_rules()
+	game_root._rule_panel.toggle_rule(1)
+	game_root._rule_panel.toggle_rule(2)
+	game_root._rule_panel.set_otherwise(2, true)
+	game_root._on_go_requested()
+	assert_eq(game_root._rule_panel.get_check(2), RuleCard.CHECK_YES, "the walker held")
+	assert_eq(
+		game_root._rule_panel.get_check(3), RuleCard.CHECK_SKIPPED, "so turn back was skipped"
+	)
+	assert_eq(rules.size(), 3)
+	game_root.free()

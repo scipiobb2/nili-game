@@ -7,7 +7,9 @@ Godot's input pipeline. Controls and states are mapped in `game-screen-map.md`.
 
 ## Run
 
-From the repository root. A game window opens for about 25 seconds.
+From the repository root. A game window opens for about 40 seconds; keep it visible. A
+hidden or covered window can be throttled to a few frames a second, which breaks the
+steps' timing, so below 20 fps the driver prints `PLAY CHECK REFUSED` and stops.
 
 ```bash
 ~/.local/bin/godot --path game --resolution 1600x900 --script res://tests/visual/play_check_editor_driver.gd -- /tmp/nili-play-check-editor
@@ -22,6 +24,7 @@ RULE DRAGGED dead_end:turn_back, leads_nowhere:chalk_here, only_one_way_on:turn_
 PIECE TAPPED dead_end:turn_back, dead_end:chalk_here, only_one_way_on:turn_back
 REPEAT MID 'Repeat ×4   left: 2'
 UNTIL STUCK at 3,2 rounds 4
+CHAIN yes,skipped
 QUEUE '4 more Gos waiting  (Esc stops)'
 ESC 'Stopped: 4 waiting Go presses dropped.'
 MAP SELECTED [0, 1]
@@ -45,6 +48,7 @@ used here, since its count depends on frame timing; an automated test covers its
 | `07-repeat-pass-2` | "Repeat ×4   left: 2"; the hero one or two tiles on |
 | `08-repeat-code` | `for _ in range(4):` with the rule indented under it, and no count comment once the run is over; no empty frame under the tabs |
 | `08b-until-stuck` | Reached with the real Remove and "+ Until stuck" buttons: "Repeat until stuck" above the framed rules; the hero on the junction, three tiles right of the start; the strip ends with three arrows badged 3 |
+| `08c-otherwise-skipped` | Rule 1 (the walker) shows a tick and "yes"; rule 2 carries an "otherwise" tag, is dimmed and shows a dash and "skipped"; the hero one tile on |
 | `09-queue-held` | A large line "4 more Gos waiting (Esc stops)"; the Go button reads "Go (Space) +4" |
 | `10-queue-esc` | The large line is gone; the note reads "Stopped: 4 waiting Go presses dropped."; the hint under the maze names "Esc: stop Gos" and still ends with "R: restart" |
 | `11-map-list-stepped` | "Clean your map" with lines 1 and 2 selected; the help names Down, Up and Shift; the selected stretch is marked on the maze |

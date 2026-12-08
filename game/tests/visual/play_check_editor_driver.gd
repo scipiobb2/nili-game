@@ -10,6 +10,10 @@ extends SceneTree
 ##     ~/.local/bin/godot --path game --resolution 1600x900 \
 ##         --script res://tests/visual/play_check_editor_driver.gd -- <output folder>
 
+## Below this frame rate the steps' timing no longer holds (a hidden or covered window is
+## throttled, once to 1 fps), so the check refuses rather than report a false result.
+const MIN_FPS := 20.0
+
 var _out := ""
 var _game: Node
 ## The last pointer position sent, so each motion event carries its distance: Godot starts
@@ -30,7 +34,12 @@ func _run() -> void:
 	_game.level_data = rules_driver._check_level()
 	_game.telemetry_enabled = false
 	root.add_child(_game)
-	await _settle(0.3)
+	await _settle(1.2)
+	var fps := Engine.get_frames_per_second()
+	if fps < MIN_FPS:
+		print("PLAY CHECK REFUSED: %d fps; keep the game window visible and rerun" % fps)
+		quit(1)
+		return
 	var panel: RulePanel = _game._rule_panel
 
 	panel.set_editing(true)
@@ -90,6 +99,22 @@ func _run() -> void:
 	await _shot("08b-until-stuck")
 
 	panel.set_until_stuck(false)
+
+	# An "otherwise" chain: the walker first, then "dead end: turn back" switched on and
+	# joined to it with its real "otherwise" box. The walker holds, so rule 2 is skipped.
+	panel.move_rule_to(2, 0)
+	panel.toggle_rule(1)
+	panel.set_editing(true)
+	await _settle(0.1)
+	await _click(_otherwise_box())
+	panel.set_editing(false)
+	_game._on_restart_requested()
+	await _settle(0.1)
+	await _key(KEY_SPACE)
+	await _settle(2.0)
+	print("CHAIN %s,%s" % [panel.get_check(1), panel.get_check(2)])
+	await _shot("08c-otherwise-skipped")
+	panel.set_otherwise(1, false)
 	_game._on_restart_requested()
 	await _settle(0.1)
 	# Five quick presses: the first runs a pass, four wait. Held Space is timed by the clock,
@@ -133,6 +158,14 @@ func _run() -> void:
 		)
 	)
 	quit()
+
+
+## The first rule's-row "otherwise" box in edit mode: the one on rule 2.
+func _otherwise_box() -> CheckBox:
+	for node in _game._rule_panel.find_children("*", "CheckBox", true, false):
+		if node.text == "otherwise":
+			return node
+	return null
 
 
 ## The rounds of the last loop run, from the core's events since the last restart.

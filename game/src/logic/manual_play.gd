@@ -73,7 +73,8 @@ func set_round_limit(rounds: int) -> void:
 
 ## Go: runs the hero's rules once, from where it stands. Every switched-on rule is checked
 ## in order where the previous one left the hero; each whose condition holds acts. The pass
-## ends early only when the hero reaches the goal. With a Repeat ×N card this is pass 1 of
+## ends early only when the hero reaches the goal. A rule in an "otherwise" chain is skipped
+## once an earlier rule in its chain held (`ADR-0025`). With a Repeat ×N card this is pass 1 of
 ## N; `run_next_pass` runs the others, one per call, so the views can play each back and
 ## Esc can stop between them (`ADR-0021`).
 ##
@@ -138,15 +139,23 @@ func _run_pass() -> int:
 	var moves := 0
 	var marks := 0
 	var rules := _rules.get_rules()
+	# Whether a rule in the current "otherwise" chain has held (`ADR-0025`).
+	var chain_held := false
 	for index in rules.size():
 		var rule := rules[index]
 		if not rule.enabled:
 			continue
 		var number := index + 1
+		if not _rules.continues_chain(index):
+			chain_held = false
+		elif chain_held:
+			_events.append(RunEvent.rule_skipped(number))
+			continue
 		var held := _runner.holds(rule, _world, _chalk, _current_position, _facing)
 		_events.append(RunEvent.rule_checked(number, rule, held))
 		if not held:
 			continue
+		chain_held = true
 		if _runner.chalks(rule, _world, _chalk, _current_position):
 			var tile := Vector2i(_current_position.x, _current_position.y)
 			_chalk.mark(tile)

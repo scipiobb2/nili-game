@@ -237,6 +237,8 @@ func _play_pass(events: Array[RunEvent]) -> void:
 				# A playback step of its own, so even a pass with no rule on is seen and can be
 				# stopped with Esc (push review follow-up, 2026-12-07).
 				_rule_panel.show_pass(fields["pass"], fields["of"])
+			RunEvent.KIND_RULE_SKIPPED:
+				_rule_panel.show_skip(fields["rule"])
 			RunEvent.KIND_RULE_CHECKED:
 				_rule_panel.show_check(fields["rule"], fields["held"])
 			RunEvent.KIND_CHALK_MARKED:

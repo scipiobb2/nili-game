@@ -185,6 +185,16 @@ func _keep_in_view(row: Control) -> void:
 		_scroll.ensure_control_visible(row)
 
 
+## Shows that rule `rule_number` (from 1) was skipped: an earlier rule in its "otherwise"
+## chain held (`ADR-0025`). The pointer stops on it.
+func show_skip(rule_number: int) -> void:
+	_checks[rule_number] = RuleCard.CHECK_SKIPPED
+	_pointer = rule_number
+	_refresh()
+	if rule_number - 1 < _rows.get_child_count():
+		_keep_in_view.call_deferred(_rows.get_child(rule_number - 1))
+
+
 ## The pointer leaves the program; the yes and no marks stay until `clear_checks`.
 func end_checks() -> void:
 	_pointer = 0
@@ -291,6 +301,14 @@ func set_repeat(count: int) -> void:
 	if _blocked():
 		return
 	_book.set_repeat(count)
+	_changed()
+
+
+## Switches rule `index`'s "otherwise" on or off (`ADR-0025`).
+func set_otherwise(index: int, on: bool) -> void:
+	if _blocked():
+		return
+	_book.get_rules()[index].otherwise = on
 	_changed()
 
 
@@ -420,6 +438,7 @@ func _play_row(index: int, rule: Rule) -> Control:
 	switch.toggled.connect(func(_on: bool): toggle_rule(index))
 	var card := RuleCard.new(rule)
 	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	card.in_chain = _book.continues_chain(index)
 	card.set_view(_view)
 	card.set_check(get_check(index + 1), _pointer == index + 1)
 	row.add_child(switch)
@@ -437,6 +456,7 @@ func _edit_row(index: int, rule: Rule) -> Control:
 	switch.toggled.connect(func(_on: bool): toggle_rule(index))
 	var card := EditRuleCard.new(rule, index)
 	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	card.in_chain = _book.continues_chain(index)
 	card.set_view(_view if _view != "code" else RuleCard.VIEW_PICTURES)
 	card.tapped.connect(tap_rule.bind(index))
 	card.piece_dropped.connect(put_piece)
@@ -445,6 +465,14 @@ func _edit_row(index: int, rule: Rule) -> Control:
 	row.add_child(card)
 	var buttons := HBoxContainer.new()
 	buttons.alignment = BoxContainer.ALIGNMENT_END
+	if index > 0:
+		# The first rule always starts a chain, so it has no switch (`ADR-0025`).
+		var otherwise := CheckBox.new()
+		otherwise.text = "otherwise"
+		otherwise.focus_mode = Control.FOCUS_NONE
+		otherwise.button_pressed = rule.otherwise
+		otherwise.toggled.connect(func(on: bool): set_otherwise(index, on))
+		buttons.add_child(otherwise)
 	for spec in [["Up", -1], ["Down", 1]]:
 		var button := Button.new()
 		button.text = spec[0]
