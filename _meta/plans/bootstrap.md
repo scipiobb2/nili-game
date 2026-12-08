@@ -220,7 +220,7 @@ with a use-case class and a DTO (a plain copy of state passed between layers).
   Done 2026-12-07 as an owner prototype (`ADR-0025`): an "otherwise" switch on every rule
   but the first (edit mode); a chained rule reads `elif` and carries an "otherwise" tag;
   once a rule in a chain holds, the rest show a dash and "skipped", recorded as
-  `rule_skipped`. The visual check of the skipped screen waits for a visible window.
+  `rule_skipped`. The visual check passed on 2026-12-08 (`game/tests/visual/records/2026-12-07-editor.md`).
 - [ ] 4.1x `/design` the teaching ladder (`ADR-0022`): where she meets each structure and
   what problem makes it wanted, after the owner has played 4.1u to 4.1w. "End turn" joins
   when functions are built (`ADR-0022`).

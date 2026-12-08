@@ -51,9 +51,18 @@ var _check := CHECK_NONE
 var _is_pointed := false
 ## Which halves this card draws.
 var half := HALF_BOTH
+## Card heights: a chained card is taller, so its "otherwise" tag sits in a strip of its
+## own under the picture and covers nothing.
+const HEIGHT := 76.0
+const CHAINED_HEIGHT := 94.0
+
 ## Whether the rule joins the chain above it (`ADR-0025`): the card carries an "otherwise"
 ## tag.
-var in_chain := false
+var in_chain := false:
+	set(value):
+		in_chain = value
+		custom_minimum_size.y = CHAINED_HEIGHT if value else HEIGHT
+		queue_redraw()
 ## Play-mode cards flip on a click; edit-mode cards and pieces report a tap instead.
 var flips_on_click := true
 ## Set when a drag starts after the press, so the release is not taken for a tap.
@@ -62,7 +71,7 @@ var _dragged := false
 
 func _init(card_rule: Rule = null) -> void:
 	rule = card_rule
-	custom_minimum_size = Vector2(250, 76)
+	custom_minimum_size = Vector2(250, HEIGHT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 
 
@@ -242,10 +251,13 @@ func _draw_check_badge(rect: Rect2) -> void:
 	)
 
 
-## "otherwise" on a paper tag along the bottom of the WHEN half, so a chained rule reads as
-## part of the chain above it in every view.
+## "otherwise" on a paper tag in the strip under the picture (the card's extra height), so a
+## chained rule reads as part of the chain above it in every view.
 func _draw_chain_tag(when_rect: Rect2) -> void:
-	var tag := Rect2(when_rect.position + Vector2(4, when_rect.size.y - 20), Vector2(78, 17))
+	var tag := Rect2(
+		when_rect.position + Vector2(4, when_rect.size.y - (CHAINED_HEIGHT - HEIGHT)),
+		Vector2(78, 16)
+	)
 	var box := StyleBoxFlat.new()
 	box.bg_color = PAPER
 	box.set_corner_radius_all(4)
