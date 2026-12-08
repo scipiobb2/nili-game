@@ -38,7 +38,8 @@ owner's play that started it is in `design/concept.md`.
 
 ## Repeat ×N, her first loop
 
-Settled by the outer-loop `/design` of 2026-12-07: `ADR-0021`. Not built yet.
+Settled by the outer-loop `/design` of 2026-12-07: `ADR-0021`. Built as an owner prototype
+the same day (block 4.1u): a framed line with − and +, not yet a picture card she earns.
 
 - **The concept it teaches:** a loop runs the same instructions a set number of times.
   The count is fixed before the loop starts.

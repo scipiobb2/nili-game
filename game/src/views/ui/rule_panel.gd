@@ -5,6 +5,8 @@ class_name RulePanel
 ## Code. Edit mode (`ADR-0023`): the rules stay picture cards; a tray above them holds the
 ## "when" and "do" pieces, which she drags onto a rule or taps and then taps the rule.
 ## Rules are dragged onto each other to reorder, and keep Up, Down and Delete buttons.
+## A Repeat ×N card frames the whole program (`ADR-0021`); while it runs, its line counts
+## the passes.
 ## During a Go the game shows each check here (`ADR-0015`): a pointer on the rule being
 ## read, and "yes" or "no" on each card.
 
@@ -42,6 +44,15 @@ var _pieces: Array[RulePiece] = []
 ## The piece chosen by a tap, waiting for a tap on a rule; empty kind for none.
 var _held_kind := ""
 var _held_key := ""
+## The Repeat card: its line above the rules, the frame round them, and its edit buttons.
+var _repeat_label: Label
+var _repeat_line: HBoxContainer
+var _repeat_edit: HBoxContainer
+var _add_repeat_button: Button
+var _loop_frame: PanelContainer
+## The pass a running Repeat is on, and its N; 0 when none runs.
+var _pass := 0
+var _passes := 0
 
 
 func _init() -> void:
@@ -94,13 +105,15 @@ func _init() -> void:
 	_python = Label.new()
 	_python.add_theme_font_size_override("font_size", 15)
 	_tray = _build_tray()
+	_build_repeat_controls()
 	# The rules scroll when there are more than the column holds (`ADR-0016`).
 	_scroll = ScrollContainer.new()
 	_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	var program := VBoxContainer.new()
 	program.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	for child in [_tray, _rows, _add_button, _python]:
+	_loop_frame.add_child(_rows)
+	for child in [_tray, _add_repeat_button, _repeat_line, _loop_frame, _add_button, _python]:
 		program.add_child(child)
 	_scroll.add_child(program)
 	for child in [header, _queue_label, _note, views, _scroll]:
@@ -268,6 +281,32 @@ func move_rule(index: int, step: int) -> void:
 	_changed()
 
 
+## Puts the Repeat card round the program with count `count` (0 takes it away).
+func set_repeat(count: int) -> void:
+	if _blocked():
+		return
+	_book.set_repeat(count)
+	_changed()
+
+
+## The − and + on the Repeat card.
+func change_repeat(step: int) -> void:
+	if _book.get_repeat() > 0:
+		set_repeat(_book.get_repeat() + step)
+
+
+## Shows which pass of a Repeat run is playing; 0 clears it.
+func show_pass(pass_number: int, of: int) -> void:
+	_pass = pass_number
+	_passes = of
+	_refresh_repeat()
+
+
+## The Repeat card's line as she reads it, or "" when there is no card.
+func get_repeat_text() -> String:
+	return _repeat_label.text if _repeat_line.visible else ""
+
+
 ## Moves a rule to another place: a rule dragged onto another (`ADR-0023`).
 func move_rule_to(from_index: int, to_index: int) -> void:
 	if _blocked():
@@ -349,6 +388,7 @@ func _refresh() -> void:
 		# While a piece is chosen the others fade, so the choice shows without colour.
 		piece.modulate.a = 1.0 if _held_kind == "" or chosen else 0.35
 	_add_button.visible = _editing
+	_refresh_repeat()
 	_python.visible = show_code or _editing
 	_python.text = _book.to_python({} if _editing else _checks)
 
@@ -406,6 +446,57 @@ func _edit_row(index: int, rule: Rule) -> Control:
 	box.add_child(row)
 	box.add_child(buttons)
 	return box
+
+
+## The Repeat card's line, frame and buttons, as the book and the run stand.
+func _refresh_repeat() -> void:
+	var count := _book.get_repeat() if _book != null else 0
+	_add_repeat_button.visible = _editing and count == 0
+	_repeat_line.visible = count > 0 and not (_view == "code" and not _editing)
+	_repeat_edit.visible = _editing
+	var text := "Repeat ×%d" % count
+	if _pass > 0:
+		text += "   pass %d of %d" % [_pass, _passes]
+	_repeat_label.text = text
+	var frame := StyleBoxFlat.new()
+	frame.draw_center = false
+	if count > 0:
+		# A border and an indent, like the body of a Python loop: shape, not colour.
+		frame.set_border_width_all(3)
+		frame.border_color = RuleCard.INK.lightened(0.6)
+		frame.set_corner_radius_all(10)
+		frame.content_margin_left = 12
+		frame.content_margin_top = 6
+		frame.content_margin_bottom = 6
+		frame.content_margin_right = 2
+	_loop_frame.add_theme_stylebox_override("panel", frame)
+
+
+func _build_repeat_controls() -> void:
+	_add_repeat_button = Button.new()
+	_add_repeat_button.text = "+ Repeat"
+	_add_repeat_button.focus_mode = Control.FOCUS_NONE
+	_add_repeat_button.pressed.connect(set_repeat.bind(RuleBook.REPEAT_MIN))
+	_repeat_line = HBoxContainer.new()
+	_repeat_label = Label.new()
+	_repeat_label.add_theme_font_size_override("font_size", 20)
+	_repeat_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_repeat_line.add_child(_repeat_label)
+	_repeat_edit = HBoxContainer.new()
+	for spec in [["-", -1], ["+", 1]]:
+		var button := Button.new()
+		button.text = spec[0]
+		button.custom_minimum_size = Vector2(32, 0)
+		button.focus_mode = Control.FOCUS_NONE
+		button.pressed.connect(change_repeat.bind(spec[1]))
+		_repeat_edit.add_child(button)
+	var remove := Button.new()
+	remove.text = "Remove"
+	remove.focus_mode = Control.FOCUS_NONE
+	remove.pressed.connect(set_repeat.bind(0))
+	_repeat_edit.add_child(remove)
+	_repeat_line.add_child(_repeat_edit)
+	_loop_frame = PanelContainer.new()
 
 
 ## The tray: a row of "when" pieces and a row of "do" pieces, each labelled.

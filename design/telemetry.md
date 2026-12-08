@@ -94,7 +94,8 @@ Since block 4.1k the core's stream also holds `rule_checked` events (one per rul
 during a Go, `ADR-0015`), and a rule's `move` and `chalk_marked` events carry the rule's
 number in `rule`. `auto_move` is still sent as above; what is not sent is the
 `rule_checked` events and the `rule` field: no question in "What it must answer" needs
-them yet. Adding them is a change to this list.
+them yet. Adding them is a change to this list. The same holds for `pass_started` (one per
+pass of a Repeat ×N run, `ADR-0021`, block 4.1u).
 
 Both positions are sent so a run can be rebuilt even when an event is lost.
 In the core's event stream both are `move` events; the field `source` (`manual` or `auto`)

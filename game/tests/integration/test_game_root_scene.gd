@@ -367,3 +367,50 @@ func test_holding_space_adds_gos_at_the_move_keys_pace():
 	game_root._unhandled_key_input(_key_up(KEY_SPACE))
 	game_root.tick_go_hold(1.0)
 	assert_eq(game_root._queued_gos, 3, "releasing Space stops adding")
+
+
+func _pass_events(game_root: Node2D) -> int:
+	var count := 0
+	for event in game_root._manual_play.get_events():
+		if event.kind == RunEvent.KIND_PASS_STARTED:
+			count += 1
+	return count
+
+
+# ADR-0021: one Go plays every pass of a Repeat card, and the pass line clears after.
+func test_one_go_plays_every_pass_of_a_repeat():
+	var game_root: Node2D = _create_game_root()
+	game_root._rule_panel.toggle_rule(1)
+	game_root._rule_book.set_repeat(3)
+	game_root._on_go_requested()
+	assert_eq(_pass_events(game_root), 3, "three passes from one Go")
+	assert_false(game_root._is_playing_pass, "and the playback ended")
+	assert_eq(game_root._rule_panel.get_repeat_text(), "Repeat ×3", "no pass shown after")
+	game_root.free()
+
+
+# ADR-0021: Esc during a Repeat ends the loop after the pass playing now.
+func test_esc_ends_a_repeat_after_the_pass_playing_now():
+	var game_root := _timed_game_root()
+	game_root._rule_book.set_repeat(5)
+	game_root._unhandled_key_input(_key(KEY_SPACE))
+	game_root._unhandled_key_input(_key_up(KEY_SPACE))
+	assert_eq(game_root._rule_panel.get_repeat_text(), "Repeat ×5   pass 1 of 5")
+	game_root._unhandled_key_input(_key(KEY_ESCAPE))
+	assert_eq(game_root._rule_panel.get_note(), "Stopped: the loop ends after this pass.")
+	await wait_seconds(0.6)
+	assert_false(game_root._is_playing_pass, "the loop ended")
+	assert_eq(_pass_events(game_root), 1, "after pass 1")
+
+
+# The program column is fixed; anything wider pushes Go and Done off the screen. A long
+# Python header once did (2026-12-07), so the widest state, editing with a Repeat card,
+# must still fit.
+func test_the_rule_panel_fits_its_column_while_editing_a_repeat():
+	var game_root := _timed_game_root()
+	game_root._rule_panel.set_editing(true)
+	game_root._rule_panel.set_repeat(RuleBook.REPEAT_MAX)
+	await wait_process_frames(2)
+	var panel: RulePanel = game_root._rule_panel
+	var column := panel.offset_right - panel.offset_left
+	assert_lte(panel.get_combined_minimum_size().x, column, "the panel fits its column")

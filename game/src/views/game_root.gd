@@ -65,6 +65,9 @@ var _is_playing_pass := false
 var _queued_gos := 0
 ## Holding Space adds Gos at the move keys' pace (block 4.1t).
 var _go_hold := HoldRepeat.new()
+## Moves and chalk marks made by the Go running now, over all its passes: a Go that changed
+## nothing drops the waiting ones.
+var _go_changes := 0
 ## Bumped on restart and new mazes, so a playback in progress stops.
 var _pass_generation := 0
 ## The chalk the maze shows, which a playback reveals mark by mark.
@@ -186,6 +189,7 @@ func _on_go_requested() -> void:
 		_set_queued(_queued_gos + 1)
 		return
 	_rule_panel.set_note("")
+	_go_changes = 0
 	_manual_play.run_rules()
 	_play_pass(_forward_events())
 
@@ -215,6 +219,9 @@ func _play_pass(events: Array[RunEvent]) -> void:
 	for event in events:
 		var fields := event.get_fields()
 		match event.kind:
+			RunEvent.KIND_PASS_STARTED:
+				_rule_panel.show_pass(fields["pass"], fields["of"])
+				continue
 			RunEvent.KIND_RULE_CHECKED:
 				_rule_panel.show_check(fields["rule"], fields["held"])
 			RunEvent.KIND_CHALK_MARKED:
@@ -241,14 +248,22 @@ func _play_pass(events: Array[RunEvent]) -> void:
 			await get_tree().create_timer(_step_seconds()).timeout
 			if generation != _pass_generation:
 				return
+	_go_changes += changes
+	_sync_hero_to_state()
+	# A Repeat run plays its passes one after another; the core runs each when it is due,
+	# so Esc can end the loop between them (`ADR-0021`).
+	if _manual_play.has_passes_left():
+		_manual_play.run_next_pass()
+		_play_pass(_forward_events())
+		return
 	_rule_panel.end_checks()
+	_rule_panel.show_pass(0, 0)
 	_is_playing_pass = false
 	_rule_panel.set_locked(false)
-	_sync_hero_to_state()
 	if _manual_play.is_at_goal():
 		_set_queued(0)
 		_hand_over_to_bear()
-	elif changes == 0:
+	elif _go_changes == 0:
 		if _queued_gos > 0:
 			_rule_panel.set_note(
 				"Nothing changed, so %d waiting Go presses were dropped. Your move." % _queued_gos
@@ -269,6 +284,7 @@ func _stop_pass() -> void:
 	if _rule_panel != null:
 		_rule_panel.set_locked(false)
 		_rule_panel.clear_checks()
+		_rule_panel.show_pass(0, 0)
 
 
 func _on_restart_requested() -> void:
@@ -521,14 +537,21 @@ func tick_go_hold(delta: float) -> void:
 		_on_go_requested()
 
 
-## Esc: the waiting Gos are dropped; the pass playing now finishes, since the core has
-## already run it (`ADR-0021`).
+## Esc: the waiting Gos are dropped, and a running Repeat ends after the pass playing now;
+## that pass finishes, since the core has already run it (`ADR-0021`).
 func _drop_waiting_gos() -> void:
-	if _queued_gos == 0:
+	var looping := _manual_play != null and _manual_play.has_passes_left()
+	if _queued_gos == 0 and not looping:
 		return
-	_rule_panel.set_note(
-		"Stopped: %d waiting Go press%s dropped." % [_queued_gos, "" if _queued_gos == 1 else "es"]
-	)
+	var parts: Array[String] = []
+	if _queued_gos > 0:
+		parts.append(
+			"%d waiting Go press%s dropped" % [_queued_gos, "" if _queued_gos == 1 else "es"]
+		)
+	if looping:
+		_manual_play.stop_repeat()
+		parts.append("the loop ends after this pass")
+	_rule_panel.set_note("Stopped: %s." % ", ".join(parts))
 	_set_queued(0)
 
 

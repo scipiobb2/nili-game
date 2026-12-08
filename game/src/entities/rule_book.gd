@@ -5,8 +5,15 @@ class_name RuleBook
 
 ## The first line of the program as Python.
 const PYTHON_HEADER := "# Go runs these once, top to bottom."
+const PYTHON_REPEAT_HEADER := "# Go runs this loop once."
+
+## The smallest and largest count the Repeat card offers (`ADR-0021`).
+const REPEAT_MIN := 2
+const REPEAT_MAX := 20
 
 var _rules: Array[Rule] = []
+## The Repeat ×N card around the whole program: N, or 0 when the program has no Repeat.
+var _repeat := 0
 
 
 ## The three rules of experiment E3: chalk it, take it, turn back. Run as plain `if`s this
@@ -69,6 +76,22 @@ func move_to(from_index: int, to_index: int) -> void:
 	_rules.insert(to_index, rule)
 
 
+## Puts the Repeat card around the program with count `count`, clamped to the card's range;
+## 0 takes the card away.
+func set_repeat(count: int) -> void:
+	_repeat = 0 if count <= 0 else clampi(count, REPEAT_MIN, REPEAT_MAX)
+
+
+## The Repeat card's N, or 0 when there is none.
+func get_repeat() -> int:
+	return _repeat
+
+
+## How many passes one Go runs: N with a Repeat card, else 1.
+func passes_per_go() -> int:
+	return maxi(_repeat, 1)
+
+
 func size() -> int:
 	return _rules.size()
 
@@ -81,16 +104,22 @@ func size() -> int:
 ## Returns:
 ##     The program, one rule per two lines, under a header comment.
 func to_python(notes: Dictionary = {}) -> String:
-	var lines: Array[String] = [PYTHON_HEADER]
+	var lines: Array[String] = [PYTHON_HEADER if _repeat == 0 else PYTHON_REPEAT_HEADER]
 	if not has_enabled_rules():
 		lines.append("# (no rules on: the hero waits for you)")
+	var indent := ""
+	if _repeat > 0:
+		lines.append("for _ in range(%d):" % _repeat)
+		indent = "    "
 	for index in _rules.size():
 		var rule := _rules[index]
 		if not rule.enabled:
 			continue
-		var text := rule.to_python()
+		var parts := rule.to_python().split("\n")
 		if notes.has(index + 1):
-			var parts := text.split("\n")
-			text = "%s  # %s\n%s" % [parts[0], notes[index + 1], parts[1]]
-		lines.append(text)
+			parts[0] = "%s  # %s" % [parts[0], notes[index + 1]]
+		for part in parts:
+			lines.append(indent + part)
+	if _repeat > 0 and not has_enabled_rules():
+		lines.append(indent + "pass")
 	return "\n".join(lines)

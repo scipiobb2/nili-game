@@ -14,6 +14,9 @@ const KIND_CHALK_MARKED := "chalk_marked"
 ## One rule checked during a Go (`ADR-0015`). Stays in the core's stream; telemetry does not
 ## send it yet (`design/telemetry.md`).
 const KIND_RULE_CHECKED := "rule_checked"
+## A pass of a Repeat ×N run begins (`ADR-0021`): pass `pass` of `of`. Stays in the core's
+## stream, like `rule_checked`.
+const KIND_PASS_STARTED := "pass_started"
 
 const SOURCE_MANUAL := "manual"
 const SOURCE_AUTO := "auto"
@@ -103,6 +106,11 @@ static func rule_checked(rule_number: int, rule: Rule, held: bool) -> RunEvent:
 		KIND_RULE_CHECKED,
 		{"rule": rule_number, "condition": rule.condition, "action": rule.action, "held": held}
 	)
+
+
+## Pass `pass_number` of a Repeat ×`of` run begins (`ADR-0021`).
+static func pass_started(pass_number: int, of: int) -> RunEvent:
+	return RunEvent.new(KIND_PASS_STARTED, {"pass": pass_number, "of": of})
 
 
 static func goal_reached(steps_taken: int) -> RunEvent:

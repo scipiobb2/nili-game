@@ -22,6 +22,9 @@ var _facing := Vector2i.ZERO
 var _rules: RuleBook
 var _runner := RuleRunner.new()
 var _chalk := Chalk.new()
+## A Repeat ×N run in progress (`ADR-0021`): the last pass run, and N. 0 of 0 for none.
+var _pass := 0
+var _passes := 0
 
 
 func _init(world: GridWorld, movement_service: MovementService):
@@ -56,13 +59,46 @@ func set_rules(rules: RuleBook) -> void:
 
 ## Go: runs the hero's rules once, from where it stands. Every switched-on rule is checked
 ## in order where the previous one left the hero; each whose condition holds acts. The pass
-## ends early only when the hero reaches the goal.
+## ends early only when the hero reaches the goal. With a Repeat ×N card this is pass 1 of
+## N; `run_next_pass` runs the others, one per call, so the views can play each back and
+## Esc can stop between them (`ADR-0021`).
 ##
 ## Returns:
 ##     How many moves the rules made.
 func run_rules() -> int:
+	_pass = 0
+	_passes = 0
 	if _rules == null or is_at_goal():
 		return 0
+	if _rules.get_repeat() > 0:
+		_passes = _rules.get_repeat()
+		return run_next_pass()
+	return _run_pass()
+
+
+## Whether a Repeat run has passes left. Reaching the goal ends the run.
+func has_passes_left() -> bool:
+	return _pass < _passes and not is_at_goal()
+
+
+## Runs the next pass of a Repeat run and records where it starts.
+##
+## Returns:
+##     How many moves the rules made; 0 when no pass is left.
+func run_next_pass() -> int:
+	if not has_passes_left():
+		return 0
+	_pass += 1
+	_events.append(RunEvent.pass_started(_pass, _passes))
+	return _run_pass()
+
+
+## Ends a Repeat run after the pass already run (Esc, `ADR-0021`).
+func stop_repeat() -> void:
+	_passes = _pass
+
+
+func _run_pass() -> int:
 	var moves := 0
 	var rules := _rules.get_rules()
 	for index in rules.size():
@@ -115,6 +151,8 @@ func _apply_move(direction: Vector2i, rule_number: int) -> MoveResult:
 func reset() -> void:
 	_current_position = GridPos.new(_start_position.x, _start_position.y)
 	_facing = Vector2i.ZERO
+	_pass = 0
+	_passes = 0
 	_chalk.clear()
 	_start_run(RunEvent.ENTRY_RESTART)
 

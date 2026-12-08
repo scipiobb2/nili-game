@@ -498,3 +498,105 @@ func test_a_click_taps_but_a_drag_does_not():
 	_click(piece, false)
 	assert_eq(taps[0], 1, "a release that ends a drag is no tap")
 	assert_false(piece.is_flipped(), "pieces never flip")
+
+
+func _passes(events: Array[RunEvent]) -> Array:
+	var passes := []
+	for event in events:
+		if event.kind == RunEvent.KIND_PASS_STARTED:
+			passes.append([event.get_fields()["pass"], event.get_fields()["of"]])
+	return passes
+
+
+# ADR-0021: Repeat ×N runs the whole program N times, one pass per call, each recorded.
+func test_repeat_runs_the_program_n_times_one_pass_at_a_time():
+	var play := _play(false)
+	var book := _walker()
+	book.set_repeat(3)
+	play.set_rules(book)
+	assert_eq(play.run_rules(), 1, "Go runs pass 1")
+	assert_true(play.has_passes_left(), "two passes wait")
+	play.run_next_pass()
+	play.run_next_pass()
+	assert_false(play.has_passes_left(), "three passes, then done")
+	assert_eq(play.run_next_pass(), 0, "no fourth pass")
+	assert_true(play.get_current_position().equals(GridPos.new(2, 1)), "three tiles on")
+	assert_eq(_passes(play.get_events()), [[1, 3], [2, 3], [3, 3]], "each pass is an event")
+
+
+func test_a_repeat_can_be_stopped_between_passes():
+	var play := _play(false)
+	var book := _walker()
+	book.set_repeat(5)
+	play.set_rules(book)
+	play.run_rules()
+	play.stop_repeat()
+	assert_false(play.has_passes_left(), "Esc ends the loop after the pass already run")
+	assert_true(play.get_current_position().equals(GridPos.new(1, 0)), "one tile on")
+	play.run_rules()
+	assert_true(play.has_passes_left(), "the next Go starts a fresh loop")
+	play.reset()
+	assert_false(play.has_passes_left(), "a restart ends it too")
+
+
+func test_a_repeat_stops_at_the_goal_and_never_runs_forever():
+	var straight := GridWorld.new(4, 1, GridPos.new(0, 0), GridPos.new(3, 0), [])
+	var play := ManualPlay.new(straight, MovementService.new())
+	var book := _walker()
+	book.set_repeat(10)
+	play.set_rules(book)
+	play.run_rules()
+	while play.has_passes_left():
+		play.run_next_pass()
+	assert_true(play.is_at_goal(), "the walker reaches the goal")
+	assert_eq(_passes(play.get_events()).size(), 3, "the goal ends the loop after pass 3")
+	# A ring has one way on everywhere, forever; the count still ends it.
+	var ring := GridWorld.new(3, 3, GridPos.new(0, 0), GridPos.new(9, 9), [Vector2i(1, 1)])
+	var loop := ManualPlay.new(ring, MovementService.new())
+	loop.set_rules(book)
+	loop.try_move(Vector2i.RIGHT)
+	loop.run_rules()
+	var passes := 1
+	while loop.has_passes_left():
+		loop.run_next_pass()
+		passes += 1
+	assert_eq(passes, 10, "exactly N passes")
+
+
+func test_the_repeat_card_reads_as_a_python_for_loop():
+	var book := _walker()
+	book.set_repeat(1)
+	assert_eq(book.get_repeat(), RuleBook.REPEAT_MIN, "the count stays in the card's range")
+	book.set_repeat(99)
+	assert_eq(book.get_repeat(), RuleBook.REPEAT_MAX)
+	book.set_repeat(3)
+	assert_eq(
+		book.to_python(),
+		(
+			RuleBook.PYTHON_REPEAT_HEADER
+			+ "\nfor _ in range(3):\n    if hero.only_one_way_on():\n        hero.take_that_way()"
+		),
+		"the rules are the loop's indented body"
+	)
+	book.set_repeat(0)
+	assert_eq(book.get_repeat(), 0, "0 takes the card away")
+	assert_false(book.to_python().contains("for _"), "and its line")
+
+
+func test_the_rule_panel_shows_and_edits_the_repeat_card():
+	var book := _walker()
+	var panel := RulePanel.new()
+	panel.set_book(book)
+	assert_eq(panel.get_repeat_text(), "", "no card, no line")
+	panel.set_editing(true)
+	panel.set_repeat(3)
+	assert_eq(panel.get_repeat_text(), "Repeat ×3")
+	panel.change_repeat(1)
+	assert_eq(book.get_repeat(), 4, "+ adds one")
+	panel.show_pass(2, 4)
+	assert_eq(panel.get_repeat_text(), "Repeat ×4   pass 2 of 4", "the count shows as it runs")
+	assert_true(panel.get_python().contains("for _ in range(4):"))
+	panel.set_locked(true)
+	panel.set_repeat(0)
+	assert_eq(book.get_repeat(), 4, "a locked program keeps its card")
+	panel.free()
