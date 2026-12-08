@@ -3,20 +3,21 @@
 What a play-check driver can touch on the game screen (`game/src/views/game_root.tscn`),
 and what each control changes. Written from the code on 2026-12-04, before the first
 driver (`~/.claude/CLAUDE.md` § Working a task, map a page before automating it). Update
-it when a control is added or removed.
+it when a control is added or removed. Updated 2026-12-07 for blocks 4.1h, 4.1r, 4.1s, 4.1t
+and 4.1u.
 
 ## Structure: controls and indicators, by state
 
 | State | Controls | Indicators |
 |---|---|---|
-| **Play** (default) | Keys: arrows or WASD (move, held keys repeat), Space (Go), 1-9 (switch rule N), - and + (speed), R (restart). Buttons: "Slower -", "+ Faster" (top of the right column), "Go (Space)", "Edit rules", view tabs "Pictures", "Symbols", "Words", "Code", one checkbox per rule (labelled 1, 2, 3...). A click on a card flips it | Maze with hero (yellow circle), goal (flag), chalk (X on tiles). "Speed Nx". Rule cards filling the right column (scroll when many), "off" on switched-off cards. Log strip under the maze (`ADR-0019`). Controls hint under the strip |
-| **Pass playing** (after Go, `ADR-0015`) | Moves are ignored until it ends; Space queues another Go. R still restarts | ">" pointer and heavy frame on the rule being read; badge "yes" (tick) or "no" (cross) per checked card; "no" cards dim. "Go (Space) +N" while N wait. The strip adds cells badged with the rule's number. A pass that changes nothing drops the queue and shows a note under the header |
+| **Play** (default) | Keys: arrows or WASD (move, held keys repeat), Space (Go; held, it adds Gos), Esc (drop waiting Gos, end a Repeat after this pass), 1-9 (switch rule N), - and + (speed), R (restart). Buttons: "Slower -", "+ Faster" (top of the right column), "Go (Space)", "Edit rules", view tabs "Pictures", "Symbols", "Words", "Code", one checkbox per rule (labelled 1, 2, 3...). A click on a card flips it | Maze with hero (yellow circle), goal (flag), chalk (X on tiles). "Speed Nx". Rule cards filling the right column (scroll when many), "off" on switched-off cards. Log strip under the maze (`ADR-0019`). Controls hint under the strip |
+| **Pass playing** (after Go, `ADR-0015`) | Moves are ignored until it ends; Space queues another Go. R still restarts | ">" pointer and heavy frame on the rule being read; badge "yes" (tick) or "no" (cross) per checked card; "no" cards dim. "Go (Space) +N" and a large line "N more Gos waiting (Esc stops)" while N wait. With a Repeat card, "Repeat ×N   pass P of N" above the framed rules. The strip adds cells badged with the rule's number. A pass that changes nothing drops the queue and shows a note under the header |
 | **After a pass** | As Play | Badges stay; the pointer is gone. A key press or a rule edit clears the badges |
 | **Code view** | As Play, without cards or checkboxes | The program as Python; each checked rule's `if` line ends `# yes` or `# no` |
-| **Edit mode** ("Edit rules") | Per rule: checkbox "N. if", condition menu, action menu, Up, Down, Delete. "+ Add rule", "Done" | Python text under the rules |
-| **Map editor** (hero on the goal) | Route lines (select a stretch), "Cut", "Undo", "Give the map to the bear" | Route drawn on the maze, status line; rule panel and strip hidden |
+| **Edit mode** ("Edit rules", `ADR-0023`) | Tray: three "When" pieces and three "Do" pieces (drag onto a rule, or tap, then tap a rule). Per rule: checkbox "N", an edit card (drop target, drag source), Up, Down, Delete. "+ Repeat", or "-", "+", "Remove" on the Repeat line. "+ Add rule", "Done" | Help line above the tray; a chosen piece has a heavy frame and the others fade, with a note; Python text under the rules |
+| **Map editor** (hero on the goal) | Route lines (select a stretch by click and shift-click, or Down, Up and Shift with them; the list has the keys when it opens), "Cut", "Undo", "Give the map to the bear" | Route drawn on the maze, status line; rule panel and strip hidden |
 | **Bear walking** | Speed buttons and keys | Bear on the maze; the strip shows its route and lights the current step |
-| **Win overlay** | "Play again", "Next maze" | Stars, presses, bear's walk |
+| **Win overlay** | "Play again (R)", "Next maze (Enter)"; neither takes focus, so Space does nothing | Stars, presses, bear's walk |
 
 ## Duplicated labels (findings)
 
@@ -37,4 +38,7 @@ it when a control is added or removed.
 - **R:** hero to start, chalk wiped, strip cleared, badges cleared, a playback and its
   queue stop.
 - **View tab:** cards and strip redraw in that view; Code hides the cards.
-- **Edit rules:** the panel switches to menus in place.
+- **Edit rules:** the cards stay; the tray, the Repeat controls and the edit buttons appear
+  in place.
+- **Esc:** waiting Gos dropped, a held Space ended, a running Repeat ends after the pass
+  playing now; a note says which.

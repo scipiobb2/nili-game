@@ -540,6 +540,8 @@ func tick_go_hold(delta: float) -> void:
 ## Esc: the waiting Gos are dropped, and a running Repeat ends after the pass playing now;
 ## that pass finishes, since the core has already run it (`ADR-0021`).
 func _drop_waiting_gos() -> void:
+	# A Space still held would refill the queue at the next repeat (push review, 2026-12-07).
+	_go_hold.stop()
 	var looping := _manual_play != null and _manual_play.has_passes_left()
 	if _queued_gos == 0 and not looping:
 		return

@@ -1,0 +1,282 @@
+commit 4078e1ab77a9925edefb99c65a423aa8c3db293f
+Author: boris <scipiobb2@gmail.com>
+Date:   Mon Dec 7 21:27:05 2026 -0500
+
+    Settle that every Repeat pass plays back (ADR-0021)
+    
+    The owner, 2026-12-07, "1, as you recommended": no skip-to-the-end control
+    for now; the speed control covers long runs.
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+ _meta/decisions/ADR-0021-go-queue-and-first-repeat-card.md | 5 +++--
+ _meta/plans/bootstrap.md                                   | 4 ++--
+ 2 files changed, 5 insertions(+), 4 deletions(-)
+
+commit 10fcc0c0a6b42f286fca631f2d1c407550dd391d
+Author: boris <scipiobb2@gmail.com>
+Date:   Mon Dec 7 20:59:24 2026 -0500
+
+    Build rules from picture cards: drag, or tap then tap (4.1h, ADR-0023)
+    
+    Edit mode keeps the picture cards. A tray holds the when and do pieces;
+    a piece is dragged onto a rule, or tapped and then the rule tapped (the
+    other pieces fade while one is chosen). A rule dragged onto another moves
+    there; Up, Down and Delete stay. The word menus are gone. RuleCard gains
+    half-cards and a tap that a drag never triggers; RuleBook gains move_to.
+    Six unit tests, two seen to fail on planted breaks; real mouse drags and
+    taps checked in the real window. Suite: 116.
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+ INDEX.md                                      |   2 +-
+ _meta/decisions/ADR-0023-cards-drag-or-tap.md |  36 +++++++
+ _meta/plans/bootstrap.md                      |   9 +-
+ design/visual-language.md                     |   5 +-
+ game/src/entities/rule_book.gd                |  10 ++
+ game/src/views/ui/edit_rule_card.gd           |  47 +++++++++
+ game/src/views/ui/edit_rule_card.gd.uid       |   1 +
+ game/src/views/ui/rule_card.gd                |  79 +++++++++++++-
+ game/src/views/ui/rule_panel.gd               | 143 +++++++++++++++++++++-----
+ game/src/views/ui/rule_piece.gd               |  43 ++++++++
+ game/src/views/ui/rule_piece.gd.uid           |   1 +
+ game/tests/unit/test_rules.gd                 | 113 ++++++++++++++++++++
+ 12 files changed, 451 insertions(+), 38 deletions(-)
+
+commit 5dee7d31ed9f77e75e10495f2fd00c02382df24d
+Author: boris <scipiobb2@gmail.com>
+Date:   Mon Dec 7 20:38:26 2026 -0500
+
+    Close the outer-loop design review with the owner's answers
+    
+    The owner, 2026-12-07, "all as recommended": during Repeat xN one Go runs
+    the whole program and Esc stops after the current pass (ADR-0021); the
+    ladder is planned after Repeat, while and otherwise, with end turn joining
+    at functions (ADR-0022, block 4.1x); run 3 counts as the core-rule 12
+    review despite the tool's failed read check.
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+ _meta/decisions/ADR-0021-go-queue-and-first-repeat-card.md | 9 +++++++--
+ _meta/decisions/ADR-0022-mechanics-first-ladder-later.md   | 6 ++++--
+ _meta/plans/bootstrap.md                                   | 5 +++--
+ 3 files changed, 14 insertions(+), 6 deletions(-)
+
+commit eba9a7a674445031f47f115c335ab054a13fc209
+Author: boris <scipiobb2@gmail.com>
+Date:   Mon Dec 7 20:33:41 2026 -0500
+
+    Disposition the outer-loop design review: six fixed, two to the owner
+    
+    Codex run 3 of the design-batch review (runs 1 and 2: timeout, refused).
+    Fixed: a step limit before the while card, prototypes exempt from the
+    two-level rule, R10 matches the win-screen fix, the plan's position row
+    and exclusions, ADR-0021's Python claim. Open: what a queued Go and Esc
+    mean during Repeat xN, and whether end turn must be playable before the
+    ladder is planned. The tool's read check failed (live reads not counted).
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+ _meta/decisions/ADR-0021-go-queue-and-first-repeat-card.md |  9 +++++----
+ _meta/decisions/ADR-0022-mechanics-first-ladder-later.md   |  4 ++++
+ _meta/plans/bootstrap.md                                   | 11 ++++++++---
+ design/requirements.md                                     |  6 +++---
+ 4 files changed, 20 insertions(+), 10 deletions(-)
+
+commit 31501098cbc9aa5ea6244bb0d242a3865cc54e39
+Author: boris <scipiobb2@gmail.com>
+Date:   Mon Dec 7 20:31:06 2026 -0500
+
+    Make the Go queue visible and stoppable; hold Space adds Gos (4.1t)
+    
+    ADR-0021's queue handling, from the owner's notes of 2026-12-04: the waiting
+    Gos show in large type under the header with the way out; Esc drops them
+    and lets the current pass finish; holding Space adds Gos at the move keys'
+    pace. The hold timer moves out of ManualInputAdapter into HoldRepeat, shared
+    by both. Two scene tests, each seen to fail on a planted break; checked in
+    the real window with screenshots. Suite: 110.
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+ _meta/plans/bootstrap.md                       |  7 ++--
+ game/src/views/game_root.gd                    | 44 +++++++++++++++++++++--
+ game/src/views/input/hold_repeat.gd            | 48 ++++++++++++++++++++++++++
+ game/src/views/input/hold_repeat.gd.uid        |  1 +
+ game/src/views/input/manual_input_adapter.gd   | 20 +++--------
+ game/src/views/ui/rule_panel.gd                | 17 +++++++--
+ game/tests/integration/test_game_root_scene.gd | 46 ++++++++++++++++++++++++
+ 7 files changed, 162 insertions(+), 21 deletions(-)
+
+commit 79ac8ad15b42a5bc8437f010298898626c719a33
+Author: boris <scipiobb2@gmail.com>
+Date:   Mon Dec 7 20:14:12 2026 -0500
+
+    Fix the end-of-maze keys: win screen waits, map list steps (4.1r, 4.1s)
+    
+    Win screen: its buttons no longer take keyboard focus, so Space by habit no
+    longer restarts the same maze; R plays again, Enter goes to the next maze,
+    and the buttons name their keys. Map editor: the list takes the keys when
+    it opens; Down and Up step the selection, Shift stretches it (the owner,
+    2026-12-07). Two scene tests; the stretch test was seen to fail on a
+    planted break. Checked with real keys in the real window. Suite: 108.
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+ _meta/plans/bootstrap.md                       | 11 ++--
+ game/src/views/game_root.gd                    |  8 ++-
+ game/src/views/ui/map_editor_panel.gd          | 61 +++++++++++++++++++++--
+ game/src/views/ui/win_overlay.gd               |  6 ++-
+ game/src/views/ui/win_overlay.tscn             |  6 ++-
+ game/tests/integration/test_game_root_scene.gd | 69 ++++++++++++++++++++++++++
+ 6 files changed, 150 insertions(+), 11 deletions(-)
+
+commit e2ec41633b9f3e25f7ada2f76198ae042f31c1ed
+Author: boris <scipiobb2@gmail.com>
+Date:   Mon Dec 7 20:11:45 2026 -0500
+
+    Decide the build order of structures; ladder later (ADR-0022)
+    
+    Outer-loop /design, second decision, the owner on 2026-12-07: build every
+    structure first (while, then otherwise, then end turn with the first
+    function) and plan the teaching ladder once they can be played. Plan gains
+    blocks 4.1v, 4.1w and the ladder /design 4.1x; the /design closes.
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+ INDEX.md                                           |  2 +-
+ .../ADR-0022-mechanics-first-ladder-later.md       | 51 ++++++++++++++++++++++
+ _meta/plans/bootstrap.md                           | 16 ++++---
+ design/curriculum.md                               |  9 ++--
+ 4 files changed, 67 insertions(+), 11 deletions(-)
+
+commit da4883a179adf81c3022ea8f044dfcaab7a0bbce
+Author: boris <scipiobb2@gmail.com>
+Date:   Mon Dec 7 19:50:59 2026 -0500
+
+    Decide the Go queue and her first loop (ADR-0021)
+    
+    Outer-loop /design, first decision, the owner's answer 3 on 2026-12-07:
+    the Go queue stays a game control; her first loop is a Repeat xN card
+    around the whole rule list, shown as for _ in range(N):, then while.
+    ADR-0013 gets an amendment note; the curriculum gains the Repeat xN rung;
+    the plan gains blocks 4.1t (queue handling) and 4.1u (the card).
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+ INDEX.md                                           |  2 +-
+ _meta/decisions/ADR-0013-go-runs-once.md           |  3 +
+ .../ADR-0021-go-queue-and-first-repeat-card.md     | 68 ++++++++++++++++++++++
+ _meta/plans/bootstrap.md                           | 32 +++++-----
+ design/curriculum.md                               | 28 +++++++--
+ 5 files changed, 111 insertions(+), 22 deletions(-)
+
+commit 9ad9e3550d983720dbae408e1a9b025240fe9dce
+Author: boris <scipiobb2@gmail.com>
+Date:   Mon Dec 7 19:48:17 2026 -0500
+
+    Plan 4.1s: record the owner's expectation for the arrows
+    
+    The owner, 2026-12-07: Down and Up should step the selection through the
+    moves; cutting stays a separate action.
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+ _meta/plans/bootstrap.md | 6 ++++--
+ 1 file changed, 4 insertions(+), 2 deletions(-)
+
+commit d43bdb492e85923d565186097ee1d9bae064f1a5
+Author: boris <scipiobb2@gmail.com>
+Date:   Mon Dec 7 19:07:22 2026 -0500
+
+    Plan: add 4.1s, the map editor's keys do not select
+    
+    The owner, 2026-12-07: Up and Down only outline a line in the map editor,
+    and Enter does not select it. Checked in the real window: Space selects the
+    outlined line, nothing else does. Recorded as a backlog bug block.
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+ _meta/plans/bootstrap.md | 6 ++++++
+ 1 file changed, 6 insertions(+)
+
+commit 4b8f088b2f1109d3d72b41248b5f56c772ac5374
+Author: boris <scipiobb2@gmail.com>
+Date:   Mon Dec 7 19:02:48 2026 -0500
+
+    Plan: add 4.1r, the win screen vanishes on Space
+    
+    The owner, 2026-12-07: the score text disappears after a while and the same
+    maze starts again, with no way to the next one. Checked in the real window:
+    Play again holds keyboard focus, so Space presses it. Recorded as a backlog
+    bug block.
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+ _meta/plans/bootstrap.md | 6 ++++++
+ 1 file changed, 6 insertions(+)
+
+commit a2a1fe6801f011db0bb7412c2bb71acb824a4b2d
+Author: boris <scipiobb2@gmail.com>
+Date:   Mon Dec 7 18:52:56 2026 -0500
+
+    Plan: add 4.1q, how a rule knows which way is on
+    
+    The owner, 2026-12-07: mid-corridor, rule 2 walks the way the last manual
+    move went. Recorded as a backlog /design block with the facing facts as
+    built (ADR-0010, rule_runner.gd) and the open questions.
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+ _meta/plans/bootstrap.md | 8 ++++++++
+ 1 file changed, 8 insertions(+)
+
+commit 7b46b6ddb4685bf03268657a500952edccd95f62
+Author: boris <scipiobb2@gmail.com>
+Date:   Mon Dec 7 18:51:43 2026 -0500
+
+    Commit finished work without asking; only pushes wait
+    
+    The owner, 2026-12-07, after being asked about a commit: why not just
+    commit? Core-rule 7 now says a finished unit of work with a green suite is
+    committed by named paths without asking. Codex scope review: clean.
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+ _meta/core-rules.md | 4 +++-
+ 1 file changed, 3 insertions(+), 1 deletion(-)
+
+commit 8cf51e4b680cca35f1dff4a9da4ef5b47f5cb853
+Author: boris <scipiobb2@gmail.com>
+Date:   Mon Dec 7 18:49:48 2026 -0500
+
+    Stop the speed buttons taking the arrow keys
+    
+    Clicking Slower or Faster gave the button keyboard focus. The next arrow
+    press then moved the focus to the other button instead of moving the hero
+    (the owner, 2026-12-07). Both buttons are now FOCUS_NONE, as the rule
+    panel's buttons already were, and a scene test fails if any visible control
+    can take focus during play. Suite: 106 passing.
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+ game/src/views/game_root.gd                    |  4 ++++
+ game/tests/integration/test_game_root_scene.gd | 20 ++++++++++++++++++++
+ 2 files changed, 24 insertions(+)
+
+commit 5794ba5314775d61f4f06878c51df5e5772caa68
+Author: boris <scipiobb2@gmail.com>
+Date:   Mon Dec 7 18:35:44 2026 -0500
+
+    Hand off session 3: resume pointer, brief status, plan position
+    
+    Session 3 (2026-12-04 to 2026-12-07): the rule model and Column layout
+    (blocks 4.1k, 4.1l), the scripted play check, and second-opinion reviews
+    (ADR-0020), with the first design-batch and push reviews closed. Pushed
+    up to 0889c4b. Next: the outer-loop /design session.
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+ _meta/brief.md           |  5 +++--
+ _meta/plans/bootstrap.md |  2 +-
+ _meta/session-state.md   | 47 +++++++++++++++++++++++++----------------------
+ 3 files changed, 29 insertions(+), 25 deletions(-)

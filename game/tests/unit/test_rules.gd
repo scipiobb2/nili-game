@@ -397,13 +397,15 @@ func _edit_cards(panel: RulePanel) -> Array[EditRuleCard]:
 
 func test_the_rule_book_moves_a_rule_to_another_place():
 	var book := RuleBook.starter()
-	var first := book.get_rules()[0]
+	var a := book.get_rules()[0]
+	var b := book.get_rules()[1]
+	var c := book.get_rules()[2]
 	book.move_to(0, 2)
-	assert_eq(book.get_rules()[2], first, "the first rule is now third")
+	assert_eq(book.get_rules(), [b, c, a] as Array[Rule], "A moves to the end; B, C close up")
 	book.move_to(2, 0)
-	assert_eq(book.get_rules()[0], first, "and back")
+	assert_eq(book.get_rules(), [a, b, c] as Array[Rule], "and back to the top")
 	book.move_to(0, 5)
-	assert_eq(book.get_rules()[0], first, "out of range changes nothing")
+	assert_eq(book.get_rules(), [a, b, c] as Array[Rule], "out of range changes nothing")
 
 
 # ADR-0023: edit mode keeps the picture cards and adds a tray of pieces.
@@ -453,14 +455,26 @@ func test_a_dropped_piece_or_rule_changes_the_program():
 	cards[1]._drop_data(Vector2.ZERO, turn_back.drag_data())
 	assert_eq(book.get_rules()[1].action, Rule.ACTION_TURN_BACK, "a do piece sets the action")
 	cards = _edit_cards(panel)
-	var third := book.get_rules()[2]
+	var before := book.get_rules()
 	assert_false(cards[2]._can_drop_data(Vector2.ZERO, cards[2].drag_data()), "not on itself")
 	assert_true(cards[0]._can_drop_data(Vector2.ZERO, cards[2].drag_data()))
 	cards[0]._drop_data(Vector2.ZERO, cards[2].drag_data())
-	assert_eq(book.get_rules()[0], third, "rule 3 dragged onto rule 1 moves to the top")
+	assert_eq(
+		book.get_rules(),
+		[before[2], before[0], before[1]] as Array[Rule],
+		"rule 3 dragged onto rule 1 goes to the top; the others move down, not swap"
+	)
 	assert_false(cards[0]._can_drop_data(Vector2.ZERO, "text"), "other drags are refused")
 	turn_back.free()
 	panel.free()
+
+
+## Every rule's condition, action and switch, in order, plus the Repeat count.
+func _snapshot(book: RuleBook) -> Array:
+	var state := [book.get_repeat()]
+	for rule in book.get_rules():
+		state.append([rule.condition, rule.action, rule.enabled])
+	return state
 
 
 func test_pieces_cannot_change_a_locked_program():
@@ -468,10 +482,16 @@ func test_pieces_cannot_change_a_locked_program():
 	var panel := RulePanel.new()
 	panel.set_book(book)
 	panel.set_editing(true)
+	var before := _snapshot(book)
 	panel.set_locked(true)
 	panel.put_piece(0, RulePiece.KIND_ACTION, Rule.ACTION_TURN_BACK)
+	panel.put_piece(1, RulePiece.KIND_CONDITION, Rule.CONDITION_DEAD_END)
 	panel.move_rule_to(2, 0)
-	assert_eq(book.to_python(), RuleBook.starter().to_python(), "nothing changed")
+	panel.hold_piece(RulePiece.KIND_ACTION, Rule.ACTION_TAKE_THAT_WAY)
+	panel.tap_rule(2)
+	panel.set_repeat(3)
+	panel.toggle_rule(0)
+	assert_eq(_snapshot(book), before, "no field, order, switch or count changed")
 	panel.free()
 
 

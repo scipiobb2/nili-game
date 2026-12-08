@@ -1,0 +1,271 @@
+diff --git a/game/tests/integration/test_game_root_scene.gd b/game/tests/integration/test_game_root_scene.gd
+index 3364947..918e398 100644
+--- a/game/tests/integration/test_game_root_scene.gd
++++ b/game/tests/integration/test_game_root_scene.gd
+@@ -179,6 +179,26 @@ func test_the_speed_control_paces_the_go_playback_too():
+ 	game_root.free()
+ 
+ 
++# Arrow keys and Space belong to the hero during play. A control that can take keyboard
++# focus (by a click) swallows them: an arrow moves the focus to the next button instead of
++# the hero, and Space presses the focused button instead of Go (the owner, 2026-12-07).
++func test_no_control_on_screen_during_play_can_take_keyboard_focus():
++	var game_root: Node2D = _create_game_root()
++	var focusable: Array[String] = []
++	_collect_focusable(game_root.get_node("HUD"), focusable)
++	assert_eq(focusable, [] as Array[String], "every visible control is FOCUS_NONE in play")
++	game_root.free()
++
++
++func _collect_focusable(node: Node, found: Array[String]) -> void:
++	if node is CanvasItem and not node.visible:
++		return
++	if node is Control and node.focus_mode != Control.FOCUS_NONE:
++		found.append("%s (%s)" % [node.name, node.get_class()])
++	for child in node.get_children():
++		_collect_focusable(child, found)
++
++
+ func test_a_pass_that_changes_nothing_drops_the_waiting_gos():
+ 	var game_root := _timed_game_root()
+ 	game_root._on_go_requested()
+@@ -232,3 +252,118 @@ func test_the_strip_lights_the_bears_first_step_while_it_walks():
+ 	game_root._give_map_to_bear()
+ 	await wait_seconds(0.1)
+ 	assert_eq(game_root._log_strip.get_highlight(), 0, "step 1 is lit while the bear takes it")
++
++
++func _win_demo_level(game_root: Node2D) -> void:
++	# Demo level: start (1, 1), goal (4, 3); the first Right is a bump, so the route has
++	# eight lines.
++	var path := [
++		Vector2i.RIGHT,
++		Vector2i.UP,
++		Vector2i.RIGHT,
++		Vector2i.RIGHT,
++		Vector2i.DOWN,
++		Vector2i.DOWN,
++		Vector2i.RIGHT,
++		Vector2i.DOWN
++	]
++	for direction in path:
++		game_root._on_move_attempted(direction)
++
++
++func _key(keycode: Key, shift := false) -> InputEventKey:
++	var event := InputEventKey.new()
++	event.keycode = keycode
++	event.pressed = true
++	event.shift_pressed = shift
++	return event
++
++
++# Space pressed by habit used to press the focused "Play again" and restart the same maze
++# (block 4.1r). The win screen now waits: Space does nothing, Enter goes to the next maze.
++func test_the_win_screen_waits_for_a_choice_and_enter_goes_on():
++	var game_root: Node2D = _create_game_root()
++	_win_demo_level(game_root)
++	game_root._give_map_to_bear()
++	var overlay: WinOverlay = game_root.get_node("HUD/WinOverlay")
++	assert_true(overlay.visible, "the score shows")
++	for button in overlay.find_children("*", "Button", true, false):
++		assert_eq(button.focus_mode, Control.FOCUS_NONE, "%s cannot take focus" % button.name)
++	game_root._unhandled_key_input(_key(KEY_SPACE))
++	assert_true(overlay.visible, "Space leaves the score up")
++	game_root._unhandled_key_input(_key(KEY_ENTER))
++	assert_false(overlay.visible, "Enter closes it")
++	var hero: GridPos = game_root.get_current_grid_position()
++	assert_eq(Vector2i(hero.x, hero.y), Vector2i(1, 1), "the next run starts on the start tile")
++	game_root.free()
++
++
++# The owner, 2026-12-07: Down goes to the next move, Up to the one before; Shift stretches.
++func test_down_and_up_step_the_map_selection_and_shift_stretches_it():
++	var game_root: Node2D = _create_game_root()
++	_win_demo_level(game_root)
++	var editor: MapEditorPanel = game_root._map_editor
++	var list: ItemList = editor._list
++	assert_true(editor.visible, "the map editor opens at the exit")
++	editor.step_selection(1, false)
++	assert_eq(Array(list.get_selected_items()), [0], "the first Down selects line 1")
++	assert_true(editor._cut_button.disabled == false, "line 1 is the bump, so it can be cut")
++	editor.step_selection(1, false)
++	assert_eq(Array(list.get_selected_items()), [1], "Down moves to line 2")
++	editor.step_selection(-1, false)
++	assert_eq(Array(list.get_selected_items()), [0], "Up moves back to line 1")
++	editor.step_selection(1, true)
++	editor.step_selection(1, true)
++	assert_eq(Array(list.get_selected_items()), [0, 1, 2], "Shift keeps line 1 and stretches")
++	editor.step_selection(-1, false)
++	assert_eq(Array(list.get_selected_items()), [1], "a plain Up drops the stretch")
++	for step in 10:
++		editor.step_selection(-1, false)
++	assert_eq(Array(list.get_selected_items()), [0], "Up stops at the first line")
++	game_root.free()
++
++
++func _key_up(keycode: Key) -> InputEventKey:
++	var event := _key(keycode)
++	event.pressed = false
++	return event
++
++
++# Block 4.1t: the waiting Gos show in large type, and Esc drops them while the pass
++# playing now finishes.
++func test_esc_drops_the_waiting_gos_and_the_current_pass_finishes():
++	var game_root := _timed_game_root()
++	game_root._unhandled_key_input(_key(KEY_SPACE))
++	game_root._unhandled_key_input(_key_up(KEY_SPACE))
++	game_root._unhandled_key_input(_key(KEY_SPACE))
++	game_root._unhandled_key_input(_key_up(KEY_SPACE))
++	game_root._unhandled_key_input(_key(KEY_SPACE))
++	game_root._unhandled_key_input(_key_up(KEY_SPACE))
++	assert_eq(game_root._queued_gos, 2, "two presses wait behind the running pass")
++	assert_eq(
++		game_root._rule_panel.get_queue_text(),
++		"2 more Gos waiting  (Esc stops)",
++		"the large counter names the count and the way out"
++	)
++	game_root._unhandled_key_input(_key(KEY_ESCAPE))
++	assert_eq(game_root._queued_gos, 0, "Esc drops them")
++	assert_eq(game_root._rule_panel.get_queue_text(), "", "the counter goes")
++	assert_eq(game_root._rule_panel.get_note(), "Stopped: 2 waiting Go presses dropped.")
++	assert_true(game_root._is_playing_pass, "the pass playing now goes on")
++	await wait_seconds(0.4)
++	assert_false(game_root._is_playing_pass, "and finishes, with no pass after it")
++
++
++# Block 4.1t: holding Space adds Gos at the move keys' pace; releasing it stops them.
++func test_holding_space_adds_gos_at_the_move_keys_pace():
++	var game_root := _timed_game_root()
++	var controls: ControlsConfig = game_root._controls
++	game_root._unhandled_key_input(_key(KEY_SPACE))
++	assert_true(game_root._is_playing_pass, "the press runs a pass")
++	game_root.tick_go_hold(controls.move_repeat_delay - 0.01)
++	assert_eq(game_root._queued_gos, 0, "no repeat before the delay")
++	game_root.tick_go_hold(0.01 + controls.move_repeat_interval * 2)
++	assert_eq(game_root._queued_gos, 3, "one at the delay, then one per interval")
++	game_root._unhandled_key_input(_key_up(KEY_SPACE))
++	game_root.tick_go_hold(1.0)
++	assert_eq(game_root._queued_gos, 3, "releasing Space stops adding")
+diff --git a/game/tests/unit/test_rules.gd b/game/tests/unit/test_rules.gd
+index e26361b..c0110f6 100644
+--- a/game/tests/unit/test_rules.gd
++++ b/game/tests/unit/test_rules.gd
+@@ -385,3 +385,116 @@ func test_the_card_back_shows_the_same_python_as_the_code_view():
+ 		"what the back draws, words and code"
+ 	)
+ 	card.free()
++
++
++func _edit_cards(panel: RulePanel) -> Array[EditRuleCard]:
++	var cards: Array[EditRuleCard] = []
++	for node in panel.find_children("*", "", true, false):
++		if node is EditRuleCard:
++			cards.append(node)
++	return cards
++
++
++func test_the_rule_book_moves_a_rule_to_another_place():
++	var book := RuleBook.starter()
++	var first := book.get_rules()[0]
++	book.move_to(0, 2)
++	assert_eq(book.get_rules()[2], first, "the first rule is now third")
++	book.move_to(2, 0)
++	assert_eq(book.get_rules()[0], first, "and back")
++	book.move_to(0, 5)
++	assert_eq(book.get_rules()[0], first, "out of range changes nothing")
++
++
++# ADR-0023: edit mode keeps the picture cards and adds a tray of pieces.
++func test_edit_mode_shows_a_tray_of_pieces_and_picture_cards():
++	var panel := RulePanel.new()
++	panel.set_book(RuleBook.starter())
++	var pieces := panel.get_pieces()
++	assert_eq(pieces.size(), Rule.CONDITIONS.size() + Rule.ACTIONS.size(), "one piece each")
++	assert_false(pieces[0].is_visible_in_tree() or pieces[0].get_parent().get_parent().visible)
++	panel.set_editing(true)
++	assert_true(pieces[0].get_parent().get_parent().visible, "the tray shows while editing")
++	assert_eq(_edit_cards(panel).size(), 3, "every rule is a card")
++	panel.free()
++
++
++# ADR-0023, the second way: tap a piece, then tap a rule.
++func test_a_tapped_piece_goes_into_the_next_tapped_rule():
++	var book := RuleBook.starter()
++	var panel := RulePanel.new()
++	panel.set_book(book)
++	panel.set_editing(true)
++	var dead_end: RulePiece = null
++	for piece in panel.get_pieces():
++		if piece.key == Rule.CONDITION_DEAD_END:
++			dead_end = piece
++	dead_end.tapped.emit()
++	assert_eq(panel.get_held(), [RulePiece.KIND_CONDITION, Rule.CONDITION_DEAD_END])
++	assert_ne(book.get_rules()[0].condition, Rule.CONDITION_DEAD_END, "nothing changes yet")
++	_edit_cards(panel)[0].tapped.emit()
++	assert_eq(book.get_rules()[0].condition, Rule.CONDITION_DEAD_END, "rule 1 takes it")
++	assert_eq(panel.get_held(), [], "the piece is put back")
++	panel.hold_piece(RulePiece.KIND_ACTION, Rule.ACTION_CHALK_HERE)
++	panel.hold_piece(RulePiece.KIND_ACTION, Rule.ACTION_CHALK_HERE)
++	assert_eq(panel.get_held(), [], "a second tap on the same piece puts it back")
++	panel.free()
++
++
++# ADR-0023, the first way: drop a piece on a rule, or a rule on another rule.
++func test_a_dropped_piece_or_rule_changes_the_program():
++	var book := RuleBook.starter()
++	var panel := RulePanel.new()
++	panel.set_book(book)
++	panel.set_editing(true)
++	var cards := _edit_cards(panel)
++	var turn_back := RulePiece.new(RulePiece.KIND_ACTION, Rule.ACTION_TURN_BACK)
++	assert_true(cards[1]._can_drop_data(Vector2.ZERO, turn_back.drag_data()))
++	cards[1]._drop_data(Vector2.ZERO, turn_back.drag_data())
++	assert_eq(book.get_rules()[1].action, Rule.ACTION_TURN_BACK, "a do piece sets the action")
++	cards = _edit_cards(panel)
++	var third := book.get_rules()[2]
++	assert_false(cards[2]._can_drop_data(Vector2.ZERO, cards[2].drag_data()), "not on itself")
++	assert_true(cards[0]._can_drop_data(Vector2.ZERO, cards[2].drag_data()))
++	cards[0]._drop_data(Vector2.ZERO, cards[2].drag_data())
++	assert_eq(book.get_rules()[0], third, "rule 3 dragged onto rule 1 moves to the top")
++	assert_false(cards[0]._can_drop_data(Vector2.ZERO, "text"), "other drags are refused")
++	turn_back.free()
++	panel.free()
++
++
++func test_pieces_cannot_change_a_locked_program():
++	var book := RuleBook.starter()
++	var panel := RulePanel.new()
++	panel.set_book(book)
++	panel.set_editing(true)
++	panel.set_locked(true)
++	panel.put_piece(0, RulePiece.KIND_ACTION, Rule.ACTION_TURN_BACK)
++	panel.move_rule_to(2, 0)
++	assert_eq(book.to_python(), RuleBook.starter().to_python(), "nothing changed")
++	panel.free()
++
++
++func _click(card: Control, pressed: bool) -> void:
++	var event := InputEventMouseButton.new()
++	event.button_index = MOUSE_BUTTON_LEFT
++	event.pressed = pressed
++	card._gui_input(event)
++
++
++# A drag must not also count as a tap (ADR-0023): the tap fires on release, and only if no
++# drag began after the press.
++func test_a_click_taps_but_a_drag_does_not():
++	var piece := RulePiece.new(RulePiece.KIND_CONDITION, Rule.CONDITION_DEAD_END)
++	add_child_autofree(piece)
++	var taps := [0]
++	piece.tapped.connect(func(): taps[0] += 1)
++	_click(piece, true)
++	assert_eq(taps[0], 0, "not on the press")
++	_click(piece, false)
++	assert_eq(taps[0], 1, "on the release")
++	_click(piece, true)
++	piece._notification(Control.NOTIFICATION_DRAG_BEGIN)
++	_click(piece, false)
++	assert_eq(taps[0], 1, "a release that ends a drag is no tap")
++	assert_false(piece.is_flipped(), "pieces never flip")

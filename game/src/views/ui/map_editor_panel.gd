@@ -31,7 +31,8 @@ func _init() -> void:
 	var help := Label.new()
 	help.text = (
 		"The bear walks every line. Select a detour: click its first line, then "
-		+ "shift-click its last. You can cut it if the hero ends where it started."
+		+ "shift-click its last, or step with Down and Up and hold Shift to stretch. "
+		+ "You can cut it if the hero ends where it started."
 	)
 	help.add_theme_font_size_override("font_size", 14)
 	help.autowrap_mode = TextServer.AUTOWRAP_WORD

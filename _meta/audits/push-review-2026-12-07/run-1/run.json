@@ -1,0 +1,91 @@
+{
+  "author": "claude",
+  "automatic_memory": false,
+  "caller_session_id": "2998cc88-f5c6-4cf1-8ae1-67f5c0734602",
+  "caller_session_ledger": "/tmp/claude-1000/-home-boris--claude-spares-spare-6Bvixq/2998cc88-f5c6-4cf1-8ae1-67f5c0734602/scratchpad/session-ledger.json",
+  "cwd": "/home/boris/claude_projects/Nili game",
+  "desktop": {
+    "cwd": "/home/boris/claude_projects/Nili game",
+    "delivery_mode": "open",
+    "delivery_status": "open-requested",
+    "error": null,
+    "session_id": "01a2537a-2cc0-77a1-807b-af13ecc55e8b",
+    "target": "codex",
+    "uri": "codex://threads/01a2537a-2cc0-77a1-807b-af13ecc55e8b",
+    "visibility": "not-verified"
+  },
+  "effort_verification": "Native startup header",
+  "elapsed_seconds": 181.17,
+  "executable": "/usr/lib/chatgpt/resources/codex",
+  "exit_code": 0,
+  "files": [
+    {
+      "path": "/home/boris/claude_projects/Nili game/_meta/audits/push-review-2026-12-07/diff-design.patch",
+      "sha256": "c83644e2880db298a02bf6b99d6e589440e395a74064c7245aa0656bf7bd4cdc"
+    },
+    {
+      "path": "/home/boris/claude_projects/Nili game/_meta/audits/push-review-2026-12-07/diff-governance.patch",
+      "sha256": "4dbd1b742f19c37d9a4f2b65eda1c7a358b09140e8d64821c091ef438d239050"
+    },
+    {
+      "path": "/home/boris/claude_projects/Nili game/_meta/audits/push-review-2026-12-07/diff-tests.patch",
+      "sha256": "59a30c101fc98182a80c446fbe1131c1b2e16e6c300c2e9e5433d2ebc4c3775d"
+    },
+    {
+      "path": "/home/boris/claude_projects/Nili game/_meta/audits/push-review-2026-12-07/diff-views-core.patch",
+      "sha256": "5cb3929fc82a83d7a62cfb40d4253b564431ed20c40d6efdccfb5a8e5e93e1d2"
+    },
+    {
+      "path": "/home/boris/claude_projects/Nili game/_meta/audits/push-review-2026-12-07/log.txt",
+      "sha256": "09a1c0e0449152c8657353d0306f80f2066a269c9bdf3a3c7120d93ed5fb0392"
+    },
+    {
+      "path": "/home/boris/claude_projects/Agent compatibility/_meta/evidence/codex-judge-nili-game-2026-12-02/approval.json",
+      "sha256": "758d9e21887092bbd14d615f3ec84a0a68ce01ac7558499495f4fd330b739784"
+    }
+  ],
+  "files_read": [
+    "/home/boris/claude_projects/Nili game/_meta/audits/push-review-2026-12-07/diff-design.patch",
+    "/home/boris/claude_projects/Nili game/_meta/audits/push-review-2026-12-07/diff-governance.patch",
+    "/home/boris/claude_projects/Nili game/_meta/audits/push-review-2026-12-07/diff-tests.patch",
+    "/home/boris/claude_projects/Nili game/_meta/audits/push-review-2026-12-07/diff-views-core.patch",
+    "/home/boris/claude_projects/Nili game/_meta/audits/push-review-2026-12-07/log.txt"
+  ],
+  "files_required": [
+    "/home/boris/claude_projects/Nili game/_meta/audits/push-review-2026-12-07/diff-design.patch",
+    "/home/boris/claude_projects/Nili game/_meta/audits/push-review-2026-12-07/diff-governance.patch",
+    "/home/boris/claude_projects/Nili game/_meta/audits/push-review-2026-12-07/diff-tests.patch",
+    "/home/boris/claude_projects/Nili game/_meta/audits/push-review-2026-12-07/diff-views-core.patch",
+    "/home/boris/claude_projects/Nili game/_meta/audits/push-review-2026-12-07/log.txt"
+  ],
+  "finished_at": "2026-12-08T02:30:26.628967+00:00",
+  "judge_policy": {
+    "approval": {
+      "path": "/home/boris/claude_projects/Agent compatibility/_meta/evidence/codex-judge-nili-game-2026-12-02/approval.json",
+      "sha256": "758d9e21887092bbd14d615f3ec84a0a68ce01ac7558499495f4fd330b739784"
+    },
+    "mode": "guarded_read_only",
+    "project_root": "/home/boris/claude_projects/Nili game",
+    "strict_tool_exclusion_verified": false
+  },
+  "kind": "acceptance",
+  "launch": 1,
+  "level": null,
+  "native_session_persistence": true,
+  "replacements": [],
+  "reported_effort": "high",
+  "reported_model": "gpt-6.1-sol",
+  "requested_effort": "high",
+  "requested_max_turns": null,
+  "requested_model": "gpt-6.1-sol",
+  "review_eligible": true,
+  "session_grant": null,
+  "session_id": "01a2537a-2cc0-77a1-807b-af13ecc55e8b",
+  "session_launch": 4,
+  "session_launch_ceiling": 25,
+  "started_at": "2026-12-08T02:27:25.459785+00:00",
+  "status": "completed",
+  "target": "codex",
+  "timeout_seconds": 900,
+  "version": "codex-cli 0.171.0-alpha.13.2"
+}

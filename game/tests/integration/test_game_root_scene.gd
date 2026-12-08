@@ -414,3 +414,60 @@ func test_the_rule_panel_fits_its_column_while_editing_a_repeat():
 	var panel: RulePanel = game_root._rule_panel
 	var column := panel.offset_right - panel.offset_left
 	assert_lte(panel.get_combined_minimum_size().x, column, "the panel fits its column")
+
+
+# Push review, 2026-12-07: Esc must also end a Space that is still held, or the next
+# repeat refills the queue.
+func test_esc_while_space_is_held_stops_adding_gos():
+	var game_root := _timed_game_root()
+	var controls: ControlsConfig = game_root._controls
+	game_root._unhandled_key_input(_key(KEY_SPACE))
+	game_root.tick_go_hold(controls.move_repeat_delay + controls.move_repeat_interval)
+	assert_eq(game_root._queued_gos, 2, "the held Space has added two")
+	game_root._unhandled_key_input(_key(KEY_ESCAPE))
+	game_root.tick_go_hold(1.0)
+	assert_eq(game_root._queued_gos, 0, "Esc emptied the queue and Space adds no more")
+
+
+# Push review, 2026-12-07: in the campaign (no fixed level), Enter on the win screen goes
+# to the next maze, not the same one again.
+func test_enter_on_the_win_screen_goes_to_the_next_campaign_maze():
+	var scene: PackedScene = load("res://src/views/game_root.tscn")
+	var game_root: Node2D = scene.instantiate()
+	game_root.telemetry_enabled = false
+	game_root.bear_seconds_per_step = 0.0
+	game_root._ready()
+	assert_eq(game_root._level_index, 0, "the campaign starts on its first maze")
+	game_root._has_won = true
+	game_root._win_overlay.show_overlay()
+	game_root._unhandled_key_input(_key(KEY_ENTER))
+	assert_eq(game_root._level_index, 1, "Enter moved to the second maze")
+	assert_false(game_root._win_overlay.visible)
+	game_root.free()
+
+
+# Push review, 2026-12-07: the arrows reach the map list through real key events, not
+# only through `step_selection`.
+func test_arrow_keys_reach_the_focused_map_list():
+	var scene: PackedScene = load("res://src/views/game_root.tscn")
+	var game_root: Node2D = scene.instantiate()
+	game_root.level_data = load("res://src/data/levels/demo_level.tres")
+	game_root.telemetry_enabled = false
+	game_root.bear_seconds_per_step = 0.0
+	add_child_autofree(game_root)
+	_win_demo_level(game_root)
+	await wait_process_frames(2)
+	var list: ItemList = game_root._map_editor._list
+	assert_true(list.has_focus(), "the list takes the keys when it opens")
+	# Checked after every key: Godot's own list also selects a range on Shift+Down, so only
+	# the plain arrows prove the handler is there.
+	var steps := [
+		[_key(KEY_DOWN), [0]],
+		[_key(KEY_DOWN), [1]],
+		[_key(KEY_UP), [0]],
+		[_key(KEY_DOWN, true), [0, 1]],
+	]
+	for step in steps:
+		get_viewport().push_input(step[0])
+		await wait_process_frames(1)
+		assert_eq(Array(list.get_selected_items()), step[1], "after %s" % step[0].as_text())

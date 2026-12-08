@@ -1,0 +1,72 @@
+diff --git a/design/curriculum.md b/design/curriculum.md
+index 8898a70..7ba2372 100644
+--- a/design/curriculum.md
++++ b/design/curriculum.md
+@@ -36,9 +36,30 @@ owner's play that started it is in `design/concept.md`.
+   did nothing? Does she reorder rules on purpose? Does pressing Go repeatedly make her ask
+   for something that repeats?
+ 
+-## Next rungs (open)
++## Repeat ×N, her first loop
+ 
+-After plain `if`s she earns "end turn" (`return`), "otherwise" (`elif`) and repeat
+-(`while`), each from a problem that makes it wanted. Their order is an open decision
+-(`_meta/plans/bootstrap.md`, Open decisions). The queue of Gos (block 4.1l) may be the
+-bridge to repeat: pressing Space N times is a count she sets by hand.
++Settled by the outer-loop `/design` of 2026-12-07: `ADR-0021`. Not built yet.
++
++- **The concept it teaches:** a loop runs the same instructions a set number of times.
++  The count is fixed before the loop starts.
++- **The concept it assumes:** one Go runs the rules once (the rung above), and the queue
++  of Gos: pressing Space during a playback adds another pass.
++- **How she meets it:** crossing a long maze takes many Space presses, one per pass. The
++  card "Repeat ×N" wraps the whole rule list; she sets N and presses Go once. The Code
++  view shows `for _ in range(N):` above the indented rules, and the count goes down on
++  screen each time round (`design/research-notes.md`, repeat made visible).
++- **Blocks allowed:** the rung above's conditions and actions, plus Repeat around the
++  whole list. Repeat around a single action comes later.
++- **Failure:** too large an N runs passes that change nothing; too small leaves the hero
++  short. Both show on the board. Whether a loop that changes nothing stops early is the
++  `while` rung's job, not this one's.
++- **What to watch in a playtest:** does pressing Space many times make her ask for
++  something that repeats? Does she set N from the maze (counting corridors) or by trial?
++  Does she read the count going down?
++
++## Next rungs (built first, placed later)
++
++After Repeat ×N come "repeat until nothing changes" (`while`), "otherwise" (`elif`) and
++"end turn" (with the first function). They are built in that order, but where she meets
++each one is planned once all of them can be played (`ADR-0022`). Each gets its full entry
++here when that planning is done.
+diff --git a/design/requirements.md b/design/requirements.md
+index 9fd15c1..f7db2b6 100644
+--- a/design/requirements.md
++++ b/design/requirements.md
+@@ -81,9 +81,9 @@ builds a requirement uses these as its tests.
+ - **R6 Log:** replaced by the log strip (`ADR-0019`, `game/src/views/ui/log_strip.gd`): the newest cells always show, earlier ones are counted as "+N". The old text panel (`ActionLog`) was removed in block 4.1l.
+ - **R7 Stop on failure, and Stop:** a Stop button halts a run and leaves the world
+   consistent; a run past the step limit stops with a friendly message.
+-- **R10 Win:** the win screen offers Next and Replay, with Replay focused. Today both
+-  restart the level, and Next has no next level yet. "Replay" here means play again,
+-  not R15's rewatch; the button needs a clearer name before R15 lands.
++- **R10 Win:** the win screen offers "Play again (R)" and "Next maze (Enter)" and stays
++  until she chooses. Neither button takes keyboard focus, so Space, her Go key, does
++  nothing there (block 4.1r, 2026-12-07). "Play again" is not R15's rewatch.
+ - **R11 Restart:** the R key or the button resets to the exact start state, every time,
+   and clears the log.
+ - **R12 Level select:** levels unlock in order; clicking a locked level explains what
+diff --git a/design/visual-language.md b/design/visual-language.md
+index 1e1d14f..7305079 100644
+--- a/design/visual-language.md
++++ b/design/visual-language.md
+@@ -89,8 +89,7 @@ dims. The Code view ends each checked rule's `if` line with `# yes` or `# no`.
+ 
+ ## Open questions
+ 
+-- **How cards are assembled:** dragging cards into a stack, or tapping slots to choose.
+-  Dragging teaches "building"; tapping is easier on a tablet. The owner leans to dragging
+-  (2026-12-04): rules are placed in a structure, not only switched on and off.
++- **How cards are assembled:** decided 2026-12-07, `ADR-0023` (drag, with tap as a second
++  way).
+ - **When code view appears:** always visible small, behind a button, or unlocked later.
+ - **Icon test with the player:** when to run the first five-minute check.

@@ -1,0 +1,436 @@
+diff --git a/INDEX.md b/INDEX.md
+index ceefe39..a3d371e 100644
+--- a/INDEX.md
++++ b/INDEX.md
+@@ -19,7 +19,7 @@ The longer map. `CLAUDE.md` is the short one.
+ | `review-briefs.md` | The questions a second-opinion review asks (core-rule 12) |
+ | `secrets-index.md` | Where credentials live, never their values |
+ | `doc-audit.md` | The `/audit-docs` manifest |
+-| `decisions/` | ADR-0001 engine, ADR-0002 goal, ADR-0003 telemetry, ADR-0004 governance, ADR-0005 repo and hosting, ADR-0006 player details, ADR-0007 test framework, ADR-0008 grid coordinates, ADR-0009 telemetry stays local, ADR-0010 moves and facing, ADR-0011 visible maze, ADR-0012 rule cards, ADR-0013 Go runs once, ADR-0014 rules as plain ifs, ADR-0015 pointer steps through rules, ADR-0016 three program layouts, ADR-0017 log of causes and effects, ADR-0018 hero library in real Python, ADR-0019 log strip follows the view, ADR-0020 second-opinion points |
++| `decisions/` | ADR-0001 engine, ADR-0002 goal, ADR-0003 telemetry, ADR-0004 governance, ADR-0005 repo and hosting, ADR-0006 player details, ADR-0007 test framework, ADR-0008 grid coordinates, ADR-0009 telemetry stays local, ADR-0010 moves and facing, ADR-0011 visible maze, ADR-0012 rule cards, ADR-0013 Go runs once, ADR-0014 rules as plain ifs, ADR-0015 pointer steps through rules, ADR-0016 three program layouts, ADR-0017 log of causes and effects, ADR-0018 hero library in real Python, ADR-0019 log strip follows the view, ADR-0020 second-opinion points, ADR-0021 Go queue and first repeat card, ADR-0022 mechanics first, ladder later, ADR-0023 cards drag or tap |
+ | `plans/bootstrap.md` | The build plan and its blocks |
+ | `audits/` | The founding review and the scaffold review |
+ | `archive/2026-01-sprint-era/` | The old docs and agent files, superseded |
+diff --git a/_meta/brief.md b/_meta/brief.md
+index 2e2e4ce..e9a21e0 100644
+--- a/_meta/brief.md
++++ b/_meta/brief.md
+@@ -35,13 +35,14 @@ can try.
+ | id | Ask | Covered by | Status |
+ |---|---|---|---|
+ | B1 | Deep review of technology, structure, strategy, requirements, clarity | `_meta/audits/2026-12-02-founding-review.md` | done |
+-| B2 | Decide what to keep and change | Review answers; `_meta/decisions/ADR-0001` to `ADR-0012` | done |
++| B2 | Decide what to keep and change | Review answers; `_meta/decisions/ADR-0001` to `ADR-0020` | done |
+ | B3 | A standard dual project (Claude Code and Codex) | This scaffold; `.agent-setup.json`; Codex scope review closed | done, native checks pending |
+ | B4 | Old meta layer re-evaluated and recreated, not copied | `_meta/ingestion-log.md` (every source logged); `design/` | done |
+ | B5 | Room to ingest references | `/ingest`, `Input/`, `Raw/` | done |
+ | B6 | Install Godot | Godot 4.7.2 at `~/.local/bin/godot` (`ADR-0001`, Version) | done |
+ | B7 | Repo visibility and hosting, a few dollars acceptable | `_meta/decisions/ADR-0005` | done |
+-| B8 | The daughter learns programming by playing | `design/concept.md`; experiments E1–E3 built; plan Phase 4–5 | in progress; her first playtest waits (4.1b) |
++| B8 | The daughter learns programming by playing | `design/concept.md`, `design/curriculum.md`; experiments E1–E3 and the rule model (blocks 4.1k, 4.1l) built; plan Phase 4–5 | in progress; her first playtest waits (4.1b) |
+ | B9 | Telemetry to learn how the game is played | `ADR-0003`, `ADR-0009`; `design/telemetry.md`; local sink | in progress: local only |
+ | B10 | Maybe Steam, as an indie example | `ADR-0002`: a later gate | parked |
+ | B11 | Say when to switch to the new folder | `_meta/plans/bootstrap.md`, You are here | done |
++| B12 | A second opinion from the other model beyond governance (2026-12-04) | `ADR-0020`, core-rule 12, `_meta/review-briefs.md`; first design-batch and push reviews in `_meta/audits/` | done |
+diff --git a/_meta/core-rules.md b/_meta/core-rules.md
+index ad029ba..36ed892 100644
+--- a/_meta/core-rules.md
++++ b/_meta/core-rules.md
+@@ -33,7 +33,9 @@ Engineering rules live in `~/.claude/CLAUDE.md` § Code and `engineering-standar
+ 6. **Raw material never reaches a remote.** `.gitignore` is an allowlist, so a new
+    top-level folder stays local until named there.
+ 7. **No push while the repo is public,** unless the owner says so for that push. Bootstrap
+-   Phase 1 settles visibility and hosting.
++   Phase 1 settles visibility and hosting. **Commits need no ask** (the owner, 2026-12-07):
++   a finished unit of work with a green suite is committed by named paths in the session
++   that made it. Only the push waits for the owner.
+ 8. **Other children play only with their parent's agreement,** and their sessions follow
+    the same telemetry rules (`ADR-0003`).
+ 
+diff --git a/_meta/decisions/ADR-0013-go-runs-once.md b/_meta/decisions/ADR-0013-go-runs-once.md
+index 6811fb5..442e592 100644
+--- a/_meta/decisions/ADR-0013-go-runs-once.md
++++ b/_meta/decisions/ADR-0013-go-runs-once.md
+@@ -7,6 +7,9 @@ date_added: 2026-12-04
+ 
+ # ADR-0013: Go runs the rules once; repeating is a card of its own
+ 
++> **Amended 2026-12-07 by `ADR-0021`:** the first repeat card is a fixed count, shown as
++> `for _ in range(N):` around the rules; `while` is the rung after it. The rest stands.
++
+ **Decision.**
+ 
+ - One press of Go runs the hero's rule list once, top to bottom: one pass.
+diff --git a/_meta/decisions/ADR-0021-go-queue-and-first-repeat-card.md b/_meta/decisions/ADR-0021-go-queue-and-first-repeat-card.md
+new file mode 100644
+index 0000000..99d0c9f
+--- /dev/null
++++ b/_meta/decisions/ADR-0021-go-queue-and-first-repeat-card.md
+@@ -0,0 +1,75 @@
++---
++title: ADR-0021 The Go queue stays a control; her first loop is a Repeat card around the rules
++type: decision
++status: accepted
++date_added: 2026-12-07
++---
++
++# ADR-0021: The Go queue stays a control; her first loop is a Repeat card around the rules
++
++**Decision.**
++
++- **The queue of Gos is a game control, not code.** Pressing Space while a pass plays
++  back adds a Go to the queue (block 4.1l). It is never drawn in her program or in the
++  Code view. It works like a game's main loop: it hands control between her and the
++  program.
++- **Her first loop is a card she earns: "Repeat ×N" around the whole rule list.** She
++  sets N before Go. The Code view shows it only once she has the card, as real Python:
++  ```python
++  for _ in range(5):
++      if hero.leads_nowhere(): hero.chalk_here()
++      if hero.only_one_way_on(): hero.take_that_way()
++  ```
++  N never changes while the loop runs, so the screen matches the code.
++- **Pressing Space again and again is the tedium that makes the card wanted**
++  (`design/vision.md`: loops come from tedium). The queue stays after she earns the card,
++  as the hand-made version of the same idea.
++- **The next rung is "repeat until nothing changes"**, a `while` loop. It is the
++  queue's drop rule (a pass that changes nothing ends the queue) made into code she
++  chose.
++
++**Why.** The owner named the queue a global `for` loop on 2026-12-04. Shown as code it
++would be `for go in range(3):` whose count grows while it runs, which a fixed `range(N)`
++never does, so the screen would stop matching the code (`ADR-0013`). (A `for` over a
++list that grows can absorb new items, but that is not the loop she would be shown.)
++Keeping the queue as a control and giving her a real loop later keeps the owner's idea
++as the motivation, and keeps every line of code she sees valid Python. The research of 2026-12-07 found that the games it
++could check teach a fixed-count repeat as the first loop (Code.org Course C, fetched;
++Lightbot, from search snippets). That evidence is medium confidence. Whether the queue's
++tedium makes her ask for repeat is untested until a playtest (core-rule 11).
++
++**Consequences.**
++- `ADR-0013` said repeat would first appear as a `while` loop. The first loop is now a
++  fixed count (`for`); `while` is the rung after it. `ADR-0013` carries a note.
++- The queue lives in the views today (`game_root.gd`, `_queued_gos`). The Repeat card is
++  part of her program, so its loop belongs in the core and its passes are events, like
++  every other run step (core-rule 9; replay and telemetry depend on it).
++- The queue's handling, from the owner's notes of 2026-12-04, is build work under this
++  decision, with these defaults: a larger counter beside Go; Esc drops the waiting Gos
++  and lets the current pass finish (the core has already run it); holding Space adds Gos
++  at the arrow keys' repeat pace.
++- **During a Repeat ×N run** (the owner, 2026-12-07, design-batch review finding 1): one
++  Go always runs her whole program once, so with Repeat ×5 a waiting Go means five more
++  passes. Esc drops the waiting Gos and stops the Repeat after the pass playing now; each
++  pass is complete, so the board stays consistent. The core therefore runs a Repeat pass
++  by pass.
++
++**Open.**
++- Running N passes without the playback: settled 2026-12-07 (the owner, "1, as you
++  recommended"). Every pass plays back at the chosen speed; the speed control covers
++  long runs. A skip-to-the-end control waits until long loops feel slow in play.
++- Where Repeat sits in the teaching ladder: answered as a build order by `ADR-0022`; the
++  teaching order is plan block 4.1x.
++
++**Alternatives weighed.**
++- Show the queue as a loop now, `for go in range(3):` counting down: uses tedium she
++  already feels, but the count grows mid-run, so the code shown is not real Python.
++- Keep the queue a control with no link to loops; repeat arrives later as any card:
++  clean code, but drops the owner's idea that ten Space presses are a hand-made `for`.
++
++**Forecloses.** Showing the queue itself as code.
++
++**Reversible?** Yes. Nothing of the Repeat card is built yet.
++
++**Source.** The owner's answer "3, as you recommended" to the first decision of the
++outer-loop `/design`, 2026-12-07.
+diff --git a/_meta/decisions/ADR-0022-mechanics-first-ladder-later.md b/_meta/decisions/ADR-0022-mechanics-first-ladder-later.md
+new file mode 100644
+index 0000000..f86de5c
+--- /dev/null
++++ b/_meta/decisions/ADR-0022-mechanics-first-ladder-later.md
+@@ -0,0 +1,57 @@
++---
++title: ADR-0022 Build every structure first; plan the teaching ladder once they can be played
++type: decision
++status: accepted
++date_added: 2026-12-07
++---
++
++# ADR-0022: Build every structure first; plan the teaching ladder once they can be played
++
++**Decision.**
++
++- **The structures are built in this order,** after plain `if`s (`ADR-0014`) and Repeat ×N
++  (`ADR-0021`):
++  1. **"Repeat until nothing changes"** (`while`): no count to guess.
++  2. **"Otherwise"** (`elif`, first match wins): only one rule acts per pass.
++  3. **"End turn"**: built with the first named trick (a function). Before functions, rules
++     inside a loop would end a pass with `continue`, not `return`.
++- **This is a build order, not a teaching order.** Which structure she meets first, and
++  what problem makes each one wanted, is planned separately once Repeat ×N, `while` and
++  "otherwise" exist and the owner has played them. That planning may reorder all of them.
++  "End turn" joins the ladder when functions are built (the owner, 2026-12-07,
++  design-batch review finding 3).
++
++**Why.** The owner, 2026-12-07: first have all the components and mechanics and see how
++they work, then plan the proper ladder on its own. Judging a teaching order from paper,
++before the pieces can be tried, is the guess core-rule 11 warns against.
++
++The build order follows the outer-loop `/design`'s recommendation. Each structure answers
++a problem the one before it creates: a fixed N is wrong on random mazes, so `while`; many
++passes make clashing rules visible, so "otherwise" (for example, "take it" walks into a
++dead end and "turn back" then fires in the same pass, so the hero steps in and straight
++out). The games checked on 2026-12-07 add while loops after a fixed repeat (Code.org's
++Course D, from a search snippet only). None of them taught "otherwise" or "end turn" to
++young children, so there is no precedent for where those go.
++
++**Consequences.**
++- Each structure is built as its own card and its own block (plan, Phase 4).
++- `design/curriculum.md` keeps one entry per rung. Rungs past Repeat ×N are listed as
++  built mechanics with an open place in the ladder.
++- A teaching-ladder `/design` block follows the structure blocks, after the owner has
++  played them.
++- The rule that every new mechanic gets at least two levels before the next one
++  (`design/requirements.md`, Rule for content) applies when a mechanic is introduced to
++  the player, after the ladder is planned. Prototypes the owner plays are exempt.
++  Added after the design-batch review of 2026-12-07.
++
++**Alternatives weighed.**
++- "Otherwise" first: the clash exists today, without loops. But first-match changes the
++  current puzzle (finding a rule order that seals a branch) before she has solved it.
++- Decide only the next rung: leaves the card set past Repeat ×N without direction.
++
++**Forecloses.** Nothing. The order can change at any block.
++
++**Reversible?** Yes.
++
++**Source.** The owner's answer to the second decision of the outer-loop `/design`,
++2026-12-07.
+diff --git a/_meta/decisions/ADR-0023-cards-drag-or-tap.md b/_meta/decisions/ADR-0023-cards-drag-or-tap.md
+new file mode 100644
+index 0000000..08c1888
+--- /dev/null
++++ b/_meta/decisions/ADR-0023-cards-drag-or-tap.md
+@@ -0,0 +1,36 @@
++---
++title: ADR-0023 Rules are built from picture cards by dragging, or by tapping
++type: decision
++status: accepted
++date_added: 2026-12-07
++---
++
++# ADR-0023: Rules are built from picture cards by dragging, or by tapping
++
++**Decision.**
++
++- In edit mode the rules are picture cards, as in play mode. A tray above them holds the
++  pieces: the "when" pictures (conditions) and the "do" arrows (actions).
++- **Drag:** she drags a piece onto a rule to put it in that rule; a "when" piece replaces
++  the condition, a "do" piece the action, wherever on the card it lands. She drags a rule
++  onto another rule to move it to that place.
++- **Tap, the second way:** she taps a piece, which stays marked as chosen, then taps a
++  rule to put it there. Up, Down and Delete buttons stay beside each rule, so every edit
++  can be made without dragging.
++- Both ways call the same edits on the rule panel, so they cannot drift apart.
++
++**Why.** The owner leans to dragging (2026-12-04): rules are placed in a structure, like
++building with bricks. Dragging means holding a button while moving, which is hard for a
++young child on a laptop trackpad, and which device she plays on is still open
++(`design/requirements.md`). Tapping covers that until the device is known. Whether she
++prefers either way is untested until a playtest (core-rule 11).
++
++**Alternatives weighed.**
++- Drag only: the building feel, but hard on a trackpad.
++- Tap only: works on every device, but feels less like assembling.
++
++**Forecloses.** Nothing.
++
++**Reversible?** Yes.
++
++**Source.** The owner's answer "3, as you recommended", 2026-12-07 (block 4.1h).
+diff --git a/_meta/plans/bootstrap.md b/_meta/plans/bootstrap.md
+index 3a283ac..41a56a7 100644
+--- a/_meta/plans/bootstrap.md
++++ b/_meta/plans/bootstrap.md
+@@ -11,7 +11,7 @@ date_added: 2026-12-02
+ 
+ | | |
+ |---|---|
+-| Phase | 0–3 done (3.4 parked, `ADR-0009`). Phase 4: experiments E1–E3 and rule cards built on 2026-12-03; execution model designed 2026-12-04 (`ADR-0013` to `ADR-0018`); 4.1k and 4.1l built 2026-12-04; next: the owner picks |
++| Phase | 0–3 done (3.4 parked, `ADR-0009`). Phase 4: experiments E1–E3 and rule cards built on 2026-12-03; execution model designed 2026-12-04 (`ADR-0013` to `ADR-0018`); 4.1k and 4.1l built 2026-12-04; outer-loop `/design` closed 2026-12-07 (`ADR-0021`, `ADR-0022`, review dispositioned); 4.1r, 4.1s, 4.1t and 4.1h built 2026-12-07; next: 4.1u (the Repeat ×N card) |
+ | Working mode | The owner, 2026-12-02: go from block to block without stopping; record each decision as it is made; stop only for something important (a choice about what the player meets, money, anything hard to undo) or when the plan is done. This is the plan-wide `auto-start` of `vector-protocol.md`; each push still needs the owner's yes (core-rule 7) |
+ | Where to work | `~/claude_projects/Nili game/`. Open sessions here and run `/start` |
+ | Old folder | `~/PycharmProjects/nili-game` is the pre-scaffold clone. Not used any more; the owner may delete it once this folder is confirmed |
+@@ -146,8 +146,11 @@ with a use-case class and a DTO (a plain copy of state passed between layers).
+   file runs although it shows lower methods without bodies (design-batch review,
+   2026-12-04): most likely the Child class inherits them from a base class the Child view
+   does not show.
+-- [ ] 4.1h Picture cards in edit mode: build rules by choosing cards, not words. After 4.1l;
+-  drag or tap is still open (`design/visual-language.md`), the owner leans to drag.
++- [x] 4.1h Picture cards in edit mode: build rules by choosing cards, not words. After 4.1l.
++  Done 2026-12-07 (`ADR-0023`): edit mode keeps the picture cards; a tray holds the "when"
++  and "do" pieces; drag a piece onto a rule, or tap it and then the rule (the other
++  pieces fade while one is chosen); drag a rule onto another to move it; Up, Down and
++  Delete stay. The word menus are gone.
+ - [x] 4.1i The action log as a strip of icons. Folded into 4.1l and done there, 2026-12-04.
+ - [ ] 4.1n The Workshop and Mini layouts (`ADR-0016`), when programs outgrow the column.
+   Also the Code view's pointer (push review, 2026-12-04): mark the line being read, and
+@@ -160,6 +163,53 @@ with a use-case class and a DTO (a plain copy of state passed between layers).
+   was in words and code, and the rule that caused it, with that rule's condition and
+   action as they were when it fired. More details will join as causes and effects grow
+   (`ADR-0017`).
++- [ ] 4.1q `/design` how a rule knows which way is "on" (the owner, 2026-12-07; backlog):
++  mid-corridor, "one way on: take it" goes the way the last move went. As built, every
++  move sets the hero's facing (`ADR-0010`), a bump into a wall included, and "the way
++  back" is the opposite of facing (`game/src/logic/rule_runner.gd`, `ways_on`). So after
++  Left the rule walks on left; after a bump Up in a left-right corridor both sides count
++  and the rule says "no"; at the start, with no facing yet, every side counts. The hero is
++  drawn as a plain circle, so facing is invisible. Open: is facing the right input, should
++  a bump turn the hero, and how she sees which way the hero faces.
++- [x] 4.1r Bug: the win screen vanishes and the same maze starts again (the owner,
++  2026-12-07; backlog). Cause, checked in the real window the same day: the overlay gives
++  "Play again" keyboard focus (`win_overlay.gd`, `show_overlay`), so the next Space, her
++  Go key, presses it; the run resets on the same maze and "Next maze" is gone with the
++  overlay. R does the same on purpose. Fix the flow, not only the key: what ends a win
++  screen, and how she always reaches the next maze.
++  Done 2026-12-07: the win screen stays until she chooses; its buttons never take focus,
++  so Space does nothing there; R plays again, Enter goes to the next maze, and the
++  buttons name their keys.
++- [x] 4.1s Bug: the map editor's keys do not select lines (the owner, 2026-12-07;
++  backlog). Checked in the real window the same day: in the list (`map_editor_panel.gd`,
++  an `ItemList` in multi-select mode) Up and Down move only the outline, Enter does
++  nothing, and Space selects the outlined line, a key nobody would guess. A detour needs a
++  first and a last line, which today only click and shift-click give. The owner's
++  expectation, 2026-12-07: Down steps the selection to the next move and Up back to the
++  one before, to go through the moves; cutting stays a separate action. Open: how she
++  marks a stretch from the keyboard (Shift with the arrows is the common way).
++  Done 2026-12-07: the list takes the keys when it opens; Down and Up step the selection,
++  Shift with them stretches it, and clicks keep working.
++- [x] 4.1t The Go queue's handling (`ADR-0021`, the owner's notes of 2026-12-04): a
++  larger counter beside Go; Esc drops the waiting Gos and lets the current pass finish;
++  holding Space adds Gos at the arrow keys' repeat pace.
++  Done 2026-12-07: "3 more Gos waiting (Esc stops)" in large type under the header; Esc
++  drops them with a note; held Space and held arrows share one timer (`HoldRepeat`); the
++  key hint names Esc.
++- [ ] 4.1u The "Repeat ×N" card (`ADR-0021`, `design/curriculum.md`): wraps the whole rule
++  list, N set before Go, the count shown going down; the loop runs in the core and its
++  passes are events. After 4.1h, so it is built as a picture card.
++- [ ] 4.1v The "repeat until nothing changes" card (`while`, `ADR-0022`): the queue's drop
++  rule as code she chose. After 4.1u. Needs a step limit enforced in the core first
++  (`design/vision.md`: a step limit stops endless loops; `design/requirements.md`, R7):
++  settle what it counts, how the stop shows, and its Python form. Two rules that move
++  the hero left and right each pass would otherwise run forever (design-batch review,
++  2026-12-07).
++- [ ] 4.1w The "otherwise" card (`elif`, first match wins, `ADR-0022`): only one rule acts
++  per pass. After 4.1v. "End turn" waits for the first function (a later phase).
++- [ ] 4.1x `/design` the teaching ladder (`ADR-0022`): where she meets each structure and
++  what problem makes it wanted, after the owner has played 4.1u to 4.1w. "End turn" joins
++  when functions are built (`ADR-0022`).
+ - [ ] 4.1j The five-minute icon test with the player (`design/visual-language.md`, The
+   method): show each picture and symbol alone, ask what it means.
+ - [ ] 4.2 Recorder: queue moves, press Go, watch them run with the current step highlighted.
+@@ -193,23 +243,13 @@ both once there is evidence:
+   - Repeat before `if`, or the other way? The source says both: its roadmap and concept
+     order put loops first, its stage list puts `if` first. Answered for the rules track
+     on 2026-12-04: `if` first, repeat as its own later card (`ADR-0013`).
+-  - The ladder of structures (`ADR-0014`): in what order she earns "end turn" (`return`),
+-    "otherwise" (`elif`) and repeat (`while`) after plain `if`s, and what problem makes
+-    each one wanted. Needs a short look at how other programming games order them,
+-    before the second structure is built.
+-  - The queue of Gos as the outer loop (the owner, 2026-12-04): queued Gos are a global
+-    `for`, dropping them when nothing changed is a `break`, and a global `while` would
+-    follow. This loop is special: it hands control between the player and the program,
+-    like a game's main loop. Open: how she sets a count in advance, how the queue is
+-    shown and managed, and running N passes without the playback to see the board after
+-    step N. A `/design` topic tied to the ladder above; block 4.1l built only the plain
+-    visible queue. The owner's notes from playing it, 2026-12-04: the queue is hard to
+-    see ("Go (Space) +3" on the button is easy to miss); there is no way to pause or
+-    cancel it partway (only R, which also restarts the run); and holding Space should
+-    keep adding Gos, as pressing it again and again does. As built, "changes nothing"
+-    means the pass made no move and no chalk mark (a rule's move cannot bump, and facing
+-    changes only with a move); a rule can still say yes, as the chalk rule does on a
+-    tile it already marked (design-batch review, 2026-12-04).
++  - The ladder of structures: answered 2026-12-07 as a build order only (`ADR-0022`):
++    `while`, then "otherwise", then "end turn" with the first function. The teaching
++    order is block 4.1x, once all of them can be played.
++  - The queue of Gos as the outer loop: answered 2026-12-07 (`ADR-0021`). The queue
++    stays a control; her first loop is a "Repeat ×N" card around the rules, then
++    `while`. Every pass plays back (settled 2026-12-07). The queue's handling is block
++    4.1t.
+   - Hand-made levels the player designs, next to the random generated mazes.
+   - The game's name. The source calls it "Code Crawler / Maze Coder".
+ - The hero's name. The first hello-world scene in the setup notes said "Hello Momo!";
+@@ -235,7 +275,8 @@ both once there is evidence:
+ 
+ ## What is deliberately not in this plan
+ 
+-- The drag-and-drop Editor, repeat and if, signs. Reopens after the first playtest.
++- The drag-and-drop Editor, signs. Reopens after the first playtest. (Rules with `if` and
++  the loop cards are in: blocks 4.1d to 4.1g and 4.1u to 4.1w.)
+ - Procedural mazes. Reopens once the hand-made campaign teaches well.
+ - Steam: store page, a desktop export preset (none exists yet), Steamworks. Reopens at the
+   Steam gate (`ADR-0002`).
+diff --git a/_meta/session-state.md b/_meta/session-state.md
+index 0a108ec..1337d4a 100644
+--- a/_meta/session-state.md
++++ b/_meta/session-state.md
+@@ -2,35 +2,38 @@
+ 
+ Resume pointer. When it disagrees with the disk, the disk is right.
+ 
+-- **Date:** 2026-12-04
+-- **Session:** 2 closed (ran 2026-12-02 to 2026-12-04). Next is session 3.
+-- **Working mode:** the owner's keep-going rule (plan, You are here): block to block,
+-  decisions recorded as made, stop only for something important or the plan's end.
++- **Date:** 2026-12-07
++- **Session:** 3 closed (ran 2026-12-04 to 2026-12-07). Next is session 4.
++- **Working mode:** the owner's keep-going rule (plan, You are here); every design fork is
++  interviewed; each push needs the owner's yes (core-rule 7) and a review (core-rule 12).
+ 
+ ## What is live
+ 
+-- Plan `_meta/plans/bootstrap.md`: Phases 0–3 done (3.4 parked, `ADR-0009`); Phase 4 has
+-  experiments E1 (hand-over to the bear), E2 (corridor walker), E3 A–C (chalk rules, route
+-  cleaning, rule builder) and rule cards built. Decisions ADR-0005 to ADR-0012.
+-- The game: random mazes (seed kept), arrows to move, Space = Go (rules run), rule cards in
+-  Pictures, Symbols, Words or Code views, map cleaning at the exit, the bear's score.
+-  Play from the dock shortcut (`tools/play.sh`).
+-- Code: `game/src/` packages `entities/`, `logic/`, `data/`, `views/`, `config/`; example
+-  module `logic/manual_play.gd`. `./game/run_tests.sh`: 76 tests on GUT, two golden files,
+-  plus core-boundary, load-error, leak and format checks. CI green at the last push.
+-- Design: `design/concept.md` (the owner's loop and the experiments), `visual-language.md`,
+-  `vision.md`, `requirements.md`, `telemetry.md`, `research-notes.md`.
+-- Every queued source is ingested (`_meta/ingestion-log.md`). Codex reviewed the standing
+-  documents changed this session (`_meta/audits/rules-review-2026-12-02/`).
++- Plan `_meta/plans/bootstrap.md`: Phase 4 has E1–E3, rule cards, and blocks 4.1k (rules
++  run once per Go as plain ifs, a pointer, a cause-and-effect log) and 4.1l (Column
++  layout, log strip, one speed control, a visible Go queue) built. Decisions ADR-0013 to
++  ADR-0020; the curriculum's first entry in `design/curriculum.md`.
++- The game: Space runs the rules once and plays the pass back; key presses run no rules;
++  rule edits lock during a playback; Space presses queue and drop when nothing changes.
++- Tests: `./game/run_tests.sh`, 105 passing. Play check: `game/tests/visual/` (a driver
++  takes screenshots of the real window; procedure and dated records there).
++- Second opinions (`ADR-0020`, core-rule 12): Codex reviews each design batch and each
++  push, with briefs from `_meta/review-briefs.md`. The first of each closed on
++  2026-12-04, with records in `_meta/audits/`. Codex reads the whole project with its
++  own tools; the review tool was fixed in `~/.claude` (`f1f475a`).
++- Pushed to GitHub up to `0889c4b` on 2026-12-07; the handoff commit after it is local.
+ 
+ ## Waiting on the owner
+ 
+-- Push: commits after `5776371` are local (core-rule 7); `git rev-list --count
+-  origin/main..HEAD` gives the number.
+-- Whether to allow pushes after each finished green block (a core-rule 7 change).
++- The outer-loop design: the queue as the loop that hands control between player and
++  program (seeing, pausing and cancelling it, holding Space, a set count, running N
++  passes without playback), with the order of later structures (plan, Open decisions).
++- The session "Define second-opinion points in existing projects" waits for answers on
++  eight other projects; its Commerce branch is unmerged.
+ - The player's first playtest (4.1b): postponed until the game is more mature.
+ 
+ ## Recommended next block
+ 
+-4.1h, picture cards in edit mode. Alternatives: 4.1i (icon log), 4.1j (icon test with the
+-player, cheap evidence).
++A `/design` session on the outer loop and the ladder of structures: block 4.1h (picture
++cards in edit mode) builds on its answer. Alternatives: 4.1m (the hero's library in real
++Python, independent), 4.1p (a browsable log strip).

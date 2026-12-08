@@ -460,7 +460,8 @@ func _refresh_repeat() -> void:
 	_repeat_label.text = text
 	var frame := StyleBoxFlat.new()
 	frame.draw_center = false
-	if count > 0:
+	# The frame holds the cards; the Code view shows the loop as text instead.
+	if count > 0 and _repeat_line.visible:
 		# A border and an indent, like the body of a Python loop: shape, not colour.
 		frame.set_border_width_all(3)
 		frame.border_color = RuleCard.INK.lightened(0.6)

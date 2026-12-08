@@ -1,0 +1,203 @@
+extends SceneTree
+## Drives the real game window through the editor play check
+## (`game/tests/visual/play-check-editor.md`): picture-card editing by drag and by tap
+## (`ADR-0023`), the Repeat card (`ADR-0021`), the Go queue and Esc (block 4.1t), the map
+## editor's arrow keys (4.1s) and the win screen's keys (4.1r). Mouse and keys go through
+## Godot's input pipeline, as a player's would; it saves a screenshot at each step and
+## prints the program after each edit.
+##
+## Run from the repository root:
+##     ~/.local/bin/godot --path game --resolution 1600x900 \
+##         --script res://tests/visual/play_check_editor_driver.gd -- <output folder>
+
+var _out := ""
+var _game: Node
+## The last pointer position sent, so each motion event carries its distance: Godot starts
+## a drag only once the summed distance passes its threshold.
+var _pointer := Vector2.ZERO
+
+
+func _initialize() -> void:
+	var args := OS.get_cmdline_user_args()
+	_out = args[0] if args.size() > 0 else OS.get_user_data_dir().path_join("play_check_editor")
+	DirAccess.make_dir_recursive_absolute(_out)
+	_run.call_deferred()
+
+
+func _run() -> void:
+	var rules_driver = load("res://tests/visual/play_check_driver.gd").new()
+	_game = load("res://src/views/game_root.tscn").instantiate()
+	_game.level_data = rules_driver._check_level()
+	_game.telemetry_enabled = false
+	root.add_child(_game)
+	await _settle(0.3)
+	var panel: RulePanel = _game._rule_panel
+
+	panel.set_editing(true)
+	await _settle(0.2)
+	_print_rules("START")
+	await _shot("01-edit-tray")
+	await _drag(_piece(Rule.ACTION_TURN_BACK), _edit_cards()[1])
+	_print_rules("PIECE DRAGGED")
+	await _shot("02-piece-dragged")
+	await _drag(_edit_cards()[2], _edit_cards()[0])
+	_print_rules("RULE DRAGGED")
+	await _shot("03-rule-dragged")
+	await _click(_piece(Rule.CONDITION_DEAD_END))
+	await _shot("04-piece-chosen")
+	await _click(_edit_cards()[1])
+	_print_rules("PIECE TAPPED")
+	await _shot("05-piece-placed")
+
+	# A known program for the rest: rule 3 is the walker, the only rule on.
+	_game._on_restart_requested()
+	panel.put_piece(2, RulePiece.KIND_CONDITION, Rule.CONDITION_ONE_WAY_ON)
+	panel.put_piece(2, RulePiece.KIND_ACTION, Rule.ACTION_TAKE_THAT_WAY)
+	panel.toggle_rule(2)
+	panel.set_repeat(4)
+	await _settle(0.2)
+	await _shot("06-repeat-edit")
+	panel.set_editing(false)
+	await _settle(0.1)
+	await _key(KEY_SPACE)
+	# Each pass plays two steps of 0.35 s at 1x: pass 2 runs from about 0.7 s to 1.4 s.
+	await _settle(1.05)
+	print("REPEAT MID '%s'" % panel.get_repeat_text())
+	await _shot("07-repeat-pass-2")
+	await _settle(4.0)
+	panel.set_view("code")
+	await _settle(0.1)
+	await _shot("08-repeat-code")
+	panel.set_view(RuleCard.VIEW_PICTURES)
+
+	panel.set_repeat(0)
+	_game._on_restart_requested()
+	await _settle(0.1)
+	# Five quick presses: the first runs a pass, four wait. Held Space is timed by the clock,
+	# so its count varies by frame; its pace is covered by an automated test.
+	for press in 5:
+		await _key(KEY_SPACE)
+	print("QUEUE '%s'" % panel.get_queue_text())
+	await _shot("09-queue-held")
+	await _key(KEY_ESCAPE)
+	await _settle(0.2)
+	print("ESC '%s'" % panel.get_note())
+	await _shot("10-queue-esc")
+	await _settle(2.0)
+
+	_game._on_restart_requested()
+	for direction in [KEY_RIGHT, KEY_RIGHT, KEY_RIGHT, KEY_RIGHT, KEY_RIGHT, KEY_RIGHT]:
+		await _key(direction)
+	for direction in [KEY_RIGHT, KEY_RIGHT, KEY_DOWN, KEY_DOWN]:
+		await _key(direction)
+	await _settle(0.3)
+	var list: ItemList = _game._map_editor._list
+	await _key(KEY_DOWN)
+	await _key(KEY_DOWN)
+	await _key(KEY_UP)
+	await _key(KEY_DOWN, true)
+	print("MAP SELECTED %s" % [Array(list.get_selected_items())])
+	await _shot("11-map-list-stepped")
+	_game._give_map_to_bear()
+	await _settle(8.0)
+	await _shot("12-win-screen")
+	await _key(KEY_SPACE)
+	await _settle(0.2)
+	print("WIN AFTER SPACE visible=%s" % _game.get_node("HUD/WinOverlay").visible)
+	await _key(KEY_ENTER)
+	await _settle(0.3)
+	var hero: GridPos = _game.get_current_grid_position()
+	print(
+		(
+			"EDITOR CHECK DONE overlay=%s hero=%d,%d"
+			% [_game.get_node("HUD/WinOverlay").visible, hero.x, hero.y]
+		)
+	)
+	quit()
+
+
+func _print_rules(label: String) -> void:
+	var parts: Array[String] = []
+	for rule in _game._rule_book.get_rules():
+		parts.append("%s:%s" % [rule.condition, rule.action])
+	print("%s %s" % [label, ", ".join(parts)])
+
+
+func _edit_cards() -> Array[EditRuleCard]:
+	var cards: Array[EditRuleCard] = []
+	for node in _game._rule_panel.find_children("*", "", true, false):
+		if node is EditRuleCard:
+			cards.append(node)
+	return cards
+
+
+func _piece(key: String) -> RulePiece:
+	for piece in _game._rule_panel.get_pieces():
+		if piece.key == key:
+			return piece
+	return null
+
+
+func _drag(from: Control, to: Control) -> void:
+	var start := from.get_global_rect().get_center()
+	var end := to.get_global_rect().get_center()
+	await _motion(start, false)
+	await _button(start, true)
+	for step in range(1, 11):
+		await _motion(start.lerp(end, step / 10.0), true)
+	await _button(end, false)
+	await _settle(0.1)
+
+
+func _click(target: Control) -> void:
+	var at := target.get_global_rect().get_center()
+	await _motion(at, false)
+	await _button(at, true)
+	await _button(at, false)
+	await _settle(0.1)
+
+
+func _button(at: Vector2, pressed: bool) -> void:
+	var event := InputEventMouseButton.new()
+	event.button_index = MOUSE_BUTTON_LEFT
+	event.pressed = pressed
+	event.button_mask = MOUSE_BUTTON_MASK_LEFT if pressed else 0
+	event.position = at
+	event.global_position = at
+	root.push_input(event, true)
+	await process_frame
+
+
+func _motion(at: Vector2, held: bool) -> void:
+	var event := InputEventMouseMotion.new()
+	event.relative = at - _pointer
+	_pointer = at
+	event.button_mask = MOUSE_BUTTON_MASK_LEFT if held else 0
+	event.position = at
+	event.global_position = at
+	root.push_input(event, true)
+	await process_frame
+
+
+func _key(keycode: Key, shift := false) -> void:
+	await _send_key(keycode, true, shift)
+	await _send_key(keycode, false, shift)
+
+
+func _send_key(keycode: Key, pressed: bool, shift := false) -> void:
+	var event := InputEventKey.new()
+	event.keycode = keycode
+	event.physical_keycode = keycode
+	event.shift_pressed = shift
+	event.pressed = pressed
+	root.push_input(event)
+	await process_frame
+
+
+func _settle(seconds: float) -> void:
+	await create_timer(seconds).timeout
+
+
+func _shot(name: String) -> void:
+	await process_frame
+	root.get_texture().get_image().save_png(_out.path_join(name + ".png"))

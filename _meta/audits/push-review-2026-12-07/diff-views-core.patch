@@ -1,0 +1,880 @@
+diff --git a/game/src/entities/rule_book.gd b/game/src/entities/rule_book.gd
+index ab3242c..8a37b9e 100644
+--- a/game/src/entities/rule_book.gd
++++ b/game/src/entities/rule_book.gd
+@@ -59,6 +59,16 @@ func move(index: int, step: int) -> void:
+ 	_rules[target] = rule
+ 
+ 
++## Moves the rule at `from_index` so it ends at `to_index`, the others closing up behind
++## it (a rule dragged onto another, `ADR-0023`). Out-of-range indexes change nothing.
++func move_to(from_index: int, to_index: int) -> void:
++	if from_index < 0 or from_index >= _rules.size() or to_index < 0 or to_index >= _rules.size():
++		return
++	var rule := _rules[from_index]
++	_rules.remove_at(from_index)
++	_rules.insert(to_index, rule)
++
++
+ func size() -> int:
+ 	return _rules.size()
+ 
+diff --git a/game/src/views/game_root.gd b/game/src/views/game_root.gd
+index 06010c1..e533d6a 100644
+--- a/game/src/views/game_root.gd
++++ b/game/src/views/game_root.gd
+@@ -63,6 +63,8 @@ var _speed_panel: PanelContainer
+ var _is_playing_pass := false
+ ## Go presses made during a playback; each runs as its own pass, in turn.
+ var _queued_gos := 0
++## Holding Space adds Gos at the move keys' pace (block 4.1t).
++var _go_hold := HoldRepeat.new()
+ ## Bumped on restart and new mazes, so a playback in progress stops.
+ var _pass_generation := 0
+ ## The chalk the maze shows, which a playback reveals mark by mark.
+@@ -439,11 +441,15 @@ func _build_speed_control() -> void:
+ 	_speed_panel.offset_bottom = SPEED_ROW_BOTTOM
+ 	var row := HBoxContainer.new()
+ 	row.add_theme_constant_override("separation", 12)
++	# FOCUS_NONE, as in the rule panel: a button that keeps focus after a click swallows
++	# the arrow keys and Space the hero needs.
+ 	var slower := Button.new()
+ 	slower.text = "Slower -"
++	slower.focus_mode = Control.FOCUS_NONE
+ 	slower.pressed.connect(_change_speed.bind(-1))
+ 	var faster := Button.new()
+ 	faster.text = "+ Faster"
++	faster.focus_mode = Control.FOCUS_NONE
+ 	faster.pressed.connect(_change_speed.bind(1))
+ 	_speed_label = Label.new()
+ 	_speed_label.add_theme_font_size_override("font_size", 24)
+@@ -464,14 +470,28 @@ func _change_speed(step: int) -> void:
+ 
+ 
+ func _unhandled_key_input(event: InputEvent) -> void:
+-	if not (event is InputEventKey and event.pressed and not event.echo):
++	if not (event is InputEventKey) or event.echo:
++		return
++	if not event.pressed:
++		if event.keycode == KEY_SPACE:
++			_go_hold.stop()
+ 		return
+ 	if _has_won:
+-		pass
++		if (
++			_win_overlay != null
++			and _win_overlay.visible
++			and event.keycode in [KEY_ENTER, KEY_KP_ENTER]
++		):
++			_on_next_requested()
++			return
+ 	elif _rule_panel.is_editing():
+ 		pass
+ 	elif event.keycode == KEY_SPACE:
+ 		_on_go_requested()
++		_go_hold.start()
++		return
++	elif event.keycode == KEY_ESCAPE:
++		_drop_waiting_gos()
+ 		return
+ 	elif event.keycode >= KEY_1 and event.keycode <= KEY_9:
+ 		_rule_panel.toggle_rule(event.keycode - KEY_1)
+@@ -482,6 +502,36 @@ func _unhandled_key_input(event: InputEvent) -> void:
+ 		_change_speed(1)
+ 
+ 
++func _process(delta: float) -> void:
++	tick_go_hold(delta)
++
++
++## Adds a Go for each repeat of a held Space that fell due. Public so tests drive time.
++##
++## Args:
++##     delta: Seconds since the last tick.
++func tick_go_hold(delta: float) -> void:
++	if not _go_hold.is_held():
++		return
++	if _has_won or _rule_panel.is_editing():
++		_go_hold.stop()
++		return
++	var repeats := _go_hold.tick(delta, _controls.move_repeat_delay, _controls.move_repeat_interval)
++	for repeat in repeats:
++		_on_go_requested()
++
++
++## Esc: the waiting Gos are dropped; the pass playing now finishes, since the core has
++## already run it (`ADR-0021`).
++func _drop_waiting_gos() -> void:
++	if _queued_gos == 0:
++		return
++	_rule_panel.set_note(
++		"Stopped: %d waiting Go press%s dropped." % [_queued_gos, "" if _queued_gos == 1 else "es"]
++	)
++	_set_queued(0)
++
++
+ ## A fresh maze seed. Views may draw randomness; the core only receives the seed.
+ func _new_seed() -> int:
+ 	var rng := RandomNumberGenerator.new()
+@@ -556,7 +606,7 @@ func _build_controls_hint() -> void:
+ 	var hint := Label.new()
+ 	hint.text = (
+ 		"Arrows or WASD: move    Space: Go (runs the rules once)    "
+-		+ "1-9: switch a rule    - +: speed    R: restart"
++		+ "Esc: stop Gos    1-9: switch a rule    - +: speed    R: restart"
+ 	)
+ 	hint.add_theme_font_size_override("font_size", 16)
+ 	# Stops at the program column, so it never runs under its buttons.
+diff --git a/game/src/views/input/hold_repeat.gd b/game/src/views/input/hold_repeat.gd
+new file mode 100644
+index 0000000..9262522
+--- /dev/null
++++ b/game/src/views/input/hold_repeat.gd
+@@ -0,0 +1,48 @@
++extends RefCounted
++class_name HoldRepeat
++## The timer behind a held key: one action on the press, then after a delay one every
++## interval. Shared by the move keys and Space, so every held key keeps the same pace
++## on every machine (the operating system's own key repeat is ignored).
++
++var _held := false
++var _held_for := 0.0
++var _repeats_sent := 0
++
++
++## Starts a new hold. The press itself is the caller's first action.
++func start() -> void:
++	_held = true
++	_held_for = 0.0
++	_repeats_sent = 0
++
++
++func stop() -> void:
++	_held = false
++
++
++func is_held() -> bool:
++	return _held
++
++
++## Advances the hold and says how many repeats fell due in this tick.
++##
++## Args:
++##     delta: Seconds since the last tick.
++##     delay: Seconds from the press to the first repeat.
++##     interval: Seconds between repeats after the first.
++##
++## Returns:
++##     The number of repeats to act on now; 0 when not held.
++func tick(delta: float, delay: float, interval: float) -> int:
++	if not _held:
++		return 0
++	_held_for += delta
++	if _held_for < delay:
++		return 0
++	# The first repeat falls at the delay, then one per interval after it.
++	# A small tolerance keeps float rounding (0.2 + 0.05 + 0.1 < 0.35) from dropping a repeat.
++	const TOLERANCE := 0.000001
++	var due := int(floor((_held_for - delay) / interval + TOLERANCE)) + 1
++	var new_repeats := due - _repeats_sent
++	_repeats_sent = due
++	return maxi(new_repeats, 0)
+diff --git a/game/src/views/input/hold_repeat.gd.uid b/game/src/views/input/hold_repeat.gd.uid
+new file mode 100644
+index 0000000..91534e3
+--- /dev/null
++++ b/game/src/views/input/hold_repeat.gd.uid
+@@ -0,0 +1 @@
++uid://wo76aagjj8xk
+diff --git a/game/src/views/input/manual_input_adapter.gd b/game/src/views/input/manual_input_adapter.gd
+index de170fb..997d3f5 100644
+--- a/game/src/views/input/manual_input_adapter.gd
++++ b/game/src/views/input/manual_input_adapter.gd
+@@ -2,8 +2,7 @@ extends Node
+ class_name ManualInputAdapter
+ ## Turns key presses into move attempts. Holding a move key repeats the move at a steady
+ ## pace (the owner's E1 feedback, 2026-12-03): one move on the press, then after
+-## `repeat_delay`, one every `repeat_interval`. The operating system's own key repeat is
+-## ignored, so the pace is the same on every machine.
++## `repeat_delay`, one every `repeat_interval` (`HoldRepeat`).
+ 
+ signal move_attempted(direction: Vector2i)
+ signal restart_requested
+@@ -20,8 +19,7 @@ const _ACTION_TO_DIRECTION := {
+ @export var repeat_interval: float = 0.09
+ 
+ var _held_action := ""
+-var _held_for := 0.0
+-var _repeats_sent := 0
++var _hold := HoldRepeat.new()
+ 
+ 
+ func _ready() -> void:
+@@ -38,6 +36,7 @@ func _unhandled_input(event: InputEvent):
+ 	if not event.pressed:
+ 		if _held_action != "" and event.is_action_released(_held_action):
+ 			_held_action = ""
++			_hold.stop()
+ 		return
+ 
+ 	if event.is_action_pressed("restart"):
+@@ -49,8 +48,7 @@ func _unhandled_input(event: InputEvent):
+ 		if event.is_action_pressed(action):
+ 			move_attempted.emit(_ACTION_TO_DIRECTION[action])
+ 			_held_action = action
+-			_held_for = 0.0
+-			_repeats_sent = 0
++			_hold.start()
+ 			_mark_as_handled()
+ 			return
+ 
+@@ -66,15 +64,7 @@ func _process(delta: float) -> void:
+ func tick_repeat(delta: float) -> void:
+ 	if _held_action == "":
+ 		return
+-	_held_for += delta
+-	if _held_for < repeat_delay:
+-		return
+-	# The first repeat falls at the delay, then one per interval after it.
+-	# A small tolerance keeps float rounding (0.2 + 0.05 + 0.1 < 0.35) from dropping a repeat.
+-	const TOLERANCE := 0.000001
+-	var due := int(floor((_held_for - repeat_delay) / repeat_interval + TOLERANCE)) + 1
+-	while _repeats_sent < due:
+-		_repeats_sent += 1
++	for repeat in _hold.tick(delta, repeat_delay, repeat_interval):
+ 		move_attempted.emit(_ACTION_TO_DIRECTION[_held_action])
+ 
+ 
+diff --git a/game/src/views/ui/edit_rule_card.gd b/game/src/views/ui/edit_rule_card.gd
+new file mode 100644
+index 0000000..637dc7a
+--- /dev/null
++++ b/game/src/views/ui/edit_rule_card.gd
+@@ -0,0 +1,47 @@
++extends RuleCard
++class_name EditRuleCard
++## A rule card in edit mode (`ADR-0023`). It takes a tray piece dropped anywhere on it (a
++## "when" piece replaces the condition, a "do" piece the action), and it can be dragged
++## onto another rule to move there. A tap is reported, so a chosen piece can be put in.
++
++signal piece_dropped(index: int, piece_kind: String, key: String)
++signal rule_dropped(from_index: int, to_index: int)
++
++## The rule's place in the program, from 0.
++var index: int
++
++
++func _init(card_rule: Rule = null, rule_index: int = 0) -> void:
++	super(card_rule)
++	index = rule_index
++	flips_on_click = false
++
++
++## What a drop target receives when this rule is dragged.
++func drag_data() -> Dictionary:
++	return {"rule_index": index}
++
++
++func _get_drag_data(_at_position: Vector2) -> Variant:
++	if is_inside_tree():
++		var preview := RuleCard.new(rule)
++		preview.set_view(view)
++		preview.size = size
++		preview.modulate.a = 0.8
++		set_drag_preview(preview)
++	return drag_data()
++
++
++func _can_drop_data(_at_position: Vector2, data: Variant) -> bool:
++	if not data is Dictionary:
++		return false
++	if data.has("piece_kind"):
++		return true
++	return data.has("rule_index") and data["rule_index"] != index
++
++
++func _drop_data(_at_position: Vector2, data: Variant) -> void:
++	if data.has("piece_kind"):
++		piece_dropped.emit(index, data["piece_kind"], data["key"])
++	else:
++		rule_dropped.emit(data["rule_index"], index)
+diff --git a/game/src/views/ui/edit_rule_card.gd.uid b/game/src/views/ui/edit_rule_card.gd.uid
+new file mode 100644
+index 0000000..eedc84a
+--- /dev/null
++++ b/game/src/views/ui/edit_rule_card.gd.uid
+@@ -0,0 +1 @@
++uid://r8mplnqmyoem
+diff --git a/game/src/views/ui/map_editor_panel.gd b/game/src/views/ui/map_editor_panel.gd
+index 7ff7ae8..09e3dcb 100644
+--- a/game/src/views/ui/map_editor_panel.gd
++++ b/game/src/views/ui/map_editor_panel.gd
+@@ -1,8 +1,9 @@
+ extends PanelContainer
+ class_name MapEditorPanel
+ ## Experiment E3 B: the route as a numbered list the player cleans before the bear walks
+-## it. Select a stretch (click, then shift-click); it can be cut when the hero ends it on
+-## the tile where it started, such as a detour into a dead end and back, or a bump.
++## it. Select a stretch (click, then shift-click; or Down and Up to step, with Shift to
++## stretch); it can be cut when the hero ends it on the tile where it started, such as a
++## detour into a dead end and back, or a bump.
+ 
+ signal selection_changed(first: int, last: int)
+ signal cut_requested(first: int, last: int)
+@@ -16,6 +17,9 @@ var _undo_button: Button
+ var _route: Route
+ var _first := -1
+ var _last := -1
++## The line the arrow keys step from, and the line a Shift stretch is measured from.
++var _cursor := -1
++var _anchor := -1
+ 
+ 
+ func _init() -> void:
+@@ -35,7 +39,8 @@ func _init() -> void:
+ 	_list.select_mode = ItemList.SELECT_MULTI
+ 	_list.size_flags_vertical = Control.SIZE_EXPAND_FILL
+ 	_list.add_theme_font_size_override("font_size", 16)
+-	_list.multi_selected.connect(func(_index: int, _selected: bool): _on_selection())
++	_list.multi_selected.connect(_on_clicked)
++	_list.gui_input.connect(_on_list_input)
+ 	_status = Label.new()
+ 	_status.add_theme_font_size_override("font_size", 16)
+ 	_status.autowrap_mode = TextServer.AUTOWRAP_WORD
+@@ -78,9 +83,59 @@ func show_route(route: Route, can_undo: bool) -> void:
+ 	_undo_button.disabled = not can_undo
+ 	_first = -1
+ 	_last = -1
++	_cursor = -1
++	_anchor = -1
+ 	_cut_button.disabled = true
+ 	_status.text = "%d lines. Bear's walk so far: see the score after it walks." % actions.size()
+ 	visible = true
++	# The arrow keys step through the lines from the moment the list opens.
++	if _list.is_inside_tree():
++		_list.grab_focus()
++
++
++## Steps the selection with Down and Up, or stretches it with Shift (the owner, 2026-12-07:
++## Down goes to the next move, Up to the one before). Accepting the event stops the list's
++## own handling, which only moves an outline in multi-select mode.
++func _on_list_input(event: InputEvent) -> void:
++	if not (event is InputEventKey and event.pressed):
++		return
++	var step := 0
++	if event.keycode == KEY_DOWN:
++		step = 1
++	elif event.keycode == KEY_UP:
++		step = -1
++	else:
++		return
++	_list.accept_event()
++	step_selection(step, event.shift_pressed)
++
++
++## Moves the selection one line.
++##
++## Args:
++##     step: +1 for the next line, -1 for the one before.
++##     stretch: Keep the first selected line and extend to the new one, as Shift does.
++func step_selection(step: int, stretch: bool) -> void:
++	if _list.item_count == 0:
++		return
++	if _cursor < 0:
++		_cursor = 0 if step > 0 else _list.item_count - 1
++	else:
++		_cursor = clampi(_cursor + step, 0, _list.item_count - 1)
++	if not stretch or _anchor < 0:
++		_anchor = _cursor
++	_list.deselect_all()
++	for index in range(mini(_anchor, _cursor), maxi(_anchor, _cursor) + 1):
++		_list.select(index, false)
++	_list.ensure_current_is_visible()
++	_on_selection()
++
++
++func _on_clicked(index: int, _selected: bool) -> void:
++	_cursor = index
++	if not Input.is_key_pressed(KEY_SHIFT) or _anchor < 0:
++		_anchor = index
++	_on_selection()
+ 
+ 
+ func _on_selection() -> void:
+diff --git a/game/src/views/ui/rule_card.gd b/game/src/views/ui/rule_card.gd
+index a714c4b..bfc35e9 100644
+--- a/game/src/views/ui/rule_card.gd
++++ b/game/src/views/ui/rule_card.gd
+@@ -4,9 +4,16 @@ class_name RuleCard
+ ## shape), told apart by shape, not colour alone. Faces: a picture of the situation with
+ ## the condition's symbol in the corner, the symbol alone, or words. Clicking flips the
+ ## card to its back: words and the Simulated Python line. Placeholder art drawn in code
+-## from one set of shapes (`design/visual-language.md`, The method).
++## from one set of shapes (`design/visual-language.md`, The method). A card can also draw
++## only one half: the pieces of the edit tray (`RulePiece`, `ADR-0023`).
+ 
+ signal flipped
++## A click that was not the start of a drag, on a card that does not flip (`ADR-0023`).
++signal tapped
++
++const HALF_BOTH := "both"
++const HALF_WHEN := "when"
++const HALF_DO := "do"
+ 
+ const VIEW_PICTURES := "pictures"
+ const VIEW_SYMBOLS := "symbols"
+@@ -39,6 +46,12 @@ var view := VIEW_PICTURES
+ var _is_flipped := false
+ var _check := CHECK_NONE
+ var _is_pointed := false
++## Which halves this card draws.
++var half := HALF_BOTH
++## Play-mode cards flip on a click; edit-mode cards and pieces report a tap instead.
++var flips_on_click := true
++## Set when a drag starts after the press, so the release is not taken for a tap.
++var _dragged := false
+ 
+ 
+ func _init(card_rule: Rule = null) -> void:
+@@ -74,16 +87,43 @@ func flip() -> void:
+ 	flipped.emit()
+ 
+ 
++## Marks the card with the heavy frame: the rule being read during a Go, or the piece
++## chosen in the edit tray.
++func set_pointed(pointed: bool) -> void:
++	_is_pointed = pointed
++	queue_redraw()
++
++
++## A click acts on release, and only if no drag started in between: dragging a card must
++## not also tap it.
+ func _gui_input(event: InputEvent) -> void:
+-	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+-		flip()
++	if not (event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT):
++		return
++	if event.pressed:
++		_dragged = false
+ 		accept_event()
++		return
++	if _dragged:
++		return
++	accept_event()
++	if flips_on_click:
++		flip()
++	else:
++		tapped.emit()
++
++
++func _notification(what: int) -> void:
++	if what == NOTIFICATION_DRAG_BEGIN:
++		_dragged = true
+ 
+ 
+ func _draw() -> void:
+ 	if rule == null:
+ 		return
+ 	var alpha := 1.0 if rule.enabled and _check != CHECK_NO else 0.45
++	if half != HALF_BOTH:
++		_draw_half(alpha)
++		return
+ 	var when_rect := Rect2(0, 0, size.x * 0.56, size.y)
+ 	var do_rect := Rect2(size.x * 0.58, 0, size.x * 0.42, size.y)
+ 	_draw_when_box(when_rect, alpha)
+@@ -122,6 +162,39 @@ func _draw() -> void:
+ 		draw_style_box(frame, Rect2(Vector2.ZERO, size).grow(-1))
+ 
+ 
++## One half filling the whole card: a tray piece, in the current view.
++func _draw_half(alpha: float) -> void:
++	var rect := Rect2(Vector2.ZERO, size)
++	if half == HALF_WHEN:
++		_draw_when_box(rect, alpha)
++		if view == VIEW_WORDS:
++			_text(Rule.CONDITION_WORDS[rule.condition], rect, 15, alpha)
++		elif view == VIEW_PICTURES and PICTURES.has(rule.condition):
++			var side := minf(rect.size.y - 12, rect.size.x - 12)
++			_draw_picture(
++				rule.condition,
++				Rect2(rect.get_center() - Vector2(side, side) * 0.5, Vector2(side, side)),
++				alpha
++			)
++		else:
++			_draw_symbol(
++				rule.condition, Rect2(rect.get_center() - Vector2(24, 24), Vector2(48, 48)), alpha
++			)
++	else:
++		_draw_do_arrow(rect, alpha)
++		if view == VIEW_WORDS:
++			_text(Rule.ACTION_WORDS[rule.action], _do_inner(rect), 15, alpha)
++		else:
++			_draw_action(rule.action, _do_inner(rect), alpha)
++	if _is_pointed:
++		var frame := StyleBoxFlat.new()
++		frame.draw_center = false
++		frame.set_corner_radius_all(12)
++		frame.set_border_width_all(4)
++		frame.border_color = INK
++		draw_style_box(frame, rect.grow(-1))
++
++
+ ## A tick and "yes", or a cross and "no", on a paper badge.
+ func _draw_check_badge(rect: Rect2) -> void:
+ 	var badge := StyleBoxFlat.new()
+diff --git a/game/src/views/ui/rule_panel.gd b/game/src/views/ui/rule_panel.gd
+index 450db47..de8a014 100644
+--- a/game/src/views/ui/rule_panel.gd
++++ b/game/src/views/ui/rule_panel.gd
+@@ -2,9 +2,11 @@ extends PanelContainer
+ class_name RulePanel
+ ## The hero's rules (experiments E2 and E3). Play mode: a switch and a card per rule
+ ## (`RuleCard`, `ADR-0012`), seen as Pictures, Symbols or Words, or the whole program as
+-## Code. Edit mode (experiment E3 C): each rule gets a condition menu, an action menu, and
+-## up, down and delete buttons; rules can be added. During a Go the game shows each check
+-## here (`ADR-0015`): a pointer on the rule being read, and "yes" or "no" on each card.
++## Code. Edit mode (`ADR-0023`): the rules stay picture cards; a tray above them holds the
++## "when" and "do" pieces, which she drags onto a rule or taps and then taps the rule.
++## Rules are dragged onto each other to reorder, and keep Up, Down and Delete buttons.
++## During a Go the game shows each check here (`ADR-0015`): a pointer on the rule being
++## read, and "yes" or "no" on each card.
+ 
+ signal rules_changed
+ signal edit_mode_changed(editing: bool)
+@@ -27,10 +29,19 @@ var _pointer := 0
+ var _go_button: Button
+ ## A short message under the header, such as why queued Gos were dropped.
+ var _note: Label
++## The waiting Gos in large type under the header (block 4.1t: "+3" on the button was easy
++## to miss).
++var _queue_label: Label
+ var _queued := 0
+ ## True while a Go plays back: the program must not change under a running pass, or the
+ ## queue would be judged by rules that are no longer there (push review, 2026-12-04).
+ var _locked := false
++## The edit tray: one piece per condition and per action, shown only while editing.
++var _tray: VBoxContainer
++var _pieces: Array[RulePiece] = []
++## The piece chosen by a tap, waiting for a tap on a rule; empty kind for none.
++var _held_kind := ""
++var _held_key := ""
+ 
+ 
+ func _init() -> void:
+@@ -54,6 +65,9 @@ func _init() -> void:
+ 	_note.autowrap_mode = TextServer.AUTOWRAP_WORD
+ 	_note.add_theme_font_size_override("font_size", 15)
+ 	_note.visible = false
++	_queue_label = Label.new()
++	_queue_label.add_theme_font_size_override("font_size", 22)
++	_queue_label.visible = false
+ 	set_queued(0)
+ 	var views := HBoxContainer.new()
+ 	var group := ButtonGroup.new()
+@@ -79,16 +93,17 @@ func _init() -> void:
+ 	_add_button.pressed.connect(add_rule)
+ 	_python = Label.new()
+ 	_python.add_theme_font_size_override("font_size", 15)
++	_tray = _build_tray()
+ 	# The rules scroll when there are more than the column holds (`ADR-0016`).
+ 	_scroll = ScrollContainer.new()
+ 	_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+ 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+ 	var program := VBoxContainer.new()
+ 	program.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+-	for child in [_rows, _add_button, _python]:
++	for child in [_tray, _rows, _add_button, _python]:
+ 		program.add_child(child)
+ 	_scroll.add_child(program)
+-	for child in [header, _note, views, _scroll]:
++	for child in [header, _queue_label, _note, views, _scroll]:
+ 		box.add_child(child)
+ 	add_child(box)
+ 
+@@ -120,6 +135,8 @@ func set_editing(editing: bool) -> void:
+ 	if _blocked():
+ 		return
+ 	_editing = editing
++	_held_kind = ""
++	_held_key = ""
+ 	_refresh()
+ 	edit_mode_changed.emit(editing)
+ 
+@@ -171,10 +188,17 @@ func get_pointer() -> int:
+ 	return _pointer
+ 
+ 
+-## Shows how many Go presses wait their turn on the Go button: "Go (Space) +3".
++## Shows how many Go presses wait their turn: "+3" on the Go button, and a large line
++## under the header that says how to stop them.
+ func set_queued(count: int) -> void:
+ 	_queued = count
+ 	_go_button.text = "Go (Space)" + (" +%d" % count if count > 0 else "")
++	_queue_label.text = ("%d more Go%s waiting  (Esc stops)" % [count, "" if count == 1 else "s"])
++	_queue_label.visible = count > 0
++
++
++func get_queue_text() -> String:
++	return _queue_label.text if _queue_label.visible else ""
+ 
+ 
+ func get_queued() -> int:
+@@ -244,6 +268,54 @@ func move_rule(index: int, step: int) -> void:
+ 	_changed()
+ 
+ 
++## Moves a rule to another place: a rule dragged onto another (`ADR-0023`).
++func move_rule_to(from_index: int, to_index: int) -> void:
++	if _blocked():
++		return
++	_book.move_to(from_index, to_index)
++	_changed()
++
++
++## Puts a tray piece into rule `index`: a condition piece replaces its condition, an action
++## piece its action. Dragging and tapping both end here (`ADR-0023`).
++func put_piece(index: int, piece_kind: String, key: String) -> void:
++	if piece_kind == RulePiece.KIND_CONDITION:
++		set_condition(index, key)
++	else:
++		set_action(index, key)
++
++
++## A tap on a tray piece chooses it; a second tap on the same piece puts it back.
++func hold_piece(piece_kind: String, key: String) -> void:
++	if _held_kind == piece_kind and _held_key == key:
++		_held_kind = ""
++		_held_key = ""
++		set_note("")
++	else:
++		_held_kind = piece_kind
++		_held_key = key
++		set_note("Now tap a rule to put this card in it.")
++	_refresh()
++
++
++## The chosen piece as [kind, key], or an empty array for none.
++func get_held() -> Array:
++	return [] if _held_kind == "" else [_held_kind, _held_key]
++
++
++## A tap on rule `index`: with a piece chosen, the piece goes in and is put back.
++func tap_rule(index: int) -> void:
++	if _held_kind == "":
++		return
++	var piece_kind := _held_kind
++	var key := _held_key
++	_held_kind = ""
++	_held_key = ""
++	set_note("")
++	put_piece(index, piece_kind, key)
++	_refresh()
++
++
+ func get_python() -> String:
+ 	return _python.text
+ 
+@@ -269,6 +341,13 @@ func _refresh() -> void:
+ 				_edit_row(index, rules[index]) if _editing else _play_row(index, rules[index])
+ 			)
+ 	_edit_button.text = "Done" if _editing else "Edit rules"
++	_tray.visible = _editing
++	for piece in _pieces:
++		piece.set_view(_view if _view != "code" else RuleCard.VIEW_PICTURES)
++		var chosen := piece.kind == _held_kind and piece.key == _held_key
++		piece.set_pointed(chosen)
++		# While a piece is chosen the others fade, so the choice shows without colour.
++		piece.modulate.a = 1.0 if _held_kind == "" or chosen else 0.35
+ 	_add_button.visible = _editing
+ 	_python.visible = show_code or _editing
+ 	_python.text = _book.to_python({} if _editing else _checks)
+@@ -297,43 +376,64 @@ func _play_row(index: int, rule: Rule) -> Control:
+ 
+ func _edit_row(index: int, rule: Rule) -> Control:
+ 	var box := VBoxContainer.new()
+-	var top := HBoxContainer.new()
++	var row := HBoxContainer.new()
+ 	var switch := CheckBox.new()
+ 	switch.focus_mode = Control.FOCUS_NONE
+ 	switch.button_pressed = rule.enabled
+-	switch.text = "%d. if" % (index + 1)
++	switch.text = str(index + 1)
+ 	switch.toggled.connect(func(_on: bool): toggle_rule(index))
+-	var condition := _menu(Rule.CONDITIONS, Rule.CONDITION_WORDS, rule.condition)
+-	condition.item_selected.connect(func(item: int): set_condition(index, Rule.CONDITIONS[item]))
+-	top.add_child(switch)
+-	top.add_child(condition)
+-	var bottom := HBoxContainer.new()
+-	var then := Label.new()
+-	then.text = "    then"
+-	var action := _menu(Rule.ACTIONS, Rule.ACTION_WORDS, rule.action)
+-	action.item_selected.connect(func(item: int): set_action(index, Rule.ACTIONS[item]))
+-	bottom.add_child(then)
+-	bottom.add_child(action)
++	var card := EditRuleCard.new(rule, index)
++	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
++	card.set_view(_view if _view != "code" else RuleCard.VIEW_PICTURES)
++	card.tapped.connect(tap_rule.bind(index))
++	card.piece_dropped.connect(put_piece)
++	card.rule_dropped.connect(move_rule_to)
++	row.add_child(switch)
++	row.add_child(card)
++	var buttons := HBoxContainer.new()
++	buttons.alignment = BoxContainer.ALIGNMENT_END
+ 	for spec in [["Up", -1], ["Down", 1]]:
+ 		var button := Button.new()
+ 		button.text = spec[0]
+ 		button.focus_mode = Control.FOCUS_NONE
+ 		button.pressed.connect(move_rule.bind(index, spec[1]))
+-		bottom.add_child(button)
++		buttons.add_child(button)
+ 	var delete := Button.new()
+ 	delete.text = "Delete"
+ 	delete.focus_mode = Control.FOCUS_NONE
+ 	delete.pressed.connect(remove_rule.bind(index))
+-	bottom.add_child(delete)
+-	box.add_child(top)
+-	box.add_child(bottom)
++	buttons.add_child(delete)
++	box.add_child(row)
++	box.add_child(buttons)
+ 	return box
+ 
+ 
+-func _menu(keys: Array[String], words: Dictionary, selected: String) -> OptionButton:
+-	var menu := OptionButton.new()
+-	menu.focus_mode = Control.FOCUS_NONE
+-	for key in keys:
+-		menu.add_item(words[key])
+-	menu.select(keys.find(selected))
+-	return menu
++## The tray: a row of "when" pieces and a row of "do" pieces, each labelled.
++func _build_tray() -> VBoxContainer:
++	var tray := VBoxContainer.new()
++	tray.visible = false
++	var help := Label.new()
++	help.text = "Drag a card onto a rule, or tap it and then the rule."
++	help.autowrap_mode = TextServer.AUTOWRAP_WORD
++	help.add_theme_font_size_override("font_size", 14)
++	tray.add_child(help)
++	for spec in [
++		["When", RulePiece.KIND_CONDITION, Rule.CONDITIONS],
++		["Do", RulePiece.KIND_ACTION, Rule.ACTIONS],
++	]:
++		var row := HBoxContainer.new()
++		var label := Label.new()
++		label.text = spec[0]
++		label.custom_minimum_size = Vector2(44, 0)
++		row.add_child(label)
++		for key in spec[2]:
++			var piece := RulePiece.new(spec[1], key)
++			piece.tapped.connect(hold_piece.bind(spec[1], key))
++			_pieces.append(piece)
++			row.add_child(piece)
++		tray.add_child(row)
++	return tray
++
++
++func get_pieces() -> Array[RulePiece]:
++	return _pieces
+diff --git a/game/src/views/ui/rule_piece.gd b/game/src/views/ui/rule_piece.gd
+new file mode 100644
+index 0000000..b283b6c
+--- /dev/null
++++ b/game/src/views/ui/rule_piece.gd
+@@ -0,0 +1,43 @@
++extends RuleCard
++class_name RulePiece
++## One piece of the edit tray (`ADR-0023`): a "when" picture (a condition) or a "do" arrow
++## (an action), drawn as that half of a rule card. She drags it onto a rule, or taps it
++## and then taps the rule.
++
++const KIND_CONDITION := "condition"
++const KIND_ACTION := "action"
++
++## Which half this piece is, and the condition or action it stands for.
++var kind: String
++var key: String
++
++
++func _init(
++	piece_kind: String = KIND_CONDITION, piece_key: String = Rule.CONDITION_ONE_WAY_ON
++) -> void:
++	assert(piece_kind in [KIND_CONDITION, KIND_ACTION], "Unknown piece kind %s" % piece_kind)
++	kind = piece_kind
++	key = piece_key
++	var shown := (
++		Rule.new(piece_key, Rule.ACTION_TAKE_THAT_WAY)
++		if piece_kind == KIND_CONDITION
++		else Rule.new(Rule.CONDITION_ONE_WAY_ON, piece_key)
++	)
++	super(shown)
++	half = HALF_WHEN if piece_kind == KIND_CONDITION else HALF_DO
++	flips_on_click = false
++	custom_minimum_size = Vector2(84, 76) if piece_kind == KIND_CONDITION else Vector2(76, 76)
++
++
++## What a drop target receives: the piece's kind and key.
++func drag_data() -> Dictionary:
++	return {"piece_kind": kind, "key": key}
++
++
++func _get_drag_data(_at_position: Vector2) -> Variant:
++	if is_inside_tree():
++		var preview := RulePiece.new(kind, key)
++		preview.set_view(view)
++		preview.size = custom_minimum_size
++		set_drag_preview(preview)
++	return drag_data()
+diff --git a/game/src/views/ui/rule_piece.gd.uid b/game/src/views/ui/rule_piece.gd.uid
+new file mode 100644
+index 0000000..ea2b25c
+--- /dev/null
++++ b/game/src/views/ui/rule_piece.gd.uid
+@@ -0,0 +1 @@
++uid://4b7b1ywfdwan
+diff --git a/game/src/views/ui/win_overlay.gd b/game/src/views/ui/win_overlay.gd
+index f3ed825..970bf60 100644
+--- a/game/src/views/ui/win_overlay.gd
++++ b/game/src/views/ui/win_overlay.gd
+@@ -1,5 +1,9 @@
+ extends Control
+ class_name WinOverlay
++## The score after the bear's walk, with "Play again" and "Next maze". It stays until she
++## chooses: R plays again and Enter goes to the next maze. The buttons never take
++## keyboard focus (`focus_mode` 0 in the scene), so Space, her Go key, cannot press one by
++## habit (block 4.1r).
+ 
+ signal replay_pressed
+ signal next_pressed
+@@ -17,8 +21,6 @@ func _ready() -> void:
+ 
+ func show_overlay() -> void:
+ 	visible = true
+-	if _replay_button != null:
+-		_replay_button.grab_focus()
+ 
+ 
+ ## Sets the headline and the line under it, such as the hand-over score.
+diff --git a/game/src/views/ui/win_overlay.tscn b/game/src/views/ui/win_overlay.tscn
+index e90ed9e..eb682fb 100644
+--- a/game/src/views/ui/win_overlay.tscn
++++ b/game/src/views/ui/win_overlay.tscn
+@@ -68,13 +68,15 @@ horizontal_alignment = 1
+ vertical_alignment = 1
+ 
+ [node name="ReplayButton" type="Button" parent="PanelContainer/MarginContainer/Content"]
+-text = "Play again"
++focus_mode = 0
++text = "Play again (R)"
+ size_flags_horizontal = 3
+ size_flags_vertical = 0
+ theme_override_font_sizes/font_size = 20
+ 
+ [node name="NextButton" type="Button" parent="PanelContainer/MarginContainer/Content"]
+-text = "Next maze"
++focus_mode = 0
++text = "Next maze (Enter)"
+ size_flags_horizontal = 3
+ size_flags_vertical = 0
+ theme_override_font_sizes/font_size = 20
