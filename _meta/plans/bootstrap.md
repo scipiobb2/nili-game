@@ -11,7 +11,7 @@ date_added: 2026-12-02
 
 | | |
 |---|---|
-| Phase | 0–3 done (3.4 parked, `ADR-0009`). Phase 4: experiments E1–E3 and rule cards built on 2026-12-03; execution model designed 2026-12-04 (`ADR-0013` to `ADR-0018`); 4.1k and 4.1l built 2026-12-04; outer-loop `/design` closed 2026-12-07 (`ADR-0021`, `ADR-0022`); 4.1r and 4.1s built 2026-12-07; next: 4.1t |
+| Phase | 0–3 done (3.4 parked, `ADR-0009`). Phase 4: experiments E1–E3 and rule cards built on 2026-12-03; execution model designed 2026-12-04 (`ADR-0013` to `ADR-0018`); 4.1k and 4.1l built 2026-12-04; outer-loop `/design` closed 2026-12-07 (`ADR-0021`, `ADR-0022`); 4.1r, 4.1s and 4.1t built 2026-12-07; next: 4.1h (picture cards in edit mode) |
 | Working mode | The owner, 2026-12-02: go from block to block without stopping; record each decision as it is made; stop only for something important (a choice about what the player meets, money, anything hard to undo) or when the plan is done. This is the plan-wide `auto-start` of `vector-protocol.md`; each push still needs the owner's yes (core-rule 7) |
 | Where to work | `~/claude_projects/Nili game/`. Open sessions here and run `/start` |
 | Old folder | `~/PycharmProjects/nili-game` is the pre-scaffold clone. Not used any more; the owner may delete it once this folder is confirmed |
@@ -187,9 +187,12 @@ with a use-case class and a DTO (a plain copy of state passed between layers).
   marks a stretch from the keyboard (Shift with the arrows is the common way).
   Done 2026-12-07: the list takes the keys when it opens; Down and Up step the selection,
   Shift with them stretches it, and clicks keep working.
-- [ ] 4.1t The Go queue's handling (`ADR-0021`, the owner's notes of 2026-12-04): a
+- [x] 4.1t The Go queue's handling (`ADR-0021`, the owner's notes of 2026-12-04): a
   larger counter beside Go; Esc drops the waiting Gos and lets the current pass finish;
   holding Space adds Gos at the arrow keys' repeat pace.
+  Done 2026-12-07: "3 more Gos waiting (Esc stops)" in large type under the header; Esc
+  drops them with a note; held Space and held arrows share one timer (`HoldRepeat`); the
+  key hint names Esc.
 - [ ] 4.1u The "Repeat ×N" card (`ADR-0021`, `design/curriculum.md`): wraps the whole rule
   list, N set before Go, the count shown going down; the loop runs in the core and its
   passes are events. After 4.1h, so it is built as a picture card.

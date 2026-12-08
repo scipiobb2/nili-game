@@ -63,6 +63,8 @@ var _speed_panel: PanelContainer
 var _is_playing_pass := false
 ## Go presses made during a playback; each runs as its own pass, in turn.
 var _queued_gos := 0
+## Holding Space adds Gos at the move keys' pace (block 4.1t).
+var _go_hold := HoldRepeat.new()
 ## Bumped on restart and new mazes, so a playback in progress stops.
 var _pass_generation := 0
 ## The chalk the maze shows, which a playback reveals mark by mark.
@@ -468,7 +470,11 @@ func _change_speed(step: int) -> void:
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
-	if not (event is InputEventKey and event.pressed and not event.echo):
+	if not (event is InputEventKey) or event.echo:
+		return
+	if not event.pressed:
+		if event.keycode == KEY_SPACE:
+			_go_hold.stop()
 		return
 	if _has_won:
 		if (
@@ -482,6 +488,10 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		pass
 	elif event.keycode == KEY_SPACE:
 		_on_go_requested()
+		_go_hold.start()
+		return
+	elif event.keycode == KEY_ESCAPE:
+		_drop_waiting_gos()
 		return
 	elif event.keycode >= KEY_1 and event.keycode <= KEY_9:
 		_rule_panel.toggle_rule(event.keycode - KEY_1)
@@ -490,6 +500,36 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		_change_speed(-1)
 	elif event.keycode in [KEY_EQUAL, KEY_PLUS, KEY_KP_ADD]:
 		_change_speed(1)
+
+
+func _process(delta: float) -> void:
+	tick_go_hold(delta)
+
+
+## Adds a Go for each repeat of a held Space that fell due. Public so tests drive time.
+##
+## Args:
+##     delta: Seconds since the last tick.
+func tick_go_hold(delta: float) -> void:
+	if not _go_hold.is_held():
+		return
+	if _has_won or _rule_panel.is_editing():
+		_go_hold.stop()
+		return
+	var repeats := _go_hold.tick(delta, _controls.move_repeat_delay, _controls.move_repeat_interval)
+	for repeat in repeats:
+		_on_go_requested()
+
+
+## Esc: the waiting Gos are dropped; the pass playing now finishes, since the core has
+## already run it (`ADR-0021`).
+func _drop_waiting_gos() -> void:
+	if _queued_gos == 0:
+		return
+	_rule_panel.set_note(
+		"Stopped: %d waiting Go press%s dropped." % [_queued_gos, "" if _queued_gos == 1 else "es"]
+	)
+	_set_queued(0)
 
 
 ## A fresh maze seed. Views may draw randomness; the core only receives the seed.
@@ -566,7 +606,7 @@ func _build_controls_hint() -> void:
 	var hint := Label.new()
 	hint.text = (
 		"Arrows or WASD: move    Space: Go (runs the rules once)    "
-		+ "1-9: switch a rule    - +: speed    R: restart"
+		+ "Esc: stop Gos    1-9: switch a rule    - +: speed    R: restart"
 	)
 	hint.add_theme_font_size_override("font_size", 16)
 	# Stops at the program column, so it never runs under its buttons.

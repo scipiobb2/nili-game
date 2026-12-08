@@ -27,6 +27,9 @@ var _pointer := 0
 var _go_button: Button
 ## A short message under the header, such as why queued Gos were dropped.
 var _note: Label
+## The waiting Gos in large type under the header (block 4.1t: "+3" on the button was easy
+## to miss).
+var _queue_label: Label
 var _queued := 0
 ## True while a Go plays back: the program must not change under a running pass, or the
 ## queue would be judged by rules that are no longer there (push review, 2026-12-04).
@@ -54,6 +57,9 @@ func _init() -> void:
 	_note.autowrap_mode = TextServer.AUTOWRAP_WORD
 	_note.add_theme_font_size_override("font_size", 15)
 	_note.visible = false
+	_queue_label = Label.new()
+	_queue_label.add_theme_font_size_override("font_size", 22)
+	_queue_label.visible = false
 	set_queued(0)
 	var views := HBoxContainer.new()
 	var group := ButtonGroup.new()
@@ -88,7 +94,7 @@ func _init() -> void:
 	for child in [_rows, _add_button, _python]:
 		program.add_child(child)
 	_scroll.add_child(program)
-	for child in [header, _note, views, _scroll]:
+	for child in [header, _queue_label, _note, views, _scroll]:
 		box.add_child(child)
 	add_child(box)
 
@@ -171,10 +177,17 @@ func get_pointer() -> int:
 	return _pointer
 
 
-## Shows how many Go presses wait their turn on the Go button: "Go (Space) +3".
+## Shows how many Go presses wait their turn: "+3" on the Go button, and a large line
+## under the header that says how to stop them.
 func set_queued(count: int) -> void:
 	_queued = count
 	_go_button.text = "Go (Space)" + (" +%d" % count if count > 0 else "")
+	_queue_label.text = ("%d more Go%s waiting  (Esc stops)" % [count, "" if count == 1 else "s"])
+	_queue_label.visible = count > 0
+
+
+func get_queue_text() -> String:
+	return _queue_label.text if _queue_label.visible else ""
 
 
 func get_queued() -> int:

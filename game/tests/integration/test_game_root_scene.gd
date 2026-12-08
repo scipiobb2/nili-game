@@ -321,3 +321,49 @@ func test_down_and_up_step_the_map_selection_and_shift_stretches_it():
 		editor.step_selection(-1, false)
 	assert_eq(Array(list.get_selected_items()), [0], "Up stops at the first line")
 	game_root.free()
+
+
+func _key_up(keycode: Key) -> InputEventKey:
+	var event := _key(keycode)
+	event.pressed = false
+	return event
+
+
+# Block 4.1t: the waiting Gos show in large type, and Esc drops them while the pass
+# playing now finishes.
+func test_esc_drops_the_waiting_gos_and_the_current_pass_finishes():
+	var game_root := _timed_game_root()
+	game_root._unhandled_key_input(_key(KEY_SPACE))
+	game_root._unhandled_key_input(_key_up(KEY_SPACE))
+	game_root._unhandled_key_input(_key(KEY_SPACE))
+	game_root._unhandled_key_input(_key_up(KEY_SPACE))
+	game_root._unhandled_key_input(_key(KEY_SPACE))
+	game_root._unhandled_key_input(_key_up(KEY_SPACE))
+	assert_eq(game_root._queued_gos, 2, "two presses wait behind the running pass")
+	assert_eq(
+		game_root._rule_panel.get_queue_text(),
+		"2 more Gos waiting  (Esc stops)",
+		"the large counter names the count and the way out"
+	)
+	game_root._unhandled_key_input(_key(KEY_ESCAPE))
+	assert_eq(game_root._queued_gos, 0, "Esc drops them")
+	assert_eq(game_root._rule_panel.get_queue_text(), "", "the counter goes")
+	assert_eq(game_root._rule_panel.get_note(), "Stopped: 2 waiting Go presses dropped.")
+	assert_true(game_root._is_playing_pass, "the pass playing now goes on")
+	await wait_seconds(0.4)
+	assert_false(game_root._is_playing_pass, "and finishes, with no pass after it")
+
+
+# Block 4.1t: holding Space adds Gos at the move keys' pace; releasing it stops them.
+func test_holding_space_adds_gos_at_the_move_keys_pace():
+	var game_root := _timed_game_root()
+	var controls: ControlsConfig = game_root._controls
+	game_root._unhandled_key_input(_key(KEY_SPACE))
+	assert_true(game_root._is_playing_pass, "the press runs a pass")
+	game_root.tick_go_hold(controls.move_repeat_delay - 0.01)
+	assert_eq(game_root._queued_gos, 0, "no repeat before the delay")
+	game_root.tick_go_hold(0.01 + controls.move_repeat_interval * 2)
+	assert_eq(game_root._queued_gos, 3, "one at the delay, then one per interval")
+	game_root._unhandled_key_input(_key_up(KEY_SPACE))
+	game_root.tick_go_hold(1.0)
+	assert_eq(game_root._queued_gos, 3, "releasing Space stops adding")
