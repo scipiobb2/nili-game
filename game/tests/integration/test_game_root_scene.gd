@@ -252,3 +252,72 @@ func test_the_strip_lights_the_bears_first_step_while_it_walks():
 	game_root._give_map_to_bear()
 	await wait_seconds(0.1)
 	assert_eq(game_root._log_strip.get_highlight(), 0, "step 1 is lit while the bear takes it")
+
+
+func _win_demo_level(game_root: Node2D) -> void:
+	# Demo level: start (1, 1), goal (4, 3); the first Right is a bump, so the route has
+	# eight lines.
+	var path := [
+		Vector2i.RIGHT,
+		Vector2i.UP,
+		Vector2i.RIGHT,
+		Vector2i.RIGHT,
+		Vector2i.DOWN,
+		Vector2i.DOWN,
+		Vector2i.RIGHT,
+		Vector2i.DOWN
+	]
+	for direction in path:
+		game_root._on_move_attempted(direction)
+
+
+func _key(keycode: Key, shift := false) -> InputEventKey:
+	var event := InputEventKey.new()
+	event.keycode = keycode
+	event.pressed = true
+	event.shift_pressed = shift
+	return event
+
+
+# Space pressed by habit used to press the focused "Play again" and restart the same maze
+# (block 4.1r). The win screen now waits: Space does nothing, Enter goes to the next maze.
+func test_the_win_screen_waits_for_a_choice_and_enter_goes_on():
+	var game_root: Node2D = _create_game_root()
+	_win_demo_level(game_root)
+	game_root._give_map_to_bear()
+	var overlay: WinOverlay = game_root.get_node("HUD/WinOverlay")
+	assert_true(overlay.visible, "the score shows")
+	for button in overlay.find_children("*", "Button", true, false):
+		assert_eq(button.focus_mode, Control.FOCUS_NONE, "%s cannot take focus" % button.name)
+	game_root._unhandled_key_input(_key(KEY_SPACE))
+	assert_true(overlay.visible, "Space leaves the score up")
+	game_root._unhandled_key_input(_key(KEY_ENTER))
+	assert_false(overlay.visible, "Enter closes it")
+	var hero: GridPos = game_root.get_current_grid_position()
+	assert_eq(Vector2i(hero.x, hero.y), Vector2i(1, 1), "the next run starts on the start tile")
+	game_root.free()
+
+
+# The owner, 2026-12-07: Down goes to the next move, Up to the one before; Shift stretches.
+func test_down_and_up_step_the_map_selection_and_shift_stretches_it():
+	var game_root: Node2D = _create_game_root()
+	_win_demo_level(game_root)
+	var editor: MapEditorPanel = game_root._map_editor
+	var list: ItemList = editor._list
+	assert_true(editor.visible, "the map editor opens at the exit")
+	editor.step_selection(1, false)
+	assert_eq(Array(list.get_selected_items()), [0], "the first Down selects line 1")
+	assert_true(editor._cut_button.disabled == false, "line 1 is the bump, so it can be cut")
+	editor.step_selection(1, false)
+	assert_eq(Array(list.get_selected_items()), [1], "Down moves to line 2")
+	editor.step_selection(-1, false)
+	assert_eq(Array(list.get_selected_items()), [0], "Up moves back to line 1")
+	editor.step_selection(1, true)
+	editor.step_selection(1, true)
+	assert_eq(Array(list.get_selected_items()), [0, 1, 2], "Shift keeps line 1 and stretches")
+	editor.step_selection(-1, false)
+	assert_eq(Array(list.get_selected_items()), [1], "a plain Up drops the stretch")
+	for step in 10:
+		editor.step_selection(-1, false)
+	assert_eq(Array(list.get_selected_items()), [0], "Up stops at the first line")
+	game_root.free()

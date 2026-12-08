@@ -471,7 +471,13 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	if not (event is InputEventKey and event.pressed and not event.echo):
 		return
 	if _has_won:
-		pass
+		if (
+			_win_overlay != null
+			and _win_overlay.visible
+			and event.keycode in [KEY_ENTER, KEY_KP_ENTER]
+		):
+			_on_next_requested()
+			return
 	elif _rule_panel.is_editing():
 		pass
 	elif event.keycode == KEY_SPACE:

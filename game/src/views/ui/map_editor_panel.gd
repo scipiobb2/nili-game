@@ -1,8 +1,9 @@
 extends PanelContainer
 class_name MapEditorPanel
 ## Experiment E3 B: the route as a numbered list the player cleans before the bear walks
-## it. Select a stretch (click, then shift-click); it can be cut when the hero ends it on
-## the tile where it started, such as a detour into a dead end and back, or a bump.
+## it. Select a stretch (click, then shift-click; or Down and Up to step, with Shift to
+## stretch); it can be cut when the hero ends it on the tile where it started, such as a
+## detour into a dead end and back, or a bump.
 
 signal selection_changed(first: int, last: int)
 signal cut_requested(first: int, last: int)
@@ -16,6 +17,9 @@ var _undo_button: Button
 var _route: Route
 var _first := -1
 var _last := -1
+## The line the arrow keys step from, and the line a Shift stretch is measured from.
+var _cursor := -1
+var _anchor := -1
 
 
 func _init() -> void:
@@ -35,7 +39,8 @@ func _init() -> void:
 	_list.select_mode = ItemList.SELECT_MULTI
 	_list.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_list.add_theme_font_size_override("font_size", 16)
-	_list.multi_selected.connect(func(_index: int, _selected: bool): _on_selection())
+	_list.multi_selected.connect(_on_clicked)
+	_list.gui_input.connect(_on_list_input)
 	_status = Label.new()
 	_status.add_theme_font_size_override("font_size", 16)
 	_status.autowrap_mode = TextServer.AUTOWRAP_WORD
@@ -78,9 +83,59 @@ func show_route(route: Route, can_undo: bool) -> void:
 	_undo_button.disabled = not can_undo
 	_first = -1
 	_last = -1
+	_cursor = -1
+	_anchor = -1
 	_cut_button.disabled = true
 	_status.text = "%d lines. Bear's walk so far: see the score after it walks." % actions.size()
 	visible = true
+	# The arrow keys step through the lines from the moment the list opens.
+	if _list.is_inside_tree():
+		_list.grab_focus()
+
+
+## Steps the selection with Down and Up, or stretches it with Shift (the owner, 2026-12-07:
+## Down goes to the next move, Up to the one before). Accepting the event stops the list's
+## own handling, which only moves an outline in multi-select mode.
+func _on_list_input(event: InputEvent) -> void:
+	if not (event is InputEventKey and event.pressed):
+		return
+	var step := 0
+	if event.keycode == KEY_DOWN:
+		step = 1
+	elif event.keycode == KEY_UP:
+		step = -1
+	else:
+		return
+	_list.accept_event()
+	step_selection(step, event.shift_pressed)
+
+
+## Moves the selection one line.
+##
+## Args:
+##     step: +1 for the next line, -1 for the one before.
+##     stretch: Keep the first selected line and extend to the new one, as Shift does.
+func step_selection(step: int, stretch: bool) -> void:
+	if _list.item_count == 0:
+		return
+	if _cursor < 0:
+		_cursor = 0 if step > 0 else _list.item_count - 1
+	else:
+		_cursor = clampi(_cursor + step, 0, _list.item_count - 1)
+	if not stretch or _anchor < 0:
+		_anchor = _cursor
+	_list.deselect_all()
+	for index in range(mini(_anchor, _cursor), maxi(_anchor, _cursor) + 1):
+		_list.select(index, false)
+	_list.ensure_current_is_visible()
+	_on_selection()
+
+
+func _on_clicked(index: int, _selected: bool) -> void:
+	_cursor = index
+	if not Input.is_key_pressed(KEY_SHIFT) or _anchor < 0:
+		_anchor = index
+	_on_selection()
 
 
 func _on_selection() -> void:

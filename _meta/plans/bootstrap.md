@@ -11,7 +11,7 @@ date_added: 2026-12-02
 
 | | |
 |---|---|
-| Phase | 0–3 done (3.4 parked, `ADR-0009`). Phase 4: experiments E1–E3 and rule cards built on 2026-12-03; execution model designed 2026-12-04 (`ADR-0013` to `ADR-0018`); 4.1k and 4.1l built 2026-12-04; outer-loop `/design` closed 2026-12-07 (`ADR-0021`, `ADR-0022`); next: bug blocks 4.1r and 4.1s, then 4.1t |
+| Phase | 0–3 done (3.4 parked, `ADR-0009`). Phase 4: experiments E1–E3 and rule cards built on 2026-12-03; execution model designed 2026-12-04 (`ADR-0013` to `ADR-0018`); 4.1k and 4.1l built 2026-12-04; outer-loop `/design` closed 2026-12-07 (`ADR-0021`, `ADR-0022`); 4.1r and 4.1s built 2026-12-07; next: 4.1t |
 | Working mode | The owner, 2026-12-02: go from block to block without stopping; record each decision as it is made; stop only for something important (a choice about what the player meets, money, anything hard to undo) or when the plan is done. This is the plan-wide `auto-start` of `vector-protocol.md`; each push still needs the owner's yes (core-rule 7) |
 | Where to work | `~/claude_projects/Nili game/`. Open sessions here and run `/start` |
 | Old folder | `~/PycharmProjects/nili-game` is the pre-scaffold clone. Not used any more; the owner may delete it once this folder is confirmed |
@@ -168,13 +168,16 @@ with a use-case class and a DTO (a plain copy of state passed between layers).
   and the rule says "no"; at the start, with no facing yet, every side counts. The hero is
   drawn as a plain circle, so facing is invisible. Open: is facing the right input, should
   a bump turn the hero, and how she sees which way the hero faces.
-- [ ] 4.1r Bug: the win screen vanishes and the same maze starts again (the owner,
+- [x] 4.1r Bug: the win screen vanishes and the same maze starts again (the owner,
   2026-12-07; backlog). Cause, checked in the real window the same day: the overlay gives
   "Play again" keyboard focus (`win_overlay.gd`, `show_overlay`), so the next Space, her
   Go key, presses it; the run resets on the same maze and "Next maze" is gone with the
   overlay. R does the same on purpose. Fix the flow, not only the key: what ends a win
   screen, and how she always reaches the next maze.
-- [ ] 4.1s Bug: the map editor's keys do not select lines (the owner, 2026-12-07;
+  Done 2026-12-07: the win screen stays until she chooses; its buttons never take focus,
+  so Space does nothing there; R plays again, Enter goes to the next maze, and the
+  buttons name their keys.
+- [x] 4.1s Bug: the map editor's keys do not select lines (the owner, 2026-12-07;
   backlog). Checked in the real window the same day: in the list (`map_editor_panel.gd`,
   an `ItemList` in multi-select mode) Up and Down move only the outline, Enter does
   nothing, and Space selects the outlined line, a key nobody would guess. A detour needs a
@@ -182,6 +185,8 @@ with a use-case class and a DTO (a plain copy of state passed between layers).
   expectation, 2026-12-07: Down steps the selection to the next move and Up back to the
   one before, to go through the moves; cutting stays a separate action. Open: how she
   marks a stretch from the keyboard (Shift with the arrows is the common way).
+  Done 2026-12-07: the list takes the keys when it opens; Down and Up step the selection,
+  Shift with them stretches it, and clicks keep working.
 - [ ] 4.1t The Go queue's handling (`ADR-0021`, the owner's notes of 2026-12-04): a
   larger counter beside Go; Esc drops the waiting Gos and lets the current pass finish;
   holding Space adds Gos at the arrow keys' repeat pace.

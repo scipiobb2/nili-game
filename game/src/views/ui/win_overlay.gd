@@ -1,5 +1,9 @@
 extends Control
 class_name WinOverlay
+## The score after the bear's walk, with "Play again" and "Next maze". It stays until she
+## chooses: R plays again and Enter goes to the next maze. The buttons never take
+## keyboard focus (`focus_mode` 0 in the scene), so Space, her Go key, cannot press one by
+## habit (block 4.1r).
 
 signal replay_pressed
 signal next_pressed
@@ -17,8 +21,6 @@ func _ready() -> void:
 
 func show_overlay() -> void:
 	visible = true
-	if _replay_button != null:
-		_replay_button.grab_focus()
 
 
 ## Sets the headline and the line under it, such as the hand-over score.
