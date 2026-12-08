@@ -42,6 +42,13 @@ func _run() -> void:
 		return
 	var panel: RulePanel = _game._rule_panel
 
+	# A Go with no rule on still shows it ran (`ADR-0026`).
+	await _key(KEY_SPACE)
+	await _settle(0.2)
+	print("NO RULES '%s' strip '%s'" % [panel.get_note(), _game._log_strip.describe()])
+	await _shot("00-go-no-rules")
+	_game._on_restart_requested()
+
 	panel.set_editing(true)
 	await _settle(0.2)
 	_print_rules("START")

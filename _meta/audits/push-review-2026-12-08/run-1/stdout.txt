@@ -1,0 +1,23 @@
+**I recommend fixing the round-limit message and the conflicting Python displays before pushing.** I found no determinism or player-privacy violation in the five reviewed commits, including the changed audit evidence.
+
+1. **Medium · A queued Go hides the round-limit message.** On a ring, press Space twice. At round 30, playback sets “Stopped after 30 rounds,” then starts the queued Go and clears the note before a frame is drawn. Keep the note visible across the automatic restart. Test with one Go waiting. [game_root.gd, line 225](</home/boris/claude_projects/Nili game/game/src/views/game_root.gd:225>)
+
+2. **Medium · A flipped card teaches the wrong Python keyword.** Enable two rules, set “otherwise” on the second, and flip it. Its back says `if hero.dead_end():`, while Code view says `elif hero.dead_end():`. Use one formatter for both displays and test the flipped card in a chain. [rule_card.gd, line 421](</home/boris/claude_projects/Nili game/game/src/views/ui/rule_card.gd:421>)
+
+3. **Medium · Go hides playback feedback when started in the editor.** Click Go while editing a chain. A skipped rule gets no badge or pointer, the Python preview omits `# skipped`, and an until-stuck loop hides its round number. Show the playback state in locked edit rows and their preview. [rule_panel.gd, line 459](</home/boris/claude_projects/Nili game/game/src/views/ui/rule_panel.gd:459>)
+
+4. **Medium · Telemetry loses the program change the player made.** Switching the second of two enabled rules from `if` to `elif` emits the same `rules_changed` payload. Adding “Until stuck” does too. Record the loop setting and effective chain flags as bounded fields in the local program-change event. [telemetry_sink.gd, line 127](</home/boris/claude_projects/Nili game/game/src/data/telemetry_sink.gd:127>)
+
+5. **Medium · The round-limit integration test bypasses the wiring it needs to check.** The test injects `loop_limit_reached(30)` directly into playback. Hard-coding the scene limit to 100 would still satisfy the note test and the short corridor test. Run a ring through the Go button with a small supplied config limit, then assert the exact round count and displayed note. [test_game_root_scene.gd, line 564](</home/boris/claude_projects/Nili game/game/tests/integration/test_game_root_scene.gd:564>)
+
+6. **Low · A disabled rule can still display an “otherwise” tag.** Enable rule 1, chain rule 2, then switch rule 2 off. Its card still claims chain membership although execution and Code view omit it. Have `continues_chain()` check whether the current rule is enabled, while preserving its switch for re-enabling. [rule_book.gd, line 115](</home/boris/claude_projects/Nili game/game/src/entities/rule_book.gd:115>)
+
+7. **Low · `is_stuck()` gives the wrong result after an ordinary Go.** Run one enabled rule whose condition is false, without a loop card. The round changes nothing, but `_pass` stays zero, so `is_stuck()` returns false. Track whether a pass completed independently of the loop counter. [manual_play.gd, line 108](</home/boris/claude_projects/Nili game/game/src/logic/manual_play.gd:108>)
+
+8. **Low · The lock test misses the new loop switch.** Removing the lock check from `set_until_stuck()` would leave the test green. It neither calls that setter nor records its value. Attempt the edit while locked and include `is_until_stuck()` in the before-and-after comparison. [test_rules.gd, line 474](</home/boris/claude_projects/Nili game/game/tests/unit/test_rules.gd:474>)
+
+9. **Low · The chain test covers only one skipped rule.** An implementation that skips rule 2 and wrongly evaluates rule 3 in `if / elif / elif` would pass the current cases. Add two consecutive `elif` rules and assert both numbered skip events, followed by a check of the next independent `if`. [test_rules.gd, line 786](</home/boris/claude_projects/Nili game/game/tests/unit/test_rules.gd:786>)
+
+10. **Low · The build plan gives the wrong scope for “otherwise.”** It says only one rule acts per *pass*. With two independent `if` rules, both can act in one pass. Change the plan to “first match per chain” and mark the older whole-pass wording as superseded. [bootstrap.md, line 218](</home/boris/claude_projects/Nili game/_meta/plans/bootstrap.md:218>)
+
+The core-boundary check passed, and `gdformat --check` found all 53 scripts formatted. The full Godot suite and visual playback remain **unverified in this review** because their runners write an import cache, test output and screenshots.

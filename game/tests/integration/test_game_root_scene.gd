@@ -620,3 +620,114 @@ func test_a_go_cell_starts_each_go_once_even_for_a_repeat():
 	assert_true(text.find("# Go") < text.find("rule 2:"), "the Go cell comes before its moves")
 	assert_eq(game_root._rule_panel.get_note(), "", "rules are on: no note")
 	game_root.free()
+
+
+## A 5x3 level: a 3x3 ring round one wall, where the walker always has one way on and never
+## gets stuck; the goal sits apart behind a wall column.
+func _ring_level() -> LevelData:
+	var level := LevelData.new()
+	level.width = 5
+	level.height = 3
+	level.start = Vector2i(0, 0)
+	level.goal = Vector2i(4, 0)
+	level.tile_size = 0.0
+	level.walls = (
+		[
+			Vector2i(1, 1),
+			Vector2i(3, 0),
+			Vector2i(3, 1),
+			Vector2i(3, 2),
+			Vector2i(4, 1),
+			Vector2i(4, 2)
+		]
+		as Array[Vector2i]
+	)
+	return level
+
+
+func _ring_root(step_seconds: float) -> Node2D:
+	var scene: PackedScene = load("res://src/views/game_root.tscn")
+	var game_root: Node2D = scene.instantiate()
+	game_root.level_data = _ring_level()
+	game_root.telemetry_enabled = false
+	game_root.bear_seconds_per_step = 0.0
+	game_root.rule_seconds_per_step = step_seconds
+	add_child_autofree(game_root)
+	game_root._on_move_attempted(Vector2i.RIGHT)
+	game_root._rule_panel.toggle_rule(1)
+	game_root._rule_book.set_until_stuck(true)
+	return game_root
+
+
+# Push review, 2026-12-08: the round limit through the real Go button, with the limit the
+# scene read from config/program.tres, then a small one for the run.
+func test_the_go_button_stops_an_endless_loop_at_the_round_limit():
+	var game_root := _ring_root(0.0)
+	var program: ProgramConfig = load(game_root.PROGRAM_PATH)
+	assert_eq(game_root._manual_play._round_limit, program.round_limit, "read from config")
+	game_root._manual_play.set_round_limit(5)
+	game_root._rule_panel.go_requested.emit()
+	assert_eq(_pass_events(game_root), 5, "five rounds, never stuck")
+	assert_eq(
+		game_root._rule_panel.get_note(),
+		"Stopped after 5 rounds: the hero never got stuck. Is it going back and forth?"
+	)
+
+
+# Push review, 2026-12-08: a waiting Go must not wipe the round-limit note; the limit drops
+# the waiting Gos and hands control back.
+func test_the_round_limit_note_survives_a_waiting_go():
+	var game_root := _ring_root(0.01)
+	game_root._manual_play.set_round_limit(3)
+	game_root._on_go_requested()
+	game_root._on_go_requested()
+	assert_eq(game_root._queued_gos, 1, "one Go waits")
+	while game_root._is_playing_pass:
+		await wait_process_frames(1)
+	assert_eq(game_root._queued_gos, 0, "the limit dropped it")
+	assert_eq(_pass_events(game_root), 3, "the waiting Go did not run")
+	assert_string_starts_with(game_root._rule_panel.get_note(), "Stopped after 3 rounds")
+
+
+# Push review, 2026-12-08: a Go started from the editor shows its checks in the edit rows
+# and its count in the preview.
+func test_a_go_from_the_editor_shows_its_playback():
+	var game_root := _timed_game_root()
+	game_root._rule_panel.set_editing(true)
+	game_root._rule_book.set_repeat(3)
+	game_root._rule_panel.go_requested.emit()
+	await wait_seconds(0.12)
+	var panel: RulePanel = game_root._rule_panel
+	var cards: Array = []
+	for node in panel.find_children("*", "", true, false):
+		if node is EditRuleCard:
+			cards.append(node)
+	var marked := cards.filter(func(card): return card.get_check() != RuleCard.CHECK_NONE)
+	assert_gt(marked.size(), 0, "an edit card shows the check")
+	assert_true(panel.get_python().contains("# left: "), "the preview shows the count")
+
+
+# The owner, 2026-12-08: stepping down a long map list scrolls it with the selection.
+func test_stepping_down_a_long_map_list_keeps_the_line_in_view():
+	var scene: PackedScene = load("res://src/views/game_root.tscn")
+	var game_root: Node2D = scene.instantiate()
+	game_root.level_data = load("res://src/data/levels/demo_level.tres")
+	game_root.telemetry_enabled = false
+	game_root.bear_seconds_per_step = 0.0
+	add_child_autofree(game_root)
+	# About 90 lines at 27 px: taller than the list in any window this test runs in.
+	for i in 40:
+		game_root._on_move_attempted(Vector2i.UP)
+		game_root._on_move_attempted(Vector2i.DOWN)
+	_win_demo_level(game_root)
+	await wait_process_frames(2)
+	var editor: MapEditorPanel = game_root._map_editor
+	var list: ItemList = editor._list
+	assert_gt(list.item_count, 80, "a long route")
+	for i in 80:
+		editor.step_selection(1, false)
+	await wait_process_frames(1)
+	var line := list.get_item_rect(79)
+	assert_gt(line.end.y, list.size.y, "line 80 starts below the list's bottom edge")
+	var top: float = list.get_v_scroll_bar().value
+	assert_true(line.position.y >= top and line.end.y <= top + list.size.y, "line 80 shows")

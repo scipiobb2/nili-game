@@ -18,6 +18,7 @@ steps' timing, so below 20 fps the driver prints `PLAY CHECK REFUSED` and stops.
 The driver prints these lines; any other value is a fail before looking at the shots:
 
 ```text
+NO RULES 'No rule is switched on. Press 1-9 or Edit rules to switch one on.' strip '# Go: nothing happened'
 START leads_nowhere:chalk_here, only_one_way_on:take_that_way, dead_end:turn_back
 PIECE DRAGGED leads_nowhere:chalk_here, only_one_way_on:turn_back, dead_end:turn_back
 RULE DRAGGED dead_end:turn_back, leads_nowhere:chalk_here, only_one_way_on:turn_back
@@ -39,6 +40,7 @@ used here, since its count depends on frame timing; an automated test covers its
 
 | Shot | Pass when |
 |---|---|
+| `00-go-no-rules` | The note "No rule is switched on. Press 1-9 or Edit rules to switch one on." under the header; the strip holds one cell: an outlined play triangle with a dash |
 | `01-edit-tray` | Under the view tabs, a help line, then "When" with three pictures and "Do" with three arrows; each rule is a picture card with Up, Down and Delete under it; "Go (Space)" and "Done" fully on screen |
 | `02-piece-dragged` | Rule 2's arrow half shows the U-turn |
 | `03-rule-dragged` | The dead-end card is now rule 1; the others moved down one |

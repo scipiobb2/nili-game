@@ -30,6 +30,9 @@ var _passes := 0
 ## anything (a move or a chalk mark): `hero.stuck()` is its opposite.
 var _until_stuck := false
 var _last_changed := false
+## Whether a pass has run since the last Go began or the last restart: `is_stuck()` is
+## false before any pass, with or without a loop card.
+var _ran_pass := false
 ## The most rounds a "repeat until stuck" run may take (`config/program.tres`).
 var _round_limit := 0
 
@@ -105,7 +108,7 @@ func has_passes_left() -> bool:
 
 ## `hero.stuck()`: the last pass changed nothing (`ADR-0024`).
 func is_stuck() -> bool:
-	return _pass > 0 and not _last_changed
+	return _ran_pass and not _last_changed
 
 
 ## Runs the next pass of a Repeat run and records where it starts.
@@ -133,6 +136,7 @@ func _end_loop() -> void:
 	_passes = 0
 	_until_stuck = false
 	_last_changed = false
+	_ran_pass = false
 
 
 func _run_pass() -> int:
@@ -168,6 +172,7 @@ func _run_pass() -> int:
 		if is_at_goal():
 			break
 	_last_changed = moves + marks > 0
+	_ran_pass = true
 	return moves
 
 

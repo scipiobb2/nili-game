@@ -69,6 +69,9 @@ var _go_hold := HoldRepeat.new()
 ## Moves and chalk marks made by the Go running now, over all its passes: a Go that changed
 ## nothing drops the waiting ones.
 var _go_changes := 0
+## Whether the Go running now hit the round limit (`ADR-0024`): it then drops the waiting
+## Gos, so its note stays and the loop hands control back (push review, 2026-12-08).
+var _go_hit_limit := false
 ## Bumped on restart and new mazes, so a playback in progress stops.
 var _pass_generation := 0
 ## The chalk the maze shows, which a playback reveals mark by mark.
@@ -193,6 +196,7 @@ func _on_go_requested() -> void:
 		return
 	_rule_panel.set_note("")
 	_go_changes = 0
+	_go_hit_limit = false
 	_log_strip.add_go()
 	if not _rule_book.has_enabled_rules():
 		_rule_panel.set_note("No rule is switched on. Press 1-9 or Edit rules to switch one on.")
@@ -226,6 +230,7 @@ func _play_pass(events: Array[RunEvent]) -> void:
 		var fields := event.get_fields()
 		match event.kind:
 			RunEvent.KIND_LOOP_LIMIT_REACHED:
+				_go_hit_limit = true
 				(
 					_rule_panel
 					. set_note(
@@ -285,6 +290,8 @@ func _play_pass(events: Array[RunEvent]) -> void:
 	if _manual_play.is_at_goal():
 		_set_queued(0)
 		_hand_over_to_bear()
+	elif _go_hit_limit:
+		_set_queued(0)
 	elif _go_changes == 0:
 		if _queued_gos > 0:
 			_rule_panel.set_note(

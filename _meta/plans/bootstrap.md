@@ -216,7 +216,7 @@ with a use-case class and a DTO (a plain copy of state passed between layers).
   (`config/program.tres`) stops an endless loop with a note and a `loop_limit_reached`
   event; Esc and the goal end it too.
 - [x] 4.1w The "otherwise" card (`elif`, first match wins, `ADR-0022`): only one rule acts
-  per pass. After 4.1v. "End turn" waits for the first function (a later phase).
+  per chain (`ADR-0025`; "per pass" was the first wording, superseded by per-rule chains). After 4.1v. "End turn" waits for the first function (a later phase).
   Done 2026-12-07 as an owner prototype (`ADR-0025`): an "otherwise" switch on every rule
   but the first (edit mode); a chained rule reads `elif` and carries an "otherwise" tag;
   once a rule in a chain holds, the rest show a dash and "skipped", recorded as

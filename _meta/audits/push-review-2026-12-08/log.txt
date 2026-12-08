@@ -1,0 +1,114 @@
+commit 737994f4b24b7101d27b3f6c06140f97106aee37
+Author: boris <scipiobb2@gmail.com>
+Date:   Tue Dec 8 18:08:23 2026 -0500
+
+    Plan: add 4.1y (a Go always shows it ran) and 4.1z (loop card pictures)
+    
+    From the owner's play of 2026-12-08: a Go that changes nothing, or runs no
+    rule, looks like nothing happened; the loop and otherwise controls are plain
+    text. 4.1p (browsable strip) noted as asked again.
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+ _meta/plans/bootstrap.md | 12 +++++++++++-
+ 1 file changed, 11 insertions(+), 1 deletion(-)
+
+commit 3a821d0c283231e7f991236c24f36e08f1c269ad
+Author: boris <scipiobb2@gmail.com>
+Date:   Tue Dec 8 17:39:35 2026 -0500
+
+    Pass the editor play check for 4.1w; move the otherwise tag off the picture
+    
+    With the window visible the check ran at full speed and every line matched.
+    Shot 08c showed the otherwise tag over the bottom of the card's picture; a
+    chained card is now 18 px taller and the tag sits in that strip. Rerun:
+    all lines match, shot passes. Suite: 144.
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+ _meta/plans/bootstrap.md                       |  2 +-
+ game/src/views/ui/rule_card.gd                 | 22 +++++++++++++++++-----
+ game/tests/visual/records/2026-12-07-editor.md | 10 ++++++++++
+ 3 files changed, 28 insertions(+), 6 deletions(-)
+
+commit 4549ef05dca72000fa8a735a62afd7074e5e99ae
+Author: boris <scipiobb2@gmail.com>
+Date:   Mon Dec 7 22:43:29 2026 -0500
+
+    Add otherwise chains as an owner prototype (4.1w, ADR-0025)
+    
+    Every rule but the first gets an "otherwise" switch in edit mode. A chained
+    rule reads elif, carries an "otherwise" tag, and is skipped once an earlier
+    rule in its chain held: a dash and "skipped", the pointer stops on it, the
+    core records rule_skipped. The first switched-on rule always starts a chain.
+    Five tests, each seen to fail on a planted break. Suite: 144. The editor
+    play check gains a chain step and now refuses below 20 fps (the window was
+    throttled to 1 fps); its visual run of the skipped screen is still due.
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+ INDEX.md                                       |   2 +-
+ _meta/decisions/ADR-0025-otherwise-per-rule.md |  44 +++++++++++
+ _meta/plans/bootstrap.md                       |   8 +-
+ design/telemetry.md                            |   5 +-
+ game/src/entities/rule.gd                      |   6 +-
+ game/src/entities/rule_book.gd                 |  14 ++++
+ game/src/entities/run_event.gd                 |   7 ++
+ game/src/logic/manual_play.gd                  |  11 ++-
+ game/src/views/game_root.gd                    |   2 +
+ game/src/views/ui/rule_card.gd                 |  35 ++++++++-
+ game/src/views/ui/rule_panel.gd                |  28 +++++++
+ game/tests/integration/test_game_root_scene.gd |  18 +++++
+ game/tests/unit/test_rules.gd                  | 101 ++++++++++++++++++++++++-
+ game/tests/visual/game-screen-map.md           |   4 +-
+ game/tests/visual/play-check-editor.md         |   6 +-
+ game/tests/visual/play_check_editor_driver.gd  |  35 ++++++++-
+ game/tests/visual/records/2026-12-07-editor.md |   8 ++
+ 17 files changed, 319 insertions(+), 15 deletions(-)
+
+commit 3ad45ebb5c3b16e271968ed1321ef01a6ff24d3a
+Author: boris <scipiobb2@gmail.com>
+Date:   Mon Dec 7 22:14:55 2026 -0500
+
+    Add the repeat-until-stuck card as an owner prototype (4.1v, ADR-0024)
+    
+    "+ Until stuck" frames the rules with "Repeat until stuck", shown as
+    while not hero.stuck():. A round that moves nothing and chalks nothing ends
+    the run; the line counts rounds. A hidden round limit (30, in the new
+    config/program.tres) stops an endless loop, records loop_limit_reached and
+    leaves a note. Esc and the goal end it too. One loop card at a time. Seven
+    tests, each seen to fail on a planted break; the editor play check gains an
+    until-stuck step. Suite: 139.
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+ INDEX.md                                       |  2 +-
+ _meta/decisions/ADR-0024-repeat-until-stuck.md | 49 ++++++++++++++
+ _meta/plans/bootstrap.md                       |  9 ++-
+ design/telemetry.md                            |  3 +-
+ game/src/config/program.tres                   |  7 ++
+ game/src/config/program_config.gd              |  7 ++
+ game/src/config/program_config.gd.uid          |  1 +
+ game/src/entities/rule_book.gd                 | 28 ++++++--
+ game/src/entities/run_event.gd                 | 10 ++-
+ game/src/logic/manual_play.gd                  | 59 +++++++++++++----
+ game/src/views/game_root.gd                    | 14 ++++
+ game/src/views/ui/rule_panel.gd                | 46 +++++++++++--
+ game/tests/integration/test_game_root_scene.gd | 30 +++++++++
+ game/tests/unit/test_rules.gd                  | 92 ++++++++++++++++++++++++++
+ game/tests/visual/game-screen-map.md           |  4 +-
+ game/tests/visual/play-check-editor.md         |  2 +
+ game/tests/visual/play_check_editor_driver.gd  | 27 +++++++-
+ game/tests/visual/records/2026-12-07-editor.md |  6 ++
+ 18 files changed, 364 insertions(+), 32 deletions(-)
+
+commit d50bd85d3a6c036d0c6a4e92629ebf3051f5e17c
+Author: boris <scipiobb2@gmail.com>
+Date:   Mon Dec 7 22:06:18 2026 -0500
+
+    Close the push review: pushed to 3689a6b with the owner's yes
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+ _meta/plans/bootstrap.md | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)

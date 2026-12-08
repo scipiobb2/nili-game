@@ -215,3 +215,24 @@ func test_rule_changes_record_the_switched_on_rules_by_name():
 	var record: Dictionary = _read(sink)[1]
 	assert_eq(record["event_name"], "rules_changed")
 	assert_eq(record["rules"], ["only_one_way_on->take_that_way"])
+
+
+# Push review, 2026-12-08: an "otherwise" switch or a loop card changes the record too, with
+# fixed-list fields only.
+func test_rule_changes_record_chains_and_the_loop_card():
+	var sink := _sink()
+	var book := RuleBook.starter()
+	for rule in book.get_rules():
+		rule.enabled = true
+	book.get_rules()[2].otherwise = true
+	book.set_until_stuck(true)
+	sink.record_rules(book)
+	var record: Dictionary = _read(sink)[1]
+	assert_eq(record["otherwise"], [false, false, true], "rule 3 continues a chain")
+	assert_eq(record["loop"], "until_stuck")
+	assert_eq(record["repeat_count"], 0)
+	book.set_repeat(4)
+	sink.record_rules(book)
+	var second: Dictionary = _read(sink)[2]
+	assert_eq(second["loop"], "repeat")
+	assert_eq(int(second["repeat_count"]), 4, "JSON reads numbers back as floats")

@@ -128,8 +128,23 @@ func step_selection(step: int, stretch: bool) -> void:
 	_list.deselect_all()
 	for index in range(mini(_anchor, _cursor), maxi(_anchor, _cursor) + 1):
 		_list.select(index, false)
-	_list.ensure_current_is_visible()
+	scroll_to_line(_cursor)
 	_on_selection()
+
+
+## Scrolls the list so line `index` shows. `ensure_current_is_visible` does not help here:
+## selecting in multi-select mode leaves the list's current line where it was (the owner,
+## 2026-12-08: at line 34 the list still showed lines 6 to 20).
+func scroll_to_line(index: int) -> void:
+	if index < 0 or index >= _list.item_count:
+		return
+	var bar := _list.get_v_scroll_bar()
+	var line := _list.get_item_rect(index)
+	var shown := _list.size.y - 8.0
+	if line.position.y < bar.value:
+		bar.value = line.position.y
+	elif line.end.y > bar.value + shown:
+		bar.value = line.end.y - shown
 
 
 func _on_clicked(index: int, _selected: bool) -> void:

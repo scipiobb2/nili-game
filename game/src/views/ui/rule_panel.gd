@@ -421,7 +421,7 @@ func _refresh() -> void:
 	_add_button.visible = _editing
 	_refresh_repeat()
 	_python.visible = show_code or _editing
-	_python.text = _book.to_python({} if _editing else _checks, _loop_note())
+	_python.text = _book.to_python(_checks, _loop_note())
 
 
 func _play_row(index: int, rule: Rule) -> Control:
@@ -457,6 +457,8 @@ func _edit_row(index: int, rule: Rule) -> Control:
 	var card := EditRuleCard.new(rule, index)
 	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	card.in_chain = _book.continues_chain(index)
+	# A Go can run from the editor; its checks show here too (push review, 2026-12-08).
+	card.set_check(get_check(index + 1), _pointer == index + 1)
 	card.set_view(_view if _view != "code" else RuleCard.VIEW_PICTURES)
 	card.tapped.connect(tap_rule.bind(index))
 	card.piece_dropped.connect(put_piece)
@@ -506,7 +508,7 @@ func _refresh_repeat() -> void:
 		text += "   " + _loop_note()
 	_repeat_label.text = text
 	if _book != null:
-		_python.text = _book.to_python({} if _editing else _checks, _loop_note())
+		_python.text = _book.to_python(_checks, _loop_note())
 	var frame := StyleBoxFlat.new()
 	frame.draw_center = false
 	# The frame holds the cards; the Code view shows the loop as text instead.
@@ -525,7 +527,7 @@ func _refresh_repeat() -> void:
 ## How many passes of a running Repeat come after the one playing: it counts down to 0
 ## (`design/research-notes.md`, repeat made visible). Empty when none runs.
 func _loop_note() -> String:
-	if _pass == 0 or _editing:
+	if _pass == 0:
 		return ""
 	if _passes == 0:
 		# Repeat until stuck has no end to count down to: it counts the rounds.

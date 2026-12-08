@@ -1,0 +1,638 @@
+diff --git a/game/src/config/program.tres b/game/src/config/program.tres
+new file mode 100644
+index 0000000..7bace60
+--- /dev/null
++++ b/game/src/config/program.tres
+@@ -0,0 +1,7 @@
++[gd_resource type="Resource" script_class="ProgramConfig" load_steps=2 format=3]
++
++[ext_resource type="Script" path="res://src/config/program_config.gd" id="1_prg"]
++
++[resource]
++script = ExtResource("1_prg")
++round_limit = 30
+diff --git a/game/src/config/program_config.gd b/game/src/config/program_config.gd
+new file mode 100644
+index 0000000..3808a5c
+--- /dev/null
++++ b/game/src/config/program_config.gd
+@@ -0,0 +1,7 @@
++extends Resource
++class_name ProgramConfig
++## Limits on the player's program. Values live in `config/program.tres`.
++
++## The most rounds a "repeat until stuck" loop may run before the game stops it with a
++## note (`ADR-0024`).
++@export var round_limit: int = 30
+diff --git a/game/src/config/program_config.gd.uid b/game/src/config/program_config.gd.uid
+new file mode 100644
+index 0000000..2e0392a
+--- /dev/null
++++ b/game/src/config/program_config.gd.uid
+@@ -0,0 +1 @@
++uid://d10dbpnmsxdgf
+diff --git a/game/src/entities/rule.gd b/game/src/entities/rule.gd
+index a231637..7dadb67 100644
+--- a/game/src/entities/rule.gd
++++ b/game/src/entities/rule.gd
+@@ -33,6 +33,8 @@ const ACTION_WORDS := {
+ var condition: String
+ var action: String
+ var enabled: bool
++## "Otherwise" (`ADR-0025`): this rule joins the chain of the rule above it, `elif` in code.
++var otherwise := false
+ 
+ 
+ func _init(rule_condition: String, rule_action: String, is_enabled: bool = true):
+@@ -53,4 +55,6 @@ func to_python() -> String:
+ 
+ 
+ func duplicate_rule() -> Rule:
+-	return Rule.new(condition, action, enabled)
++	var copy := Rule.new(condition, action, enabled)
++	copy.otherwise = otherwise
++	return copy
+diff --git a/game/src/entities/rule_book.gd b/game/src/entities/rule_book.gd
+index 5f58cac..8989a8e 100644
+--- a/game/src/entities/rule_book.gd
++++ b/game/src/entities/rule_book.gd
+@@ -14,6 +14,9 @@ const REPEAT_MAX := 20
+ var _rules: Array[Rule] = []
+ ## The Repeat ×N card around the whole program: N, or 0 when the program has no Repeat.
+ var _repeat := 0
++## The "repeat until stuck" card around the whole program (`ADR-0024`). One loop card at a
++## time: setting either takes the other away.
++var _until_stuck := false
+ 
+ 
+ ## The three rules of experiment E3: chalk it, take it, turn back. Run as plain `if`s this
+@@ -80,6 +83,19 @@ func move_to(from_index: int, to_index: int) -> void:
+ ## 0 takes the card away.
+ func set_repeat(count: int) -> void:
+ 	_repeat = 0 if count <= 0 else clampi(count, REPEAT_MIN, REPEAT_MAX)
++	if _repeat > 0:
++		_until_stuck = false
++
++
++## Puts the "repeat until stuck" card round the program, or takes it away.
++func set_until_stuck(on: bool) -> void:
++	_until_stuck = on
++	if on:
++		_repeat = 0
++
++
++func is_until_stuck() -> bool:
++	return _until_stuck
+ 
+ 
+ ## The Repeat card's N, or 0 when there is none.
+@@ -92,6 +108,18 @@ func passes_per_go() -> int:
+ 	return maxi(_repeat, 1)
+ 
+ 
++## Whether rule `index` joins the chain of the rules above it (`ADR-0025`): its
++## "otherwise" switch is on and a switched-on rule comes before it. The first switched-on
++## rule always starts a chain, so the program never begins with `elif`.
++func continues_chain(index: int) -> bool:
++	if index <= 0 or index >= _rules.size() or not _rules[index].otherwise:
++		return false
++	for earlier in index:
++		if _rules[earlier].enabled:
++			return true
++	return false
++
++
+ func size() -> int:
+ 	return _rules.size()
+ 
+@@ -105,24 +133,26 @@ func size() -> int:
+ ## Returns:
+ ##     The program, one rule per two lines, under a header comment.
+ func to_python(notes: Dictionary = {}, loop_note: String = "") -> String:
+-	var lines: Array[String] = [PYTHON_HEADER if _repeat == 0 else PYTHON_REPEAT_HEADER]
++	var looped := _repeat > 0 or _until_stuck
++	var lines: Array[String] = [PYTHON_REPEAT_HEADER if looped else PYTHON_HEADER]
+ 	if not has_enabled_rules():
+ 		lines.append("# (no rules on: the hero waits for you)")
+ 	var indent := ""
+-	if _repeat > 0:
+-		lines.append(
+-			"for _ in range(%d):%s" % [_repeat, "" if loop_note == "" else "  # " + loop_note]
+-		)
++	if looped:
++		var head := "for _ in range(%d):" % _repeat if _repeat > 0 else "while not hero.stuck():"
++		lines.append(head + ("" if loop_note == "" else "  # " + loop_note))
+ 		indent = "    "
+ 	for index in _rules.size():
+ 		var rule := _rules[index]
+ 		if not rule.enabled:
+ 			continue
+ 		var parts := rule.to_python().split("\n")
++		if continues_chain(index):
++			parts[0] = "el" + parts[0]
+ 		if notes.has(index + 1):
+ 			parts[0] = "%s  # %s" % [parts[0], notes[index + 1]]
+ 		for part in parts:
+ 			lines.append(indent + part)
+-	if _repeat > 0 and not has_enabled_rules():
++	if looped and not has_enabled_rules():
+ 		lines.append(indent + "pass")
+ 	return "\n".join(lines)
+diff --git a/game/src/entities/run_event.gd b/game/src/entities/run_event.gd
+index 589ec7d..14b6d55 100644
+--- a/game/src/entities/run_event.gd
++++ b/game/src/entities/run_event.gd
+@@ -14,9 +14,13 @@ const KIND_CHALK_MARKED := "chalk_marked"
+ ## One rule checked during a Go (`ADR-0015`). Stays in the core's stream; telemetry does not
+ ## send it yet (`design/telemetry.md`).
+ const KIND_RULE_CHECKED := "rule_checked"
++## A rule not checked because an earlier rule in its "otherwise" chain held (`ADR-0025`).
++const KIND_RULE_SKIPPED := "rule_skipped"
+ ## A pass of a Repeat ×N run begins (`ADR-0021`): pass `pass` of `of`. Stays in the core's
+ ## stream, like `rule_checked`.
+ const KIND_PASS_STARTED := "pass_started"
++## A "repeat until stuck" run hit the round limit while still changing things (`ADR-0024`).
++const KIND_LOOP_LIMIT_REACHED := "loop_limit_reached"
+ 
+ const SOURCE_MANUAL := "manual"
+ const SOURCE_AUTO := "auto"
+@@ -108,7 +112,18 @@ static func rule_checked(rule_number: int, rule: Rule, held: bool) -> RunEvent:
+ 	)
+ 
+ 
+-## Pass `pass_number` of a Repeat ×`of` run begins (`ADR-0021`).
++## Rule `rule_number` (from 1) was skipped: an earlier rule in its chain held (`ADR-0025`).
++static func rule_skipped(rule_number: int) -> RunEvent:
++	return RunEvent.new(KIND_RULE_SKIPPED, {"rule": rule_number})
++
++
++## A "repeat until stuck" run stopped at the round limit after `rounds` rounds (`ADR-0024`).
++static func loop_limit_reached(rounds: int) -> RunEvent:
++	return RunEvent.new(KIND_LOOP_LIMIT_REACHED, {"rounds": rounds})
++
++
++## Pass `pass_number` of a loop run begins: of Repeat ×`of` (`ADR-0021`), or of a "repeat
++## until stuck" run when `of` is 0 (`ADR-0024`).
+ static func pass_started(pass_number: int, of: int) -> RunEvent:
+ 	return RunEvent.new(KIND_PASS_STARTED, {"pass": pass_number, "of": of})
+ 
+diff --git a/game/src/logic/manual_play.gd b/game/src/logic/manual_play.gd
+index 8a6f880..a414a80 100644
+--- a/game/src/logic/manual_play.gd
++++ b/game/src/logic/manual_play.gd
+@@ -22,9 +22,16 @@ var _facing := Vector2i.ZERO
+ var _rules: RuleBook
+ var _runner := RuleRunner.new()
+ var _chalk := Chalk.new()
+-## A Repeat ×N run in progress (`ADR-0021`): the last pass run, and N. 0 of 0 for none.
++## A loop run in progress: the last pass run, and the most it may run: N for Repeat ×N
++## (`ADR-0021`), the round limit for "repeat until stuck" (`ADR-0024`). 0 of 0 for none.
+ var _pass := 0
+ var _passes := 0
++## Whether the run in progress repeats until stuck, and whether its last pass changed
++## anything (a move or a chalk mark): `hero.stuck()` is its opposite.
++var _until_stuck := false
++var _last_changed := false
++## The most rounds a "repeat until stuck" run may take (`config/program.tres`).
++var _round_limit := 0
+ 
+ 
+ func _init(world: GridWorld, movement_service: MovementService):
+@@ -55,33 +62,50 @@ func try_move(direction: Vector2i) -> MoveResult:
+ ## rule panel, so switching a rule there takes effect on the next Go.
+ func set_rules(rules: RuleBook) -> void:
+ 	_rules = rules
+-	# A Repeat run belongs to the book it started from; a new or cleared book ends it.
+-	_pass = 0
+-	_passes = 0
++	# A loop run belongs to the book it started from; a new or cleared book ends it.
++	_end_loop()
++
++
++## The most rounds a "repeat until stuck" run may take before it is stopped (`ADR-0024`).
++func set_round_limit(rounds: int) -> void:
++	_round_limit = rounds
+ 
+ 
+ ## Go: runs the hero's rules once, from where it stands. Every switched-on rule is checked
+ ## in order where the previous one left the hero; each whose condition holds acts. The pass
+-## ends early only when the hero reaches the goal. With a Repeat ×N card this is pass 1 of
++## ends early only when the hero reaches the goal. A rule in an "otherwise" chain is skipped
++## once an earlier rule in its chain held (`ADR-0025`). With a Repeat ×N card this is pass 1 of
+ ## N; `run_next_pass` runs the others, one per call, so the views can play each back and
+ ## Esc can stop between them (`ADR-0021`).
+ ##
+ ## Returns:
+ ##     How many moves the rules made.
+ func run_rules() -> int:
+-	_pass = 0
+-	_passes = 0
++	_end_loop()
+ 	if _rules == null or is_at_goal():
+ 		return 0
+ 	if _rules.get_repeat() > 0:
+ 		_passes = _rules.get_repeat()
+ 		return run_next_pass()
++	if _rules.is_until_stuck():
++		assert(_round_limit > 0, "A repeat-until-stuck run needs a round limit")
++		_until_stuck = true
++		_passes = _round_limit
++		return run_next_pass()
+ 	return _run_pass()
+ 
+ 
+-## Whether a Repeat run has passes left. Reaching the goal ends the run.
++## Whether a loop run has passes left. Reaching the goal ends it; a "repeat until stuck"
++## run also ends after a pass that changed nothing.
+ func has_passes_left() -> bool:
+-	return _rules != null and _pass < _passes and not is_at_goal()
++	if _rules == null or _pass >= _passes or is_at_goal():
++		return false
++	return _pass == 0 or not _until_stuck or _last_changed
++
++
++## `hero.stuck()`: the last pass changed nothing (`ADR-0024`).
++func is_stuck() -> bool:
++	return _pass > 0 and not _last_changed
+ 
+ 
+ ## Runs the next pass of a Repeat run and records where it starts.
+@@ -92,8 +116,11 @@ func run_next_pass() -> int:
+ 	if not has_passes_left():
+ 		return 0
+ 	_pass += 1
+-	_events.append(RunEvent.pass_started(_pass, _passes))
+-	return _run_pass()
++	_events.append(RunEvent.pass_started(_pass, 0 if _until_stuck else _passes))
++	var moves := _run_pass()
++	if _until_stuck and _pass == _passes and _last_changed and not is_at_goal():
++		_events.append(RunEvent.loop_limit_reached(_pass))
++	return moves
+ 
+ 
+ ## Ends a Repeat run after the pass already run (Esc, `ADR-0021`).
+@@ -101,28 +128,46 @@ func stop_repeat() -> void:
+ 	_passes = _pass
+ 
+ 
++func _end_loop() -> void:
++	_pass = 0
++	_passes = 0
++	_until_stuck = false
++	_last_changed = false
++
++
+ func _run_pass() -> int:
+ 	var moves := 0
++	var marks := 0
+ 	var rules := _rules.get_rules()
++	# Whether a rule in the current "otherwise" chain has held (`ADR-0025`).
++	var chain_held := false
+ 	for index in rules.size():
+ 		var rule := rules[index]
+ 		if not rule.enabled:
+ 			continue
+ 		var number := index + 1
++		if not _rules.continues_chain(index):
++			chain_held = false
++		elif chain_held:
++			_events.append(RunEvent.rule_skipped(number))
++			continue
+ 		var held := _runner.holds(rule, _world, _chalk, _current_position, _facing)
+ 		_events.append(RunEvent.rule_checked(number, rule, held))
+ 		if not held:
+ 			continue
++		chain_held = true
+ 		if _runner.chalks(rule, _world, _chalk, _current_position):
+ 			var tile := Vector2i(_current_position.x, _current_position.y)
+ 			_chalk.mark(tile)
+ 			_events.append(RunEvent.chalk_marked(tile, number))
++			marks += 1
+ 		var direction := _runner.move_for(rule, _world, _chalk, _current_position, _facing)
+ 		if direction != Vector2i.ZERO:
+ 			_apply_move(direction, number)
+ 			moves += 1
+ 		if is_at_goal():
+ 			break
++	_last_changed = moves + marks > 0
+ 	return moves
+ 
+ 
+@@ -154,8 +199,7 @@ func _apply_move(direction: Vector2i, rule_number: int) -> MoveResult:
+ func reset() -> void:
+ 	_current_position = GridPos.new(_start_position.x, _start_position.y)
+ 	_facing = Vector2i.ZERO
+-	_pass = 0
+-	_passes = 0
++	_end_loop()
+ 	_chalk.clear()
+ 	_start_run(RunEvent.ENTRY_RESTART)
+ 
+diff --git a/game/src/views/game_root.gd b/game/src/views/game_root.gd
+index 1926946..dfae67c 100644
+--- a/game/src/views/game_root.gd
++++ b/game/src/views/game_root.gd
+@@ -13,6 +13,7 @@ const LEVEL_PATHS: Array[String] = [
+ ]
+ const SCORING_PATH := "res://src/config/scoring.tres"
+ const CONTROLS_PATH := "res://src/config/controls.tres"
++const PROGRAM_PATH := "res://src/config/program.tres"
+ ## Screen space kept free for the program column on the right (`ADR-0016`), and the margin
+ ## round the maze.
+ const SIDE_PANEL_WIDTH := 376.0
+@@ -117,6 +118,8 @@ func _initialize_world() -> void:
+ 	_world = _level_config.create_world(_maze_seed)
+ 	_manual_play = ManualPlay.new(_world, MovementService.new())
+ 	_manual_play.set_rules(_rule_book)
++	var program: ProgramConfig = load(PROGRAM_PATH)
++	_manual_play.set_round_limit(program.round_limit)
+ 	if telemetry_enabled:
+ 		if _telemetry == null:
+ 			_telemetry = TelemetrySink.for_this_build(_level_id())
+@@ -219,10 +222,23 @@ func _play_pass(events: Array[RunEvent]) -> void:
+ 	for event in events:
+ 		var fields := event.get_fields()
+ 		match event.kind:
++			RunEvent.KIND_LOOP_LIMIT_REACHED:
++				(
++					_rule_panel
++					. set_note(
++						(
++							"Stopped after %d rounds: the hero never got stuck. Is it going back and forth?"
++							% fields["rounds"]
++						)
++					)
++				)
++				continue
+ 			RunEvent.KIND_PASS_STARTED:
+ 				# A playback step of its own, so even a pass with no rule on is seen and can be
+ 				# stopped with Esc (push review follow-up, 2026-12-07).
+ 				_rule_panel.show_pass(fields["pass"], fields["of"])
++			RunEvent.KIND_RULE_SKIPPED:
++				_rule_panel.show_skip(fields["rule"])
+ 			RunEvent.KIND_RULE_CHECKED:
+ 				_rule_panel.show_check(fields["rule"], fields["held"])
+ 			RunEvent.KIND_CHALK_MARKED:
+diff --git a/game/src/views/ui/rule_card.gd b/game/src/views/ui/rule_card.gd
+index bfc35e9..0737ee0 100644
+--- a/game/src/views/ui/rule_card.gd
++++ b/game/src/views/ui/rule_card.gd
+@@ -24,6 +24,9 @@ const VIEW_WORDS := "words"
+ const CHECK_NONE := "none"
+ const CHECK_YES := "yes"
+ const CHECK_NO := "no"
++## Not checked: an earlier rule in its "otherwise" chain held (`ADR-0025`). A dash and the
++## word.
++const CHECK_SKIPPED := "skipped"
+ 
+ ## The situation each condition stands for, as a 3x3 picture with the hero in the middle,
+ ## facing up. "#" wall, "." open, "^" the one way on, "b" the way back (dashed), "x" chalk.
+@@ -48,6 +51,18 @@ var _check := CHECK_NONE
+ var _is_pointed := false
+ ## Which halves this card draws.
+ var half := HALF_BOTH
++## Card heights: a chained card is taller, so its "otherwise" tag sits in a strip of its
++## own under the picture and covers nothing.
++const HEIGHT := 76.0
++const CHAINED_HEIGHT := 94.0
++
++## Whether the rule joins the chain above it (`ADR-0025`): the card carries an "otherwise"
++## tag.
++var in_chain := false:
++	set(value):
++		in_chain = value
++		custom_minimum_size.y = CHAINED_HEIGHT if value else HEIGHT
++		queue_redraw()
+ ## Play-mode cards flip on a click; edit-mode cards and pieces report a tap instead.
+ var flips_on_click := true
+ ## Set when a drag starts after the press, so the release is not taken for a tap.
+@@ -56,7 +71,7 @@ var _dragged := false
+ 
+ func _init(card_rule: Rule = null) -> void:
+ 	rule = card_rule
+-	custom_minimum_size = Vector2(250, 76)
++	custom_minimum_size = Vector2(250, HEIGHT)
+ 	mouse_filter = Control.MOUSE_FILTER_STOP
+ 
+ 
+@@ -120,7 +135,7 @@ func _notification(what: int) -> void:
+ func _draw() -> void:
+ 	if rule == null:
+ 		return
+-	var alpha := 1.0 if rule.enabled and _check != CHECK_NO else 0.45
++	var alpha := 1.0 if rule.enabled and _check not in [CHECK_NO, CHECK_SKIPPED] else 0.45
+ 	if half != HALF_BOTH:
+ 		_draw_half(alpha)
+ 		return
+@@ -150,9 +165,12 @@ func _draw() -> void:
+ 		_draw_action(rule.action, _do_inner(do_rect), alpha)
+ 	if not rule.enabled:
+ 		_text("off", Rect2(when_rect.position + Vector2(4, 2), Vector2(40, 18)), 13, 1.0)
++	if in_chain:
++		_draw_chain_tag(when_rect)
+ 	if _check != CHECK_NONE:
+ 		# Across the gap between the halves: empty in every view, so it hides no picture.
+-		_draw_check_badge(Rect2(Vector2(size.x * 0.57 - 29, 2), Vector2(58, 24)))
++		var width := 84.0 if _check == CHECK_SKIPPED else 58.0
++		_draw_check_badge(Rect2(Vector2(size.x * 0.57 - width * 0.5, 2), Vector2(width, 24)))
+ 	if _is_pointed:
+ 		var frame := StyleBoxFlat.new()
+ 		frame.draw_center = false
+@@ -204,7 +222,14 @@ func _draw_check_badge(rect: Rect2) -> void:
+ 	badge.border_color = INK
+ 	draw_style_box(badge, rect)
+ 	var mark := Rect2(rect.position + Vector2(5, 5), Vector2(14, 14))
+-	if _check == CHECK_YES:
++	if _check == CHECK_SKIPPED:
++		draw_line(
++			mark.position + Vector2(0, mark.size.y * 0.5),
++			mark.position + Vector2(mark.size.x, mark.size.y * 0.5),
++			INK,
++			3.0
++		)
++	elif _check == CHECK_YES:
+ 		draw_polyline(
+ 			PackedVector2Array(
+ 				[
+@@ -226,6 +251,22 @@ func _draw_check_badge(rect: Rect2) -> void:
+ 	)
+ 
+ 
++## "otherwise" on a paper tag in the strip under the picture (the card's extra height), so a
++## chained rule reads as part of the chain above it in every view.
++func _draw_chain_tag(when_rect: Rect2) -> void:
++	var tag := Rect2(
++		when_rect.position + Vector2(4, when_rect.size.y - (CHAINED_HEIGHT - HEIGHT)),
++		Vector2(78, 16)
++	)
++	var box := StyleBoxFlat.new()
++	box.bg_color = PAPER
++	box.set_corner_radius_all(4)
++	box.set_border_width_all(1)
++	box.border_color = INK
++	draw_style_box(box, tag)
++	_text("otherwise", tag, 12, 1.0)
++
++
+ func _draw_when_box(rect: Rect2, alpha: float) -> void:
+ 	var box := StyleBoxFlat.new()
+ 	box.bg_color = Color(PAPER, alpha)
+diff --git a/game/src/views/ui/rule_panel.gd b/game/src/views/ui/rule_panel.gd
+index a80ddf0..01ed929 100644
+--- a/game/src/views/ui/rule_panel.gd
++++ b/game/src/views/ui/rule_panel.gd
+@@ -49,6 +49,8 @@ var _repeat_label: Label
+ var _repeat_line: HBoxContainer
+ var _repeat_edit: HBoxContainer
+ var _add_repeat_button: Button
++## "+ Until stuck": the second loop card (`ADR-0024`).
++var _add_until_button: Button
+ var _loop_frame: PanelContainer
+ ## The pass a running Repeat is on, and its N; 0 when none runs.
+ var _pass := 0
+@@ -113,7 +115,10 @@ func _init() -> void:
+ 	var program := VBoxContainer.new()
+ 	program.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+ 	_loop_frame.add_child(_rows)
+-	for child in [_tray, _add_repeat_button, _repeat_line, _loop_frame, _add_button, _python]:
++	var loop_buttons := HBoxContainer.new()
++	loop_buttons.add_child(_add_repeat_button)
++	loop_buttons.add_child(_add_until_button)
++	for child in [_tray, loop_buttons, _repeat_line, _loop_frame, _add_button, _python]:
+ 		program.add_child(child)
+ 	_scroll.add_child(program)
+ 	for child in [header, _queue_label, _note, views, _scroll]:
+@@ -180,6 +185,16 @@ func _keep_in_view(row: Control) -> void:
+ 		_scroll.ensure_control_visible(row)
+ 
+ 
++## Shows that rule `rule_number` (from 1) was skipped: an earlier rule in its "otherwise"
++## chain held (`ADR-0025`). The pointer stops on it.
++func show_skip(rule_number: int) -> void:
++	_checks[rule_number] = RuleCard.CHECK_SKIPPED
++	_pointer = rule_number
++	_refresh()
++	if rule_number - 1 < _rows.get_child_count():
++		_keep_in_view.call_deferred(_rows.get_child(rule_number - 1))
++
++
+ ## The pointer leaves the program; the yes and no marks stay until `clear_checks`.
+ func end_checks() -> void:
+ 	_pointer = 0
+@@ -289,6 +304,22 @@ func set_repeat(count: int) -> void:
+ 	_changed()
+ 
+ 
++## Switches rule `index`'s "otherwise" on or off (`ADR-0025`).
++func set_otherwise(index: int, on: bool) -> void:
++	if _blocked():
++		return
++	_book.get_rules()[index].otherwise = on
++	_changed()
++
++
++## Puts the "repeat until stuck" card round the program, or takes it away (`ADR-0024`).
++func set_until_stuck(on: bool) -> void:
++	if _blocked():
++		return
++	_book.set_until_stuck(on)
++	_changed()
++
++
+ ## The − and + on the Repeat card.
+ func change_repeat(step: int) -> void:
+ 	if _book.get_repeat() > 0:
+@@ -407,6 +438,7 @@ func _play_row(index: int, rule: Rule) -> Control:
+ 	switch.toggled.connect(func(_on: bool): toggle_rule(index))
+ 	var card := RuleCard.new(rule)
+ 	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
++	card.in_chain = _book.continues_chain(index)
+ 	card.set_view(_view)
+ 	card.set_check(get_check(index + 1), _pointer == index + 1)
+ 	row.add_child(switch)
+@@ -424,6 +456,7 @@ func _edit_row(index: int, rule: Rule) -> Control:
+ 	switch.toggled.connect(func(_on: bool): toggle_rule(index))
+ 	var card := EditRuleCard.new(rule, index)
+ 	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
++	card.in_chain = _book.continues_chain(index)
+ 	card.set_view(_view if _view != "code" else RuleCard.VIEW_PICTURES)
+ 	card.tapped.connect(tap_rule.bind(index))
+ 	card.piece_dropped.connect(put_piece)
+@@ -432,6 +465,14 @@ func _edit_row(index: int, rule: Rule) -> Control:
+ 	row.add_child(card)
+ 	var buttons := HBoxContainer.new()
+ 	buttons.alignment = BoxContainer.ALIGNMENT_END
++	if index > 0:
++		# The first rule always starts a chain, so it has no switch (`ADR-0025`).
++		var otherwise := CheckBox.new()
++		otherwise.text = "otherwise"
++		otherwise.focus_mode = Control.FOCUS_NONE
++		otherwise.button_pressed = rule.otherwise
++		otherwise.toggled.connect(func(on: bool): set_otherwise(index, on))
++		buttons.add_child(otherwise)
+ 	for spec in [["Up", -1], ["Down", 1]]:
+ 		var button := Button.new()
+ 		button.text = spec[0]
+@@ -451,10 +492,16 @@ func _edit_row(index: int, rule: Rule) -> Control:
+ ## The Repeat card's line, frame and buttons, as the book and the run stand.
+ func _refresh_repeat() -> void:
+ 	var count := _book.get_repeat() if _book != null else 0
+-	_add_repeat_button.visible = _editing and count == 0
+-	_repeat_line.visible = count > 0 and not (_view == "code" and not _editing)
++	var until := _book != null and _book.is_until_stuck()
++	var looped := count > 0 or until
++	_add_repeat_button.visible = _editing and not looped
++	_add_until_button.visible = _editing and not looped
++	_repeat_line.visible = looped and not (_view == "code" and not _editing)
+ 	_repeat_edit.visible = _editing
+-	var text := "Repeat ×%d" % count
++	# Until stuck has no count to change: only Remove.
++	_repeat_edit.get_child(0).visible = count > 0
++	_repeat_edit.get_child(1).visible = count > 0
++	var text := "Repeat ×%d" % count if count > 0 else "Repeat until stuck"
+ 	if _loop_note() != "":
+ 		text += "   " + _loop_note()
+ 	_repeat_label.text = text
+@@ -463,7 +510,7 @@ func _refresh_repeat() -> void:
+ 	var frame := StyleBoxFlat.new()
+ 	frame.draw_center = false
+ 	# The frame holds the cards; the Code view shows the loop as text instead.
+-	if count > 0 and _repeat_line.visible:
++	if looped and _repeat_line.visible:
+ 		# A border and an indent, like the body of a Python loop: shape, not colour.
+ 		frame.set_border_width_all(3)
+ 		frame.border_color = RuleCard.INK.lightened(0.6)
+@@ -480,6 +527,9 @@ func _refresh_repeat() -> void:
+ func _loop_note() -> String:
+ 	if _pass == 0 or _editing:
+ 		return ""
++	if _passes == 0:
++		# Repeat until stuck has no end to count down to: it counts the rounds.
++		return "round %d" % _pass
+ 	return "left: %d" % (_passes - _pass)
+ 
+ 
+@@ -504,10 +554,22 @@ func _build_repeat_controls() -> void:
+ 	var remove := Button.new()
+ 	remove.text = "Remove"
+ 	remove.focus_mode = Control.FOCUS_NONE
+-	remove.pressed.connect(set_repeat.bind(0))
++	remove.pressed.connect(_remove_loop)
+ 	_repeat_edit.add_child(remove)
+ 	_repeat_line.add_child(_repeat_edit)
+ 	_loop_frame = PanelContainer.new()
++	_add_until_button = Button.new()
++	_add_until_button.text = "+ Until stuck"
++	_add_until_button.focus_mode = Control.FOCUS_NONE
++	_add_until_button.pressed.connect(set_until_stuck.bind(true))
++
++
++## Remove on the loop line: takes away whichever loop card is there.
++func _remove_loop() -> void:
++	if _book.is_until_stuck():
++		set_until_stuck(false)
++	else:
++		set_repeat(0)
+ 
+ 
+ ## The tray: a row of "when" pieces and a row of "do" pieces, each labelled.

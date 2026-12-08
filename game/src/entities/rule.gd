@@ -49,9 +49,11 @@ func moves() -> bool:
 	return MOVING_ACTIONS.has(action)
 
 
-## The rule as Python, two lines: the hero is an object (`ADR-0018`).
-func to_python() -> String:
-	return "if hero.%s():\n    hero.%s()" % [condition, action]
+## The rule as Python, two lines: the hero is an object (`ADR-0018`). `chained` gives the
+## `elif` of a rule in an "otherwise" chain (`ADR-0025`); the card back and the Code view
+## both call this, so they cannot disagree.
+func to_python(chained: bool = false) -> String:
+	return "%s hero.%s():\n    hero.%s()" % ["elif" if chained else "if", condition, action]
 
 
 func duplicate_rule() -> Rule:

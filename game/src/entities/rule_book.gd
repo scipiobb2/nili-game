@@ -112,7 +112,9 @@ func passes_per_go() -> int:
 ## "otherwise" switch is on and a switched-on rule comes before it. The first switched-on
 ## rule always starts a chain, so the program never begins with `elif`.
 func continues_chain(index: int) -> bool:
-	if index <= 0 or index >= _rules.size() or not _rules[index].otherwise:
+	if index <= 0 or index >= _rules.size():
+		return false
+	if not _rules[index].otherwise or not _rules[index].enabled:
 		return false
 	for earlier in index:
 		if _rules[earlier].enabled:
@@ -146,9 +148,7 @@ func to_python(notes: Dictionary = {}, loop_note: String = "") -> String:
 		var rule := _rules[index]
 		if not rule.enabled:
 			continue
-		var parts := rule.to_python().split("\n")
-		if continues_chain(index):
-			parts[0] = "el" + parts[0]
+		var parts := rule.to_python(continues_chain(index)).split("\n")
 		if notes.has(index + 1):
 			parts[0] = "%s  # %s" % [parts[0], notes[index + 1]]
 		for part in parts:

@@ -471,7 +471,7 @@ func test_a_dropped_piece_or_rule_changes_the_program():
 
 ## Every rule's condition, action and switch, in order, plus the Repeat count.
 func _snapshot(book: RuleBook) -> Array:
-	var state := [book.get_repeat()]
+	var state := [book.get_repeat(), book.is_until_stuck()]
 	for rule in book.get_rules():
 		state.append([rule.condition, rule.action, rule.enabled, rule.otherwise])
 	return state
@@ -492,6 +492,7 @@ func test_pieces_cannot_change_a_locked_program():
 	panel.set_repeat(3)
 	panel.toggle_rule(0)
 	panel.set_otherwise(1, true)
+	panel.set_until_stuck(true)
 	assert_eq(_snapshot(book), before, "no field, order, switch or count changed")
 	panel.free()
 
@@ -859,3 +860,81 @@ func test_the_rule_panel_shows_skips_and_switches_otherwise():
 	assert_true(book.get_rules()[1].otherwise, "the switch sets rule 2's otherwise")
 	assert_true(panel.get_python().contains("elif hero."), "and the code shows elif")
 	panel.free()
+
+
+# Push review, 2026-12-08: two elifs in a row are both skipped, then the next if is checked.
+func test_a_chain_skips_every_later_elif_then_the_next_if_is_checked():
+	var play := _play(false)
+	(
+		play
+		. set_rules(
+			_chain(
+				[
+					[Rule.CONDITION_ONE_WAY_ON, Rule.ACTION_TAKE_THAT_WAY],
+					[Rule.CONDITION_DEAD_END, Rule.ACTION_TURN_BACK],
+					[Rule.CONDITION_LEADS_NOWHERE, Rule.ACTION_CHALK_HERE],
+					[Rule.CONDITION_DEAD_END, Rule.ACTION_TURN_BACK],
+				],
+				[1, 2]
+			)
+		)
+	)
+	play.run_rules()
+	var events := play.get_events().slice(1)
+	var trace := []
+	for event in events:
+		trace.append([event.kind, event.get_fields().get("rule", 0)])
+	assert_eq(
+		trace,
+		[
+			[RunEvent.KIND_RULE_CHECKED, 1],
+			[RunEvent.KIND_MOVE, 1],
+			[RunEvent.KIND_RULE_SKIPPED, 2],
+			[RunEvent.KIND_RULE_SKIPPED, 3],
+			[RunEvent.KIND_RULE_CHECKED, 4],
+		]
+	)
+
+
+# Push review, 2026-12-08: the card back and the Code view say the same keyword.
+func test_a_chained_card_back_reads_elif_like_the_code_view():
+	var book := _chain(
+		[
+			[Rule.CONDITION_ONE_WAY_ON, Rule.ACTION_TAKE_THAT_WAY],
+			[Rule.CONDITION_DEAD_END, Rule.ACTION_TURN_BACK],
+		],
+		[1]
+	)
+	var card := RuleCard.new(book.get_rules()[1])
+	card.in_chain = book.continues_chain(1)
+	assert_eq(card.back_code()[0], "elif hero.dead_end():")
+	assert_true(book.to_python().contains("elif hero.dead_end():"))
+	card.free()
+
+
+# Push review, 2026-12-08: a switched-off rule is in no chain, so its card shows no tag;
+# its switch is kept for when it is switched on again.
+func test_a_switched_off_rule_leaves_its_chain_but_keeps_its_switch():
+	var book := _chain(
+		[
+			[Rule.CONDITION_ONE_WAY_ON, Rule.ACTION_TAKE_THAT_WAY],
+			[Rule.CONDITION_DEAD_END, Rule.ACTION_TURN_BACK],
+		],
+		[1]
+	)
+	book.get_rules()[1].enabled = false
+	assert_false(book.continues_chain(1))
+	assert_true(book.get_rules()[1].otherwise, "the switch is kept")
+	book.get_rules()[1].enabled = true
+	assert_true(book.continues_chain(1), "and works again when switched on")
+
+
+# Push review, 2026-12-08: stuck after an ordinary Go that changed nothing, too.
+func test_is_stuck_after_an_ordinary_go_that_changed_nothing():
+	var play := _play(false)
+	play.set_rules(_book([[Rule.CONDITION_DEAD_END, Rule.ACTION_TURN_BACK]]))
+	assert_false(play.is_stuck(), "no Go yet")
+	play.run_rules()
+	assert_true(play.is_stuck(), "the rule said no; nothing changed")
+	play.reset()
+	assert_false(play.is_stuck(), "a restart clears it")

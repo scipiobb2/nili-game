@@ -18,7 +18,7 @@ const ENTRY_NAMES := {RunEvent.ENTRY_START: "select", RunEvent.ENTRY_RESTART: "r
 const ALLOWED_PROPERTIES := {
 	"session_start": ["cold_start"],
 	"session_end": ["reason"],
-	"rules_changed": ["rules"],
+	"rules_changed": ["rules", "otherwise", "loop", "repeat_count"],
 	"level_start": ["level_id", "attempt_id", "entry", "maze_seed"],
 	"level_win": ["level_id", "attempt_id", "steps_taken", "attempt_elapsed_ms"],
 	"level_fail": ["level_id", "attempt_id", "attempt_elapsed_ms", "reason"],
@@ -123,9 +123,22 @@ func record(events: Array[RunEvent]) -> void:
 ## "condition->action" names from the fixed lists, in order. No free text.
 func record_rules(book: RuleBook) -> void:
 	var rules: Array[String] = []
-	for rule in book.get_enabled_rules():
-		rules.append("%s->%s" % [rule.condition, rule.action])
-	_emit("rules_changed", {"rules": rules})
+	var otherwise: Array[bool] = []
+	var all_rules := book.get_rules()
+	for index in all_rules.size():
+		var rule := all_rules[index]
+		if rule.enabled:
+			rules.append("%s->%s" % [rule.condition, rule.action])
+			otherwise.append(book.continues_chain(index))
+	var loop := "none"
+	if book.get_repeat() > 0:
+		loop = "repeat"
+	elif book.is_until_stuck():
+		loop = "until_stuck"
+	_emit(
+		"rules_changed",
+		{"rules": rules, "otherwise": otherwise, "loop": loop, "repeat_count": book.get_repeat()}
+	)
 
 
 ## Records `session_end`, best effort.

@@ -1,0 +1,641 @@
+diff --git a/INDEX.md b/INDEX.md
+index a3d371e..f858929 100644
+--- a/INDEX.md
++++ b/INDEX.md
+@@ -19,7 +19,7 @@ The longer map. `CLAUDE.md` is the short one.
+ | `review-briefs.md` | The questions a second-opinion review asks (core-rule 12) |
+ | `secrets-index.md` | Where credentials live, never their values |
+ | `doc-audit.md` | The `/audit-docs` manifest |
+-| `decisions/` | ADR-0001 engine, ADR-0002 goal, ADR-0003 telemetry, ADR-0004 governance, ADR-0005 repo and hosting, ADR-0006 player details, ADR-0007 test framework, ADR-0008 grid coordinates, ADR-0009 telemetry stays local, ADR-0010 moves and facing, ADR-0011 visible maze, ADR-0012 rule cards, ADR-0013 Go runs once, ADR-0014 rules as plain ifs, ADR-0015 pointer steps through rules, ADR-0016 three program layouts, ADR-0017 log of causes and effects, ADR-0018 hero library in real Python, ADR-0019 log strip follows the view, ADR-0020 second-opinion points, ADR-0021 Go queue and first repeat card, ADR-0022 mechanics first, ladder later, ADR-0023 cards drag or tap |
++| `decisions/` | ADR-0001 engine, ADR-0002 goal, ADR-0003 telemetry, ADR-0004 governance, ADR-0005 repo and hosting, ADR-0006 player details, ADR-0007 test framework, ADR-0008 grid coordinates, ADR-0009 telemetry stays local, ADR-0010 moves and facing, ADR-0011 visible maze, ADR-0012 rule cards, ADR-0013 Go runs once, ADR-0014 rules as plain ifs, ADR-0015 pointer steps through rules, ADR-0016 three program layouts, ADR-0017 log of causes and effects, ADR-0018 hero library in real Python, ADR-0019 log strip follows the view, ADR-0020 second-opinion points, ADR-0021 Go queue and first repeat card, ADR-0022 mechanics first, ladder later, ADR-0023 cards drag or tap, ADR-0024 repeat until stuck, ADR-0025 otherwise per rule |
+ | `plans/bootstrap.md` | The build plan and its blocks |
+ | `audits/` | The founding review and the scaffold review |
+ | `archive/2026-01-sprint-era/` | The old docs and agent files, superseded |
+diff --git a/_meta/decisions/ADR-0024-repeat-until-stuck.md b/_meta/decisions/ADR-0024-repeat-until-stuck.md
+new file mode 100644
+index 0000000..f29c775
+--- /dev/null
++++ b/_meta/decisions/ADR-0024-repeat-until-stuck.md
+@@ -0,0 +1,49 @@
++---
++title: ADR-0024 "Repeat until stuck" reads `while not hero.stuck():`; a hidden round limit stops endless loops
++type: decision
++status: accepted
++date_added: 2026-12-07
++---
++
++# ADR-0024: "Repeat until stuck" reads `while not hero.stuck():`; a hidden round limit stops endless loops
++
++**Decision.**
++
++- The second loop card (`ADR-0022`, block 4.1v) runs the whole program again and again
++  until a round changes nothing: no move and no chalk mark. In code it reads:
++  ```python
++  while not hero.stuck():
++      if hero.only_one_way_on(): hero.take_that_way()
++  ```
++  `hero.stuck()` is true when the last round changed nothing; before the first round it is
++  false, so the program always runs at least once.
++- **A round limit stops a loop that never gets stuck,** such as two rules that walk the
++  hero left, then right, for ever. The limit is a number in the program config
++  (`config/program.tres`), 30 rounds to start. It is not shown in her code. When it is
++  reached the run stops after that round with a note: "Stopped after 30 rounds: the hero
++  never got stuck. Is it going back and forth?" The core records the stop as an event.
++- Esc stops it after the round playing now, as with Repeat ×N (`ADR-0021`). Reaching the
++  goal ends it.
++- The level step limit of `design/requirements.md` (R18, a puzzle limit on a level's
++  moves) is a different idea and stays apart.
++
++**Why.** The owner's answer "1, as you recommended" (2026-12-07). The short form reads like
++plain words. Real Python also has limits a program does not show, such as the recursion
++limit; here the game is the one who stops a runaway program, and the note says why.
++Whether she reads `stuck()` as intended is untested until a playtest (core-rule 11).
++
++**Alternatives weighed.**
++- The limit in the code (`for _ in range(30):` with `if hero.stuck(): break`): every line
++  honest, but it brings `break` and a nested loop long before she needs them.
++- Count moves instead of rounds: close to "step limit", but that term already names the
++  level's puzzle limit; mixing them blurs both.
++
++**Consequences.**
++- The hero library (`ADR-0018`, block 4.1m) gains `stuck()` with the meaning above.
++- The program can carry one loop card at a time: Repeat ×N or Repeat until stuck.
++
++**Forecloses.** Nothing.
++
++**Reversible?** Yes.
++
++**Source.** The owner's answer to the step-limit question of block 4.1v, 2026-12-07.
+diff --git a/_meta/decisions/ADR-0025-otherwise-per-rule.md b/_meta/decisions/ADR-0025-otherwise-per-rule.md
+new file mode 100644
+index 0000000..940d4d4
+--- /dev/null
++++ b/_meta/decisions/ADR-0025-otherwise-per-rule.md
+@@ -0,0 +1,44 @@
++---
++title: ADR-0025 "Otherwise" is a switch on each rule; a skipped rule shows "skipped"
++type: decision
++status: accepted
++date_added: 2026-12-07
++---
++
++# ADR-0025: "Otherwise" is a switch on each rule; a skipped rule shows "skipped"
++
++**Decision.**
++
++- Every rule has an "otherwise" switch (`ADR-0022`, block 4.1w). A switched-on rule joins
++  the chain of the rule above it: it is checked only if no rule earlier in that chain
++  held. A rule without the switch starts a new chain. In code a chain is `if` followed by
++  `elif` lines:
++  ```python
++  if hero.only_one_way_on(): hero.take_that_way()
++  elif hero.dead_end(): hero.turn_back()
++  if hero.leads_nowhere(): hero.chalk_here()
++  ```
++- The first switched-on rule of the program always starts a chain, whatever its switch
++  says, so the code never begins with `elif`. Switched-off rules are not part of any
++  chain.
++- During a Go a rule that is not checked, because an earlier rule in its chain held,
++  shows a dash and the word "skipped", and the pointer still stops on it. The core records
++  it as an event; the Code view ends its line `# skipped`.
++- In play mode a card in a chain carries a small "otherwise" tag; in edit mode the switch
++  sits beside Up, Down and Delete.
++
++**Why.** The owner's answer "2, as you recommended" (2026-12-07). It is how Python works,
++and switching every rule gives the whole-program "only one rule acts" as a special case.
++The "skipped" mark shows what `elif` means: once one rule in a chain acts, the rest are not
++even asked. Whether she reads it so is untested until a playtest (core-rule 11).
++
++**Alternatives weighed.**
++- One switch for the whole program ("only one rule acts"): simplest, but all or nothing.
++- An "otherwise" piece dragged between two cards: more like building, but more drag code
++  and hard to aim between cards.
++
++**Forecloses.** Nothing.
++
++**Reversible?** Yes.
++
++**Source.** The owner's answer to the "otherwise" question of block 4.1w, 2026-12-07.
+diff --git a/_meta/plans/bootstrap.md b/_meta/plans/bootstrap.md
+index 10d310f..6afe4dc 100644
+--- a/_meta/plans/bootstrap.md
++++ b/_meta/plans/bootstrap.md
+@@ -11,7 +11,7 @@ date_added: 2026-12-02
+ 
+ | | |
+ |---|---|
+-| Phase | 0–3 done (3.4 parked, `ADR-0009`). Phase 4: experiments E1–E3 and rule cards built on 2026-12-03; execution model designed 2026-12-04 (`ADR-0013` to `ADR-0018`); 4.1k and 4.1l built 2026-12-04; outer-loop `/design` closed 2026-12-07 (`ADR-0021`, `ADR-0022`, review dispositioned); 4.1r, 4.1s, 4.1t, 4.1h and 4.1u built 2026-12-07; next: 4.1v (the `while` card, step limit first) |
++| Phase | 0–3 done (3.4 parked, `ADR-0009`). Phase 4: experiments E1–E3 and rule cards built on 2026-12-03; execution model designed 2026-12-04 (`ADR-0013` to `ADR-0018`); 4.1k and 4.1l built 2026-12-04; outer-loop `/design` closed 2026-12-07 (`ADR-0021`, `ADR-0022`, review dispositioned); 4.1r, 4.1s, 4.1t, 4.1h and 4.1u built 2026-12-07; pushed up to `3689a6b` 2026-12-07; 4.1v and 4.1w built 2026-12-07; next: 4.1x, the teaching-ladder `/design`, after the owner plays 4.1u to 4.1w |
+ | Working mode | The owner, 2026-12-02: go from block to block without stopping; record each decision as it is made; stop only for something important (a choice about what the player meets, money, anything hard to undo) or when the plan is done. This is the plan-wide `auto-start` of `vector-protocol.md`; each push still needs the owner's yes (core-rule 7) |
+ | Where to work | `~/claude_projects/Nili game/`. Open sessions here and run `/start` |
+ | Old folder | `~/PycharmProjects/nili-game` is the pre-scaffold clone. Not used any more; the owner may delete it once this folder is confirmed |
+@@ -158,7 +158,7 @@ with a use-case class and a DTO (a plain copy of state passed between layers).
+ - [ ] 4.1o `/design` scoring and rewards: paying to edit the route, earning from the bear's
+   walk, losing for bumps and extra steps (`design/concept.md`, the owner's play of
+   2026-12-04, point 5).
+-- [ ] 4.1p The log strip, browsable (the owner's notes, 2026-12-04; backlog, not urgent):
++- [ ] 4.1p The log strip, browsable (the owner's notes, 2026-12-04, asked again 2026-12-08):
+   the "+N" cell opens the earlier cells, and tapping a cell shows its details: what it
+   was in words and code, and the rule that caused it, with that rule's condition and
+   action as they were when it fired. More details will join as causes and effects grow
+@@ -204,17 +204,36 @@ with a use-case class and a DTO (a plain copy of state passed between layers).
+   down ("left: 2"), as does a comment on the Code view's `for` line; the core runs pass by pass with a `pass_started` event; Esc ends the
+   loop after the current pass; the Code view shows `for _ in range(N):`. Not yet a card
+   she earns, and it has no picture of its own yet.
+-- [ ] 4.1v The "repeat until nothing changes" card (`while`, `ADR-0022`): the queue's drop
++- [x] 4.1v The "repeat until nothing changes" card (`while`, `ADR-0022`): the queue's drop
+   rule as code she chose. After 4.1u. Needs a step limit enforced in the core first
+   (`design/vision.md`: a step limit stops endless loops; `design/requirements.md`, R7):
+   settle what it counts, how the stop shows, and its Python form. Two rules that move
+   the hero left and right each pass would otherwise run forever (design-batch review,
+   2026-12-07).
+-- [ ] 4.1w The "otherwise" card (`elif`, first match wins, `ADR-0022`): only one rule acts
++  Done 2026-12-07 as an owner prototype (`ADR-0024`): "+ Until stuck" frames the rules
++  with "Repeat until stuck", read `while not hero.stuck():`; a round that moves nothing
++  and chalks nothing ends it; the line counts rounds; a hidden limit of 30 rounds
++  (`config/program.tres`) stops an endless loop with a note and a `loop_limit_reached`
++  event; Esc and the goal end it too.
++- [x] 4.1w The "otherwise" card (`elif`, first match wins, `ADR-0022`): only one rule acts
+   per pass. After 4.1v. "End turn" waits for the first function (a later phase).
++  Done 2026-12-07 as an owner prototype (`ADR-0025`): an "otherwise" switch on every rule
++  but the first (edit mode); a chained rule reads `elif` and carries an "otherwise" tag;
++  once a rule in a chain holds, the rest show a dash and "skipped", recorded as
++  `rule_skipped`. The visual check passed on 2026-12-08 (`game/tests/visual/records/2026-12-07-editor.md`).
+ - [ ] 4.1x `/design` the teaching ladder (`ADR-0022`): where she meets each structure and
+   what problem makes it wanted, after the owner has played 4.1u to 4.1w. "End turn" joins
+   when functions are built (`ADR-0022`).
++- [ ] 4.1y A Go always shows that it ran (the owner's play, 2026-12-08). Today a Go that
++  changes nothing shows only a small "no" badge, and with no rule on it shows nothing at
++  all, so pressing Space seems to do nothing. Proposed: every Go adds a "Go" cell to the
++  log strip, a pass that changes nothing marks it "nothing happened", and a Go with no
++  rule on leaves a note naming the way to switch one on. `/design` the choice with the
++  owner first.
++- [ ] 4.1z Pictures for the loop and "otherwise" cards. The Repeat ×N, Repeat until stuck
++  and "otherwise" controls were built as plain text and buttons to try the mechanics
++  first (`ADR-0022`); they get a look of their own in the visual language
++  (`design/visual-language.md`, the method) after the teaching ladder (4.1x).
+ - [ ] 4.1j The five-minute icon test with the player (`design/visual-language.md`, The
+   method): show each picture and symbol alone, ask what it means.
+ - [ ] 4.2 Recorder: queue moves, press Go, watch them run with the current step highlighted.
+diff --git a/design/telemetry.md b/design/telemetry.md
+index 96a692e..73ad2e2 100644
+--- a/design/telemetry.md
++++ b/design/telemetry.md
+@@ -95,7 +95,9 @@ during a Go, `ADR-0015`), and a rule's `move` and `chalk_marked` events carry th
+ number in `rule`. `auto_move` is still sent as above; what is not sent is the
+ `rule_checked` events and the `rule` field: no question in "What it must answer" needs
+ them yet. Adding them is a change to this list. The same holds for `pass_started` (one per
+-pass of a Repeat ×N run, `ADR-0021`, block 4.1u).
++pass of a loop run, `ADR-0021`, `ADR-0024`) `loop_limit_reached` (a "repeat until
++stuck" run stopped at the round limit, `ADR-0024`) and `rule_skipped` (a rule in an
++"otherwise" chain not checked, `ADR-0025`).
+ 
+ Both positions are sent so a run can be rebuilt even when an event is lost.
+ In the core's event stream both are `move` events; the field `source` (`manual` or `auto`)
+diff --git a/game/tests/integration/test_game_root_scene.gd b/game/tests/integration/test_game_root_scene.gd
+index 22343a3..36d22fd 100644
+--- a/game/tests/integration/test_game_root_scene.gd
++++ b/game/tests/integration/test_game_root_scene.gd
+@@ -538,3 +538,51 @@ func test_each_repeat_pass_shows_its_count_and_the_screen_follows_the_core():
+ 	assert_eq(
+ 		game_root._log_strip.entry_count(), rule_moves + 2, "two key presses, then every rule move"
+ 	)
++
++
++# ADR-0024: one Go plays until stuck; the round limit comes from config/program.tres.
++func test_one_go_repeats_until_stuck():
++	var game_root: Node2D = _create_game_root()
++	var program: ProgramConfig = load(game_root.PROGRAM_PATH)
++	assert_gt(program.round_limit, 0, "the limit is configured")
++	# Into the corridor first, as the timed tests do: the walker is stuck on the start tile.
++	game_root._on_move_attempted(Vector2i.UP)
++	game_root._on_move_attempted(Vector2i.LEFT)
++	game_root._rule_panel.toggle_rule(1)
++	game_root._rule_book.set_until_stuck(true)
++	game_root._on_go_requested()
++	assert_false(game_root._is_playing_pass, "the run ended")
++	assert_true(
++		game_root._manual_play.is_stuck() or game_root._has_won, "it ended stuck or at the goal"
++	)
++	assert_gt(_pass_events(game_root), 1, "more than one round from one Go")
++	game_root.free()
++
++
++func test_the_round_limit_shows_a_note():
++	var game_root: Node2D = _create_game_root()
++	var events: Array[RunEvent] = [RunEvent.loop_limit_reached(30)]
++	game_root._play_pass(events)
++	assert_eq(
++		game_root._rule_panel.get_note(),
++		"Stopped after 30 rounds: the hero never got stuck. Is it going back and forth?"
++	)
++	game_root.free()
++
++
++# ADR-0025: a Go shows a skipped rule on its card.
++func test_a_go_shows_a_skipped_rule():
++	var game_root: Node2D = _create_game_root()
++	game_root._on_move_attempted(Vector2i.UP)
++	game_root._on_move_attempted(Vector2i.LEFT)
++	var rules: Array[Rule] = game_root._rule_book.get_rules()
++	game_root._rule_panel.toggle_rule(1)
++	game_root._rule_panel.toggle_rule(2)
++	game_root._rule_panel.set_otherwise(2, true)
++	game_root._on_go_requested()
++	assert_eq(game_root._rule_panel.get_check(2), RuleCard.CHECK_YES, "the walker held")
++	assert_eq(
++		game_root._rule_panel.get_check(3), RuleCard.CHECK_SKIPPED, "so turn back was skipped"
++	)
++	assert_eq(rules.size(), 3)
++	game_root.free()
+diff --git a/game/tests/unit/test_rules.gd b/game/tests/unit/test_rules.gd
+index de7bbed..3dd5a7a 100644
+--- a/game/tests/unit/test_rules.gd
++++ b/game/tests/unit/test_rules.gd
+@@ -473,7 +473,7 @@ func test_a_dropped_piece_or_rule_changes_the_program():
+ func _snapshot(book: RuleBook) -> Array:
+ 	var state := [book.get_repeat()]
+ 	for rule in book.get_rules():
+-		state.append([rule.condition, rule.action, rule.enabled])
++		state.append([rule.condition, rule.action, rule.enabled, rule.otherwise])
+ 	return state
+ 
+ 
+@@ -491,6 +491,7 @@ func test_pieces_cannot_change_a_locked_program():
+ 	panel.tap_rule(2)
+ 	panel.set_repeat(3)
+ 	panel.toggle_rule(0)
++	panel.set_otherwise(1, true)
+ 	assert_eq(_snapshot(book), before, "no field, order, switch or count changed")
+ 	panel.free()
+ 
+@@ -668,3 +669,193 @@ func test_the_repeat_buttons_add_count_and_remove_the_card():
+ 	assert_eq(book.get_repeat(), 0, "Remove takes the card away")
+ 	assert_true(panel._add_repeat_button.visible)
+ 	panel.free()
++
++
++# ADR-0024: repeat until a round changes nothing.
++func test_repeat_until_stuck_runs_until_a_round_changes_nothing():
++	var play := _play(false)
++	var book := _walker()
++	book.set_until_stuck(true)
++	play.set_rules(book)
++	play.set_round_limit(30)
++	assert_false(play.is_stuck(), "not stuck before the first round")
++	play.run_rules()
++	while play.has_passes_left():
++		play.run_next_pass()
++	# The walker goes right, right, down, down to the junction, then has three ways on.
++	assert_true(play.get_current_position().equals(GridPos.new(2, 2)), "at the junction")
++	assert_true(play.is_stuck(), "the last round changed nothing")
++	var passes := _passes(play.get_events())
++	assert_eq(passes.size(), 5, "four rounds that moved, then one that did not")
++	assert_eq(passes[0], [1, 0], "a round of an open-ended loop has no 'of'")
++	assert_false(RunEvent.KIND_LOOP_LIMIT_REACHED in _kinds(play.get_events()), "no limit hit")
++
++
++func test_repeat_until_stuck_stops_at_the_round_limit_and_says_so():
++	var ring := GridWorld.new(3, 3, GridPos.new(0, 0), GridPos.new(9, 9), [Vector2i(1, 1)])
++	var play := ManualPlay.new(ring, MovementService.new())
++	var book := _walker()
++	book.set_until_stuck(true)
++	play.set_rules(book)
++	play.set_round_limit(7)
++	play.try_move(Vector2i.RIGHT)
++	play.run_rules()
++	while play.has_passes_left():
++		play.run_next_pass()
++	assert_eq(_passes(play.get_events()).size(), 7, "the ring never gets stuck: 7 rounds")
++	var last: RunEvent = play.get_events()[-1]
++	assert_eq(last.kind, RunEvent.KIND_LOOP_LIMIT_REACHED, "the stop is recorded last")
++	assert_eq(last.get_fields()["rounds"], 7)
++	play.run_rules()
++	play.stop_repeat()
++	assert_false(play.has_passes_left(), "Esc ends it after the round already run")
++
++
++func test_the_until_stuck_card_reads_as_a_while_loop_and_replaces_repeat():
++	var book := _walker()
++	book.set_repeat(3)
++	book.set_until_stuck(true)
++	assert_eq(book.get_repeat(), 0, "one loop card at a time")
++	assert_eq(
++		book.to_python({}, "round 2"),
++		(
++			RuleBook.PYTHON_REPEAT_HEADER
++			+ "\nwhile not hero.stuck():  # round 2"
++			+ "\n    if hero.only_one_way_on():\n        hero.take_that_way()"
++		)
++	)
++	book.set_repeat(2)
++	assert_false(book.is_until_stuck(), "and Repeat takes it away again")
++
++
++func test_the_until_stuck_buttons_and_line():
++	var book := _walker()
++	var panel := RulePanel.new()
++	panel.set_book(book)
++	panel.set_editing(true)
++	assert_true(panel._add_until_button.visible)
++	panel._add_until_button.pressed.emit()
++	assert_true(book.is_until_stuck(), "+ Until stuck adds the card")
++	assert_false(panel._add_until_button.visible or panel._add_repeat_button.visible)
++	assert_eq(panel.get_repeat_text(), "Repeat until stuck")
++	assert_false(panel._repeat_edit.get_child(0).visible, "no count to change")
++	panel.set_editing(false)
++	panel.show_pass(3, 0)
++	assert_eq(panel.get_repeat_text(), "Repeat until stuck   round 3", "it counts the rounds")
++	assert_true(panel.get_python().contains("while not hero.stuck():  # round 3"))
++	panel.set_editing(true)
++	panel._repeat_edit.get_child(2).pressed.emit()
++	assert_false(book.is_until_stuck(), "Remove takes it away")
++	panel.free()
++
++
++# ADR-0024: a chalk mark is a change too, so a round that only chalks is not stuck.
++func test_a_round_that_only_chalks_is_not_stuck():
++	var play := _play(false)
++	var book := _book([[Rule.CONDITION_LEADS_NOWHERE, Rule.ACTION_CHALK_HERE]])
++	book.set_until_stuck(true)
++	play.set_rules(book)
++	play.set_round_limit(30)
++	play.run_rules()
++	while play.has_passes_left():
++		play.run_next_pass()
++	assert_eq(play.get_chalk(), [Vector2i(0, 0)] as Array[Vector2i], "round 1 chalked the start")
++	assert_eq(_passes(play.get_events()).size(), 2, "round 2 found it marked and changed nothing")
++
++
++func _chain(pairs: Array, otherwise_at: Array) -> RuleBook:
++	var book := _book(pairs)
++	for index in otherwise_at:
++		book.get_rules()[index].otherwise = true
++	return book
++
++
++# ADR-0025: once a rule in a chain holds, the rest of that chain is skipped; a rule without
++# "otherwise" starts a new chain and is checked.
++func test_otherwise_skips_the_rest_of_a_chain_once_a_rule_holds():
++	var play := _play(false)
++	(
++		play
++		. set_rules(
++			_chain(
++				[
++					[Rule.CONDITION_ONE_WAY_ON, Rule.ACTION_TAKE_THAT_WAY],
++					[Rule.CONDITION_DEAD_END, Rule.ACTION_TURN_BACK],
++					[Rule.CONDITION_LEADS_NOWHERE, Rule.ACTION_CHALK_HERE],
++				],
++				[1]
++			)
++		)
++	)
++	play.run_rules()
++	var events := play.get_events().slice(1)
++	assert_eq(
++		_kinds(events),
++		[
++			RunEvent.KIND_RULE_CHECKED,
++			RunEvent.KIND_MOVE,
++			RunEvent.KIND_RULE_SKIPPED,
++			RunEvent.KIND_RULE_CHECKED,
++		],
++		"rule 1 holds and moves, rule 2 is skipped, rule 3 starts a new chain"
++	)
++	assert_eq(events[2].get_fields()["rule"], 2)
++	assert_eq(events[3].get_fields()["rule"], 3)
++
++
++func test_a_chain_goes_on_while_its_rules_do_not_hold():
++	var play := _play(false)
++	(
++		play
++		. set_rules(
++			_chain(
++				[
++					[Rule.CONDITION_DEAD_END, Rule.ACTION_TURN_BACK],
++					[Rule.CONDITION_ONE_WAY_ON, Rule.ACTION_TAKE_THAT_WAY],
++				],
++				[1]
++			)
++		)
++	)
++	assert_eq(play.run_rules(), 1, "rule 1 says no, so rule 2 is checked and walks")
++	assert_false(RunEvent.KIND_RULE_SKIPPED in _kinds(play.get_events()), "nothing skipped")
++
++
++func test_otherwise_reads_as_elif_and_never_starts_the_program():
++	var book := _chain(
++		[
++			[Rule.CONDITION_ONE_WAY_ON, Rule.ACTION_TAKE_THAT_WAY],
++			[Rule.CONDITION_DEAD_END, Rule.ACTION_TURN_BACK],
++		],
++		[1]
++	)
++	assert_eq(
++		book.to_python({2: "skipped"}),
++		(
++			RuleBook.PYTHON_HEADER
++			+ "\nif hero.only_one_way_on():\n    hero.take_that_way()"
++			+ "\nelif hero.dead_end():  # skipped\n    hero.turn_back()"
++		)
++	)
++	book.get_rules()[0].enabled = false
++	assert_false(book.continues_chain(1), "with rule 1 off, rule 2 starts the program")
++	assert_true(book.to_python().contains("\nif hero.dead_end():"), "as an if, not an elif")
++
++
++func test_the_rule_panel_shows_skips_and_switches_otherwise():
++	var book := _starter_on()
++	var panel := RulePanel.new()
++	panel.set_book(book)
++	panel.show_skip(2)
++	assert_eq(panel.get_check(2), RuleCard.CHECK_SKIPPED)
++	assert_eq(panel.get_pointer(), 2, "the pointer stops on a skipped rule")
++	panel.set_editing(true)
++	var switches: Array[CheckBox] = []
++	for node in panel.find_children("*", "CheckBox", true, false):
++		if node.text == "otherwise":
++			switches.append(node)
++	assert_eq(switches.size(), book.size() - 1, "every rule but the first has the switch")
++	switches[0].toggled.emit(true)
++	assert_true(book.get_rules()[1].otherwise, "the switch sets rule 2's otherwise")
++	assert_true(panel.get_python().contains("elif hero."), "and the code shows elif")
++	panel.free()
+diff --git a/game/tests/visual/game-screen-map.md b/game/tests/visual/game-screen-map.md
+index 691c020..af40768 100644
+--- a/game/tests/visual/game-screen-map.md
++++ b/game/tests/visual/game-screen-map.md
+@@ -11,10 +11,10 @@ and 4.1u.
+ | State | Controls | Indicators |
+ |---|---|---|
+ | **Play** (default) | Keys: arrows or WASD (move, held keys repeat), Space (Go; held, it adds Gos), Esc (drop waiting Gos, end a Repeat after this pass), 1-9 (switch rule N), - and + (speed), R (restart). Buttons: "Slower -", "+ Faster" (top of the right column), "Go (Space)", "Edit rules", view tabs "Pictures", "Symbols", "Words", "Code", one checkbox per rule (labelled 1, 2, 3...). A click on a card flips it | Maze with hero (yellow circle), goal (flag), chalk (X on tiles). "Speed Nx". Rule cards filling the right column (scroll when many), "off" on switched-off cards. Log strip under the maze (`ADR-0019`). Controls hint under the strip |
+-| **Pass playing** (after Go, `ADR-0015`) | Moves are ignored until it ends; Space queues another Go. R still restarts | ">" pointer and heavy frame on the rule being read; badge "yes" (tick) or "no" (cross) per checked card; "no" cards dim. "Go (Space) +N" and a large line "N more Gos waiting (Esc stops)" while N wait. With a Repeat card, "Repeat ×N   pass P of N" above the framed rules. The strip adds cells badged with the rule's number. A pass that changes nothing drops the queue and shows a note under the header |
++| **Pass playing** (after Go, `ADR-0015`) | Moves are ignored until it ends; Space queues another Go. R still restarts | ">" pointer and heavy frame on the rule being read; badge "yes" (tick), "no" (cross) or "skipped" (dash) per card the pointer reaches; "no" and "skipped" cards dim. A card in an "otherwise" chain carries an "otherwise" tag. "Go (Space) +N" and a large line "N more Gos waiting (Esc stops)" while N wait. With a loop card, "Repeat ×N   left: L" or "Repeat until stuck   round R" above the framed rules; a run stopped at the round limit leaves a note. The strip adds cells badged with the rule's number. A pass that changes nothing drops the queue and shows a note under the header |
+ | **After a pass** | As Play | Badges stay; the pointer is gone. A key press or a rule edit clears the badges |
+ | **Code view** | As Play, without cards or checkboxes | The program as Python; each checked rule's `if` line ends `# yes` or `# no` |
+-| **Edit mode** ("Edit rules", `ADR-0023`) | Tray: three "When" pieces and three "Do" pieces (drag onto a rule, or tap, then tap a rule). Per rule: checkbox "N", an edit card (drop target, drag source), Up, Down, Delete. "+ Repeat", or "-", "+", "Remove" on the Repeat line. "+ Add rule", "Done" | Help line above the tray; a chosen piece has a heavy frame and the others fade, with a note; Python text under the rules |
++| **Edit mode** ("Edit rules", `ADR-0023`) | Tray: three "When" pieces and three "Do" pieces (drag onto a rule, or tap, then tap a rule). Per rule: checkbox "N", an edit card (drop target, drag source), "otherwise" (every rule but the first), Up, Down, Delete. "+ Repeat" and "+ Until stuck", or the loop line's "-", "+" (Repeat ×N only) and "Remove". "+ Add rule", "Done" | Help line above the tray; a chosen piece has a heavy frame and the others fade, with a note; Python text under the rules |
+ | **Map editor** (hero on the goal) | Route lines (select a stretch by click and shift-click, or Down, Up and Shift with them; the list has the keys when it opens), "Cut", "Undo", "Give the map to the bear" | Route drawn on the maze, status line; rule panel and strip hidden |
+ | **Bear walking** | Speed buttons and keys | Bear on the maze; the strip shows its route and lights the current step |
+ | **Win overlay** | "Play again (R)", "Next maze (Enter)"; neither takes focus, so Space does nothing | Stars, presses, bear's walk |
+diff --git a/game/tests/visual/play-check-editor.md b/game/tests/visual/play-check-editor.md
+index c3826a8..ef032a8 100644
+--- a/game/tests/visual/play-check-editor.md
++++ b/game/tests/visual/play-check-editor.md
+@@ -7,7 +7,9 @@ Godot's input pipeline. Controls and states are mapped in `game-screen-map.md`.
+ 
+ ## Run
+ 
+-From the repository root. A game window opens for about 25 seconds.
++From the repository root. A game window opens for about 40 seconds; keep it visible. A
++hidden or covered window can be throttled to a few frames a second, which breaks the
++steps' timing, so below 20 fps the driver prints `PLAY CHECK REFUSED` and stops.
+ 
+ ```bash
+ ~/.local/bin/godot --path game --resolution 1600x900 --script res://tests/visual/play_check_editor_driver.gd -- /tmp/nili-play-check-editor
+@@ -21,6 +23,8 @@ PIECE DRAGGED leads_nowhere:chalk_here, only_one_way_on:turn_back, dead_end:turn
+ RULE DRAGGED dead_end:turn_back, leads_nowhere:chalk_here, only_one_way_on:turn_back
+ PIECE TAPPED dead_end:turn_back, dead_end:chalk_here, only_one_way_on:turn_back
+ REPEAT MID 'Repeat ×4   left: 2'
++UNTIL STUCK at 3,2 rounds 4
++CHAIN yes,skipped
+ QUEUE '4 more Gos waiting  (Esc stops)'
+ ESC 'Stopped: 4 waiting Go presses dropped.'
+ MAP SELECTED [0, 1]
+@@ -43,6 +47,8 @@ used here, since its count depends on frame timing; an automated test covers its
+ | `06-repeat-edit` | Reached by clicking "+ Repeat" and then "+" twice: "Repeat ×4" with "-", "+" and "Remove" above a framed, indented block of rules; nothing cut off at the right edge |
+ | `07-repeat-pass-2` | "Repeat ×4   left: 2"; the hero one or two tiles on |
+ | `08-repeat-code` | `for _ in range(4):` with the rule indented under it, and no count comment once the run is over; no empty frame under the tabs |
++| `08b-until-stuck` | Reached with the real Remove and "+ Until stuck" buttons: "Repeat until stuck" above the framed rules; the hero on the junction, three tiles right of the start; the strip ends with three arrows badged 3 |
++| `08c-otherwise-skipped` | Rule 1 (the walker) shows a tick and "yes"; rule 2 carries an "otherwise" tag, is dimmed and shows a dash and "skipped"; the hero one tile on |
+ | `09-queue-held` | A large line "4 more Gos waiting (Esc stops)"; the Go button reads "Go (Space) +4" |
+ | `10-queue-esc` | The large line is gone; the note reads "Stopped: 4 waiting Go presses dropped."; the hint under the maze names "Esc: stop Gos" and still ends with "R: restart" |
+ | `11-map-list-stepped` | "Clean your map" with lines 1 and 2 selected; the help names Down, Up and Shift; the selected stretch is marked on the maze |
+diff --git a/game/tests/visual/play_check_editor_driver.gd b/game/tests/visual/play_check_editor_driver.gd
+index 88af115..9868b10 100644
+--- a/game/tests/visual/play_check_editor_driver.gd
++++ b/game/tests/visual/play_check_editor_driver.gd
+@@ -10,6 +10,10 @@ extends SceneTree
+ ##     ~/.local/bin/godot --path game --resolution 1600x900 \
+ ##         --script res://tests/visual/play_check_editor_driver.gd -- <output folder>
+ 
++## Below this frame rate the steps' timing no longer holds (a hidden or covered window is
++## throttled, once to 1 fps), so the check refuses rather than report a false result.
++const MIN_FPS := 20.0
++
+ var _out := ""
+ var _game: Node
+ ## The last pointer position sent, so each motion event carries its distance: Godot starts
+@@ -30,7 +34,12 @@ func _run() -> void:
+ 	_game.level_data = rules_driver._check_level()
+ 	_game.telemetry_enabled = false
+ 	root.add_child(_game)
+-	await _settle(0.3)
++	await _settle(1.2)
++	var fps := Engine.get_frames_per_second()
++	if fps < MIN_FPS:
++		print("PLAY CHECK REFUSED: %d fps; keep the game window visible and rerun" % fps)
++		quit(1)
++		return
+ 	var panel: RulePanel = _game._rule_panel
+ 
+ 	panel.set_editing(true)
+@@ -75,7 +84,37 @@ func _run() -> void:
+ 	await _shot("08-repeat-code")
+ 	panel.set_view(RuleCard.VIEW_PICTURES)
+ 
+-	panel.set_repeat(0)
++	# Repeat until stuck, added with its button: the walker runs to the junction and stops.
++	panel.set_editing(true)
++	await _settle(0.1)
++	await _click(panel._repeat_edit.get_child(2))
++	await _click(panel._add_until_button)
++	panel.set_editing(false)
++	_game._on_restart_requested()
++	await _settle(0.1)
++	await _key(KEY_SPACE)
++	await _settle(6.0)
++	var at: GridPos = _game.get_current_grid_position()
++	print("UNTIL STUCK at %d,%d rounds %d" % [at.x, at.y, _pass_count()])
++	await _shot("08b-until-stuck")
++
++	panel.set_until_stuck(false)
++
++	# An "otherwise" chain: the walker first, then "dead end: turn back" switched on and
++	# joined to it with its real "otherwise" box. The walker holds, so rule 2 is skipped.
++	panel.move_rule_to(2, 0)
++	panel.toggle_rule(1)
++	panel.set_editing(true)
++	await _settle(0.1)
++	await _click(_otherwise_box())
++	panel.set_editing(false)
++	_game._on_restart_requested()
++	await _settle(0.1)
++	await _key(KEY_SPACE)
++	await _settle(2.0)
++	print("CHAIN %s,%s" % [panel.get_check(1), panel.get_check(2)])
++	await _shot("08c-otherwise-skipped")
++	panel.set_otherwise(1, false)
+ 	_game._on_restart_requested()
+ 	await _settle(0.1)
+ 	# Five quick presses: the first runs a pass, four wait. Held Space is timed by the clock,
+@@ -121,6 +160,25 @@ func _run() -> void:
+ 	quit()
+ 
+ 
++## The first rule's-row "otherwise" box in edit mode: the one on rule 2.
++func _otherwise_box() -> CheckBox:
++	for node in _game._rule_panel.find_children("*", "CheckBox", true, false):
++		if node.text == "otherwise":
++			return node
++	return null
++
++
++## The rounds of the last loop run, from the core's events since the last restart.
++func _pass_count() -> int:
++	var count := 0
++	for event in _game._manual_play.get_events():
++		if event.kind == RunEvent.KIND_RUN_STARTED:
++			count = 0
++		elif event.kind == RunEvent.KIND_PASS_STARTED:
++			count += 1
++	return count
++
++
+ func _print_rules(label: String) -> void:
+ 	var parts: Array[String] = []
+ 	for rule in _game._rule_book.get_rules():
+diff --git a/game/tests/visual/records/2026-12-07-editor.md b/game/tests/visual/records/2026-12-07-editor.md
+index 1ba1423..05b6286 100644
+--- a/game/tests/visual/records/2026-12-07-editor.md
++++ b/game/tests/visual/records/2026-12-07-editor.md
+@@ -32,3 +32,27 @@ up after Space; `EDITOR CHECK DONE overlay=false hero=0,2`.
+ Printed lines matched the updated procedure in two runs. Shot 06 is now reached by
+ clicking "+ Repeat" and "+" twice. Shot 07 reads "Repeat ×4   left: 2" with rule 3 ticked
+ "yes": pass.
++
++## Third run, after block 4.1v
++
++Printed lines matched, including `UNTIL STUCK at 3,2 rounds 4`. Shot 08b: "Repeat until
++stuck" above the framed rules, the hero on the junction, rule 3 marked "no" for the round
++that changed nothing, three arrows badged 3 in the strip: pass.
++
++## Fourth and fifth runs, after block 4.1w: not a pass
++
++- Fourth run: the window was throttled to 1 fps (`--print-fps`), so the run took 301 s.
++  Its lines matched except the queue (3 waiting, not 4): at 1 fps the first pass ended
++  before the five presses landed. `CHAIN yes,skipped` matched. Not counted.
++- The driver now refuses below 20 fps. Fifth run: `PLAY CHECK REFUSED: 1 fps`. The check of
++  shot 08c (the skipped rule) is still to be run with the window visible.
++
++## Sixth and seventh runs, 2026-12-08, window visible
++
++- Sixth run: 31 s at full frame rate; every printed line matched, including
++  `CHAIN yes,skipped`. Shot 08c: rule 1 "yes"; rule 2 dimmed with a dash and "skipped" and
++  the "otherwise" tag. Fail on one point: the tag covered the bottom row of rule 2's
++  picture (the dashed way-back tile).
++- Fixed: a chained card is 18 px taller and the tag sits in that strip.
++- Seventh run: every line matched; shot 08c shows the whole picture with the tag under
++  it: pass. The editor play check is clean for blocks 4.1h to 4.1w.

@@ -418,7 +418,7 @@ func back_layout(when_rect: Rect2, do_rect: Rect2) -> Array:
 ## The card back's two code lines, taken from `Rule.to_python()` so the back and the Code
 ## view can never disagree.
 func back_code() -> PackedStringArray:
-	var lines := rule.to_python().split("\n")
+	var lines := rule.to_python(in_chain).split("\n")
 	return PackedStringArray([lines[0].strip_edges(), lines[1].strip_edges()])
 
 
