@@ -29,10 +29,11 @@ date_added: 2026-12-07
   chose.
 
 **Why.** The owner named the queue a global `for` loop on 2026-12-04. Shown as code it
-would be a `for` whose count grows while it runs, which Python's `for` never does, so the
-screen would stop matching the code (`ADR-0013`). Keeping the queue as a control and
-giving her a real loop later keeps the owner's idea as the motivation, and keeps every
-line of code she sees valid Python. The research of 2026-12-07 found that the games it
+would be `for go in range(3):` whose count grows while it runs, which a fixed `range(N)`
+never does, so the screen would stop matching the code (`ADR-0013`). (A `for` over a
+list that grows can absorb new items, but that is not the loop she would be shown.)
+Keeping the queue as a control and giving her a real loop later keeps the owner's idea
+as the motivation, and keeps every line of code she sees valid Python. The research of 2026-12-07 found that the games it
 could check teach a fixed-count repeat as the first loop (Code.org Course C, fetched;
 Lightbot, from search snippets). That evidence is medium confidence. Whether the queue's
 tedium makes her ask for repeat is untested until a playtest (core-rule 11).

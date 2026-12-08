@@ -11,7 +11,7 @@ date_added: 2026-12-02
 
 | | |
 |---|---|
-| Phase | 0–3 done (3.4 parked, `ADR-0009`). Phase 4: experiments E1–E3 and rule cards built on 2026-12-03; execution model designed 2026-12-04 (`ADR-0013` to `ADR-0018`); 4.1k and 4.1l built 2026-12-04; outer-loop `/design` closed 2026-12-07 (`ADR-0021`, `ADR-0022`); 4.1r, 4.1s and 4.1t built 2026-12-07; next: 4.1h (picture cards in edit mode) |
+| Phase | 0–3 done (3.4 parked, `ADR-0009`). Phase 4: experiments E1–E3 and rule cards built on 2026-12-03; execution model designed 2026-12-04 (`ADR-0013` to `ADR-0018`); 4.1k and 4.1l built 2026-12-04; outer-loop `/design` written 2026-12-07 (`ADR-0021`, `ADR-0022`), its review dispositioned except two points waiting on the owner; 4.1r, 4.1s and 4.1t built 2026-12-07; next: 4.1h (picture cards in edit mode) |
 | Working mode | The owner, 2026-12-02: go from block to block without stopping; record each decision as it is made; stop only for something important (a choice about what the player meets, money, anything hard to undo) or when the plan is done. This is the plan-wide `auto-start` of `vector-protocol.md`; each push still needs the owner's yes (core-rule 7) |
 | Where to work | `~/claude_projects/Nili game/`. Open sessions here and run `/start` |
 | Old folder | `~/PycharmProjects/nili-game` is the pre-scaffold clone. Not used any more; the owner may delete it once this folder is confirmed |
@@ -197,7 +197,11 @@ with a use-case class and a DTO (a plain copy of state passed between layers).
   list, N set before Go, the count shown going down; the loop runs in the core and its
   passes are events. After 4.1h, so it is built as a picture card.
 - [ ] 4.1v The "repeat until nothing changes" card (`while`, `ADR-0022`): the queue's drop
-  rule as code she chose. After 4.1u.
+  rule as code she chose. After 4.1u. Needs a step limit enforced in the core first
+  (`design/vision.md`: a step limit stops endless loops; `design/requirements.md`, R7):
+  settle what it counts, how the stop shows, and its Python form. Two rules that move
+  the hero left and right each pass would otherwise run forever (design-batch review,
+  2026-12-07).
 - [ ] 4.1w The "otherwise" card (`elif`, first match wins, `ADR-0022`): only one rule acts
   per pass. After 4.1v. "End turn" waits for the first function (a later phase).
 - [ ] 4.1x `/design` the teaching ladder (`ADR-0022`): where she meets each structure and
@@ -267,7 +271,8 @@ both once there is evidence:
 
 ## What is deliberately not in this plan
 
-- The drag-and-drop Editor, repeat and if, signs. Reopens after the first playtest.
+- The drag-and-drop Editor, signs. Reopens after the first playtest. (Rules with `if` and
+  the loop cards are in: blocks 4.1d to 4.1g and 4.1u to 4.1w.)
 - Procedural mazes. Reopens once the hand-made campaign teaches well.
 - Steam: store page, a desktop export preset (none exists yet), Steamworks. Reopens at the
   Steam gate (`ADR-0002`).

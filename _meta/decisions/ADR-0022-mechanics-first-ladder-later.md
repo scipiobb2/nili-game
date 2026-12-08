@@ -37,6 +37,10 @@ young children, so there is no precedent for where those go.
   built mechanics with an open place in the ladder.
 - A teaching-ladder `/design` block follows the structure blocks, after the owner has
   played them.
+- The rule that every new mechanic gets at least two levels before the next one
+  (`design/requirements.md`, Rule for content) applies when a mechanic is introduced to
+  the player, after the ladder is planned. Prototypes the owner plays are exempt.
+  Added after the design-batch review of 2026-12-07.
 
 **Alternatives weighed.**
 - "Otherwise" first: the clash exists today, without loops. But first-match changes the

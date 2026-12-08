@@ -1,0 +1,10 @@
+usage: review.py [-h] --target {claude,codex}
+                 [--author {claude,codex,antigravity}] --project PROJECT
+                 --output OUTPUT --root-request ROOT_REQUEST --session-ledger
+                 SESSION_LEDGER [--native-launches NATIVE_LAUNCHES]
+                 [--kind {probe,scope,acceptance}] [--level {GLOBAL,PROJECT}]
+                 [--file FILE] [--replacement REPLACEMENT]
+                 [--prompt-file PROMPT_FILE] [--discovery]
+                 [--executable EXECUTABLE] [--max-turns MAX_TURNS]
+                 [--timeout TIMEOUT]
+review.py: error: unrecognized arguments: game/CLAUDE.md game/_meta/core-rules.md game/_meta/plans/bootstrap.md game/_meta/decisions/ADR-0001-engine.md game/_meta/decisions/ADR-0002-goal.md game/_meta/decisions/ADR-0003-telemetry.md game/_meta/decisions/ADR-0004-governance.md game/_meta/decisions/ADR-0005-repo-and-hosting.md game/_meta/decisions/ADR-0006-player-details.md game/_meta/decisions/ADR-0007-test-framework.md game/_meta/decisions/ADR-0008-grid-coordinates.md game/_meta/decisions/ADR-0009-telemetry-stays-local.md game/_meta/decisions/ADR-0010-moves-and-facing.md game/_meta/decisions/ADR-0011-visible-maze.md game/_meta/decisions/ADR-0012-rule-cards.md game/_meta/decisions/ADR-0013-go-runs-once.md game/_meta/decisions/ADR-0014-rules-as-plain-ifs.md game/_meta/decisions/ADR-0015-pointer-steps-through-rules.md game/_meta/decisions/ADR-0016-three-program-layouts.md game/_meta/decisions/ADR-0017-log-of-causes-and-effects.md game/_meta/decisions/ADR-0018-hero-library-in-real-python.md game/_meta/decisions/ADR-0019-log-strip-follows-the-view.md game/_meta/decisions/ADR-0020-second-opinion-points.md game/_meta/decisions/ADR-0021-go-queue-and-first-repeat-card.md game/_meta/decisions/ADR-0022-mechanics-first-ladder-later.md game/design/concept.md game/design/curriculum.md game/design/requirements.md game/design/research-notes.md game/design/telemetry.md game/design/vision.md game/design/visual-language.md

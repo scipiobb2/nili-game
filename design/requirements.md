@@ -81,9 +81,9 @@ builds a requirement uses these as its tests.
 - **R6 Log:** replaced by the log strip (`ADR-0019`, `game/src/views/ui/log_strip.gd`): the newest cells always show, earlier ones are counted as "+N". The old text panel (`ActionLog`) was removed in block 4.1l.
 - **R7 Stop on failure, and Stop:** a Stop button halts a run and leaves the world
   consistent; a run past the step limit stops with a friendly message.
-- **R10 Win:** the win screen offers Next and Replay, with Replay focused. Today both
-  restart the level, and Next has no next level yet. "Replay" here means play again,
-  not R15's rewatch; the button needs a clearer name before R15 lands.
+- **R10 Win:** the win screen offers "Play again (R)" and "Next maze (Enter)" and stays
+  until she chooses. Neither button takes keyboard focus, so Space, her Go key, does
+  nothing there (block 4.1r, 2026-12-07). "Play again" is not R15's rewatch.
 - **R11 Restart:** the R key or the button resets to the exact start state, every time,
   and clears the log.
 - **R12 Level select:** levels unlock in order; clicking a locked level explains what

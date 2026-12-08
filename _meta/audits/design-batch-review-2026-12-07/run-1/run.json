@@ -1,0 +1,83 @@
+{
+  "author": "claude",
+  "automatic_memory": false,
+  "caller_session_id": "2998cc88-f5c6-4cf1-8ae1-67f5c0734602",
+  "caller_session_ledger": "/tmp/claude-1000/-home-boris--claude-spares-spare-6Bvixq/2998cc88-f5c6-4cf1-8ae1-67f5c0734602/scratchpad/session-ledger.json",
+  "cwd": "/home/boris/claude_projects/Nili game",
+  "desktop": {
+    "cwd": "/home/boris/claude_projects/Nili game",
+    "delivery_mode": "open",
+    "delivery_status": "open-requested",
+    "error": null,
+    "session_id": "01a25335-14eb-7b62-a523-950e38585aba",
+    "target": "codex",
+    "uri": "codex://threads/01a25335-14eb-7b62-a523-950e38585aba",
+    "visibility": "not-verified"
+  },
+  "elapsed_seconds": 900.04,
+  "error": "Native run timed out after 900s",
+  "executable": "/usr/lib/chatgpt/resources/codex",
+  "files": [
+    {
+      "path": "/home/boris/claude_projects/Nili game/_meta/decisions/ADR-0013-go-runs-once.md",
+      "sha256": "954785cadf77aeefcf8e3c800680e2ad93c727d514dec572ef4ebf807da64d5e"
+    },
+    {
+      "path": "/home/boris/claude_projects/Nili game/_meta/decisions/ADR-0021-go-queue-and-first-repeat-card.md",
+      "sha256": "11555dd2ff4719cd6528f778dc51bbcf4e8ccb1124cd0c7fd0115f8dbb54ce50"
+    },
+    {
+      "path": "/home/boris/claude_projects/Nili game/_meta/decisions/ADR-0022-mechanics-first-ladder-later.md",
+      "sha256": "42c667fb087c7b26d798b9b3c7ffdc62e8cd66c976a249206f9a3f9e213c835a"
+    },
+    {
+      "path": "/home/boris/claude_projects/Nili game/_meta/plans/bootstrap.md",
+      "sha256": "7667bc31175183e6aeb51c8a915fad817c0019e6936c58249a2cbb6e76e0e92a"
+    },
+    {
+      "path": "/home/boris/claude_projects/Nili game/design/curriculum.md",
+      "sha256": "11d84ea40f5345ed47c56e010296749d03c62afd528efc586745e832ba768b76"
+    },
+    {
+      "path": "/home/boris/claude_projects/Agent compatibility/_meta/evidence/codex-judge-nili-game-2026-12-02/approval.json",
+      "sha256": "758d9e21887092bbd14d615f3ec84a0a68ce01ac7558499495f4fd330b739784"
+    }
+  ],
+  "files_required": [
+    "/home/boris/claude_projects/Nili game/_meta/decisions/ADR-0013-go-runs-once.md",
+    "/home/boris/claude_projects/Nili game/_meta/decisions/ADR-0021-go-queue-and-first-repeat-card.md",
+    "/home/boris/claude_projects/Nili game/_meta/decisions/ADR-0022-mechanics-first-ladder-later.md",
+    "/home/boris/claude_projects/Nili game/_meta/plans/bootstrap.md",
+    "/home/boris/claude_projects/Nili game/design/curriculum.md"
+  ],
+  "finished_at": "2026-12-08T01:26:57.290795+00:00",
+  "judge_policy": {
+    "approval": {
+      "path": "/home/boris/claude_projects/Agent compatibility/_meta/evidence/codex-judge-nili-game-2026-12-02/approval.json",
+      "sha256": "758d9e21887092bbd14d615f3ec84a0a68ce01ac7558499495f4fd330b739784"
+    },
+    "mode": "guarded_read_only",
+    "project_root": "/home/boris/claude_projects/Nili game",
+    "strict_tool_exclusion_verified": false
+  },
+  "kind": "acceptance",
+  "launch": 1,
+  "level": null,
+  "native_session_persistence": true,
+  "replacements": [],
+  "reported_effort": "high",
+  "reported_model": "gpt-6.1-sol",
+  "requested_effort": "high",
+  "requested_max_turns": null,
+  "requested_model": "gpt-6.1-sol",
+  "review_eligible": true,
+  "session_grant": null,
+  "session_id": "01a25335-14eb-7b62-a523-950e38585aba",
+  "session_launch": 2,
+  "session_launch_ceiling": 25,
+  "started_at": "2026-12-08T01:11:57.252970+00:00",
+  "status": "failed",
+  "target": "codex",
+  "timeout_seconds": 900,
+  "version": "codex-cli 0.171.0-alpha.13.2"
+}
