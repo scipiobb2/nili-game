@@ -1,0 +1,351 @@
+diff --git a/game/src/data/telemetry_sink.gd b/game/src/data/telemetry_sink.gd
+index 3941a49..6ad07b8 100644
+--- a/game/src/data/telemetry_sink.gd
++++ b/game/src/data/telemetry_sink.gd
+@@ -18,7 +18,7 @@ const ENTRY_NAMES := {RunEvent.ENTRY_START: "select", RunEvent.ENTRY_RESTART: "r
+ const ALLOWED_PROPERTIES := {
+ 	"session_start": ["cold_start"],
+ 	"session_end": ["reason"],
+-	"rules_changed": ["rules"],
++	"rules_changed": ["rules", "otherwise", "loop", "repeat_count"],
+ 	"level_start": ["level_id", "attempt_id", "entry", "maze_seed"],
+ 	"level_win": ["level_id", "attempt_id", "steps_taken", "attempt_elapsed_ms"],
+ 	"level_fail": ["level_id", "attempt_id", "attempt_elapsed_ms", "reason"],
+@@ -123,9 +123,22 @@ func record(events: Array[RunEvent]) -> void:
+ ## "condition->action" names from the fixed lists, in order. No free text.
+ func record_rules(book: RuleBook) -> void:
+ 	var rules: Array[String] = []
+-	for rule in book.get_enabled_rules():
+-		rules.append("%s->%s" % [rule.condition, rule.action])
+-	_emit("rules_changed", {"rules": rules})
++	var otherwise: Array[bool] = []
++	var all_rules := book.get_rules()
++	for index in all_rules.size():
++		var rule := all_rules[index]
++		if rule.enabled:
++			rules.append("%s->%s" % [rule.condition, rule.action])
++			otherwise.append(book.continues_chain(index))
++	var loop := "none"
++	if book.get_repeat() > 0:
++		loop = "repeat"
++	elif book.is_until_stuck():
++		loop = "until_stuck"
++	_emit(
++		"rules_changed",
++		{"rules": rules, "otherwise": otherwise, "loop": loop, "repeat_count": book.get_repeat()}
++	)
+ 
+ 
+ ## Records `session_end`, best effort.
+diff --git a/game/src/entities/rule.gd b/game/src/entities/rule.gd
+index 7dadb67..afc6bba 100644
+--- a/game/src/entities/rule.gd
++++ b/game/src/entities/rule.gd
+@@ -49,9 +49,11 @@ func moves() -> bool:
+ 	return MOVING_ACTIONS.has(action)
+ 
+ 
+-## The rule as Python, two lines: the hero is an object (`ADR-0018`).
+-func to_python() -> String:
+-	return "if hero.%s():\n    hero.%s()" % [condition, action]
++## The rule as Python, two lines: the hero is an object (`ADR-0018`). `chained` gives the
++## `elif` of a rule in an "otherwise" chain (`ADR-0025`); the card back and the Code view
++## both call this, so they cannot disagree.
++func to_python(chained: bool = false) -> String:
++	return "%s hero.%s():\n    hero.%s()" % ["elif" if chained else "if", condition, action]
+ 
+ 
+ func duplicate_rule() -> Rule:
+diff --git a/game/src/entities/rule_book.gd b/game/src/entities/rule_book.gd
+index 8989a8e..bf7b3ee 100644
+--- a/game/src/entities/rule_book.gd
++++ b/game/src/entities/rule_book.gd
+@@ -112,7 +112,9 @@ func passes_per_go() -> int:
+ ## "otherwise" switch is on and a switched-on rule comes before it. The first switched-on
+ ## rule always starts a chain, so the program never begins with `elif`.
+ func continues_chain(index: int) -> bool:
+-	if index <= 0 or index >= _rules.size() or not _rules[index].otherwise:
++	if index <= 0 or index >= _rules.size():
++		return false
++	if not _rules[index].otherwise or not _rules[index].enabled:
+ 		return false
+ 	for earlier in index:
+ 		if _rules[earlier].enabled:
+@@ -146,9 +148,7 @@ func to_python(notes: Dictionary = {}, loop_note: String = "") -> String:
+ 		var rule := _rules[index]
+ 		if not rule.enabled:
+ 			continue
+-		var parts := rule.to_python().split("\n")
+-		if continues_chain(index):
+-			parts[0] = "el" + parts[0]
++		var parts := rule.to_python(continues_chain(index)).split("\n")
+ 		if notes.has(index + 1):
+ 			parts[0] = "%s  # %s" % [parts[0], notes[index + 1]]
+ 		for part in parts:
+diff --git a/game/src/logic/manual_play.gd b/game/src/logic/manual_play.gd
+index a414a80..9a67205 100644
+--- a/game/src/logic/manual_play.gd
++++ b/game/src/logic/manual_play.gd
+@@ -30,6 +30,9 @@ var _passes := 0
+ ## anything (a move or a chalk mark): `hero.stuck()` is its opposite.
+ var _until_stuck := false
+ var _last_changed := false
++## Whether a pass has run since the last Go began or the last restart: `is_stuck()` is
++## false before any pass, with or without a loop card.
++var _ran_pass := false
+ ## The most rounds a "repeat until stuck" run may take (`config/program.tres`).
+ var _round_limit := 0
+ 
+@@ -105,7 +108,7 @@ func has_passes_left() -> bool:
+ 
+ ## `hero.stuck()`: the last pass changed nothing (`ADR-0024`).
+ func is_stuck() -> bool:
+-	return _pass > 0 and not _last_changed
++	return _ran_pass and not _last_changed
+ 
+ 
+ ## Runs the next pass of a Repeat run and records where it starts.
+@@ -133,6 +136,7 @@ func _end_loop() -> void:
+ 	_passes = 0
+ 	_until_stuck = false
+ 	_last_changed = false
++	_ran_pass = false
+ 
+ 
+ func _run_pass() -> int:
+@@ -168,6 +172,7 @@ func _run_pass() -> int:
+ 		if is_at_goal():
+ 			break
+ 	_last_changed = moves + marks > 0
++	_ran_pass = true
+ 	return moves
+ 
+ 
+diff --git a/game/src/views/game_root.gd b/game/src/views/game_root.gd
+index dfae67c..04b4622 100644
+--- a/game/src/views/game_root.gd
++++ b/game/src/views/game_root.gd
+@@ -69,6 +69,9 @@ var _go_hold := HoldRepeat.new()
+ ## Moves and chalk marks made by the Go running now, over all its passes: a Go that changed
+ ## nothing drops the waiting ones.
+ var _go_changes := 0
++## Whether the Go running now hit the round limit (`ADR-0024`): it then drops the waiting
++## Gos, so its note stays and the loop hands control back (push review, 2026-12-08).
++var _go_hit_limit := false
+ ## Bumped on restart and new mazes, so a playback in progress stops.
+ var _pass_generation := 0
+ ## The chalk the maze shows, which a playback reveals mark by mark.
+@@ -193,6 +196,10 @@ func _on_go_requested() -> void:
+ 		return
+ 	_rule_panel.set_note("")
+ 	_go_changes = 0
++	_go_hit_limit = false
++	_log_strip.add_go()
++	if not _rule_book.has_enabled_rules():
++		_rule_panel.set_note("No rule is switched on. Press 1-9 or Edit rules to switch one on.")
+ 	_manual_play.run_rules()
+ 	_play_pass(_forward_events())
+ 
+@@ -223,6 +230,7 @@ func _play_pass(events: Array[RunEvent]) -> void:
+ 		var fields := event.get_fields()
+ 		match event.kind:
+ 			RunEvent.KIND_LOOP_LIMIT_REACHED:
++				_go_hit_limit = true
+ 				(
+ 					_rule_panel
+ 					. set_note(
+@@ -277,9 +285,13 @@ func _play_pass(events: Array[RunEvent]) -> void:
+ 	_rule_panel.show_pass(0, 0)
+ 	_is_playing_pass = false
+ 	_rule_panel.set_locked(false)
++	if _go_changes == 0:
++		_log_strip.mark_last_go_empty()
+ 	if _manual_play.is_at_goal():
+ 		_set_queued(0)
+ 		_hand_over_to_bear()
++	elif _go_hit_limit:
++		_set_queued(0)
+ 	elif _go_changes == 0:
+ 		if _queued_gos > 0:
+ 			_rule_panel.set_note(
+diff --git a/game/src/views/ui/log_strip.gd b/game/src/views/ui/log_strip.gd
+index 15a12f0..1039104 100644
+--- a/game/src/views/ui/log_strip.gd
++++ b/game/src/views/ui/log_strip.gd
+@@ -2,7 +2,8 @@ extends Control
+ class_name LogStrip
+ ## The player's log as a strip under the maze (`ADR-0019`): one cell per effect (a move, a
+ ## bump, a chalk mark, the goal), each with its cause as a badge: a key cap for a key press,
+-## a circle with the rule's number for a rule (`ADR-0017`). Shape tells them apart, never
++## a circle with the rule's number for a rule (`ADR-0017`). Every Go starts with a "Go" cell,
++## which says "nothing happened" when the Go changed nothing (`ADR-0026`). Shape tells them apart, never
+ ## colour alone. The program's view switch decides how cells read: icons in Pictures and
+ ## Symbols, words in Words, code in Code. While the bear walks, one cell is lit at a time.
+ ## Placeholder art drawn in code from the card's shapes (`design/visual-language.md`).
+@@ -14,6 +15,7 @@ const KIND_MOVE := "move"
+ const KIND_BUMP := "bump"
+ const KIND_CHALK := "chalk"
+ const KIND_GOAL := "goal"
++const KIND_GO := "go"
+ 
+ ## Cell width by view, in pixels: code needs room for `move_right()`.
+ const CELL_WIDTHS := {
+@@ -39,6 +41,8 @@ class Entry:
+ 	var direction := Vector2i.ZERO
+ 	## 0 for a key press, the rule's number from 1, or `NO_CAUSE`.
+ 	var cause: int
++	## A Go cell whose Go changed nothing (`ADR-0026`).
++	var empty := false
+ 
+ 	func _init(entry_kind: String, entry_direction: Vector2i, entry_cause: int):
+ 		kind = entry_kind
+@@ -69,6 +73,20 @@ func add_goal() -> void:
+ 	_add(Entry.new(KIND_GOAL, Vector2i.ZERO, NO_CAUSE))
+ 
+ 
++## A Go starts (`ADR-0026`).
++func add_go() -> void:
++	_add(Entry.new(KIND_GO, Vector2i.ZERO, NO_CAUSE))
++
++
++## The last Go changed nothing: its cell says so.
++func mark_last_go_empty() -> void:
++	for index in range(_entries.size() - 1, -1, -1):
++		if _entries[index].kind == KIND_GO:
++			_entries[index].empty = true
++			queue_redraw()
++			return
++
++
+ func clear() -> void:
+ 	_entries.clear()
+ 	_highlight = -1
+@@ -112,6 +130,8 @@ func entry_text(index: int, view: String) -> String:
+ 				return "hero.chalk_here()"
+ 			KIND_GOAL:
+ 				return "hero.goal_reached()"
++			KIND_GO:
++				return "# Go: nothing happened" if entry.empty else "# Go"
+ 	if view == RuleCard.VIEW_WORDS:
+ 		match entry.kind:
+ 			KIND_MOVE:
+@@ -122,6 +142,8 @@ func entry_text(index: int, view: String) -> String:
+ 				return "chalk"
+ 			KIND_GOAL:
+ 				return "goal"
++			KIND_GO:
++				return "nothing" if entry.empty else "Go"
+ 	return ""
+ 
+ 
+@@ -218,6 +240,26 @@ func _draw_icon(entry: Entry, rect: Rect2) -> void:
+ 				RuleCard.CHALK,
+ 				4.0
+ 			)
++		KIND_GO:
++			# A play triangle; outlined with a dash beside it when the Go changed nothing.
++			var points := PackedVector2Array(
++				[
++					centre + Vector2(-half * 0.6, -half * 0.8),
++					centre + Vector2(half * 0.7, 0),
++					centre + Vector2(-half * 0.6, half * 0.8),
++				]
++			)
++			if entry.empty:
++				points.append(points[0])
++				draw_polyline(points, RuleCard.INK, 2.5)
++				draw_line(
++					centre + Vector2(half * 0.85, half * 0.8),
++					centre + Vector2(half * 1.35, half * 0.8),
++					RuleCard.INK,
++					3.0
++				)
++			else:
++				draw_colored_polygon(points, RuleCard.INK)
+ 		KIND_GOAL:
+ 			var foot := centre + Vector2(-half * 0.5, half)
+ 			var top := centre + Vector2(-half * 0.5, -half)
+diff --git a/game/src/views/ui/map_editor_panel.gd b/game/src/views/ui/map_editor_panel.gd
+index 3e0a056..fdcd01b 100644
+--- a/game/src/views/ui/map_editor_panel.gd
++++ b/game/src/views/ui/map_editor_panel.gd
+@@ -128,10 +128,25 @@ func step_selection(step: int, stretch: bool) -> void:
+ 	_list.deselect_all()
+ 	for index in range(mini(_anchor, _cursor), maxi(_anchor, _cursor) + 1):
+ 		_list.select(index, false)
+-	_list.ensure_current_is_visible()
++	scroll_to_line(_cursor)
+ 	_on_selection()
+ 
+ 
++## Scrolls the list so line `index` shows. `ensure_current_is_visible` does not help here:
++## selecting in multi-select mode leaves the list's current line where it was (the owner,
++## 2026-12-08: at line 34 the list still showed lines 6 to 20).
++func scroll_to_line(index: int) -> void:
++	if index < 0 or index >= _list.item_count:
++		return
++	var bar := _list.get_v_scroll_bar()
++	var line := _list.get_item_rect(index)
++	var shown := _list.size.y - 8.0
++	if line.position.y < bar.value:
++		bar.value = line.position.y
++	elif line.end.y > bar.value + shown:
++		bar.value = line.end.y - shown
++
++
+ func _on_clicked(index: int, _selected: bool) -> void:
+ 	_cursor = index
+ 	if not Input.is_key_pressed(KEY_SHIFT) or _anchor < 0:
+diff --git a/game/src/views/ui/rule_card.gd b/game/src/views/ui/rule_card.gd
+index 0737ee0..61d731c 100644
+--- a/game/src/views/ui/rule_card.gd
++++ b/game/src/views/ui/rule_card.gd
+@@ -418,7 +418,7 @@ func back_layout(when_rect: Rect2, do_rect: Rect2) -> Array:
+ ## The card back's two code lines, taken from `Rule.to_python()` so the back and the Code
+ ## view can never disagree.
+ func back_code() -> PackedStringArray:
+-	var lines := rule.to_python().split("\n")
++	var lines := rule.to_python(in_chain).split("\n")
+ 	return PackedStringArray([lines[0].strip_edges(), lines[1].strip_edges()])
+ 
+ 
+diff --git a/game/src/views/ui/rule_panel.gd b/game/src/views/ui/rule_panel.gd
+index 01ed929..0153eee 100644
+--- a/game/src/views/ui/rule_panel.gd
++++ b/game/src/views/ui/rule_panel.gd
+@@ -421,7 +421,7 @@ func _refresh() -> void:
+ 	_add_button.visible = _editing
+ 	_refresh_repeat()
+ 	_python.visible = show_code or _editing
+-	_python.text = _book.to_python({} if _editing else _checks, _loop_note())
++	_python.text = _book.to_python(_checks, _loop_note())
+ 
+ 
+ func _play_row(index: int, rule: Rule) -> Control:
+@@ -457,6 +457,8 @@ func _edit_row(index: int, rule: Rule) -> Control:
+ 	var card := EditRuleCard.new(rule, index)
+ 	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+ 	card.in_chain = _book.continues_chain(index)
++	# A Go can run from the editor; its checks show here too (push review, 2026-12-08).
++	card.set_check(get_check(index + 1), _pointer == index + 1)
+ 	card.set_view(_view if _view != "code" else RuleCard.VIEW_PICTURES)
+ 	card.tapped.connect(tap_rule.bind(index))
+ 	card.piece_dropped.connect(put_piece)
+@@ -506,7 +508,7 @@ func _refresh_repeat() -> void:
+ 		text += "   " + _loop_note()
+ 	_repeat_label.text = text
+ 	if _book != null:
+-		_python.text = _book.to_python({} if _editing else _checks, _loop_note())
++		_python.text = _book.to_python(_checks, _loop_note())
+ 	var frame := StyleBoxFlat.new()
+ 	frame.draw_center = false
+ 	# The frame holds the cards; the Code view shows the loop as text instead.
+@@ -525,7 +527,7 @@ func _refresh_repeat() -> void:
+ ## How many passes of a running Repeat come after the one playing: it counts down to 0
+ ## (`design/research-notes.md`, repeat made visible). Empty when none runs.
+ func _loop_note() -> String:
+-	if _pass == 0 or _editing:
++	if _pass == 0:
+ 		return ""
+ 	if _passes == 0:
+ 		# Repeat until stuck has no end to count down to: it counts the rounds.

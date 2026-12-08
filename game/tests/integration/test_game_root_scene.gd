@@ -645,10 +645,11 @@ func _ring_level() -> LevelData:
 	return level
 
 
-func _ring_root(step_seconds: float) -> Node2D:
+func _ring_root(step_seconds: float, config: ProgramConfig = null) -> Node2D:
 	var scene: PackedScene = load("res://src/views/game_root.tscn")
 	var game_root: Node2D = scene.instantiate()
 	game_root.level_data = _ring_level()
+	game_root.program_config = config
 	game_root.telemetry_enabled = false
 	game_root.bear_seconds_per_step = 0.0
 	game_root.rule_seconds_per_step = step_seconds
@@ -659,15 +660,14 @@ func _ring_root(step_seconds: float) -> Node2D:
 	return game_root
 
 
-# Push review, 2026-12-08: the round limit through the real Go button, with the limit the
-# scene read from config/program.tres, then a small one for the run.
-func test_the_go_button_stops_an_endless_loop_at_the_round_limit():
-	var game_root := _ring_root(0.0)
-	var program: ProgramConfig = load(game_root.PROGRAM_PATH)
-	assert_eq(game_root._manual_play._round_limit, program.round_limit, "read from config")
-	game_root._manual_play.set_round_limit(5)
-	game_root._rule_panel.go_requested.emit()
-	assert_eq(_pass_events(game_root), 5, "five rounds, never stuck")
+# Push review, 2026-12-08: the round limit from the scene's program config, through the
+# real Go button.
+func test_the_go_button_stops_an_endless_loop_at_the_configured_round_limit():
+	var config := ProgramConfig.new()
+	config.round_limit = 5
+	var game_root := _ring_root(0.0, config)
+	game_root._rule_panel._go_button.pressed.emit()
+	assert_eq(_pass_events(game_root), 5, "five rounds: the configured limit, never stuck")
 	assert_eq(
 		game_root._rule_panel.get_note(),
 		"Stopped after 5 rounds: the hero never got stuck. Is it going back and forth?"
@@ -677,8 +677,9 @@ func test_the_go_button_stops_an_endless_loop_at_the_round_limit():
 # Push review, 2026-12-08: a waiting Go must not wipe the round-limit note; the limit drops
 # the waiting Gos and hands control back.
 func test_the_round_limit_note_survives_a_waiting_go():
-	var game_root := _ring_root(0.01)
-	game_root._manual_play.set_round_limit(3)
+	var config := ProgramConfig.new()
+	config.round_limit = 3
+	var game_root := _ring_root(0.01, config)
 	game_root._on_go_requested()
 	game_root._on_go_requested()
 	assert_eq(game_root._queued_gos, 1, "one Go waits")
@@ -689,22 +690,30 @@ func test_the_round_limit_note_survives_a_waiting_go():
 	assert_string_starts_with(game_root._rule_panel.get_note(), "Stopped after 3 rounds")
 
 
-# Push review, 2026-12-08: a Go started from the editor shows its checks in the edit rows
-# and its count in the preview.
+# Push review, 2026-12-08: a Go started from the editor shows what the play view shows: a
+# skipped card with the pointer on it, `# skipped` and the round in the preview.
 func test_a_go_from_the_editor_shows_its_playback():
 	var game_root := _timed_game_root()
-	game_root._rule_panel.set_editing(true)
-	game_root._rule_book.set_repeat(3)
-	game_root._rule_panel.go_requested.emit()
-	await wait_seconds(0.12)
 	var panel: RulePanel = game_root._rule_panel
-	var cards: Array = []
+	panel.toggle_rule(2)
+	panel.set_otherwise(2, true)
+	game_root._rule_book.set_until_stuck(true)
+	panel.set_editing(true)
+	panel._go_button.pressed.emit()
+	var seen := false
+	while game_root._is_playing_pass and not seen:
+		seen = panel.get_check(3) == RuleCard.CHECK_SKIPPED
+		if not seen:
+			await wait_process_frames(1)
+	assert_true(seen, "rule 3 was skipped: the walker held")
+	assert_eq(panel.get_pointer(), 3, "the pointer is on it")
+	var card: EditRuleCard = null
 	for node in panel.find_children("*", "", true, false):
-		if node is EditRuleCard:
-			cards.append(node)
-	var marked := cards.filter(func(card): return card.get_check() != RuleCard.CHECK_NONE)
-	assert_gt(marked.size(), 0, "an edit card shows the check")
-	assert_true(panel.get_python().contains("# left: "), "the preview shows the count")
+		if node is EditRuleCard and node.index == 2:
+			card = node
+	assert_eq(card.get_check(), RuleCard.CHECK_SKIPPED, "its edit card shows it")
+	assert_true(panel.get_python().contains("hero.dead_end():  # skipped"), "so does the preview")
+	assert_true(panel.get_python().contains("while not hero.stuck():  # round "), "and the round")
 
 
 # The owner, 2026-12-08: stepping down a long map list scrolls it with the selection.
@@ -731,3 +740,99 @@ func test_stepping_down_a_long_map_list_keeps_the_line_in_view():
 	assert_gt(line.end.y, list.size.y, "line 80 starts below the list's bottom edge")
 	var top: float = list.get_v_scroll_bar().value
 	assert_true(line.position.y >= top and line.end.y <= top + list.size.y, "line 80 shows")
+	for i in 70:
+		editor.step_selection(-1, false)
+	await wait_process_frames(1)
+	var up := list.get_item_rect(9)
+	var up_top: float = list.get_v_scroll_bar().value
+	assert_true(up.position.y >= up_top and up.end.y <= up_top + list.size.y, "back up: 10 shows")
+
+
+func _corridor_level() -> LevelData:
+	var level := LevelData.new()
+	level.width = 3
+	level.height = 1
+	level.start = Vector2i(0, 0)
+	level.goal = Vector2i(2, 0)
+	level.tile_size = 0.0
+	level.walls = [] as Array[Vector2i]
+	return level
+
+
+# Push review follow-up: the Go cell's two forms with rules on: a rule that says no leaves
+# "nothing happened"; a Go that only chalks is a change.
+func test_a_go_cell_with_rules_on_marks_only_a_go_that_changed_nothing():
+	var game_root: Node2D = _create_game_root()
+	game_root._rule_panel.toggle_rule(2)
+	game_root._on_go_requested()
+	assert_eq(_strip_text(game_root), "# Go: nothing happened", "dead end said no")
+	game_root.free()
+	var scene: PackedScene = load("res://src/views/game_root.tscn")
+	var chalker: Node2D = scene.instantiate()
+	chalker.level_data = _corridor_level()
+	chalker.telemetry_enabled = false
+	chalker.bear_seconds_per_step = 0.0
+	chalker.rule_seconds_per_step = 0.0
+	chalker._ready()
+	chalker._rule_panel.toggle_rule(0)
+	chalker._on_go_requested()
+	assert_eq(_strip_text(chalker), "# Go | rule 1: hero.chalk_here()", "chalk is a change")
+	chalker.free()
+
+
+# Push review follow-up: the no-rules hint goes once a rule is on, and stays beside a
+# dropped-queue note while none is.
+func test_the_no_rules_hint_follows_the_switches():
+	var game_root: Node2D = _create_game_root()
+	game_root._on_go_requested()
+	assert_eq(game_root._rule_panel.get_note(), game_root.NO_RULES_NOTE)
+	game_root._rule_panel.toggle_rule(0)
+	assert_eq(game_root._rule_panel.get_note(), "", "a rule is on: the hint is gone")
+	game_root.free()
+	var timed := _timed_game_root()
+	timed._rule_panel.toggle_rule(1)
+	timed._rule_book.set_repeat(2)
+	timed._on_go_requested()
+	timed._on_go_requested()
+	while timed._is_playing_pass:
+		await wait_process_frames(1)
+	var note: String = timed._rule_panel.get_note()
+	assert_string_contains(note, "waiting Go presses were dropped")
+	assert_string_contains(note, timed.NO_RULES_NOTE)
+
+
+# Push review follow-up: held Space must not restart a loop the round limit stopped.
+func test_held_space_does_not_restart_a_loop_stopped_at_the_limit():
+	var config := ProgramConfig.new()
+	config.round_limit = 3
+	var game_root := _ring_root(0.01, config)
+	game_root._unhandled_key_input(_key(KEY_SPACE))
+	while game_root._is_playing_pass:
+		await wait_process_frames(1)
+	game_root.tick_go_hold(1.0)
+	assert_false(game_root._is_playing_pass, "no new Go from the held key")
+	assert_eq(_pass_events(game_root), 3, "still three rounds")
+
+
+# Push review follow-up: Shift-click after stepping with the keys stretches from the keys'
+# line.
+func test_shift_click_stretches_from_the_line_the_keys_chose():
+	var scene: PackedScene = load("res://src/views/game_root.tscn")
+	var game_root: Node2D = scene.instantiate()
+	game_root.level_data = load("res://src/data/levels/demo_level.tres")
+	game_root.telemetry_enabled = false
+	game_root.bear_seconds_per_step = 0.0
+	add_child_autofree(game_root)
+	_win_demo_level(game_root)
+	await wait_process_frames(2)
+	var editor: MapEditorPanel = game_root._map_editor
+	var list: ItemList = editor._list
+	for i in 3:
+		editor.step_selection(1, false)
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_LEFT
+	click.pressed = true
+	click.shift_pressed = true
+	click.position = list.get_item_rect(4).get_center()
+	editor._on_list_input(click)
+	assert_eq(Array(list.get_selected_items()), [2, 3, 4], "lines 3 to 5")

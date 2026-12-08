@@ -1,0 +1,57 @@
+commit d242a39f9c643f2352e55a082128312bc44628a8
+Author: boris <scipiobb2@gmail.com>
+Date:   Tue Dec 8 18:24:06 2026 -0500
+
+    Fix the push review findings; the map list scrolls with the selection
+    
+    Codex push review (3689a6b..737994f), ten findings, all fixed: the round
+    limit drops waiting Gos so its note stays; one formatter gives elif on
+    card backs and in the Code view; a Go from the editor shows its checks and
+    count; rules_changed telemetry carries otherwise, loop and repeat_count;
+    a ring level tests the round limit through the Go button; a switched-off
+    rule leaves its chain; is_stuck works after an ordinary Go; stronger lock
+    and chain tests; plan wording. Also, from the owner's play: stepping down
+    the map list now scrolls it. Ten planted breaks caught. Suite: 156.
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+ _meta/plans/bootstrap.md                       |   2 +-
+ design/telemetry.md                            |   2 +-
+ game/src/data/telemetry_sink.gd                |  21 ++++-
+ game/src/entities/rule.gd                      |   8 +-
+ game/src/entities/rule_book.gd                 |   8 +-
+ game/src/logic/manual_play.gd                  |   7 +-
+ game/src/views/game_root.gd                    |   7 ++
+ game/src/views/ui/map_editor_panel.gd          |  17 +++-
+ game/src/views/ui/rule_card.gd                 |   2 +-
+ game/src/views/ui/rule_panel.gd                |   8 +-
+ game/tests/integration/test_game_root_scene.gd | 111 +++++++++++++++++++++++++
+ game/tests/unit/test_rules.gd                  |  81 +++++++++++++++++-
+ game/tests/unit/test_telemetry_sink.gd         |  21 +++++
+ game/tests/visual/play-check-editor.md         |   2 +
+ game/tests/visual/play_check_editor_driver.gd  |   7 ++
+ 15 files changed, 284 insertions(+), 20 deletions(-)
+
+commit 2ee837c3ce46d0e2fa9fdc0879a53d090e371ac2
+Author: boris <scipiobb2@gmail.com>
+Date:   Tue Dec 8 18:18:58 2026 -0500
+
+    Every Go leaves a cell in the log strip (4.1y, ADR-0026)
+    
+    From the owner's play of 2026-12-08: a Go that changed nothing looked like
+    nothing happened. Each Go now adds a Go cell (a play triangle, "Go", # Go)
+    before its effects, one per Go also for loops; a Go that changed nothing
+    turns it into "nothing happened"; a Go with no rule on leaves a note on how
+    to switch one on. Three tests, each seen to fail on a planted break. Suite:
+    147.
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+ INDEX.md                                       |  2 +-
+ _meta/decisions/ADR-0026-go-shows-it-ran.md    | 35 ++++++++++++++++++++
+ _meta/plans/bootstrap.md                       |  6 ++--
+ game/src/views/game_root.gd                    |  5 +++
+ game/src/views/ui/log_strip.gd                 | 44 +++++++++++++++++++++++++-
+ game/tests/integration/test_game_root_scene.gd | 36 ++++++++++++++++++++-
+ game/tests/unit/test_log_strip.gd              | 16 ++++++++++
+ 7 files changed, 138 insertions(+), 6 deletions(-)

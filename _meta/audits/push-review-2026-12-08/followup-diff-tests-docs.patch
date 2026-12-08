@@ -1,0 +1,452 @@
+diff --git a/INDEX.md b/INDEX.md
+index f858929..e3f870f 100644
+--- a/INDEX.md
++++ b/INDEX.md
+@@ -19,7 +19,7 @@ The longer map. `CLAUDE.md` is the short one.
+ | `review-briefs.md` | The questions a second-opinion review asks (core-rule 12) |
+ | `secrets-index.md` | Where credentials live, never their values |
+ | `doc-audit.md` | The `/audit-docs` manifest |
+-| `decisions/` | ADR-0001 engine, ADR-0002 goal, ADR-0003 telemetry, ADR-0004 governance, ADR-0005 repo and hosting, ADR-0006 player details, ADR-0007 test framework, ADR-0008 grid coordinates, ADR-0009 telemetry stays local, ADR-0010 moves and facing, ADR-0011 visible maze, ADR-0012 rule cards, ADR-0013 Go runs once, ADR-0014 rules as plain ifs, ADR-0015 pointer steps through rules, ADR-0016 three program layouts, ADR-0017 log of causes and effects, ADR-0018 hero library in real Python, ADR-0019 log strip follows the view, ADR-0020 second-opinion points, ADR-0021 Go queue and first repeat card, ADR-0022 mechanics first, ladder later, ADR-0023 cards drag or tap, ADR-0024 repeat until stuck, ADR-0025 otherwise per rule |
++| `decisions/` | ADR-0001 engine, ADR-0002 goal, ADR-0003 telemetry, ADR-0004 governance, ADR-0005 repo and hosting, ADR-0006 player details, ADR-0007 test framework, ADR-0008 grid coordinates, ADR-0009 telemetry stays local, ADR-0010 moves and facing, ADR-0011 visible maze, ADR-0012 rule cards, ADR-0013 Go runs once, ADR-0014 rules as plain ifs, ADR-0015 pointer steps through rules, ADR-0016 three program layouts, ADR-0017 log of causes and effects, ADR-0018 hero library in real Python, ADR-0019 log strip follows the view, ADR-0020 second-opinion points, ADR-0021 Go queue and first repeat card, ADR-0022 mechanics first, ladder later, ADR-0023 cards drag or tap, ADR-0024 repeat until stuck, ADR-0025 otherwise per rule, ADR-0026 Go shows it ran |
+ | `plans/bootstrap.md` | The build plan and its blocks |
+ | `audits/` | The founding review and the scaffold review |
+ | `archive/2026-01-sprint-era/` | The old docs and agent files, superseded |
+diff --git a/_meta/decisions/ADR-0026-go-shows-it-ran.md b/_meta/decisions/ADR-0026-go-shows-it-ran.md
+new file mode 100644
+index 0000000..808b598
+--- /dev/null
++++ b/_meta/decisions/ADR-0026-go-shows-it-ran.md
+@@ -0,0 +1,35 @@
++---
++title: ADR-0026 Every Go leaves a cell in the log strip; a Go that changes nothing says so
++type: decision
++status: accepted
++date_added: 2026-12-08
++---
++
++# ADR-0026: Every Go leaves a cell in the log strip; a Go that changes nothing says so
++
++**Decision.**
++
++- Every Go that runs adds a "Go" cell to the log strip before its effects: a play
++  triangle in the picture views, "Go" in Words, `# Go` in Code. One cell per Go, also for
++  a Repeat or "until stuck" run.
++- When the whole Go changed nothing (no move, no chalk mark), its cell turns into
++  "nothing happened": an outlined triangle with a dash, "nothing" in Words,
++  `# Go: nothing happened` in Code.
++- A Go with no rule switched on also leaves a note: "No rule is switched on. Press 1-9 or
++  Edit rules to switch one on."
++- The bear's walk rebuilds the strip from the route, so Go cells never reach it.
++
++**Why.** The owner's play, 2026-12-08: pressing Space with rules that said no showed only
++a small badge, and with no rule on showed nothing at all, so a Go looked like nothing had
++happened. The strip is where she already looks for what happened. Whether this is enough
++is untested until a playtest (core-rule 11).
++
++**Alternatives weighed.**
++- A thought bubble over the hero: keeps her eyes on the maze, but leaves no history.
++- A flash of the rule panel: visible, but says nothing about the result.
++
++**Forecloses.** Nothing.
++
++**Reversible?** Yes.
++
++**Source.** The owner's answer "those recommended", 2026-12-08 (block 4.1y).
+diff --git a/_meta/plans/bootstrap.md b/_meta/plans/bootstrap.md
+index 6afe4dc..bb5f233 100644
+--- a/_meta/plans/bootstrap.md
++++ b/_meta/plans/bootstrap.md
+@@ -216,7 +216,7 @@ with a use-case class and a DTO (a plain copy of state passed between layers).
+   (`config/program.tres`) stops an endless loop with a note and a `loop_limit_reached`
+   event; Esc and the goal end it too.
+ - [x] 4.1w The "otherwise" card (`elif`, first match wins, `ADR-0022`): only one rule acts
+-  per pass. After 4.1v. "End turn" waits for the first function (a later phase).
++  per chain (`ADR-0025`; "per pass" was the first wording, superseded by per-rule chains). After 4.1v. "End turn" waits for the first function (a later phase).
+   Done 2026-12-07 as an owner prototype (`ADR-0025`): an "otherwise" switch on every rule
+   but the first (edit mode); a chained rule reads `elif` and carries an "otherwise" tag;
+   once a rule in a chain holds, the rest show a dash and "skipped", recorded as
+@@ -224,12 +224,12 @@ with a use-case class and a DTO (a plain copy of state passed between layers).
+ - [ ] 4.1x `/design` the teaching ladder (`ADR-0022`): where she meets each structure and
+   what problem makes it wanted, after the owner has played 4.1u to 4.1w. "End turn" joins
+   when functions are built (`ADR-0022`).
+-- [ ] 4.1y A Go always shows that it ran (the owner's play, 2026-12-08). Today a Go that
++- [x] 4.1y A Go always shows that it ran (the owner's play, 2026-12-08). Today a Go that
+   changes nothing shows only a small "no" badge, and with no rule on it shows nothing at
+   all, so pressing Space seems to do nothing. Proposed: every Go adds a "Go" cell to the
+   log strip, a pass that changes nothing marks it "nothing happened", and a Go with no
+-  rule on leaves a note naming the way to switch one on. `/design` the choice with the
+-  owner first.
++  rule on leaves a note naming the way to switch one on.
++  Done 2026-12-08 as proposed (`ADR-0026`, the owner's "those recommended").
+ - [ ] 4.1z Pictures for the loop and "otherwise" cards. The Repeat ×N, Repeat until stuck
+   and "otherwise" controls were built as plain text and buttons to try the mechanics
+   first (`ADR-0022`); they get a look of their own in the visual language
+diff --git a/design/telemetry.md b/design/telemetry.md
+index 73ad2e2..0c785a1 100644
+--- a/design/telemetry.md
++++ b/design/telemetry.md
+@@ -131,7 +131,7 @@ it must answer" when its feature is built. Recorder: `record_mode_enter`,
+ 
+ | Event | When | Fields |
+ |---|---|---|
+-| `rules_changed` | The player switches, edits, adds, removes or reorders a rule | `rules`: the switched-on rules in order, as `condition->action` names from the fixed lists |
++| `rules_changed` | The player switches, edits, adds, removes or reorders a rule, or changes a loop card or an "otherwise" switch | `rules`: the switched-on rules in order, as `condition->action` names from the fixed lists; `otherwise`: for each of them, whether it continues a chain (`ADR-0025`); `loop`: `none`, `repeat` or `until_stuck`; `repeat_count`: N for Repeat ×N, else 0 (push review, 2026-12-08) |
+ 
+ ### Errors
+ 
+diff --git a/game/tests/integration/test_game_root_scene.gd b/game/tests/integration/test_game_root_scene.gd
+index 36d22fd..3d89079 100644
+--- a/game/tests/integration/test_game_root_scene.gd
++++ b/game/tests/integration/test_game_root_scene.gd
+@@ -536,7 +536,9 @@ func test_each_repeat_pass_shows_its_count_and_the_screen_follows_the_core():
+ 			rule_moves += 1
+ 	assert_gt(rule_moves, 0, "the walker moved")
+ 	assert_eq(
+-		game_root._log_strip.entry_count(), rule_moves + 2, "two key presses, then every rule move"
++		game_root._log_strip.entry_count(),
++		rule_moves + 3,
++		"two key presses, one Go cell (ADR-0026), then every rule move"
+ 	)
+ 
+ 
+@@ -586,3 +588,146 @@ func test_a_go_shows_a_skipped_rule():
+ 	)
+ 	assert_eq(rules.size(), 3)
+ 	game_root.free()
++
++
++func _strip_text(game_root: Node2D) -> String:
++	return game_root._log_strip.describe()
++
++
++# ADR-0026: a Go with no rule on still leaves a cell, marked "nothing happened", and a note.
++func test_a_go_with_no_rule_on_says_nothing_happened():
++	var game_root: Node2D = _create_game_root()
++	game_root._on_go_requested()
++	assert_eq(_strip_text(game_root), "# Go: nothing happened", "one Go cell, marked empty")
++	assert_eq(
++		game_root._rule_panel.get_note(),
++		"No rule is switched on. Press 1-9 or Edit rules to switch one on."
++	)
++	game_root.free()
++
++
++# ADR-0026: a Go that moves keeps a plain Go cell before its moves; a Repeat run is one Go.
++func test_a_go_cell_starts_each_go_once_even_for_a_repeat():
++	var game_root: Node2D = _create_game_root()
++	game_root._on_move_attempted(Vector2i.UP)
++	game_root._on_move_attempted(Vector2i.LEFT)
++	game_root._rule_panel.toggle_rule(1)
++	game_root._rule_book.set_repeat(3)
++	game_root._on_go_requested()
++	var text := _strip_text(game_root)
++	assert_eq(text.count("# Go"), 1, "one Go cell for the whole Repeat run")
++	assert_false(text.contains("nothing happened"), "this Go moved the hero")
++	assert_true(text.find("# Go") < text.find("rule 2:"), "the Go cell comes before its moves")
++	assert_eq(game_root._rule_panel.get_note(), "", "rules are on: no note")
++	game_root.free()
++
++
++## A 5x3 level: a 3x3 ring round one wall, where the walker always has one way on and never
++## gets stuck; the goal sits apart behind a wall column.
++func _ring_level() -> LevelData:
++	var level := LevelData.new()
++	level.width = 5
++	level.height = 3
++	level.start = Vector2i(0, 0)
++	level.goal = Vector2i(4, 0)
++	level.tile_size = 0.0
++	level.walls = (
++		[
++			Vector2i(1, 1),
++			Vector2i(3, 0),
++			Vector2i(3, 1),
++			Vector2i(3, 2),
++			Vector2i(4, 1),
++			Vector2i(4, 2)
++		]
++		as Array[Vector2i]
++	)
++	return level
++
++
++func _ring_root(step_seconds: float) -> Node2D:
++	var scene: PackedScene = load("res://src/views/game_root.tscn")
++	var game_root: Node2D = scene.instantiate()
++	game_root.level_data = _ring_level()
++	game_root.telemetry_enabled = false
++	game_root.bear_seconds_per_step = 0.0
++	game_root.rule_seconds_per_step = step_seconds
++	add_child_autofree(game_root)
++	game_root._on_move_attempted(Vector2i.RIGHT)
++	game_root._rule_panel.toggle_rule(1)
++	game_root._rule_book.set_until_stuck(true)
++	return game_root
++
++
++# Push review, 2026-12-08: the round limit through the real Go button, with the limit the
++# scene read from config/program.tres, then a small one for the run.
++func test_the_go_button_stops_an_endless_loop_at_the_round_limit():
++	var game_root := _ring_root(0.0)
++	var program: ProgramConfig = load(game_root.PROGRAM_PATH)
++	assert_eq(game_root._manual_play._round_limit, program.round_limit, "read from config")
++	game_root._manual_play.set_round_limit(5)
++	game_root._rule_panel.go_requested.emit()
++	assert_eq(_pass_events(game_root), 5, "five rounds, never stuck")
++	assert_eq(
++		game_root._rule_panel.get_note(),
++		"Stopped after 5 rounds: the hero never got stuck. Is it going back and forth?"
++	)
++
++
++# Push review, 2026-12-08: a waiting Go must not wipe the round-limit note; the limit drops
++# the waiting Gos and hands control back.
++func test_the_round_limit_note_survives_a_waiting_go():
++	var game_root := _ring_root(0.01)
++	game_root._manual_play.set_round_limit(3)
++	game_root._on_go_requested()
++	game_root._on_go_requested()
++	assert_eq(game_root._queued_gos, 1, "one Go waits")
++	while game_root._is_playing_pass:
++		await wait_process_frames(1)
++	assert_eq(game_root._queued_gos, 0, "the limit dropped it")
++	assert_eq(_pass_events(game_root), 3, "the waiting Go did not run")
++	assert_string_starts_with(game_root._rule_panel.get_note(), "Stopped after 3 rounds")
++
++
++# Push review, 2026-12-08: a Go started from the editor shows its checks in the edit rows
++# and its count in the preview.
++func test_a_go_from_the_editor_shows_its_playback():
++	var game_root := _timed_game_root()
++	game_root._rule_panel.set_editing(true)
++	game_root._rule_book.set_repeat(3)
++	game_root._rule_panel.go_requested.emit()
++	await wait_seconds(0.12)
++	var panel: RulePanel = game_root._rule_panel
++	var cards: Array = []
++	for node in panel.find_children("*", "", true, false):
++		if node is EditRuleCard:
++			cards.append(node)
++	var marked := cards.filter(func(card): return card.get_check() != RuleCard.CHECK_NONE)
++	assert_gt(marked.size(), 0, "an edit card shows the check")
++	assert_true(panel.get_python().contains("# left: "), "the preview shows the count")
++
++
++# The owner, 2026-12-08: stepping down a long map list scrolls it with the selection.
++func test_stepping_down_a_long_map_list_keeps_the_line_in_view():
++	var scene: PackedScene = load("res://src/views/game_root.tscn")
++	var game_root: Node2D = scene.instantiate()
++	game_root.level_data = load("res://src/data/levels/demo_level.tres")
++	game_root.telemetry_enabled = false
++	game_root.bear_seconds_per_step = 0.0
++	add_child_autofree(game_root)
++	# About 90 lines at 27 px: taller than the list in any window this test runs in.
++	for i in 40:
++		game_root._on_move_attempted(Vector2i.UP)
++		game_root._on_move_attempted(Vector2i.DOWN)
++	_win_demo_level(game_root)
++	await wait_process_frames(2)
++	var editor: MapEditorPanel = game_root._map_editor
++	var list: ItemList = editor._list
++	assert_gt(list.item_count, 80, "a long route")
++	for i in 80:
++		editor.step_selection(1, false)
++	await wait_process_frames(1)
++	var line := list.get_item_rect(79)
++	assert_gt(line.end.y, list.size.y, "line 80 starts below the list's bottom edge")
++	var top: float = list.get_v_scroll_bar().value
++	assert_true(line.position.y >= top and line.end.y <= top + list.size.y, "line 80 shows")
+diff --git a/game/tests/unit/test_log_strip.gd b/game/tests/unit/test_log_strip.gd
+index bf96941..1c03283 100644
+--- a/game/tests/unit/test_log_strip.gd
++++ b/game/tests/unit/test_log_strip.gd
+@@ -79,3 +79,19 @@ func test_the_newest_cell_always_shows_when_the_strip_overflows():
+ 	strip.set_highlight(0)
+ 	assert_eq(strip.visible_range(5), Vector2i(0, 4), "the bear's lit step stays in view")
+ 	strip.free()
++
++
++# ADR-0026: the Go cell in each view, and its "nothing happened" form.
++func test_a_go_cell_reads_go_and_can_say_nothing_happened():
++	var strip := LogStrip.new()
++	strip.add_go()
++	strip.add_move(Vector2i.RIGHT, true, 2)
++	strip.add_go()
++	assert_eq(strip.entry_text(0, "code"), "# Go")
++	assert_eq(strip.entry_text(0, RuleCard.VIEW_WORDS), "Go")
++	strip.mark_last_go_empty()
++	assert_eq(strip.entry_text(0, "code"), "# Go", "only the last Go is marked")
++	assert_eq(strip.entry_text(2, "code"), "# Go: nothing happened")
++	assert_eq(strip.entry_text(2, RuleCard.VIEW_WORDS), "nothing")
++	assert_eq(strip.entry_text(2, RuleCard.VIEW_PICTURES), "", "pictures draw an icon instead")
++	strip.free()
+diff --git a/game/tests/unit/test_rules.gd b/game/tests/unit/test_rules.gd
+index 3dd5a7a..0fbfbd6 100644
+--- a/game/tests/unit/test_rules.gd
++++ b/game/tests/unit/test_rules.gd
+@@ -471,7 +471,7 @@ func test_a_dropped_piece_or_rule_changes_the_program():
+ 
+ ## Every rule's condition, action and switch, in order, plus the Repeat count.
+ func _snapshot(book: RuleBook) -> Array:
+-	var state := [book.get_repeat()]
++	var state := [book.get_repeat(), book.is_until_stuck()]
+ 	for rule in book.get_rules():
+ 		state.append([rule.condition, rule.action, rule.enabled, rule.otherwise])
+ 	return state
+@@ -492,6 +492,7 @@ func test_pieces_cannot_change_a_locked_program():
+ 	panel.set_repeat(3)
+ 	panel.toggle_rule(0)
+ 	panel.set_otherwise(1, true)
++	panel.set_until_stuck(true)
+ 	assert_eq(_snapshot(book), before, "no field, order, switch or count changed")
+ 	panel.free()
+ 
+@@ -859,3 +860,81 @@ func test_the_rule_panel_shows_skips_and_switches_otherwise():
+ 	assert_true(book.get_rules()[1].otherwise, "the switch sets rule 2's otherwise")
+ 	assert_true(panel.get_python().contains("elif hero."), "and the code shows elif")
+ 	panel.free()
++
++
++# Push review, 2026-12-08: two elifs in a row are both skipped, then the next if is checked.
++func test_a_chain_skips_every_later_elif_then_the_next_if_is_checked():
++	var play := _play(false)
++	(
++		play
++		. set_rules(
++			_chain(
++				[
++					[Rule.CONDITION_ONE_WAY_ON, Rule.ACTION_TAKE_THAT_WAY],
++					[Rule.CONDITION_DEAD_END, Rule.ACTION_TURN_BACK],
++					[Rule.CONDITION_LEADS_NOWHERE, Rule.ACTION_CHALK_HERE],
++					[Rule.CONDITION_DEAD_END, Rule.ACTION_TURN_BACK],
++				],
++				[1, 2]
++			)
++		)
++	)
++	play.run_rules()
++	var events := play.get_events().slice(1)
++	var trace := []
++	for event in events:
++		trace.append([event.kind, event.get_fields().get("rule", 0)])
++	assert_eq(
++		trace,
++		[
++			[RunEvent.KIND_RULE_CHECKED, 1],
++			[RunEvent.KIND_MOVE, 1],
++			[RunEvent.KIND_RULE_SKIPPED, 2],
++			[RunEvent.KIND_RULE_SKIPPED, 3],
++			[RunEvent.KIND_RULE_CHECKED, 4],
++		]
++	)
++
++
++# Push review, 2026-12-08: the card back and the Code view say the same keyword.
++func test_a_chained_card_back_reads_elif_like_the_code_view():
++	var book := _chain(
++		[
++			[Rule.CONDITION_ONE_WAY_ON, Rule.ACTION_TAKE_THAT_WAY],
++			[Rule.CONDITION_DEAD_END, Rule.ACTION_TURN_BACK],
++		],
++		[1]
++	)
++	var card := RuleCard.new(book.get_rules()[1])
++	card.in_chain = book.continues_chain(1)
++	assert_eq(card.back_code()[0], "elif hero.dead_end():")
++	assert_true(book.to_python().contains("elif hero.dead_end():"))
++	card.free()
++
++
++# Push review, 2026-12-08: a switched-off rule is in no chain, so its card shows no tag;
++# its switch is kept for when it is switched on again.
++func test_a_switched_off_rule_leaves_its_chain_but_keeps_its_switch():
++	var book := _chain(
++		[
++			[Rule.CONDITION_ONE_WAY_ON, Rule.ACTION_TAKE_THAT_WAY],
++			[Rule.CONDITION_DEAD_END, Rule.ACTION_TURN_BACK],
++		],
++		[1]
++	)
++	book.get_rules()[1].enabled = false
++	assert_false(book.continues_chain(1))
++	assert_true(book.get_rules()[1].otherwise, "the switch is kept")
++	book.get_rules()[1].enabled = true
++	assert_true(book.continues_chain(1), "and works again when switched on")
++
++
++# Push review, 2026-12-08: stuck after an ordinary Go that changed nothing, too.
++func test_is_stuck_after_an_ordinary_go_that_changed_nothing():
++	var play := _play(false)
++	play.set_rules(_book([[Rule.CONDITION_DEAD_END, Rule.ACTION_TURN_BACK]]))
++	assert_false(play.is_stuck(), "no Go yet")
++	play.run_rules()
++	assert_true(play.is_stuck(), "the rule said no; nothing changed")
++	play.reset()
++	assert_false(play.is_stuck(), "a restart clears it")
+diff --git a/game/tests/unit/test_telemetry_sink.gd b/game/tests/unit/test_telemetry_sink.gd
+index 27dff34..f56eba8 100644
+--- a/game/tests/unit/test_telemetry_sink.gd
++++ b/game/tests/unit/test_telemetry_sink.gd
+@@ -215,3 +215,24 @@ func test_rule_changes_record_the_switched_on_rules_by_name():
+ 	var record: Dictionary = _read(sink)[1]
+ 	assert_eq(record["event_name"], "rules_changed")
+ 	assert_eq(record["rules"], ["only_one_way_on->take_that_way"])
++
++
++# Push review, 2026-12-08: an "otherwise" switch or a loop card changes the record too, with
++# fixed-list fields only.
++func test_rule_changes_record_chains_and_the_loop_card():
++	var sink := _sink()
++	var book := RuleBook.starter()
++	for rule in book.get_rules():
++		rule.enabled = true
++	book.get_rules()[2].otherwise = true
++	book.set_until_stuck(true)
++	sink.record_rules(book)
++	var record: Dictionary = _read(sink)[1]
++	assert_eq(record["otherwise"], [false, false, true], "rule 3 continues a chain")
++	assert_eq(record["loop"], "until_stuck")
++	assert_eq(record["repeat_count"], 0)
++	book.set_repeat(4)
++	sink.record_rules(book)
++	var second: Dictionary = _read(sink)[2]
++	assert_eq(second["loop"], "repeat")
++	assert_eq(int(second["repeat_count"]), 4, "JSON reads numbers back as floats")
+diff --git a/game/tests/visual/play-check-editor.md b/game/tests/visual/play-check-editor.md
+index ef032a8..d321ff6 100644
+--- a/game/tests/visual/play-check-editor.md
++++ b/game/tests/visual/play-check-editor.md
+@@ -18,6 +18,7 @@ steps' timing, so below 20 fps the driver prints `PLAY CHECK REFUSED` and stops.
+ The driver prints these lines; any other value is a fail before looking at the shots:
+ 
+ ```text
++NO RULES 'No rule is switched on. Press 1-9 or Edit rules to switch one on.' strip '# Go: nothing happened'
+ START leads_nowhere:chalk_here, only_one_way_on:take_that_way, dead_end:turn_back
+ PIECE DRAGGED leads_nowhere:chalk_here, only_one_way_on:turn_back, dead_end:turn_back
+ RULE DRAGGED dead_end:turn_back, leads_nowhere:chalk_here, only_one_way_on:turn_back
+@@ -39,6 +40,7 @@ used here, since its count depends on frame timing; an automated test covers its
+ 
+ | Shot | Pass when |
+ |---|---|
++| `00-go-no-rules` | The note "No rule is switched on. Press 1-9 or Edit rules to switch one on." under the header; the strip holds one cell: an outlined play triangle with a dash |
+ | `01-edit-tray` | Under the view tabs, a help line, then "When" with three pictures and "Do" with three arrows; each rule is a picture card with Up, Down and Delete under it; "Go (Space)" and "Done" fully on screen |
+ | `02-piece-dragged` | Rule 2's arrow half shows the U-turn |
+ | `03-rule-dragged` | The dead-end card is now rule 1; the others moved down one |
+diff --git a/game/tests/visual/play_check_editor_driver.gd b/game/tests/visual/play_check_editor_driver.gd
+index 9868b10..3fc322e 100644
+--- a/game/tests/visual/play_check_editor_driver.gd
++++ b/game/tests/visual/play_check_editor_driver.gd
+@@ -42,6 +42,13 @@ func _run() -> void:
+ 		return
+ 	var panel: RulePanel = _game._rule_panel
+ 
++	# A Go with no rule on still shows it ran (`ADR-0026`).
++	await _key(KEY_SPACE)
++	await _settle(0.2)
++	print("NO RULES '%s' strip '%s'" % [panel.get_note(), _game._log_strip.describe()])
++	await _shot("00-go-no-rules")
++	_game._on_restart_requested()
++
+ 	panel.set_editing(true)
+ 	await _settle(0.2)
+ 	_print_rules("START")

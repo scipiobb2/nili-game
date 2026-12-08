@@ -236,3 +236,13 @@ func test_rule_changes_record_chains_and_the_loop_card():
 	var second: Dictionary = _read(sink)[2]
 	assert_eq(second["loop"], "repeat")
 	assert_eq(int(second["repeat_count"]), 4, "JSON reads numbers back as floats")
+
+
+# Push review follow-up: a rule name outside the fixed lists never leaves.
+func test_a_rule_name_off_the_fixed_lists_drops_the_event():
+	var sink := _sink()
+	var book := RuleBook.starter()
+	book.get_rules()[0].enabled = true
+	book.get_rules()[0].action = "sample text"
+	sink.record_rules(book)
+	assert_eq(_read(sink).size(), 1, "only the session start; the rules event was dropped")

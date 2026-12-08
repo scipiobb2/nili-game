@@ -896,7 +896,8 @@ func test_a_chain_skips_every_later_elif_then_the_next_if_is_checked():
 	)
 
 
-# Push review, 2026-12-08: the card back and the Code view say the same keyword.
+# Push review, 2026-12-08: the card the panel builds says `elif` on its back, like the
+# Code view.
 func test_a_chained_card_back_reads_elif_like_the_code_view():
 	var book := _chain(
 		[
@@ -905,11 +906,16 @@ func test_a_chained_card_back_reads_elif_like_the_code_view():
 		],
 		[1]
 	)
-	var card := RuleCard.new(book.get_rules()[1])
-	card.in_chain = book.continues_chain(1)
-	assert_eq(card.back_code()[0], "elif hero.dead_end():")
-	assert_true(book.to_python().contains("elif hero.dead_end():"))
-	card.free()
+	var panel := RulePanel.new()
+	panel.set_book(book)
+	var cards: Array = []
+	for node in panel.find_children("*", "", true, false):
+		if node is RuleCard and not node is RulePiece and not node is EditRuleCard:
+			cards.append(node)
+	cards[1].flip()
+	assert_eq(cards[1].back_code()[0], "elif hero.dead_end():", "the panel's card says elif")
+	assert_true(book.to_python().contains("elif hero.dead_end():"), "as the Code view does")
+	panel.free()
 
 
 # Push review, 2026-12-08: a switched-off rule is in no chain, so its card shows no tag;

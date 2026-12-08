@@ -14,6 +14,7 @@ const LEVEL_PATHS: Array[String] = [
 const SCORING_PATH := "res://src/config/scoring.tres"
 const CONTROLS_PATH := "res://src/config/controls.tres"
 const PROGRAM_PATH := "res://src/config/program.tres"
+const NO_RULES_NOTE := "No rule is switched on. Press 1-9 or Edit rules to switch one on."
 ## Screen space kept free for the program column on the right (`ADR-0016`), and the margin
 ## round the maze.
 const SIDE_PANEL_WIDTH := 376.0
@@ -28,6 +29,9 @@ const MIN_TILE_SIZE := 8.0
 ## Used before the scene is in a tree (some tests call `_ready` directly).
 const FALLBACK_VIEWPORT := Vector2(1152, 648)
 
+## The program limits (`config/program.tres`); tests may set their own before the scene
+## starts.
+@export var program_config: ProgramConfig
 ## A fixed level (tests set one); when empty, the scene plays `LEVEL_PATHS`.
 @export var level_data: LevelData
 ## Off in tests, so scene tests write no telemetry files.
@@ -121,8 +125,9 @@ func _initialize_world() -> void:
 	_world = _level_config.create_world(_maze_seed)
 	_manual_play = ManualPlay.new(_world, MovementService.new())
 	_manual_play.set_rules(_rule_book)
-	var program: ProgramConfig = load(PROGRAM_PATH)
-	_manual_play.set_round_limit(program.round_limit)
+	if program_config == null:
+		program_config = load(PROGRAM_PATH)
+	_manual_play.set_round_limit(program_config.round_limit)
 	if telemetry_enabled:
 		if _telemetry == null:
 			_telemetry = TelemetrySink.for_this_build(_level_id())
@@ -199,7 +204,7 @@ func _on_go_requested() -> void:
 	_go_hit_limit = false
 	_log_strip.add_go()
 	if not _rule_book.has_enabled_rules():
-		_rule_panel.set_note("No rule is switched on. Press 1-9 or Edit rules to switch one on.")
+		_rule_panel.set_note(NO_RULES_NOTE)
 	_manual_play.run_rules()
 	_play_pass(_forward_events())
 
@@ -291,12 +296,18 @@ func _play_pass(events: Array[RunEvent]) -> void:
 		_set_queued(0)
 		_hand_over_to_bear()
 	elif _go_hit_limit:
+		# A held Space would start the loop again at its next repeat (push review follow-up).
+		_go_hold.stop()
 		_set_queued(0)
 	elif _go_changes == 0:
 		if _queued_gos > 0:
-			_rule_panel.set_note(
+			var note := (
 				"Nothing changed, so %d waiting Go presses were dropped. Your move." % _queued_gos
 			)
+			# Keep the way out when the cause is that no rule is on (push review follow-up).
+			if not _rule_book.has_enabled_rules():
+				note += " " + NO_RULES_NOTE
+			_rule_panel.set_note(note)
 		_set_queued(0)
 	elif _queued_gos > 0:
 		_set_queued(_queued_gos - 1)
@@ -628,6 +639,9 @@ func _build_log_strip() -> void:
 
 
 func _on_rules_changed() -> void:
+	# The no-rules hint is wrong once a rule is on (push review follow-up, 2026-12-08).
+	if _rule_book.has_enabled_rules() and _rule_panel.get_note().contains(NO_RULES_NOTE):
+		_rule_panel.set_note("")
 	if _telemetry != null:
 		_telemetry.record_rules(_rule_book)
 

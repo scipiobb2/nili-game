@@ -98,6 +98,22 @@ func show_route(route: Route, can_undo: bool) -> void:
 ## Down goes to the next move, Up to the one before). Accepting the event stops the list's
 ## own handling, which only moves an outline in multi-select mode.
 func _on_list_input(event: InputEvent) -> void:
+	if (
+		event is InputEventMouseButton
+		and event.pressed
+		and event.button_index == MOUSE_BUTTON_LEFT
+		and event.shift_pressed
+		and _anchor >= 0
+	):
+		# Shift-click stretches from where the keys left the selection. Godot's own
+		# shift-click starts from its current line, which the keys cannot move (it has no
+		# `set_current`), so it would select the clicked line alone (push review,
+		# 2026-12-08).
+		var index := _list.get_item_at_position(event.position, true)
+		if index >= 0:
+			_list.accept_event()
+			stretch_to(index)
+		return
 	if not (event is InputEventKey and event.pressed):
 		return
 	var step := 0
@@ -145,6 +161,18 @@ func scroll_to_line(index: int) -> void:
 		bar.value = line.position.y
 	elif line.end.y > bar.value + shown:
 		bar.value = line.end.y - shown
+
+
+## Selects from the stretch's first line to line `index`, as Shift with a click does.
+func stretch_to(index: int) -> void:
+	if _anchor < 0 or index < 0 or index >= _list.item_count:
+		return
+	_cursor = index
+	_list.deselect_all()
+	for line in range(mini(_anchor, _cursor), maxi(_anchor, _cursor) + 1):
+		_list.select(line, false)
+	scroll_to_line(_cursor)
+	_on_selection()
 
 
 func _on_clicked(index: int, _selected: bool) -> void:

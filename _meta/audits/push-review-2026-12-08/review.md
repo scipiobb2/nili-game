@@ -1,7 +1,8 @@
 # Push review, 2026-12-08
 
-**Status:** open. Run 1's ten findings are fixed; a focused follow-up on the fixes and on
-block 4.1y (committed after run 1's snapshot) comes next.
+**Status:** fixes done; the play check and the owner's yes to push are due. Run 1: ten
+findings, fixed. Run 2 (follow-up on the fixes, block 4.1y and the scroll fix): nine
+findings, fixed; its two partial verdicts on run 1 are its findings 1 and 3.
 
 ## Run 1: the commits since the last push (`3689a6b..737994f`)
 
@@ -32,3 +33,26 @@ list now scrolls to the stepped line. A test steps to line 80 of a list that sho
 Each fix's test failed on a planted break (ten breaks, in two batches) and passed once
 restored. Suite: 156. The editor play check refused to run (2 fps, window throttled); it
 is due with the window visible.
+
+## Run 2: focused follow-up (`737994f..d242a39`)
+
+- Target Codex, model `gpt-6.2-astra` (verified), effort `high` (configured). Kind
+  `acceptance`. Codex session `01a257f8-f9e5-7820-bf57-c92b20790ec2`. Evidence in `run-2/`;
+  brief `followup-brief.txt`; attached `followup-log.txt` and two diff parts.
+- Run 1's findings: 2, 3, 4, 6 to 10 fixed; 1 and 5 partly (below, findings 1 and 3).
+
+| # | Finding | Disposition |
+|---|---|---|
+| 1 | Held Space restarts a loop the round limit stopped | Fixed: the limit also ends the hold; test holds Space through the limit |
+| 2 | Shift-click after stepping with the keys selects one line | Fixed: with a keyboard selection, the list handles Shift-click itself and stretches from the keys' line. Godot 4.7.2 has no `set_current` (checked in its class list), so the suggested fix was not available. Test; the scroll test also steps back up |
+| 3 | The round-limit test sets the core and emits the signal directly | Fixed: the scene takes a `program_config` before it starts; the test supplies 5 and presses the real Go button |
+| 4 | The no-rules hint stays after a rule is switched on | Fixed: cleared on the next rule change that leaves a rule on; test |
+| 5 | A dropped-queue note replaces the no-rules hint | Fixed: both are shown; test |
+| 6 | The Go-cell tests miss a rule that says no and a chalk-only Go | Fixed: exact strip checks for both |
+| 7 | The editor playback test accepts any badge | Fixed: a chain under "until stuck" run from the editor: the skipped card, its pointer, `# skipped` and the round in the preview |
+| 8 | The flipped-card test supplies `in_chain` itself | Fixed: it flips the card the panel built |
+| 9 | Telemetry trusts rule names | Fixed: a name off the fixed lists drops the event; test |
+
+Each fix's test failed on a planted break (ten breaks together) and passed once restored.
+Suite: 161. Pushing without a third review is the owner's call: the review policy asks for
+one focused follow-up, not an author and judge loop.
