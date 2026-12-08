@@ -1,0 +1,7 @@
+[gd_resource type="Resource" script_class="ProgramConfig" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/config/program_config.gd" id="1_prg"]
+
+[resource]
+script = ExtResource("1_prg")
+round_limit = 30

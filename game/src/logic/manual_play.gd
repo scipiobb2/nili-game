@@ -22,9 +22,16 @@ var _facing := Vector2i.ZERO
 var _rules: RuleBook
 var _runner := RuleRunner.new()
 var _chalk := Chalk.new()
-## A Repeat ×N run in progress (`ADR-0021`): the last pass run, and N. 0 of 0 for none.
+## A loop run in progress: the last pass run, and the most it may run: N for Repeat ×N
+## (`ADR-0021`), the round limit for "repeat until stuck" (`ADR-0024`). 0 of 0 for none.
 var _pass := 0
 var _passes := 0
+## Whether the run in progress repeats until stuck, and whether its last pass changed
+## anything (a move or a chalk mark): `hero.stuck()` is its opposite.
+var _until_stuck := false
+var _last_changed := false
+## The most rounds a "repeat until stuck" run may take (`config/program.tres`).
+var _round_limit := 0
 
 
 func _init(world: GridWorld, movement_service: MovementService):
@@ -55,9 +62,13 @@ func try_move(direction: Vector2i) -> MoveResult:
 ## rule panel, so switching a rule there takes effect on the next Go.
 func set_rules(rules: RuleBook) -> void:
 	_rules = rules
-	# A Repeat run belongs to the book it started from; a new or cleared book ends it.
-	_pass = 0
-	_passes = 0
+	# A loop run belongs to the book it started from; a new or cleared book ends it.
+	_end_loop()
+
+
+## The most rounds a "repeat until stuck" run may take before it is stopped (`ADR-0024`).
+func set_round_limit(rounds: int) -> void:
+	_round_limit = rounds
 
 
 ## Go: runs the hero's rules once, from where it stands. Every switched-on rule is checked
@@ -69,19 +80,31 @@ func set_rules(rules: RuleBook) -> void:
 ## Returns:
 ##     How many moves the rules made.
 func run_rules() -> int:
-	_pass = 0
-	_passes = 0
+	_end_loop()
 	if _rules == null or is_at_goal():
 		return 0
 	if _rules.get_repeat() > 0:
 		_passes = _rules.get_repeat()
 		return run_next_pass()
+	if _rules.is_until_stuck():
+		assert(_round_limit > 0, "A repeat-until-stuck run needs a round limit")
+		_until_stuck = true
+		_passes = _round_limit
+		return run_next_pass()
 	return _run_pass()
 
 
-## Whether a Repeat run has passes left. Reaching the goal ends the run.
+## Whether a loop run has passes left. Reaching the goal ends it; a "repeat until stuck"
+## run also ends after a pass that changed nothing.
 func has_passes_left() -> bool:
-	return _rules != null and _pass < _passes and not is_at_goal()
+	if _rules == null or _pass >= _passes or is_at_goal():
+		return false
+	return _pass == 0 or not _until_stuck or _last_changed
+
+
+## `hero.stuck()`: the last pass changed nothing (`ADR-0024`).
+func is_stuck() -> bool:
+	return _pass > 0 and not _last_changed
 
 
 ## Runs the next pass of a Repeat run and records where it starts.
@@ -92,8 +115,11 @@ func run_next_pass() -> int:
 	if not has_passes_left():
 		return 0
 	_pass += 1
-	_events.append(RunEvent.pass_started(_pass, _passes))
-	return _run_pass()
+	_events.append(RunEvent.pass_started(_pass, 0 if _until_stuck else _passes))
+	var moves := _run_pass()
+	if _until_stuck and _pass == _passes and _last_changed and not is_at_goal():
+		_events.append(RunEvent.loop_limit_reached(_pass))
+	return moves
 
 
 ## Ends a Repeat run after the pass already run (Esc, `ADR-0021`).
@@ -101,8 +127,16 @@ func stop_repeat() -> void:
 	_passes = _pass
 
 
+func _end_loop() -> void:
+	_pass = 0
+	_passes = 0
+	_until_stuck = false
+	_last_changed = false
+
+
 func _run_pass() -> int:
 	var moves := 0
+	var marks := 0
 	var rules := _rules.get_rules()
 	for index in rules.size():
 		var rule := rules[index]
@@ -117,12 +151,14 @@ func _run_pass() -> int:
 			var tile := Vector2i(_current_position.x, _current_position.y)
 			_chalk.mark(tile)
 			_events.append(RunEvent.chalk_marked(tile, number))
+			marks += 1
 		var direction := _runner.move_for(rule, _world, _chalk, _current_position, _facing)
 		if direction != Vector2i.ZERO:
 			_apply_move(direction, number)
 			moves += 1
 		if is_at_goal():
 			break
+	_last_changed = moves + marks > 0
 	return moves
 
 
@@ -154,8 +190,7 @@ func _apply_move(direction: Vector2i, rule_number: int) -> MoveResult:
 func reset() -> void:
 	_current_position = GridPos.new(_start_position.x, _start_position.y)
 	_facing = Vector2i.ZERO
-	_pass = 0
-	_passes = 0
+	_end_loop()
 	_chalk.clear()
 	_start_run(RunEvent.ENTRY_RESTART)
 

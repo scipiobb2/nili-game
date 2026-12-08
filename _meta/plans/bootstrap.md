@@ -11,7 +11,7 @@ date_added: 2026-12-02
 
 | | |
 |---|---|
-| Phase | 0–3 done (3.4 parked, `ADR-0009`). Phase 4: experiments E1–E3 and rule cards built on 2026-12-03; execution model designed 2026-12-04 (`ADR-0013` to `ADR-0018`); 4.1k and 4.1l built 2026-12-04; outer-loop `/design` closed 2026-12-07 (`ADR-0021`, `ADR-0022`, review dispositioned); 4.1r, 4.1s, 4.1t, 4.1h and 4.1u built 2026-12-07; pushed up to `3689a6b` 2026-12-07; next: 4.1v (the `while` card, step limit first) |
+| Phase | 0–3 done (3.4 parked, `ADR-0009`). Phase 4: experiments E1–E3 and rule cards built on 2026-12-03; execution model designed 2026-12-04 (`ADR-0013` to `ADR-0018`); 4.1k and 4.1l built 2026-12-04; outer-loop `/design` closed 2026-12-07 (`ADR-0021`, `ADR-0022`, review dispositioned); 4.1r, 4.1s, 4.1t, 4.1h and 4.1u built 2026-12-07; pushed up to `3689a6b` 2026-12-07; 4.1v built 2026-12-07; next: 4.1w (the "otherwise" card) |
 | Working mode | The owner, 2026-12-02: go from block to block without stopping; record each decision as it is made; stop only for something important (a choice about what the player meets, money, anything hard to undo) or when the plan is done. This is the plan-wide `auto-start` of `vector-protocol.md`; each push still needs the owner's yes (core-rule 7) |
 | Where to work | `~/claude_projects/Nili game/`. Open sessions here and run `/start` |
 | Old folder | `~/PycharmProjects/nili-game` is the pre-scaffold clone. Not used any more; the owner may delete it once this folder is confirmed |
@@ -204,12 +204,17 @@ with a use-case class and a DTO (a plain copy of state passed between layers).
   down ("left: 2"), as does a comment on the Code view's `for` line; the core runs pass by pass with a `pass_started` event; Esc ends the
   loop after the current pass; the Code view shows `for _ in range(N):`. Not yet a card
   she earns, and it has no picture of its own yet.
-- [ ] 4.1v The "repeat until nothing changes" card (`while`, `ADR-0022`): the queue's drop
+- [x] 4.1v The "repeat until nothing changes" card (`while`, `ADR-0022`): the queue's drop
   rule as code she chose. After 4.1u. Needs a step limit enforced in the core first
   (`design/vision.md`: a step limit stops endless loops; `design/requirements.md`, R7):
   settle what it counts, how the stop shows, and its Python form. Two rules that move
   the hero left and right each pass would otherwise run forever (design-batch review,
   2026-12-07).
+  Done 2026-12-07 as an owner prototype (`ADR-0024`): "+ Until stuck" frames the rules
+  with "Repeat until stuck", read `while not hero.stuck():`; a round that moves nothing
+  and chalks nothing ends it; the line counts rounds; a hidden limit of 30 rounds
+  (`config/program.tres`) stops an endless loop with a note and a `loop_limit_reached`
+  event; Esc and the goal end it too.
 - [ ] 4.1w The "otherwise" card (`elif`, first match wins, `ADR-0022`): only one rule acts
   per pass. After 4.1v. "End turn" waits for the first function (a later phase).
 - [ ] 4.1x `/design` the teaching ladder (`ADR-0022`): where she meets each structure and

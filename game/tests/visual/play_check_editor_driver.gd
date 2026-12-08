@@ -75,7 +75,21 @@ func _run() -> void:
 	await _shot("08-repeat-code")
 	panel.set_view(RuleCard.VIEW_PICTURES)
 
-	panel.set_repeat(0)
+	# Repeat until stuck, added with its button: the walker runs to the junction and stops.
+	panel.set_editing(true)
+	await _settle(0.1)
+	await _click(panel._repeat_edit.get_child(2))
+	await _click(panel._add_until_button)
+	panel.set_editing(false)
+	_game._on_restart_requested()
+	await _settle(0.1)
+	await _key(KEY_SPACE)
+	await _settle(6.0)
+	var at: GridPos = _game.get_current_grid_position()
+	print("UNTIL STUCK at %d,%d rounds %d" % [at.x, at.y, _pass_count()])
+	await _shot("08b-until-stuck")
+
+	panel.set_until_stuck(false)
 	_game._on_restart_requested()
 	await _settle(0.1)
 	# Five quick presses: the first runs a pass, four wait. Held Space is timed by the clock,
@@ -119,6 +133,17 @@ func _run() -> void:
 		)
 	)
 	quit()
+
+
+## The rounds of the last loop run, from the core's events since the last restart.
+func _pass_count() -> int:
+	var count := 0
+	for event in _game._manual_play.get_events():
+		if event.kind == RunEvent.KIND_RUN_STARTED:
+			count = 0
+		elif event.kind == RunEvent.KIND_PASS_STARTED:
+			count += 1
+	return count
 
 
 func _print_rules(label: String) -> void:

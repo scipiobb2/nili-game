@@ -538,3 +538,33 @@ func test_each_repeat_pass_shows_its_count_and_the_screen_follows_the_core():
 	assert_eq(
 		game_root._log_strip.entry_count(), rule_moves + 2, "two key presses, then every rule move"
 	)
+
+
+# ADR-0024: one Go plays until stuck; the round limit comes from config/program.tres.
+func test_one_go_repeats_until_stuck():
+	var game_root: Node2D = _create_game_root()
+	var program: ProgramConfig = load(game_root.PROGRAM_PATH)
+	assert_gt(program.round_limit, 0, "the limit is configured")
+	# Into the corridor first, as the timed tests do: the walker is stuck on the start tile.
+	game_root._on_move_attempted(Vector2i.UP)
+	game_root._on_move_attempted(Vector2i.LEFT)
+	game_root._rule_panel.toggle_rule(1)
+	game_root._rule_book.set_until_stuck(true)
+	game_root._on_go_requested()
+	assert_false(game_root._is_playing_pass, "the run ended")
+	assert_true(
+		game_root._manual_play.is_stuck() or game_root._has_won, "it ended stuck or at the goal"
+	)
+	assert_gt(_pass_events(game_root), 1, "more than one round from one Go")
+	game_root.free()
+
+
+func test_the_round_limit_shows_a_note():
+	var game_root: Node2D = _create_game_root()
+	var events: Array[RunEvent] = [RunEvent.loop_limit_reached(30)]
+	game_root._play_pass(events)
+	assert_eq(
+		game_root._rule_panel.get_note(),
+		"Stopped after 30 rounds: the hero never got stuck. Is it going back and forth?"
+	)
+	game_root.free()

@@ -17,6 +17,8 @@ const KIND_RULE_CHECKED := "rule_checked"
 ## A pass of a Repeat ×N run begins (`ADR-0021`): pass `pass` of `of`. Stays in the core's
 ## stream, like `rule_checked`.
 const KIND_PASS_STARTED := "pass_started"
+## A "repeat until stuck" run hit the round limit while still changing things (`ADR-0024`).
+const KIND_LOOP_LIMIT_REACHED := "loop_limit_reached"
 
 const SOURCE_MANUAL := "manual"
 const SOURCE_AUTO := "auto"
@@ -108,7 +110,13 @@ static func rule_checked(rule_number: int, rule: Rule, held: bool) -> RunEvent:
 	)
 
 
-## Pass `pass_number` of a Repeat ×`of` run begins (`ADR-0021`).
+## A "repeat until stuck" run stopped at the round limit after `rounds` rounds (`ADR-0024`).
+static func loop_limit_reached(rounds: int) -> RunEvent:
+	return RunEvent.new(KIND_LOOP_LIMIT_REACHED, {"rounds": rounds})
+
+
+## Pass `pass_number` of a loop run begins: of Repeat ×`of` (`ADR-0021`), or of a "repeat
+## until stuck" run when `of` is 0 (`ADR-0024`).
 static func pass_started(pass_number: int, of: int) -> RunEvent:
 	return RunEvent.new(KIND_PASS_STARTED, {"pass": pass_number, "of": of})
 

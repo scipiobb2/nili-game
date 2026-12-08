@@ -668,3 +668,95 @@ func test_the_repeat_buttons_add_count_and_remove_the_card():
 	assert_eq(book.get_repeat(), 0, "Remove takes the card away")
 	assert_true(panel._add_repeat_button.visible)
 	panel.free()
+
+
+# ADR-0024: repeat until a round changes nothing.
+func test_repeat_until_stuck_runs_until_a_round_changes_nothing():
+	var play := _play(false)
+	var book := _walker()
+	book.set_until_stuck(true)
+	play.set_rules(book)
+	play.set_round_limit(30)
+	assert_false(play.is_stuck(), "not stuck before the first round")
+	play.run_rules()
+	while play.has_passes_left():
+		play.run_next_pass()
+	# The walker goes right, right, down, down to the junction, then has three ways on.
+	assert_true(play.get_current_position().equals(GridPos.new(2, 2)), "at the junction")
+	assert_true(play.is_stuck(), "the last round changed nothing")
+	var passes := _passes(play.get_events())
+	assert_eq(passes.size(), 5, "four rounds that moved, then one that did not")
+	assert_eq(passes[0], [1, 0], "a round of an open-ended loop has no 'of'")
+	assert_false(RunEvent.KIND_LOOP_LIMIT_REACHED in _kinds(play.get_events()), "no limit hit")
+
+
+func test_repeat_until_stuck_stops_at_the_round_limit_and_says_so():
+	var ring := GridWorld.new(3, 3, GridPos.new(0, 0), GridPos.new(9, 9), [Vector2i(1, 1)])
+	var play := ManualPlay.new(ring, MovementService.new())
+	var book := _walker()
+	book.set_until_stuck(true)
+	play.set_rules(book)
+	play.set_round_limit(7)
+	play.try_move(Vector2i.RIGHT)
+	play.run_rules()
+	while play.has_passes_left():
+		play.run_next_pass()
+	assert_eq(_passes(play.get_events()).size(), 7, "the ring never gets stuck: 7 rounds")
+	var last: RunEvent = play.get_events()[-1]
+	assert_eq(last.kind, RunEvent.KIND_LOOP_LIMIT_REACHED, "the stop is recorded last")
+	assert_eq(last.get_fields()["rounds"], 7)
+	play.run_rules()
+	play.stop_repeat()
+	assert_false(play.has_passes_left(), "Esc ends it after the round already run")
+
+
+func test_the_until_stuck_card_reads_as_a_while_loop_and_replaces_repeat():
+	var book := _walker()
+	book.set_repeat(3)
+	book.set_until_stuck(true)
+	assert_eq(book.get_repeat(), 0, "one loop card at a time")
+	assert_eq(
+		book.to_python({}, "round 2"),
+		(
+			RuleBook.PYTHON_REPEAT_HEADER
+			+ "\nwhile not hero.stuck():  # round 2"
+			+ "\n    if hero.only_one_way_on():\n        hero.take_that_way()"
+		)
+	)
+	book.set_repeat(2)
+	assert_false(book.is_until_stuck(), "and Repeat takes it away again")
+
+
+func test_the_until_stuck_buttons_and_line():
+	var book := _walker()
+	var panel := RulePanel.new()
+	panel.set_book(book)
+	panel.set_editing(true)
+	assert_true(panel._add_until_button.visible)
+	panel._add_until_button.pressed.emit()
+	assert_true(book.is_until_stuck(), "+ Until stuck adds the card")
+	assert_false(panel._add_until_button.visible or panel._add_repeat_button.visible)
+	assert_eq(panel.get_repeat_text(), "Repeat until stuck")
+	assert_false(panel._repeat_edit.get_child(0).visible, "no count to change")
+	panel.set_editing(false)
+	panel.show_pass(3, 0)
+	assert_eq(panel.get_repeat_text(), "Repeat until stuck   round 3", "it counts the rounds")
+	assert_true(panel.get_python().contains("while not hero.stuck():  # round 3"))
+	panel.set_editing(true)
+	panel._repeat_edit.get_child(2).pressed.emit()
+	assert_false(book.is_until_stuck(), "Remove takes it away")
+	panel.free()
+
+
+# ADR-0024: a chalk mark is a change too, so a round that only chalks is not stuck.
+func test_a_round_that_only_chalks_is_not_stuck():
+	var play := _play(false)
+	var book := _book([[Rule.CONDITION_LEADS_NOWHERE, Rule.ACTION_CHALK_HERE]])
+	book.set_until_stuck(true)
+	play.set_rules(book)
+	play.set_round_limit(30)
+	play.run_rules()
+	while play.has_passes_left():
+		play.run_next_pass()
+	assert_eq(play.get_chalk(), [Vector2i(0, 0)] as Array[Vector2i], "round 1 chalked the start")
+	assert_eq(_passes(play.get_events()).size(), 2, "round 2 found it marked and changed nothing")

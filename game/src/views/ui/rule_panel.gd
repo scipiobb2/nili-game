@@ -49,6 +49,8 @@ var _repeat_label: Label
 var _repeat_line: HBoxContainer
 var _repeat_edit: HBoxContainer
 var _add_repeat_button: Button
+## "+ Until stuck": the second loop card (`ADR-0024`).
+var _add_until_button: Button
 var _loop_frame: PanelContainer
 ## The pass a running Repeat is on, and its N; 0 when none runs.
 var _pass := 0
@@ -113,7 +115,10 @@ func _init() -> void:
 	var program := VBoxContainer.new()
 	program.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_loop_frame.add_child(_rows)
-	for child in [_tray, _add_repeat_button, _repeat_line, _loop_frame, _add_button, _python]:
+	var loop_buttons := HBoxContainer.new()
+	loop_buttons.add_child(_add_repeat_button)
+	loop_buttons.add_child(_add_until_button)
+	for child in [_tray, loop_buttons, _repeat_line, _loop_frame, _add_button, _python]:
 		program.add_child(child)
 	_scroll.add_child(program)
 	for child in [header, _queue_label, _note, views, _scroll]:
@@ -289,6 +294,14 @@ func set_repeat(count: int) -> void:
 	_changed()
 
 
+## Puts the "repeat until stuck" card round the program, or takes it away (`ADR-0024`).
+func set_until_stuck(on: bool) -> void:
+	if _blocked():
+		return
+	_book.set_until_stuck(on)
+	_changed()
+
+
 ## The − and + on the Repeat card.
 func change_repeat(step: int) -> void:
 	if _book.get_repeat() > 0:
@@ -451,10 +464,16 @@ func _edit_row(index: int, rule: Rule) -> Control:
 ## The Repeat card's line, frame and buttons, as the book and the run stand.
 func _refresh_repeat() -> void:
 	var count := _book.get_repeat() if _book != null else 0
-	_add_repeat_button.visible = _editing and count == 0
-	_repeat_line.visible = count > 0 and not (_view == "code" and not _editing)
+	var until := _book != null and _book.is_until_stuck()
+	var looped := count > 0 or until
+	_add_repeat_button.visible = _editing and not looped
+	_add_until_button.visible = _editing and not looped
+	_repeat_line.visible = looped and not (_view == "code" and not _editing)
 	_repeat_edit.visible = _editing
-	var text := "Repeat ×%d" % count
+	# Until stuck has no count to change: only Remove.
+	_repeat_edit.get_child(0).visible = count > 0
+	_repeat_edit.get_child(1).visible = count > 0
+	var text := "Repeat ×%d" % count if count > 0 else "Repeat until stuck"
 	if _loop_note() != "":
 		text += "   " + _loop_note()
 	_repeat_label.text = text
@@ -463,7 +482,7 @@ func _refresh_repeat() -> void:
 	var frame := StyleBoxFlat.new()
 	frame.draw_center = false
 	# The frame holds the cards; the Code view shows the loop as text instead.
-	if count > 0 and _repeat_line.visible:
+	if looped and _repeat_line.visible:
 		# A border and an indent, like the body of a Python loop: shape, not colour.
 		frame.set_border_width_all(3)
 		frame.border_color = RuleCard.INK.lightened(0.6)
@@ -480,6 +499,9 @@ func _refresh_repeat() -> void:
 func _loop_note() -> String:
 	if _pass == 0 or _editing:
 		return ""
+	if _passes == 0:
+		# Repeat until stuck has no end to count down to: it counts the rounds.
+		return "round %d" % _pass
 	return "left: %d" % (_passes - _pass)
 
 
@@ -504,10 +526,22 @@ func _build_repeat_controls() -> void:
 	var remove := Button.new()
 	remove.text = "Remove"
 	remove.focus_mode = Control.FOCUS_NONE
-	remove.pressed.connect(set_repeat.bind(0))
+	remove.pressed.connect(_remove_loop)
 	_repeat_edit.add_child(remove)
 	_repeat_line.add_child(_repeat_edit)
 	_loop_frame = PanelContainer.new()
+	_add_until_button = Button.new()
+	_add_until_button.text = "+ Until stuck"
+	_add_until_button.focus_mode = Control.FOCUS_NONE
+	_add_until_button.pressed.connect(set_until_stuck.bind(true))
+
+
+## Remove on the loop line: takes away whichever loop card is there.
+func _remove_loop() -> void:
+	if _book.is_until_stuck():
+		set_until_stuck(false)
+	else:
+		set_repeat(0)
 
 
 ## The tray: a row of "when" pieces and a row of "do" pieces, each labelled.

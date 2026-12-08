@@ -13,6 +13,7 @@ const LEVEL_PATHS: Array[String] = [
 ]
 const SCORING_PATH := "res://src/config/scoring.tres"
 const CONTROLS_PATH := "res://src/config/controls.tres"
+const PROGRAM_PATH := "res://src/config/program.tres"
 ## Screen space kept free for the program column on the right (`ADR-0016`), and the margin
 ## round the maze.
 const SIDE_PANEL_WIDTH := 376.0
@@ -117,6 +118,8 @@ func _initialize_world() -> void:
 	_world = _level_config.create_world(_maze_seed)
 	_manual_play = ManualPlay.new(_world, MovementService.new())
 	_manual_play.set_rules(_rule_book)
+	var program: ProgramConfig = load(PROGRAM_PATH)
+	_manual_play.set_round_limit(program.round_limit)
 	if telemetry_enabled:
 		if _telemetry == null:
 			_telemetry = TelemetrySink.for_this_build(_level_id())
@@ -219,6 +222,17 @@ func _play_pass(events: Array[RunEvent]) -> void:
 	for event in events:
 		var fields := event.get_fields()
 		match event.kind:
+			RunEvent.KIND_LOOP_LIMIT_REACHED:
+				(
+					_rule_panel
+					. set_note(
+						(
+							"Stopped after %d rounds: the hero never got stuck. Is it going back and forth?"
+							% fields["rounds"]
+						)
+					)
+				)
+				continue
 			RunEvent.KIND_PASS_STARTED:
 				# A playback step of its own, so even a pass with no rule on is seen and can be
 				# stopped with Esc (push review follow-up, 2026-12-07).
