@@ -16,8 +16,10 @@ date_added: 2026-12-07
   3. **"End turn"**: built with the first named trick (a function). Before functions, rules
      inside a loop would end a pass with `continue`, not `return`.
 - **This is a build order, not a teaching order.** Which structure she meets first, and
-  what problem makes each one wanted, is planned separately once every structure exists
-  and the owner has played them. That planning may reorder all of them.
+  what problem makes each one wanted, is planned separately once Repeat ×N, `while` and
+  "otherwise" exist and the owner has played them. That planning may reorder all of them.
+  "End turn" joins the ladder when functions are built (the owner, 2026-12-07,
+  design-batch review finding 3).
 
 **Why.** The owner, 2026-12-07: first have all the components and mechanics and see how
 they work, then plan the proper ladder on its own. Judging a teaching order from paper,

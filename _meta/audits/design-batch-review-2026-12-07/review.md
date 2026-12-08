@@ -1,6 +1,7 @@
 # Design-batch review, 2026-12-07
 
-**Status:** open. Six findings fixed; findings 1 and 3 wait on the owner.
+**Status:** closed. Six findings fixed as recommended; findings 1 and 3 settled by the
+owner's answer "all as recommended" (2026-12-07).
 
 ## The batch
 
@@ -32,18 +33,19 @@ bound" (900 seconds, `~/.claude/tools/agent_interop/config.json`). No run folder
   from the live project with its own commands, which the check does not count. Its
   quotes from those files were checked against the disk and match: `design/vision.md`
   line 127, `design/requirements.md` lines 84 and 134, ADR-0020 line 24, the plan's
-  exclusions. Whether this run counts as the core-rule 12 review is the owner's call.
+  exclusions. **Accepted as the core-rule 12 review by the owner, 2026-12-07** ("all as
+  recommended"), as an explicit exception to the failed read check.
 
 ## Dispositions
 
 | # | Finding | Disposition |
 |---|---|---|
-| 1 | High. A queued Go and Esc have no defined meaning during a Repeat ×N run | To the owner |
+| 1 | High. A queued Go and Esc have no defined meaning during a Repeat ×N run | Owner, as recommended: one Go runs the whole program; Esc stops after the current pass (ADR-0021) |
 | 2 | High. The loop cards have no step limit; two rules can move the hero back and forth forever | Fixed: block 4.1v requires a core-enforced step limit, settled before it is built |
-| 3 | Medium. Ladder planning (4.1x) starts before "end turn" can be played, against ADR-0022 | To the owner |
+| 3 | Medium. Ladder planning (4.1x) starts before "end turn" can be played, against ADR-0022 | Owner, as recommended: the ladder is planned after the three loop and choice cards; end turn joins with functions (ADR-0022, block 4.1x) |
 | 4 | Medium. The two-levels-per-mechanic rule versus owner-only prototypes | Fixed: ADR-0022 says prototypes are exempt; the rule applies when a mechanic reaches the player |
 | 5 | Medium. Requirement R10 still asks for Replay focused, which brings the Space bug back | Fixed: R10 now names the buttons, their keys and no focus |
-| 6 | Medium. The plan called the `/design` closed before its review was dispositioned | Fixed: the position row says the review is open on two points |
+| 6 | Medium. The plan called the `/design` closed before its review was dispositioned | Fixed: the position row said the review was open until the owner answered; it now says closed |
 | 7 | Low. The plan's exclusions still list repeat and if | Fixed: the exclusion is narrowed and points to the rule and loop blocks |
 | 8 | Low. "Python's `for` never" grows its count is too broad | Fixed: narrowed to a fixed `range(N)` |
 

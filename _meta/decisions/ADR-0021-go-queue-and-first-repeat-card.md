@@ -48,12 +48,17 @@ tedium makes her ask for repeat is untested until a playtest (core-rule 11).
   decision, with these defaults: a larger counter beside Go; Esc drops the waiting Gos
   and lets the current pass finish (the core has already run it); holding Space adds Gos
   at the arrow keys' repeat pace.
+- **During a Repeat ×N run** (the owner, 2026-12-07, design-batch review finding 1): one
+  Go always runs her whole program once, so with Repeat ×5 a waiting Go means five more
+  passes. Esc drops the waiting Gos and stops the Repeat after the pass playing now; each
+  pass is complete, so the board stays consistent. The core therefore runs a Repeat pass
+  by pass.
 
 **Open.**
 - Running N passes without the playback, to see the board after pass N: a setting of the
   Repeat card or of the speed control. Settle when the card is built.
-- Where Repeat sits in the ladder of structures, next to "end turn" (`return`) and
-  "otherwise" (`elif`): the next decision of this `/design`.
+- Where Repeat sits in the teaching ladder: answered as a build order by `ADR-0022`; the
+  teaching order is plan block 4.1x.
 
 **Alternatives weighed.**
 - Show the queue as a loop now, `for go in range(3):` counting down: uses tedium she
