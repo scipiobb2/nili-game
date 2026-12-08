@@ -178,8 +178,10 @@ with a use-case class and a DTO (a plain copy of state passed between layers).
   backlog). Checked in the real window the same day: in the list (`map_editor_panel.gd`,
   an `ItemList` in multi-select mode) Up and Down move only the outline, Enter does
   nothing, and Space selects the outlined line, a key nobody would guess. A detour needs a
-  first and a last line, which today only click and shift-click give. Open: which keys
-  select and extend, and whether she expects arrows to move a line rather than select it.
+  first and a last line, which today only click and shift-click give. The owner's
+  expectation, 2026-12-07: Down steps the selection to the next move and Up back to the
+  one before, to go through the moves; cutting stays a separate action. Open: how she
+  marks a stretch from the keyboard (Shift with the arrows is the common way).
 - [ ] 4.1j The five-minute icon test with the player (`design/visual-language.md`, The
   method): show each picture and symbol alone, ask what it means.
 - [ ] 4.2 Recorder: queue moves, press Go, watch them run with the current step highlighted.
