@@ -48,6 +48,9 @@ func _run() -> void:
 	print("NO RULES '%s' strip '%s'" % [panel.get_note(), _game._log_strip.describe()])
 	await _shot("00-go-no-rules")
 	_game._on_restart_requested()
+	# The two-line hint would push rule 3 below the scrolling list's edge, where the later
+	# drags cannot reach it; clear it so they start from the layout they were written for.
+	panel.set_note("")
 
 	panel.set_editing(true)
 	await _settle(0.2)
