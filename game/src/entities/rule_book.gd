@@ -101,15 +101,18 @@ func size() -> int:
 ## Args:
 ##     notes: Optional comments to end a rule's `if` line with, by rule number from 1,
 ##         such as {3: "no"} for "# no" (the pointer of `ADR-0015`).
+##     loop_note: An optional comment for the Repeat card's `for` line, such as "left: 2".
 ## Returns:
 ##     The program, one rule per two lines, under a header comment.
-func to_python(notes: Dictionary = {}) -> String:
+func to_python(notes: Dictionary = {}, loop_note: String = "") -> String:
 	var lines: Array[String] = [PYTHON_HEADER if _repeat == 0 else PYTHON_REPEAT_HEADER]
 	if not has_enabled_rules():
 		lines.append("# (no rules on: the hero waits for you)")
 	var indent := ""
 	if _repeat > 0:
-		lines.append("for _ in range(%d):" % _repeat)
+		lines.append(
+			"for _ in range(%d):%s" % [_repeat, "" if loop_note == "" else "  # " + loop_note]
+		)
 		indent = "    "
 	for index in _rules.size():
 		var rule := _rules[index]

@@ -1,0 +1,56 @@
+commit c2428c57bb1cfa11686342f8c1f49d3c810a869f
+Author: boris <scipiobb2@gmail.com>
+Date:   Mon Dec 7 21:40:34 2026 -0500
+
+    Fix the push review findings: Esc ends a held Space, stronger tests
+    
+    Codex push review run 1 (0889c4b..4078e1a), six findings, all fixed:
+    Esc now also ends a held Space; the lock test compares every rule field
+    and the Repeat count; a campaign test proves Enter moves to the next maze;
+    the arrow test sends real keys through the focused list, checked per key;
+    reorder tests assert the full order; a repeatable editor play check
+    (driver, procedure, dated record) and an updated screen map. Also: no
+    empty loop frame in the Code view; the map help names the keys. Each fix's
+    test was seen to fail on a planted break. Suite: 127.
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+ game/src/views/game_root.gd                       |   2 +
+ game/src/views/ui/map_editor_panel.gd             |   3 +-
+ game/src/views/ui/rule_panel.gd                   |   3 +-
+ game/tests/integration/test_game_root_scene.gd    |  57 ++++++
+ game/tests/unit/test_rules.gd                     |  34 +++-
+ game/tests/visual/game-screen-map.md              |  18 +-
+ game/tests/visual/play-check-editor.md            |  54 ++++++
+ game/tests/visual/play_check_editor_driver.gd     | 203 ++++++++++++++++++++++
+ game/tests/visual/play_check_editor_driver.gd.uid |   1 +
+ game/tests/visual/records/2026-12-07-editor.md    |  28 +++
+ 10 files changed, 387 insertions(+), 16 deletions(-)
+
+commit f86d50eeef1fec26e8fb0454e01fa00a4e2f2b82
+Author: boris <scipiobb2@gmail.com>
+Date:   Mon Dec 7 21:32:51 2026 -0500
+
+    Add the Repeat xN card as an owner prototype (4.1u, ADR-0021)
+    
+    The program can carry a Repeat count: "+ Repeat" in edit mode frames the
+    rules with Repeat xN (-, +, Remove; 2 to 20). One Go plays every pass and
+    the line counts them; the core runs pass by pass, records pass_started, and
+    ends the loop at the goal or on Esc after the current pass. The Code view
+    shows for _ in range(N): with the rules indented. A column-width test
+    guards the panel (a long Python header pushed Go off screen; seen to fail
+    at 473 of 344 px). Six tests; three planted breaks caught. Suite: 124.
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+ _meta/plans/bootstrap.md                       |   9 ++-
+ design/curriculum.md                           |   3 +-
+ design/telemetry.md                            |   3 +-
+ game/src/entities/rule_book.gd                 |  39 ++++++++--
+ game/src/entities/run_event.gd                 |   8 ++
+ game/src/logic/manual_play.gd                  |  40 +++++++++-
+ game/src/views/game_root.gd                    |  39 ++++++++--
+ game/src/views/ui/rule_panel.gd                |  93 +++++++++++++++++++++-
+ game/tests/integration/test_game_root_scene.gd |  47 ++++++++++++
+ game/tests/unit/test_rules.gd                  | 102 +++++++++++++++++++++++++
+ 10 files changed, 364 insertions(+), 19 deletions(-)

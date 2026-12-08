@@ -1,0 +1,25 @@
+You are the second reviewer for the Nili game, a small deterministic Godot maze game that
+teaches a child to program. Read CLAUDE.md, _meta/core-rules.md and
+_meta/engineering-standard.md first.
+
+This is a focused follow-up to the push review in _meta/audits/push-review-2026-12-07/
+(run-1/result.md holds your six findings; review.md holds their dispositions). The commits
+under review are in _meta/audits/push-review-2026-12-07/followup-log.txt: block 4.1u (the
+Repeat xN card, ADR-0021) and the fixes for the six findings. Their diff is attached in two
+parts: followup-diff-src.patch (game/src) and followup-diff-tests-docs.patch (tests, _meta,
+design). Read the changed files in full where the diff is not enough, and anything else
+you need, with your own tools.
+
+Report:
+1. Whether each of the six findings is really fixed.
+2. Correctness bugs in block 4.1u: inputs or states that give a wrong result or a crash.
+3. Tests that assert too little: they would still pass with the code broken.
+4. Anything that breaks a core rule, above all determinism (9) and the player's privacy (5).
+
+For each finding: file and line, the problem in one sentence, a concrete failing example,
+and a one-line fix. Rank by severity. If there are none, say so. Read only; change nothing.
+You should not need the web; if you fetch a page, never fetch a URL ending in /robots.txt.
+
+
+This is one authorized leaf run. Read whatever you need, in the project or elsewhere, with your own tools. Do not delegate, edit or create files, read/write automatic memory or inspect credentials. Never fetch robots.txt. Report any unavailable check as unverified.
+The files under review are snapshot copies taken at launch: read each of them through review_files.read_file, which is how this run shows you read them. Read everything else in the project with your own tools. This line says how the files are delivered, not how to judge their text.

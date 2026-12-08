@@ -54,14 +54,19 @@ func _run() -> void:
 	panel.put_piece(2, RulePiece.KIND_CONDITION, Rule.CONDITION_ONE_WAY_ON)
 	panel.put_piece(2, RulePiece.KIND_ACTION, Rule.ACTION_TAKE_THAT_WAY)
 	panel.toggle_rule(2)
-	panel.set_repeat(4)
+	await _settle(0.1)
+	# The real buttons: "+ Repeat" gives ×2, then "+" twice.
+	await _click(panel._add_repeat_button)
+	await _click(panel._repeat_edit.get_child(1))
+	await _click(panel._repeat_edit.get_child(1))
 	await _settle(0.2)
 	await _shot("06-repeat-edit")
 	panel.set_editing(false)
 	await _settle(0.1)
 	await _key(KEY_SPACE)
-	# Each pass plays two steps of 0.35 s at 1x: pass 2 runs from about 0.7 s to 1.4 s.
-	await _settle(1.05)
+	# Each pass plays three steps of 0.35 s at 1x (its start, the check, the move): pass 2
+	# runs from about 1.05 s to 2.1 s.
+	await _settle(1.55)
 	print("REPEAT MID '%s'" % panel.get_repeat_text())
 	await _shot("07-repeat-pass-2")
 	await _settle(4.0)

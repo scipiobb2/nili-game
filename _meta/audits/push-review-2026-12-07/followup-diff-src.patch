@@ -1,0 +1,423 @@
+diff --git a/game/src/entities/rule_book.gd b/game/src/entities/rule_book.gd
+index 8a37b9e..fc1cb82 100644
+--- a/game/src/entities/rule_book.gd
++++ b/game/src/entities/rule_book.gd
+@@ -5,8 +5,15 @@ class_name RuleBook
+ 
+ ## The first line of the program as Python.
+ const PYTHON_HEADER := "# Go runs these once, top to bottom."
++const PYTHON_REPEAT_HEADER := "# Go runs this loop once."
++
++## The smallest and largest count the Repeat card offers (`ADR-0021`).
++const REPEAT_MIN := 2
++const REPEAT_MAX := 20
+ 
+ var _rules: Array[Rule] = []
++## The Repeat ×N card around the whole program: N, or 0 when the program has no Repeat.
++var _repeat := 0
+ 
+ 
+ ## The three rules of experiment E3: chalk it, take it, turn back. Run as plain `if`s this
+@@ -69,6 +76,22 @@ func move_to(from_index: int, to_index: int) -> void:
+ 	_rules.insert(to_index, rule)
+ 
+ 
++## Puts the Repeat card around the program with count `count`, clamped to the card's range;
++## 0 takes the card away.
++func set_repeat(count: int) -> void:
++	_repeat = 0 if count <= 0 else clampi(count, REPEAT_MIN, REPEAT_MAX)
++
++
++## The Repeat card's N, or 0 when there is none.
++func get_repeat() -> int:
++	return _repeat
++
++
++## How many passes one Go runs: N with a Repeat card, else 1.
++func passes_per_go() -> int:
++	return maxi(_repeat, 1)
++
++
+ func size() -> int:
+ 	return _rules.size()
+ 
+@@ -81,16 +104,22 @@ func size() -> int:
+ ## Returns:
+ ##     The program, one rule per two lines, under a header comment.
+ func to_python(notes: Dictionary = {}) -> String:
+-	var lines: Array[String] = [PYTHON_HEADER]
++	var lines: Array[String] = [PYTHON_HEADER if _repeat == 0 else PYTHON_REPEAT_HEADER]
+ 	if not has_enabled_rules():
+ 		lines.append("# (no rules on: the hero waits for you)")
++	var indent := ""
++	if _repeat > 0:
++		lines.append("for _ in range(%d):" % _repeat)
++		indent = "    "
+ 	for index in _rules.size():
+ 		var rule := _rules[index]
+ 		if not rule.enabled:
+ 			continue
+-		var text := rule.to_python()
++		var parts := rule.to_python().split("\n")
+ 		if notes.has(index + 1):
+-			var parts := text.split("\n")
+-			text = "%s  # %s\n%s" % [parts[0], notes[index + 1], parts[1]]
+-		lines.append(text)
++			parts[0] = "%s  # %s" % [parts[0], notes[index + 1]]
++		for part in parts:
++			lines.append(indent + part)
++	if _repeat > 0 and not has_enabled_rules():
++		lines.append(indent + "pass")
+ 	return "\n".join(lines)
+diff --git a/game/src/entities/run_event.gd b/game/src/entities/run_event.gd
+index 0bf81d9..589ec7d 100644
+--- a/game/src/entities/run_event.gd
++++ b/game/src/entities/run_event.gd
+@@ -14,6 +14,9 @@ const KIND_CHALK_MARKED := "chalk_marked"
+ ## One rule checked during a Go (`ADR-0015`). Stays in the core's stream; telemetry does not
+ ## send it yet (`design/telemetry.md`).
+ const KIND_RULE_CHECKED := "rule_checked"
++## A pass of a Repeat ×N run begins (`ADR-0021`): pass `pass` of `of`. Stays in the core's
++## stream, like `rule_checked`.
++const KIND_PASS_STARTED := "pass_started"
+ 
+ const SOURCE_MANUAL := "manual"
+ const SOURCE_AUTO := "auto"
+@@ -105,6 +108,11 @@ static func rule_checked(rule_number: int, rule: Rule, held: bool) -> RunEvent:
+ 	)
+ 
+ 
++## Pass `pass_number` of a Repeat ×`of` run begins (`ADR-0021`).
++static func pass_started(pass_number: int, of: int) -> RunEvent:
++	return RunEvent.new(KIND_PASS_STARTED, {"pass": pass_number, "of": of})
++
++
+ static func goal_reached(steps_taken: int) -> RunEvent:
+ 	return RunEvent.new(KIND_GOAL_REACHED, {"steps_taken": steps_taken})
+ 
+diff --git a/game/src/logic/manual_play.gd b/game/src/logic/manual_play.gd
+index d252048..cdad71b 100644
+--- a/game/src/logic/manual_play.gd
++++ b/game/src/logic/manual_play.gd
+@@ -22,6 +22,9 @@ var _facing := Vector2i.ZERO
+ var _rules: RuleBook
+ var _runner := RuleRunner.new()
+ var _chalk := Chalk.new()
++## A Repeat ×N run in progress (`ADR-0021`): the last pass run, and N. 0 of 0 for none.
++var _pass := 0
++var _passes := 0
+ 
+ 
+ func _init(world: GridWorld, movement_service: MovementService):
+@@ -56,13 +59,46 @@ func set_rules(rules: RuleBook) -> void:
+ 
+ ## Go: runs the hero's rules once, from where it stands. Every switched-on rule is checked
+ ## in order where the previous one left the hero; each whose condition holds acts. The pass
+-## ends early only when the hero reaches the goal.
++## ends early only when the hero reaches the goal. With a Repeat ×N card this is pass 1 of
++## N; `run_next_pass` runs the others, one per call, so the views can play each back and
++## Esc can stop between them (`ADR-0021`).
+ ##
+ ## Returns:
+ ##     How many moves the rules made.
+ func run_rules() -> int:
++	_pass = 0
++	_passes = 0
+ 	if _rules == null or is_at_goal():
+ 		return 0
++	if _rules.get_repeat() > 0:
++		_passes = _rules.get_repeat()
++		return run_next_pass()
++	return _run_pass()
++
++
++## Whether a Repeat run has passes left. Reaching the goal ends the run.
++func has_passes_left() -> bool:
++	return _pass < _passes and not is_at_goal()
++
++
++## Runs the next pass of a Repeat run and records where it starts.
++##
++## Returns:
++##     How many moves the rules made; 0 when no pass is left.
++func run_next_pass() -> int:
++	if not has_passes_left():
++		return 0
++	_pass += 1
++	_events.append(RunEvent.pass_started(_pass, _passes))
++	return _run_pass()
++
++
++## Ends a Repeat run after the pass already run (Esc, `ADR-0021`).
++func stop_repeat() -> void:
++	_passes = _pass
++
++
++func _run_pass() -> int:
+ 	var moves := 0
+ 	var rules := _rules.get_rules()
+ 	for index in rules.size():
+@@ -115,6 +151,8 @@ func _apply_move(direction: Vector2i, rule_number: int) -> MoveResult:
+ func reset() -> void:
+ 	_current_position = GridPos.new(_start_position.x, _start_position.y)
+ 	_facing = Vector2i.ZERO
++	_pass = 0
++	_passes = 0
+ 	_chalk.clear()
+ 	_start_run(RunEvent.ENTRY_RESTART)
+ 
+diff --git a/game/src/views/game_root.gd b/game/src/views/game_root.gd
+index e533d6a..4ab5be1 100644
+--- a/game/src/views/game_root.gd
++++ b/game/src/views/game_root.gd
+@@ -65,6 +65,9 @@ var _is_playing_pass := false
+ var _queued_gos := 0
+ ## Holding Space adds Gos at the move keys' pace (block 4.1t).
+ var _go_hold := HoldRepeat.new()
++## Moves and chalk marks made by the Go running now, over all its passes: a Go that changed
++## nothing drops the waiting ones.
++var _go_changes := 0
+ ## Bumped on restart and new mazes, so a playback in progress stops.
+ var _pass_generation := 0
+ ## The chalk the maze shows, which a playback reveals mark by mark.
+@@ -186,6 +189,7 @@ func _on_go_requested() -> void:
+ 		_set_queued(_queued_gos + 1)
+ 		return
+ 	_rule_panel.set_note("")
++	_go_changes = 0
+ 	_manual_play.run_rules()
+ 	_play_pass(_forward_events())
+ 
+@@ -215,6 +219,9 @@ func _play_pass(events: Array[RunEvent]) -> void:
+ 	for event in events:
+ 		var fields := event.get_fields()
+ 		match event.kind:
++			RunEvent.KIND_PASS_STARTED:
++				_rule_panel.show_pass(fields["pass"], fields["of"])
++				continue
+ 			RunEvent.KIND_RULE_CHECKED:
+ 				_rule_panel.show_check(fields["rule"], fields["held"])
+ 			RunEvent.KIND_CHALK_MARKED:
+@@ -241,14 +248,22 @@ func _play_pass(events: Array[RunEvent]) -> void:
+ 			await get_tree().create_timer(_step_seconds()).timeout
+ 			if generation != _pass_generation:
+ 				return
++	_go_changes += changes
++	_sync_hero_to_state()
++	# A Repeat run plays its passes one after another; the core runs each when it is due,
++	# so Esc can end the loop between them (`ADR-0021`).
++	if _manual_play.has_passes_left():
++		_manual_play.run_next_pass()
++		_play_pass(_forward_events())
++		return
+ 	_rule_panel.end_checks()
++	_rule_panel.show_pass(0, 0)
+ 	_is_playing_pass = false
+ 	_rule_panel.set_locked(false)
+-	_sync_hero_to_state()
+ 	if _manual_play.is_at_goal():
+ 		_set_queued(0)
+ 		_hand_over_to_bear()
+-	elif changes == 0:
++	elif _go_changes == 0:
+ 		if _queued_gos > 0:
+ 			_rule_panel.set_note(
+ 				"Nothing changed, so %d waiting Go presses were dropped. Your move." % _queued_gos
+@@ -269,6 +284,7 @@ func _stop_pass() -> void:
+ 	if _rule_panel != null:
+ 		_rule_panel.set_locked(false)
+ 		_rule_panel.clear_checks()
++		_rule_panel.show_pass(0, 0)
+ 
+ 
+ func _on_restart_requested() -> void:
+@@ -521,14 +537,23 @@ func tick_go_hold(delta: float) -> void:
+ 		_on_go_requested()
+ 
+ 
+-## Esc: the waiting Gos are dropped; the pass playing now finishes, since the core has
+-## already run it (`ADR-0021`).
++## Esc: the waiting Gos are dropped, and a running Repeat ends after the pass playing now;
++## that pass finishes, since the core has already run it (`ADR-0021`).
+ func _drop_waiting_gos() -> void:
+-	if _queued_gos == 0:
++	# A Space still held would refill the queue at the next repeat (push review, 2026-12-07).
++	_go_hold.stop()
++	var looping := _manual_play != null and _manual_play.has_passes_left()
++	if _queued_gos == 0 and not looping:
+ 		return
+-	_rule_panel.set_note(
+-		"Stopped: %d waiting Go press%s dropped." % [_queued_gos, "" if _queued_gos == 1 else "es"]
+-	)
++	var parts: Array[String] = []
++	if _queued_gos > 0:
++		parts.append(
++			"%d waiting Go press%s dropped" % [_queued_gos, "" if _queued_gos == 1 else "es"]
++		)
++	if looping:
++		_manual_play.stop_repeat()
++		parts.append("the loop ends after this pass")
++	_rule_panel.set_note("Stopped: %s." % ", ".join(parts))
+ 	_set_queued(0)
+ 
+ 
+diff --git a/game/src/views/ui/map_editor_panel.gd b/game/src/views/ui/map_editor_panel.gd
+index 09e3dcb..3e0a056 100644
+--- a/game/src/views/ui/map_editor_panel.gd
++++ b/game/src/views/ui/map_editor_panel.gd
+@@ -31,7 +31,8 @@ func _init() -> void:
+ 	var help := Label.new()
+ 	help.text = (
+ 		"The bear walks every line. Select a detour: click its first line, then "
+-		+ "shift-click its last. You can cut it if the hero ends where it started."
++		+ "shift-click its last, or step with Down and Up and hold Shift to stretch. "
++		+ "You can cut it if the hero ends where it started."
+ 	)
+ 	help.add_theme_font_size_override("font_size", 14)
+ 	help.autowrap_mode = TextServer.AUTOWRAP_WORD
+diff --git a/game/src/views/ui/rule_panel.gd b/game/src/views/ui/rule_panel.gd
+index de8a014..c3aff5b 100644
+--- a/game/src/views/ui/rule_panel.gd
++++ b/game/src/views/ui/rule_panel.gd
+@@ -5,6 +5,8 @@ class_name RulePanel
+ ## Code. Edit mode (`ADR-0023`): the rules stay picture cards; a tray above them holds the
+ ## "when" and "do" pieces, which she drags onto a rule or taps and then taps the rule.
+ ## Rules are dragged onto each other to reorder, and keep Up, Down and Delete buttons.
++## A Repeat ×N card frames the whole program (`ADR-0021`); while it runs, its line counts
++## the passes.
+ ## During a Go the game shows each check here (`ADR-0015`): a pointer on the rule being
+ ## read, and "yes" or "no" on each card.
+ 
+@@ -42,6 +44,15 @@ var _pieces: Array[RulePiece] = []
+ ## The piece chosen by a tap, waiting for a tap on a rule; empty kind for none.
+ var _held_kind := ""
+ var _held_key := ""
++## The Repeat card: its line above the rules, the frame round them, and its edit buttons.
++var _repeat_label: Label
++var _repeat_line: HBoxContainer
++var _repeat_edit: HBoxContainer
++var _add_repeat_button: Button
++var _loop_frame: PanelContainer
++## The pass a running Repeat is on, and its N; 0 when none runs.
++var _pass := 0
++var _passes := 0
+ 
+ 
+ func _init() -> void:
+@@ -94,13 +105,15 @@ func _init() -> void:
+ 	_python = Label.new()
+ 	_python.add_theme_font_size_override("font_size", 15)
+ 	_tray = _build_tray()
++	_build_repeat_controls()
+ 	# The rules scroll when there are more than the column holds (`ADR-0016`).
+ 	_scroll = ScrollContainer.new()
+ 	_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+ 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+ 	var program := VBoxContainer.new()
+ 	program.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+-	for child in [_tray, _rows, _add_button, _python]:
++	_loop_frame.add_child(_rows)
++	for child in [_tray, _add_repeat_button, _repeat_line, _loop_frame, _add_button, _python]:
+ 		program.add_child(child)
+ 	_scroll.add_child(program)
+ 	for child in [header, _queue_label, _note, views, _scroll]:
+@@ -268,6 +281,32 @@ func move_rule(index: int, step: int) -> void:
+ 	_changed()
+ 
+ 
++## Puts the Repeat card round the program with count `count` (0 takes it away).
++func set_repeat(count: int) -> void:
++	if _blocked():
++		return
++	_book.set_repeat(count)
++	_changed()
++
++
++## The − and + on the Repeat card.
++func change_repeat(step: int) -> void:
++	if _book.get_repeat() > 0:
++		set_repeat(_book.get_repeat() + step)
++
++
++## Shows which pass of a Repeat run is playing; 0 clears it.
++func show_pass(pass_number: int, of: int) -> void:
++	_pass = pass_number
++	_passes = of
++	_refresh_repeat()
++
++
++## The Repeat card's line as she reads it, or "" when there is no card.
++func get_repeat_text() -> String:
++	return _repeat_label.text if _repeat_line.visible else ""
++
++
+ ## Moves a rule to another place: a rule dragged onto another (`ADR-0023`).
+ func move_rule_to(from_index: int, to_index: int) -> void:
+ 	if _blocked():
+@@ -349,6 +388,7 @@ func _refresh() -> void:
+ 		# While a piece is chosen the others fade, so the choice shows without colour.
+ 		piece.modulate.a = 1.0 if _held_kind == "" or chosen else 0.35
+ 	_add_button.visible = _editing
++	_refresh_repeat()
+ 	_python.visible = show_code or _editing
+ 	_python.text = _book.to_python({} if _editing else _checks)
+ 
+@@ -408,6 +448,58 @@ func _edit_row(index: int, rule: Rule) -> Control:
+ 	return box
+ 
+ 
++## The Repeat card's line, frame and buttons, as the book and the run stand.
++func _refresh_repeat() -> void:
++	var count := _book.get_repeat() if _book != null else 0
++	_add_repeat_button.visible = _editing and count == 0
++	_repeat_line.visible = count > 0 and not (_view == "code" and not _editing)
++	_repeat_edit.visible = _editing
++	var text := "Repeat ×%d" % count
++	if _pass > 0:
++		text += "   pass %d of %d" % [_pass, _passes]
++	_repeat_label.text = text
++	var frame := StyleBoxFlat.new()
++	frame.draw_center = false
++	# The frame holds the cards; the Code view shows the loop as text instead.
++	if count > 0 and _repeat_line.visible:
++		# A border and an indent, like the body of a Python loop: shape, not colour.
++		frame.set_border_width_all(3)
++		frame.border_color = RuleCard.INK.lightened(0.6)
++		frame.set_corner_radius_all(10)
++		frame.content_margin_left = 12
++		frame.content_margin_top = 6
++		frame.content_margin_bottom = 6
++		frame.content_margin_right = 2
++	_loop_frame.add_theme_stylebox_override("panel", frame)
++
++
++func _build_repeat_controls() -> void:
++	_add_repeat_button = Button.new()
++	_add_repeat_button.text = "+ Repeat"
++	_add_repeat_button.focus_mode = Control.FOCUS_NONE
++	_add_repeat_button.pressed.connect(set_repeat.bind(RuleBook.REPEAT_MIN))
++	_repeat_line = HBoxContainer.new()
++	_repeat_label = Label.new()
++	_repeat_label.add_theme_font_size_override("font_size", 20)
++	_repeat_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
++	_repeat_line.add_child(_repeat_label)
++	_repeat_edit = HBoxContainer.new()
++	for spec in [["-", -1], ["+", 1]]:
++		var button := Button.new()
++		button.text = spec[0]
++		button.custom_minimum_size = Vector2(32, 0)
++		button.focus_mode = Control.FOCUS_NONE
++		button.pressed.connect(change_repeat.bind(spec[1]))
++		_repeat_edit.add_child(button)
++	var remove := Button.new()
++	remove.text = "Remove"
++	remove.focus_mode = Control.FOCUS_NONE
++	remove.pressed.connect(set_repeat.bind(0))
++	_repeat_edit.add_child(remove)
++	_repeat_line.add_child(_repeat_edit)
++	_loop_frame = PanelContainer.new()
++
++
+ ## The tray: a row of "when" pieces and a row of "do" pieces, each labelled.
+ func _build_tray() -> VBoxContainer:
+ 	var tray := VBoxContainer.new()

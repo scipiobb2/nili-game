@@ -295,7 +295,7 @@ func change_repeat(step: int) -> void:
 		set_repeat(_book.get_repeat() + step)
 
 
-## Shows which pass of a Repeat run is playing; 0 clears it.
+## Shows which pass of a Repeat run is playing, as the passes left after it; 0 clears it.
 func show_pass(pass_number: int, of: int) -> void:
 	_pass = pass_number
 	_passes = of
@@ -390,7 +390,7 @@ func _refresh() -> void:
 	_add_button.visible = _editing
 	_refresh_repeat()
 	_python.visible = show_code or _editing
-	_python.text = _book.to_python({} if _editing else _checks)
+	_python.text = _book.to_python({} if _editing else _checks, _loop_note())
 
 
 func _play_row(index: int, rule: Rule) -> Control:
@@ -455,9 +455,11 @@ func _refresh_repeat() -> void:
 	_repeat_line.visible = count > 0 and not (_view == "code" and not _editing)
 	_repeat_edit.visible = _editing
 	var text := "Repeat ×%d" % count
-	if _pass > 0:
-		text += "   pass %d of %d" % [_pass, _passes]
+	if _loop_note() != "":
+		text += "   " + _loop_note()
 	_repeat_label.text = text
+	if _book != null:
+		_python.text = _book.to_python({} if _editing else _checks, _loop_note())
 	var frame := StyleBoxFlat.new()
 	frame.draw_center = false
 	# The frame holds the cards; the Code view shows the loop as text instead.
@@ -471,6 +473,14 @@ func _refresh_repeat() -> void:
 		frame.content_margin_bottom = 6
 		frame.content_margin_right = 2
 	_loop_frame.add_theme_stylebox_override("panel", frame)
+
+
+## How many passes of a running Repeat come after the one playing: it counts down to 0
+## (`design/research-notes.md`, repeat made visible). Empty when none runs.
+func _loop_note() -> String:
+	if _pass == 0 or _editing:
+		return ""
+	return "left: %d" % (_passes - _pass)
 
 
 func _build_repeat_controls() -> void:

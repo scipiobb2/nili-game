@@ -20,7 +20,7 @@ START leads_nowhere:chalk_here, only_one_way_on:take_that_way, dead_end:turn_bac
 PIECE DRAGGED leads_nowhere:chalk_here, only_one_way_on:turn_back, dead_end:turn_back
 RULE DRAGGED dead_end:turn_back, leads_nowhere:chalk_here, only_one_way_on:turn_back
 PIECE TAPPED dead_end:turn_back, dead_end:chalk_here, only_one_way_on:turn_back
-REPEAT MID 'Repeat ×4   pass 2 of 4'
+REPEAT MID 'Repeat ×4   left: 2'
 QUEUE '4 more Gos waiting  (Esc stops)'
 ESC 'Stopped: 4 waiting Go presses dropped.'
 MAP SELECTED [0, 1]
@@ -40,9 +40,9 @@ used here, since its count depends on frame timing; an automated test covers its
 | `03-rule-dragged` | The dead-end card is now rule 1; the others moved down one |
 | `04-piece-chosen` | The dead-end piece has a heavy frame; the other five pieces are faded; the note reads "Now tap a rule to put this card in it." |
 | `05-piece-placed` | Rule 2 shows the dead-end picture; no piece is faded; the note is gone |
-| `06-repeat-edit` | "Repeat ×4" with "-", "+" and "Remove" above a framed, indented block of rules; nothing cut off at the right edge |
-| `07-repeat-pass-2` | "Repeat ×4   pass 2 of 4"; ">" and "yes" on rule 3; the hero two tiles on |
-| `08-repeat-code` | `for _ in range(4):` with the rule indented under it; no empty frame under the tabs |
+| `06-repeat-edit` | Reached by clicking "+ Repeat" and then "+" twice: "Repeat ×4" with "-", "+" and "Remove" above a framed, indented block of rules; nothing cut off at the right edge |
+| `07-repeat-pass-2` | "Repeat ×4   left: 2"; the hero one or two tiles on |
+| `08-repeat-code` | `for _ in range(4):` with the rule indented under it, and no count comment once the run is over; no empty frame under the tabs |
 | `09-queue-held` | A large line "4 more Gos waiting (Esc stops)"; the Go button reads "Go (Space) +4" |
 | `10-queue-esc` | The large line is gone; the note reads "Stopped: 4 waiting Go presses dropped."; the hint under the maze names "Esc: stop Gos" and still ends with "R: restart" |
 | `11-map-list-stepped` | "Clean your map" with lines 1 and 2 selected; the help names Down, Up and Shift; the selected stretch is marked on the maze |

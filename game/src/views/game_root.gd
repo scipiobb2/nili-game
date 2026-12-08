@@ -220,8 +220,9 @@ func _play_pass(events: Array[RunEvent]) -> void:
 		var fields := event.get_fields()
 		match event.kind:
 			RunEvent.KIND_PASS_STARTED:
+				# A playback step of its own, so even a pass with no rule on is seen and can be
+				# stopped with Esc (push review follow-up, 2026-12-07).
 				_rule_panel.show_pass(fields["pass"], fields["of"])
-				continue
 			RunEvent.KIND_RULE_CHECKED:
 				_rule_panel.show_check(fields["rule"], fields["held"])
 			RunEvent.KIND_CHALK_MARKED:
@@ -500,14 +501,16 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		):
 			_on_next_requested()
 			return
+	elif event.keycode == KEY_ESCAPE:
+		# Before the edit-mode check: the Go button still runs and queues while editing, so
+		# Esc must reach that run too (push review follow-up, 2026-12-07).
+		_drop_waiting_gos()
+		return
 	elif _rule_panel.is_editing():
 		pass
 	elif event.keycode == KEY_SPACE:
 		_on_go_requested()
 		_go_hold.start()
-		return
-	elif event.keycode == KEY_ESCAPE:
-		_drop_waiting_gos()
 		return
 	elif event.keycode >= KEY_1 and event.keycode <= KEY_9:
 		_rule_panel.toggle_rule(event.keycode - KEY_1)

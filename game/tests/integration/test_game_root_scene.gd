@@ -395,7 +395,7 @@ func test_esc_ends_a_repeat_after_the_pass_playing_now():
 	game_root._rule_book.set_repeat(5)
 	game_root._unhandled_key_input(_key(KEY_SPACE))
 	game_root._unhandled_key_input(_key_up(KEY_SPACE))
-	assert_eq(game_root._rule_panel.get_repeat_text(), "Repeat ×5   pass 1 of 5")
+	assert_eq(game_root._rule_panel.get_repeat_text(), "Repeat ×5   left: 4")
 	game_root._unhandled_key_input(_key(KEY_ESCAPE))
 	assert_eq(game_root._rule_panel.get_note(), "Stopped: the loop ends after this pass.")
 	await wait_seconds(0.6)
@@ -440,9 +440,16 @@ func test_enter_on_the_win_screen_goes_to_the_next_campaign_maze():
 	assert_eq(game_root._level_index, 0, "the campaign starts on its first maze")
 	game_root._has_won = true
 	game_root._win_overlay.show_overlay()
+	var first := Vector2i(game_root._world.width, game_root._world.height)
 	game_root._unhandled_key_input(_key(KEY_ENTER))
 	assert_eq(game_root._level_index, 1, "Enter moved to the second maze")
 	assert_false(game_root._win_overlay.visible)
+	# The index alone passes even if the old maze stays on screen: check the world built.
+	var second: LevelData = load(game_root.LEVEL_PATHS[1])
+	var expected: GridWorld = second.create_world(1)
+	var shown := Vector2i(game_root._world.width, game_root._world.height)
+	assert_eq(shown, Vector2i(expected.width, expected.height), "the second maze is built")
+	assert_ne(shown, first, "and it is not the first one")
 	game_root.free()
 
 
@@ -471,3 +478,63 @@ func test_arrow_keys_reach_the_focused_map_list():
 		get_viewport().push_input(step[0])
 		await wait_process_frames(1)
 		assert_eq(Array(list.get_selected_items()), step[1], "after %s" % step[0].as_text())
+
+
+# Push review follow-up, 2026-12-07: the Go button runs while editing, so Esc must stop
+# that Repeat too.
+func test_esc_stops_a_repeat_started_from_the_go_button_while_editing():
+	var game_root := _timed_game_root()
+	game_root._rule_panel.set_editing(true)
+	game_root._rule_book.set_repeat(5)
+	game_root._rule_panel.go_requested.emit()
+	assert_true(game_root._is_playing_pass, "the Go button runs while editing")
+	game_root._unhandled_key_input(_key(KEY_ESCAPE))
+	assert_eq(game_root._rule_panel.get_note(), "Stopped: the loop ends after this pass.")
+	await wait_seconds(0.8)
+	assert_false(game_root._is_playing_pass)
+	assert_eq(_pass_events(game_root), 1, "only pass 1 ran")
+
+
+# Push review follow-up: a pass with no rule on still takes a step, so it is seen and Esc
+# can stop the loop.
+func test_an_empty_repeat_plays_each_pass_and_can_be_stopped():
+	var game_root := _timed_game_root()
+	game_root._rule_panel.toggle_rule(1)
+	game_root._rule_book.set_repeat(20)
+	game_root._on_go_requested()
+	assert_true(game_root._is_playing_pass, "pass 1 is still on screen")
+	assert_eq(game_root._rule_panel.get_repeat_text(), "Repeat ×20   left: 19")
+	game_root._unhandled_key_input(_key(KEY_ESCAPE))
+	await wait_seconds(0.3)
+	assert_false(game_root._is_playing_pass)
+	assert_eq(_pass_events(game_root), 1, "Esc stopped it after pass 1")
+
+
+# Push review follow-up: what she sees on each pass, not only the core's events. The count
+# goes down one per pass, and the hero and the strip end where the core does.
+func test_each_repeat_pass_shows_its_count_and_the_screen_follows_the_core():
+	var game_root := _timed_game_root()
+	game_root._rule_book.set_repeat(3)
+	var seen: Array[String] = []
+	game_root._on_go_requested()
+	while game_root._is_playing_pass:
+		var text: String = game_root._rule_panel.get_repeat_text()
+		if seen.is_empty() or seen[-1] != text:
+			seen.append(text)
+		await wait_process_frames(1)
+	assert_eq(
+		seen,
+		["Repeat ×3   left: 2", "Repeat ×3   left: 1", "Repeat ×3   left: 0"] as Array[String],
+		"one line per pass, counting down"
+	)
+	var core: GridPos = game_root.get_current_grid_position()
+	var hero: GridPos = game_root.get_node("WorldView/HeroView").get_grid_position()
+	assert_true(hero.equals(core), "the hero stands where the core put it")
+	var rule_moves := 0
+	for event in game_root._manual_play.get_events():
+		if event.kind == RunEvent.KIND_MOVE and event.get_fields().get("rule", 0) > 0:
+			rule_moves += 1
+	assert_gt(rule_moves, 0, "the walker moved")
+	assert_eq(
+		game_root._log_strip.entry_count(), rule_moves + 2, "two key presses, then every rule move"
+	)

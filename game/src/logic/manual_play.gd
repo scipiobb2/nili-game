@@ -55,6 +55,9 @@ func try_move(direction: Vector2i) -> MoveResult:
 ## rule panel, so switching a rule there takes effect on the next Go.
 func set_rules(rules: RuleBook) -> void:
 	_rules = rules
+	# A Repeat run belongs to the book it started from; a new or cleared book ends it.
+	_pass = 0
+	_passes = 0
 
 
 ## Go: runs the hero's rules once, from where it stands. Every switched-on rule is checked
@@ -78,7 +81,7 @@ func run_rules() -> int:
 
 ## Whether a Repeat run has passes left. Reaching the goal ends the run.
 func has_passes_left() -> bool:
-	return _pass < _passes and not is_at_goal()
+	return _rules != null and _pass < _passes and not is_at_goal()
 
 
 ## Runs the next pass of a Repeat run and records where it starts.

@@ -200,8 +200,8 @@ with a use-case class and a DTO (a plain copy of state passed between layers).
   list, N set before Go, the count shown going down; the loop runs in the core and its
   passes are events. After 4.1h, so it is built as a picture card.
   Done 2026-12-07 as an owner prototype: "+ Repeat" in edit mode frames the rules with
-  "Repeat ×N" (−, +, Remove; N from 2 to 20); one Go plays every pass, the line shows
-  "pass 2 of 4"; the core runs pass by pass with a `pass_started` event; Esc ends the
+  "Repeat ×N" (−, +, Remove; N from 2 to 20); one Go plays every pass, the line counts
+  down ("left: 2"), as does a comment on the Code view's `for` line; the core runs pass by pass with a `pass_started` event; Esc ends the
   loop after the current pass; the Code view shows `for _ in range(N):`. Not yet a card
   she earns, and it has no picture of its own yet.
 - [ ] 4.1v The "repeat until nothing changes" card (`while`, `ADR-0022`): the queue's drop

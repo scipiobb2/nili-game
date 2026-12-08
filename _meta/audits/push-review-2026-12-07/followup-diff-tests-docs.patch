@@ -1,0 +1,697 @@
+diff --git a/_meta/plans/bootstrap.md b/_meta/plans/bootstrap.md
+index 41a56a7..b1b8bf0 100644
+--- a/_meta/plans/bootstrap.md
++++ b/_meta/plans/bootstrap.md
+@@ -11,7 +11,7 @@ date_added: 2026-12-02
+ 
+ | | |
+ |---|---|
+-| Phase | 0–3 done (3.4 parked, `ADR-0009`). Phase 4: experiments E1–E3 and rule cards built on 2026-12-03; execution model designed 2026-12-04 (`ADR-0013` to `ADR-0018`); 4.1k and 4.1l built 2026-12-04; outer-loop `/design` closed 2026-12-07 (`ADR-0021`, `ADR-0022`, review dispositioned); 4.1r, 4.1s, 4.1t and 4.1h built 2026-12-07; next: 4.1u (the Repeat ×N card) |
++| Phase | 0–3 done (3.4 parked, `ADR-0009`). Phase 4: experiments E1–E3 and rule cards built on 2026-12-03; execution model designed 2026-12-04 (`ADR-0013` to `ADR-0018`); 4.1k and 4.1l built 2026-12-04; outer-loop `/design` closed 2026-12-07 (`ADR-0021`, `ADR-0022`, review dispositioned); 4.1r, 4.1s, 4.1t, 4.1h and 4.1u built 2026-12-07; next: 4.1v (the `while` card, step limit first) |
+ | Working mode | The owner, 2026-12-02: go from block to block without stopping; record each decision as it is made; stop only for something important (a choice about what the player meets, money, anything hard to undo) or when the plan is done. This is the plan-wide `auto-start` of `vector-protocol.md`; each push still needs the owner's yes (core-rule 7) |
+ | Where to work | `~/claude_projects/Nili game/`. Open sessions here and run `/start` |
+ | Old folder | `~/PycharmProjects/nili-game` is the pre-scaffold clone. Not used any more; the owner may delete it once this folder is confirmed |
+@@ -196,9 +196,14 @@ with a use-case class and a DTO (a plain copy of state passed between layers).
+   Done 2026-12-07: "3 more Gos waiting (Esc stops)" in large type under the header; Esc
+   drops them with a note; held Space and held arrows share one timer (`HoldRepeat`); the
+   key hint names Esc.
+-- [ ] 4.1u The "Repeat ×N" card (`ADR-0021`, `design/curriculum.md`): wraps the whole rule
++- [x] 4.1u The "Repeat ×N" card (`ADR-0021`, `design/curriculum.md`): wraps the whole rule
+   list, N set before Go, the count shown going down; the loop runs in the core and its
+   passes are events. After 4.1h, so it is built as a picture card.
++  Done 2026-12-07 as an owner prototype: "+ Repeat" in edit mode frames the rules with
++  "Repeat ×N" (−, +, Remove; N from 2 to 20); one Go plays every pass, the line shows
++  "pass 2 of 4"; the core runs pass by pass with a `pass_started` event; Esc ends the
++  loop after the current pass; the Code view shows `for _ in range(N):`. Not yet a card
++  she earns, and it has no picture of its own yet.
+ - [ ] 4.1v The "repeat until nothing changes" card (`while`, `ADR-0022`): the queue's drop
+   rule as code she chose. After 4.1u. Needs a step limit enforced in the core first
+   (`design/vision.md`: a step limit stops endless loops; `design/requirements.md`, R7):
+diff --git a/design/curriculum.md b/design/curriculum.md
+index 7ba2372..1f28b75 100644
+--- a/design/curriculum.md
++++ b/design/curriculum.md
+@@ -38,7 +38,8 @@ owner's play that started it is in `design/concept.md`.
+ 
+ ## Repeat ×N, her first loop
+ 
+-Settled by the outer-loop `/design` of 2026-12-07: `ADR-0021`. Not built yet.
++Settled by the outer-loop `/design` of 2026-12-07: `ADR-0021`. Built as an owner prototype
++the same day (block 4.1u): a framed line with − and +, not yet a picture card she earns.
+ 
+ - **The concept it teaches:** a loop runs the same instructions a set number of times.
+   The count is fixed before the loop starts.
+diff --git a/design/telemetry.md b/design/telemetry.md
+index 0597df0..96a692e 100644
+--- a/design/telemetry.md
++++ b/design/telemetry.md
+@@ -94,7 +94,8 @@ Since block 4.1k the core's stream also holds `rule_checked` events (one per rul
+ during a Go, `ADR-0015`), and a rule's `move` and `chalk_marked` events carry the rule's
+ number in `rule`. `auto_move` is still sent as above; what is not sent is the
+ `rule_checked` events and the `rule` field: no question in "What it must answer" needs
+-them yet. Adding them is a change to this list.
++them yet. Adding them is a change to this list. The same holds for `pass_started` (one per
++pass of a Repeat ×N run, `ADR-0021`, block 4.1u).
+ 
+ Both positions are sent so a run can be rebuilt even when an event is lost.
+ In the core's event stream both are `move` events; the field `source` (`manual` or `auto`)
+diff --git a/game/tests/integration/test_game_root_scene.gd b/game/tests/integration/test_game_root_scene.gd
+index 918e398..3cb3900 100644
+--- a/game/tests/integration/test_game_root_scene.gd
++++ b/game/tests/integration/test_game_root_scene.gd
+@@ -367,3 +367,107 @@ func test_holding_space_adds_gos_at_the_move_keys_pace():
+ 	game_root._unhandled_key_input(_key_up(KEY_SPACE))
+ 	game_root.tick_go_hold(1.0)
+ 	assert_eq(game_root._queued_gos, 3, "releasing Space stops adding")
++
++
++func _pass_events(game_root: Node2D) -> int:
++	var count := 0
++	for event in game_root._manual_play.get_events():
++		if event.kind == RunEvent.KIND_PASS_STARTED:
++			count += 1
++	return count
++
++
++# ADR-0021: one Go plays every pass of a Repeat card, and the pass line clears after.
++func test_one_go_plays_every_pass_of_a_repeat():
++	var game_root: Node2D = _create_game_root()
++	game_root._rule_panel.toggle_rule(1)
++	game_root._rule_book.set_repeat(3)
++	game_root._on_go_requested()
++	assert_eq(_pass_events(game_root), 3, "three passes from one Go")
++	assert_false(game_root._is_playing_pass, "and the playback ended")
++	assert_eq(game_root._rule_panel.get_repeat_text(), "Repeat ×3", "no pass shown after")
++	game_root.free()
++
++
++# ADR-0021: Esc during a Repeat ends the loop after the pass playing now.
++func test_esc_ends_a_repeat_after_the_pass_playing_now():
++	var game_root := _timed_game_root()
++	game_root._rule_book.set_repeat(5)
++	game_root._unhandled_key_input(_key(KEY_SPACE))
++	game_root._unhandled_key_input(_key_up(KEY_SPACE))
++	assert_eq(game_root._rule_panel.get_repeat_text(), "Repeat ×5   pass 1 of 5")
++	game_root._unhandled_key_input(_key(KEY_ESCAPE))
++	assert_eq(game_root._rule_panel.get_note(), "Stopped: the loop ends after this pass.")
++	await wait_seconds(0.6)
++	assert_false(game_root._is_playing_pass, "the loop ended")
++	assert_eq(_pass_events(game_root), 1, "after pass 1")
++
++
++# The program column is fixed; anything wider pushes Go and Done off the screen. A long
++# Python header once did (2026-12-07), so the widest state, editing with a Repeat card,
++# must still fit.
++func test_the_rule_panel_fits_its_column_while_editing_a_repeat():
++	var game_root := _timed_game_root()
++	game_root._rule_panel.set_editing(true)
++	game_root._rule_panel.set_repeat(RuleBook.REPEAT_MAX)
++	await wait_process_frames(2)
++	var panel: RulePanel = game_root._rule_panel
++	var column := panel.offset_right - panel.offset_left
++	assert_lte(panel.get_combined_minimum_size().x, column, "the panel fits its column")
++
++
++# Push review, 2026-12-07: Esc must also end a Space that is still held, or the next
++# repeat refills the queue.
++func test_esc_while_space_is_held_stops_adding_gos():
++	var game_root := _timed_game_root()
++	var controls: ControlsConfig = game_root._controls
++	game_root._unhandled_key_input(_key(KEY_SPACE))
++	game_root.tick_go_hold(controls.move_repeat_delay + controls.move_repeat_interval)
++	assert_eq(game_root._queued_gos, 2, "the held Space has added two")
++	game_root._unhandled_key_input(_key(KEY_ESCAPE))
++	game_root.tick_go_hold(1.0)
++	assert_eq(game_root._queued_gos, 0, "Esc emptied the queue and Space adds no more")
++
++
++# Push review, 2026-12-07: in the campaign (no fixed level), Enter on the win screen goes
++# to the next maze, not the same one again.
++func test_enter_on_the_win_screen_goes_to_the_next_campaign_maze():
++	var scene: PackedScene = load("res://src/views/game_root.tscn")
++	var game_root: Node2D = scene.instantiate()
++	game_root.telemetry_enabled = false
++	game_root.bear_seconds_per_step = 0.0
++	game_root._ready()
++	assert_eq(game_root._level_index, 0, "the campaign starts on its first maze")
++	game_root._has_won = true
++	game_root._win_overlay.show_overlay()
++	game_root._unhandled_key_input(_key(KEY_ENTER))
++	assert_eq(game_root._level_index, 1, "Enter moved to the second maze")
++	assert_false(game_root._win_overlay.visible)
++	game_root.free()
++
++
++# Push review, 2026-12-07: the arrows reach the map list through real key events, not
++# only through `step_selection`.
++func test_arrow_keys_reach_the_focused_map_list():
++	var scene: PackedScene = load("res://src/views/game_root.tscn")
++	var game_root: Node2D = scene.instantiate()
++	game_root.level_data = load("res://src/data/levels/demo_level.tres")
++	game_root.telemetry_enabled = false
++	game_root.bear_seconds_per_step = 0.0
++	add_child_autofree(game_root)
++	_win_demo_level(game_root)
++	await wait_process_frames(2)
++	var list: ItemList = game_root._map_editor._list
++	assert_true(list.has_focus(), "the list takes the keys when it opens")
++	# Checked after every key: Godot's own list also selects a range on Shift+Down, so only
++	# the plain arrows prove the handler is there.
++	var steps := [
++		[_key(KEY_DOWN), [0]],
++		[_key(KEY_DOWN), [1]],
++		[_key(KEY_UP), [0]],
++		[_key(KEY_DOWN, true), [0, 1]],
++	]
++	for step in steps:
++		get_viewport().push_input(step[0])
++		await wait_process_frames(1)
++		assert_eq(Array(list.get_selected_items()), step[1], "after %s" % step[0].as_text())
+diff --git a/game/tests/unit/test_rules.gd b/game/tests/unit/test_rules.gd
+index c0110f6..60cfc76 100644
+--- a/game/tests/unit/test_rules.gd
++++ b/game/tests/unit/test_rules.gd
+@@ -397,13 +397,15 @@ func _edit_cards(panel: RulePanel) -> Array[EditRuleCard]:
+ 
+ func test_the_rule_book_moves_a_rule_to_another_place():
+ 	var book := RuleBook.starter()
+-	var first := book.get_rules()[0]
++	var a := book.get_rules()[0]
++	var b := book.get_rules()[1]
++	var c := book.get_rules()[2]
+ 	book.move_to(0, 2)
+-	assert_eq(book.get_rules()[2], first, "the first rule is now third")
++	assert_eq(book.get_rules(), [b, c, a] as Array[Rule], "A moves to the end; B, C close up")
+ 	book.move_to(2, 0)
+-	assert_eq(book.get_rules()[0], first, "and back")
++	assert_eq(book.get_rules(), [a, b, c] as Array[Rule], "and back to the top")
+ 	book.move_to(0, 5)
+-	assert_eq(book.get_rules()[0], first, "out of range changes nothing")
++	assert_eq(book.get_rules(), [a, b, c] as Array[Rule], "out of range changes nothing")
+ 
+ 
+ # ADR-0023: edit mode keeps the picture cards and adds a tray of pieces.
+@@ -453,25 +455,43 @@ func test_a_dropped_piece_or_rule_changes_the_program():
+ 	cards[1]._drop_data(Vector2.ZERO, turn_back.drag_data())
+ 	assert_eq(book.get_rules()[1].action, Rule.ACTION_TURN_BACK, "a do piece sets the action")
+ 	cards = _edit_cards(panel)
+-	var third := book.get_rules()[2]
++	var before := book.get_rules()
+ 	assert_false(cards[2]._can_drop_data(Vector2.ZERO, cards[2].drag_data()), "not on itself")
+ 	assert_true(cards[0]._can_drop_data(Vector2.ZERO, cards[2].drag_data()))
+ 	cards[0]._drop_data(Vector2.ZERO, cards[2].drag_data())
+-	assert_eq(book.get_rules()[0], third, "rule 3 dragged onto rule 1 moves to the top")
++	assert_eq(
++		book.get_rules(),
++		[before[2], before[0], before[1]] as Array[Rule],
++		"rule 3 dragged onto rule 1 goes to the top; the others move down, not swap"
++	)
+ 	assert_false(cards[0]._can_drop_data(Vector2.ZERO, "text"), "other drags are refused")
+ 	turn_back.free()
+ 	panel.free()
+ 
+ 
++## Every rule's condition, action and switch, in order, plus the Repeat count.
++func _snapshot(book: RuleBook) -> Array:
++	var state := [book.get_repeat()]
++	for rule in book.get_rules():
++		state.append([rule.condition, rule.action, rule.enabled])
++	return state
++
++
+ func test_pieces_cannot_change_a_locked_program():
+ 	var book := RuleBook.starter()
+ 	var panel := RulePanel.new()
+ 	panel.set_book(book)
+ 	panel.set_editing(true)
++	var before := _snapshot(book)
+ 	panel.set_locked(true)
+ 	panel.put_piece(0, RulePiece.KIND_ACTION, Rule.ACTION_TURN_BACK)
++	panel.put_piece(1, RulePiece.KIND_CONDITION, Rule.CONDITION_DEAD_END)
+ 	panel.move_rule_to(2, 0)
+-	assert_eq(book.to_python(), RuleBook.starter().to_python(), "nothing changed")
++	panel.hold_piece(RulePiece.KIND_ACTION, Rule.ACTION_TAKE_THAT_WAY)
++	panel.tap_rule(2)
++	panel.set_repeat(3)
++	panel.toggle_rule(0)
++	assert_eq(_snapshot(book), before, "no field, order, switch or count changed")
+ 	panel.free()
+ 
+ 
+@@ -498,3 +518,105 @@ func test_a_click_taps_but_a_drag_does_not():
+ 	_click(piece, false)
+ 	assert_eq(taps[0], 1, "a release that ends a drag is no tap")
+ 	assert_false(piece.is_flipped(), "pieces never flip")
++
++
++func _passes(events: Array[RunEvent]) -> Array:
++	var passes := []
++	for event in events:
++		if event.kind == RunEvent.KIND_PASS_STARTED:
++			passes.append([event.get_fields()["pass"], event.get_fields()["of"]])
++	return passes
++
++
++# ADR-0021: Repeat ×N runs the whole program N times, one pass per call, each recorded.
++func test_repeat_runs_the_program_n_times_one_pass_at_a_time():
++	var play := _play(false)
++	var book := _walker()
++	book.set_repeat(3)
++	play.set_rules(book)
++	assert_eq(play.run_rules(), 1, "Go runs pass 1")
++	assert_true(play.has_passes_left(), "two passes wait")
++	play.run_next_pass()
++	play.run_next_pass()
++	assert_false(play.has_passes_left(), "three passes, then done")
++	assert_eq(play.run_next_pass(), 0, "no fourth pass")
++	assert_true(play.get_current_position().equals(GridPos.new(2, 1)), "three tiles on")
++	assert_eq(_passes(play.get_events()), [[1, 3], [2, 3], [3, 3]], "each pass is an event")
++
++
++func test_a_repeat_can_be_stopped_between_passes():
++	var play := _play(false)
++	var book := _walker()
++	book.set_repeat(5)
++	play.set_rules(book)
++	play.run_rules()
++	play.stop_repeat()
++	assert_false(play.has_passes_left(), "Esc ends the loop after the pass already run")
++	assert_true(play.get_current_position().equals(GridPos.new(1, 0)), "one tile on")
++	play.run_rules()
++	assert_true(play.has_passes_left(), "the next Go starts a fresh loop")
++	play.reset()
++	assert_false(play.has_passes_left(), "a restart ends it too")
++
++
++func test_a_repeat_stops_at_the_goal_and_never_runs_forever():
++	var straight := GridWorld.new(4, 1, GridPos.new(0, 0), GridPos.new(3, 0), [])
++	var play := ManualPlay.new(straight, MovementService.new())
++	var book := _walker()
++	book.set_repeat(10)
++	play.set_rules(book)
++	play.run_rules()
++	while play.has_passes_left():
++		play.run_next_pass()
++	assert_true(play.is_at_goal(), "the walker reaches the goal")
++	assert_eq(_passes(play.get_events()).size(), 3, "the goal ends the loop after pass 3")
++	# A ring has one way on everywhere, forever; the count still ends it.
++	var ring := GridWorld.new(3, 3, GridPos.new(0, 0), GridPos.new(9, 9), [Vector2i(1, 1)])
++	var loop := ManualPlay.new(ring, MovementService.new())
++	loop.set_rules(book)
++	loop.try_move(Vector2i.RIGHT)
++	loop.run_rules()
++	var passes := 1
++	while loop.has_passes_left():
++		loop.run_next_pass()
++		passes += 1
++	assert_eq(passes, 10, "exactly N passes")
++
++
++func test_the_repeat_card_reads_as_a_python_for_loop():
++	var book := _walker()
++	book.set_repeat(1)
++	assert_eq(book.get_repeat(), RuleBook.REPEAT_MIN, "the count stays in the card's range")
++	book.set_repeat(99)
++	assert_eq(book.get_repeat(), RuleBook.REPEAT_MAX)
++	book.set_repeat(3)
++	assert_eq(
++		book.to_python(),
++		(
++			RuleBook.PYTHON_REPEAT_HEADER
++			+ "\nfor _ in range(3):\n    if hero.only_one_way_on():\n        hero.take_that_way()"
++		),
++		"the rules are the loop's indented body"
++	)
++	book.set_repeat(0)
++	assert_eq(book.get_repeat(), 0, "0 takes the card away")
++	assert_false(book.to_python().contains("for _"), "and its line")
++
++
++func test_the_rule_panel_shows_and_edits_the_repeat_card():
++	var book := _walker()
++	var panel := RulePanel.new()
++	panel.set_book(book)
++	assert_eq(panel.get_repeat_text(), "", "no card, no line")
++	panel.set_editing(true)
++	panel.set_repeat(3)
++	assert_eq(panel.get_repeat_text(), "Repeat ×3")
++	panel.change_repeat(1)
++	assert_eq(book.get_repeat(), 4, "+ adds one")
++	panel.show_pass(2, 4)
++	assert_eq(panel.get_repeat_text(), "Repeat ×4   pass 2 of 4", "the count shows as it runs")
++	assert_true(panel.get_python().contains("for _ in range(4):"))
++	panel.set_locked(true)
++	panel.set_repeat(0)
++	assert_eq(book.get_repeat(), 4, "a locked program keeps its card")
++	panel.free()
+diff --git a/game/tests/visual/game-screen-map.md b/game/tests/visual/game-screen-map.md
+index 0a10fc9..691c020 100644
+--- a/game/tests/visual/game-screen-map.md
++++ b/game/tests/visual/game-screen-map.md
+@@ -3,20 +3,21 @@
+ What a play-check driver can touch on the game screen (`game/src/views/game_root.tscn`),
+ and what each control changes. Written from the code on 2026-12-04, before the first
+ driver (`~/.claude/CLAUDE.md` § Working a task, map a page before automating it). Update
+-it when a control is added or removed.
++it when a control is added or removed. Updated 2026-12-07 for blocks 4.1h, 4.1r, 4.1s, 4.1t
++and 4.1u.
+ 
+ ## Structure: controls and indicators, by state
+ 
+ | State | Controls | Indicators |
+ |---|---|---|
+-| **Play** (default) | Keys: arrows or WASD (move, held keys repeat), Space (Go), 1-9 (switch rule N), - and + (speed), R (restart). Buttons: "Slower -", "+ Faster" (top of the right column), "Go (Space)", "Edit rules", view tabs "Pictures", "Symbols", "Words", "Code", one checkbox per rule (labelled 1, 2, 3...). A click on a card flips it | Maze with hero (yellow circle), goal (flag), chalk (X on tiles). "Speed Nx". Rule cards filling the right column (scroll when many), "off" on switched-off cards. Log strip under the maze (`ADR-0019`). Controls hint under the strip |
+-| **Pass playing** (after Go, `ADR-0015`) | Moves are ignored until it ends; Space queues another Go. R still restarts | ">" pointer and heavy frame on the rule being read; badge "yes" (tick) or "no" (cross) per checked card; "no" cards dim. "Go (Space) +N" while N wait. The strip adds cells badged with the rule's number. A pass that changes nothing drops the queue and shows a note under the header |
++| **Play** (default) | Keys: arrows or WASD (move, held keys repeat), Space (Go; held, it adds Gos), Esc (drop waiting Gos, end a Repeat after this pass), 1-9 (switch rule N), - and + (speed), R (restart). Buttons: "Slower -", "+ Faster" (top of the right column), "Go (Space)", "Edit rules", view tabs "Pictures", "Symbols", "Words", "Code", one checkbox per rule (labelled 1, 2, 3...). A click on a card flips it | Maze with hero (yellow circle), goal (flag), chalk (X on tiles). "Speed Nx". Rule cards filling the right column (scroll when many), "off" on switched-off cards. Log strip under the maze (`ADR-0019`). Controls hint under the strip |
++| **Pass playing** (after Go, `ADR-0015`) | Moves are ignored until it ends; Space queues another Go. R still restarts | ">" pointer and heavy frame on the rule being read; badge "yes" (tick) or "no" (cross) per checked card; "no" cards dim. "Go (Space) +N" and a large line "N more Gos waiting (Esc stops)" while N wait. With a Repeat card, "Repeat ×N   pass P of N" above the framed rules. The strip adds cells badged with the rule's number. A pass that changes nothing drops the queue and shows a note under the header |
+ | **After a pass** | As Play | Badges stay; the pointer is gone. A key press or a rule edit clears the badges |
+ | **Code view** | As Play, without cards or checkboxes | The program as Python; each checked rule's `if` line ends `# yes` or `# no` |
+-| **Edit mode** ("Edit rules") | Per rule: checkbox "N. if", condition menu, action menu, Up, Down, Delete. "+ Add rule", "Done" | Python text under the rules |
+-| **Map editor** (hero on the goal) | Route lines (select a stretch), "Cut", "Undo", "Give the map to the bear" | Route drawn on the maze, status line; rule panel and strip hidden |
++| **Edit mode** ("Edit rules", `ADR-0023`) | Tray: three "When" pieces and three "Do" pieces (drag onto a rule, or tap, then tap a rule). Per rule: checkbox "N", an edit card (drop target, drag source), Up, Down, Delete. "+ Repeat", or "-", "+", "Remove" on the Repeat line. "+ Add rule", "Done" | Help line above the tray; a chosen piece has a heavy frame and the others fade, with a note; Python text under the rules |
++| **Map editor** (hero on the goal) | Route lines (select a stretch by click and shift-click, or Down, Up and Shift with them; the list has the keys when it opens), "Cut", "Undo", "Give the map to the bear" | Route drawn on the maze, status line; rule panel and strip hidden |
+ | **Bear walking** | Speed buttons and keys | Bear on the maze; the strip shows its route and lights the current step |
+-| **Win overlay** | "Play again", "Next maze" | Stars, presses, bear's walk |
++| **Win overlay** | "Play again (R)", "Next maze (Enter)"; neither takes focus, so Space does nothing | Stars, presses, bear's walk |
+ 
+ ## Duplicated labels (findings)
+ 
+@@ -37,4 +38,7 @@ it when a control is added or removed.
+ - **R:** hero to start, chalk wiped, strip cleared, badges cleared, a playback and its
+   queue stop.
+ - **View tab:** cards and strip redraw in that view; Code hides the cards.
+-- **Edit rules:** the panel switches to menus in place.
++- **Edit rules:** the cards stay; the tray, the Repeat controls and the edit buttons appear
++  in place.
++- **Esc:** waiting Gos dropped, a held Space ended, a running Repeat ends after the pass
++  playing now; a note says which.
+diff --git a/game/tests/visual/play-check-editor.md b/game/tests/visual/play-check-editor.md
+new file mode 100644
+index 0000000..f084bf0
+--- /dev/null
++++ b/game/tests/visual/play-check-editor.md
+@@ -0,0 +1,54 @@
++# Play check: editing with cards, the Repeat card, the queue, the end of a maze
++
++The visual half of the editor, Repeat, queue and end-of-maze tests (`~/.claude/CLAUDE.md`
++§ Code, a visual check is still a test). The automated tests prove what the program and
++the panel decide; this check proves the screen shows it, with mouse and keys sent through
++Godot's input pipeline. Controls and states are mapped in `game-screen-map.md`.
++
++## Run
++
++From the repository root. A game window opens for about 25 seconds.
++
++```bash
++~/.local/bin/godot --path game --resolution 1600x900 --script res://tests/visual/play_check_editor_driver.gd -- /tmp/nili-play-check-editor
++```
++
++The driver prints these lines; any other value is a fail before looking at the shots:
++
++```text
++START leads_nowhere:chalk_here, only_one_way_on:take_that_way, dead_end:turn_back
++PIECE DRAGGED leads_nowhere:chalk_here, only_one_way_on:turn_back, dead_end:turn_back
++RULE DRAGGED dead_end:turn_back, leads_nowhere:chalk_here, only_one_way_on:turn_back
++PIECE TAPPED dead_end:turn_back, dead_end:chalk_here, only_one_way_on:turn_back
++REPEAT MID 'Repeat ×4   pass 2 of 4'
++QUEUE '4 more Gos waiting  (Esc stops)'
++ESC 'Stopped: 4 waiting Go presses dropped.'
++MAP SELECTED [0, 1]
++WIN AFTER SPACE visible=true
++EDITOR CHECK DONE overlay=false hero=0,2
++```
++
++The queue comes from five quick Space presses: one runs, four wait. Held Space is not
++used here, since its count depends on frame timing; an automated test covers its pace.
++
++## Look at, and what counts as a pass
++
++| Shot | Pass when |
++|---|---|
++| `01-edit-tray` | Under the view tabs, a help line, then "When" with three pictures and "Do" with three arrows; each rule is a picture card with Up, Down and Delete under it; "Go (Space)" and "Done" fully on screen |
++| `02-piece-dragged` | Rule 2's arrow half shows the U-turn |
++| `03-rule-dragged` | The dead-end card is now rule 1; the others moved down one |
++| `04-piece-chosen` | The dead-end piece has a heavy frame; the other five pieces are faded; the note reads "Now tap a rule to put this card in it." |
++| `05-piece-placed` | Rule 2 shows the dead-end picture; no piece is faded; the note is gone |
++| `06-repeat-edit` | "Repeat ×4" with "-", "+" and "Remove" above a framed, indented block of rules; nothing cut off at the right edge |
++| `07-repeat-pass-2` | "Repeat ×4   pass 2 of 4"; ">" and "yes" on rule 3; the hero two tiles on |
++| `08-repeat-code` | `for _ in range(4):` with the rule indented under it; no empty frame under the tabs |
++| `09-queue-held` | A large line "4 more Gos waiting (Esc stops)"; the Go button reads "Go (Space) +4" |
++| `10-queue-esc` | The large line is gone; the note reads "Stopped: 4 waiting Go presses dropped."; the hint under the maze names "Esc: stop Gos" and still ends with "R: restart" |
++| `11-map-list-stepped` | "Clean your map" with lines 1 and 2 selected; the help names Down, Up and Shift; the selected stretch is marked on the maze |
++| `12-win-screen` | Stars and counts; buttons read "Play again (R)" and "Next maze (Enter)"; neither shows a focus frame |
++| every shot | The speed row is at the top of the right column; every state reads without colour |
++
++## Records
++
++One dated file per run in `records/`: what was seen, and what was fixed.
+diff --git a/game/tests/visual/play_check_editor_driver.gd b/game/tests/visual/play_check_editor_driver.gd
+new file mode 100644
+index 0000000..5c83754
+--- /dev/null
++++ b/game/tests/visual/play_check_editor_driver.gd
+@@ -0,0 +1,203 @@
++extends SceneTree
++## Drives the real game window through the editor play check
++## (`game/tests/visual/play-check-editor.md`): picture-card editing by drag and by tap
++## (`ADR-0023`), the Repeat card (`ADR-0021`), the Go queue and Esc (block 4.1t), the map
++## editor's arrow keys (4.1s) and the win screen's keys (4.1r). Mouse and keys go through
++## Godot's input pipeline, as a player's would; it saves a screenshot at each step and
++## prints the program after each edit.
++##
++## Run from the repository root:
++##     ~/.local/bin/godot --path game --resolution 1600x900 \
++##         --script res://tests/visual/play_check_editor_driver.gd -- <output folder>
++
++var _out := ""
++var _game: Node
++## The last pointer position sent, so each motion event carries its distance: Godot starts
++## a drag only once the summed distance passes its threshold.
++var _pointer := Vector2.ZERO
++
++
++func _initialize() -> void:
++	var args := OS.get_cmdline_user_args()
++	_out = args[0] if args.size() > 0 else OS.get_user_data_dir().path_join("play_check_editor")
++	DirAccess.make_dir_recursive_absolute(_out)
++	_run.call_deferred()
++
++
++func _run() -> void:
++	var rules_driver = load("res://tests/visual/play_check_driver.gd").new()
++	_game = load("res://src/views/game_root.tscn").instantiate()
++	_game.level_data = rules_driver._check_level()
++	_game.telemetry_enabled = false
++	root.add_child(_game)
++	await _settle(0.3)
++	var panel: RulePanel = _game._rule_panel
++
++	panel.set_editing(true)
++	await _settle(0.2)
++	_print_rules("START")
++	await _shot("01-edit-tray")
++	await _drag(_piece(Rule.ACTION_TURN_BACK), _edit_cards()[1])
++	_print_rules("PIECE DRAGGED")
++	await _shot("02-piece-dragged")
++	await _drag(_edit_cards()[2], _edit_cards()[0])
++	_print_rules("RULE DRAGGED")
++	await _shot("03-rule-dragged")
++	await _click(_piece(Rule.CONDITION_DEAD_END))
++	await _shot("04-piece-chosen")
++	await _click(_edit_cards()[1])
++	_print_rules("PIECE TAPPED")
++	await _shot("05-piece-placed")
++
++	# A known program for the rest: rule 3 is the walker, the only rule on.
++	_game._on_restart_requested()
++	panel.put_piece(2, RulePiece.KIND_CONDITION, Rule.CONDITION_ONE_WAY_ON)
++	panel.put_piece(2, RulePiece.KIND_ACTION, Rule.ACTION_TAKE_THAT_WAY)
++	panel.toggle_rule(2)
++	panel.set_repeat(4)
++	await _settle(0.2)
++	await _shot("06-repeat-edit")
++	panel.set_editing(false)
++	await _settle(0.1)
++	await _key(KEY_SPACE)
++	# Each pass plays two steps of 0.35 s at 1x: pass 2 runs from about 0.7 s to 1.4 s.
++	await _settle(1.05)
++	print("REPEAT MID '%s'" % panel.get_repeat_text())
++	await _shot("07-repeat-pass-2")
++	await _settle(4.0)
++	panel.set_view("code")
++	await _settle(0.1)
++	await _shot("08-repeat-code")
++	panel.set_view(RuleCard.VIEW_PICTURES)
++
++	panel.set_repeat(0)
++	_game._on_restart_requested()
++	await _settle(0.1)
++	# Five quick presses: the first runs a pass, four wait. Held Space is timed by the clock,
++	# so its count varies by frame; its pace is covered by an automated test.
++	for press in 5:
++		await _key(KEY_SPACE)
++	print("QUEUE '%s'" % panel.get_queue_text())
++	await _shot("09-queue-held")
++	await _key(KEY_ESCAPE)
++	await _settle(0.2)
++	print("ESC '%s'" % panel.get_note())
++	await _shot("10-queue-esc")
++	await _settle(2.0)
++
++	_game._on_restart_requested()
++	for direction in [KEY_RIGHT, KEY_RIGHT, KEY_RIGHT, KEY_RIGHT, KEY_RIGHT, KEY_RIGHT]:
++		await _key(direction)
++	for direction in [KEY_RIGHT, KEY_RIGHT, KEY_DOWN, KEY_DOWN]:
++		await _key(direction)
++	await _settle(0.3)
++	var list: ItemList = _game._map_editor._list
++	await _key(KEY_DOWN)
++	await _key(KEY_DOWN)
++	await _key(KEY_UP)
++	await _key(KEY_DOWN, true)
++	print("MAP SELECTED %s" % [Array(list.get_selected_items())])
++	await _shot("11-map-list-stepped")
++	_game._give_map_to_bear()
++	await _settle(8.0)
++	await _shot("12-win-screen")
++	await _key(KEY_SPACE)
++	await _settle(0.2)
++	print("WIN AFTER SPACE visible=%s" % _game.get_node("HUD/WinOverlay").visible)
++	await _key(KEY_ENTER)
++	await _settle(0.3)
++	var hero: GridPos = _game.get_current_grid_position()
++	print(
++		(
++			"EDITOR CHECK DONE overlay=%s hero=%d,%d"
++			% [_game.get_node("HUD/WinOverlay").visible, hero.x, hero.y]
++		)
++	)
++	quit()
++
++
++func _print_rules(label: String) -> void:
++	var parts: Array[String] = []
++	for rule in _game._rule_book.get_rules():
++		parts.append("%s:%s" % [rule.condition, rule.action])
++	print("%s %s" % [label, ", ".join(parts)])
++
++
++func _edit_cards() -> Array[EditRuleCard]:
++	var cards: Array[EditRuleCard] = []
++	for node in _game._rule_panel.find_children("*", "", true, false):
++		if node is EditRuleCard:
++			cards.append(node)
++	return cards
++
++
++func _piece(key: String) -> RulePiece:
++	for piece in _game._rule_panel.get_pieces():
++		if piece.key == key:
++			return piece
++	return null
++
++
++func _drag(from: Control, to: Control) -> void:
++	var start := from.get_global_rect().get_center()
++	var end := to.get_global_rect().get_center()
++	await _motion(start, false)
++	await _button(start, true)
++	for step in range(1, 11):
++		await _motion(start.lerp(end, step / 10.0), true)
++	await _button(end, false)
++	await _settle(0.1)
++
++
++func _click(target: Control) -> void:
++	var at := target.get_global_rect().get_center()
++	await _motion(at, false)
++	await _button(at, true)
++	await _button(at, false)
++	await _settle(0.1)
++
++
++func _button(at: Vector2, pressed: bool) -> void:
++	var event := InputEventMouseButton.new()
++	event.button_index = MOUSE_BUTTON_LEFT
++	event.pressed = pressed
++	event.button_mask = MOUSE_BUTTON_MASK_LEFT if pressed else 0
++	event.position = at
++	event.global_position = at
++	root.push_input(event, true)
++	await process_frame
++
++
++func _motion(at: Vector2, held: bool) -> void:
++	var event := InputEventMouseMotion.new()
++	event.relative = at - _pointer
++	_pointer = at
++	event.button_mask = MOUSE_BUTTON_MASK_LEFT if held else 0
++	event.position = at
++	event.global_position = at
++	root.push_input(event, true)
++	await process_frame
++
++
++func _key(keycode: Key, shift := false) -> void:
++	await _send_key(keycode, true, shift)
++	await _send_key(keycode, false, shift)
++
++
++func _send_key(keycode: Key, pressed: bool, shift := false) -> void:
++	var event := InputEventKey.new()
++	event.keycode = keycode
++	event.physical_keycode = keycode
++	event.shift_pressed = shift
++	event.pressed = pressed
++	root.push_input(event)
++	await process_frame
++
++
++func _settle(seconds: float) -> void:
++	await create_timer(seconds).timeout
++
++
++func _shot(name: String) -> void:
++	await process_frame
++	root.get_texture().get_image().save_png(_out.path_join(name + ".png"))
+diff --git a/game/tests/visual/play_check_editor_driver.gd.uid b/game/tests/visual/play_check_editor_driver.gd.uid
+new file mode 100644
+index 0000000..c050d2a
+--- /dev/null
++++ b/game/tests/visual/play_check_editor_driver.gd.uid
+@@ -0,0 +1 @@
++uid://dmfewqiuojjrt
+diff --git a/game/tests/visual/records/2026-12-07-editor.md b/game/tests/visual/records/2026-12-07-editor.md
+new file mode 100644
+index 0000000..b1e9b35
+--- /dev/null
++++ b/game/tests/visual/records/2026-12-07-editor.md
+@@ -0,0 +1,28 @@
++# Editor play check, 2026-12-07
++
++First run of `play-check-editor.md`, after blocks 4.1h, 4.1r, 4.1s, 4.1t and 4.1u, during
++the push review's fixes. Godot 4.7.2, 1600x900.
++
++## Printed lines
++
++All ten matched the procedure: drag, drag, tap edits as listed; `REPEAT MID 'Repeat ×4
++pass 2 of 4'`; queue 4 and Esc dropping 4; map selection `[0, 1]`; the win screen stayed
++up after Space; `EDITOR CHECK DONE overlay=false hero=0,2`.
++
++## Seen
++
++- Shots 01 to 05: pass. The tray, the drag and tap edits, and the chosen piece (heavy frame,
++  the others faded) as described.
++- Shot 06: pass after a fix. The first look, earlier the same day, showed the panel wider
++  than its column, with "Go" and "Done" cut off. Cause: the Repeat program's Python header
++  was 473 px wide in a 344 px column. Shortened; a scene test now checks the width.
++- Shot 07: pass.
++- Shot 08: pass after a fix. The first run showed an empty loop frame under the tabs in the
++  Code view; the frame now draws only around cards.
++- Shots 09, 10: pass after a fix. The first version held Space for 0.6 s and printed 5,
++  then 4 on a rerun: a count tied to frame timing is no pass value. It now presses Space
++  five times.
++- Shot 11: pass after a fix. The help named only click and shift-click; it now names the
++  keys.
++- Shot 12: pass. The panel is see-through, so the light maze tiles behind its right side
++  look like part of it; not a fault of this run, and older than these blocks.
