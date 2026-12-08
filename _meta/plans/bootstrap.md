@@ -158,7 +158,7 @@ with a use-case class and a DTO (a plain copy of state passed between layers).
 - [ ] 4.1o `/design` scoring and rewards: paying to edit the route, earning from the bear's
   walk, losing for bumps and extra steps (`design/concept.md`, the owner's play of
   2026-12-04, point 5).
-- [ ] 4.1p The log strip, browsable (the owner's notes, 2026-12-04; backlog, not urgent):
+- [ ] 4.1p The log strip, browsable (the owner's notes, 2026-12-04, asked again 2026-12-08):
   the "+N" cell opens the earlier cells, and tapping a cell shows its details: what it
   was in words and code, and the rule that caused it, with that rule's condition and
   action as they were when it fired. More details will join as causes and effects grow
@@ -224,6 +224,16 @@ with a use-case class and a DTO (a plain copy of state passed between layers).
 - [ ] 4.1x `/design` the teaching ladder (`ADR-0022`): where she meets each structure and
   what problem makes it wanted, after the owner has played 4.1u to 4.1w. "End turn" joins
   when functions are built (`ADR-0022`).
+- [ ] 4.1y A Go always shows that it ran (the owner's play, 2026-12-08). Today a Go that
+  changes nothing shows only a small "no" badge, and with no rule on it shows nothing at
+  all, so pressing Space seems to do nothing. Proposed: every Go adds a "Go" cell to the
+  log strip, a pass that changes nothing marks it "nothing happened", and a Go with no
+  rule on leaves a note naming the way to switch one on. `/design` the choice with the
+  owner first.
+- [ ] 4.1z Pictures for the loop and "otherwise" cards. The Repeat ×N, Repeat until stuck
+  and "otherwise" controls were built as plain text and buttons to try the mechanics
+  first (`ADR-0022`); they get a look of their own in the visual language
+  (`design/visual-language.md`, the method) after the teaching ladder (4.1x).
 - [ ] 4.1j The five-minute icon test with the player (`design/visual-language.md`, The
   method): show each picture and symbol alone, ask what it means.
 - [ ] 4.2 Recorder: queue moves, press Go, watch them run with the current step highlighted.
