@@ -2,9 +2,11 @@ extends PanelContainer
 class_name RulePanel
 ## The hero's rules (experiments E2 and E3). Play mode: a switch and a card per rule
 ## (`RuleCard`, `ADR-0012`), seen as Pictures, Symbols or Words, or the whole program as
-## Code. Edit mode (experiment E3 C): each rule gets a condition menu, an action menu, and
-## up, down and delete buttons; rules can be added. During a Go the game shows each check
-## here (`ADR-0015`): a pointer on the rule being read, and "yes" or "no" on each card.
+## Code. Edit mode (`ADR-0023`): the rules stay picture cards; a tray above them holds the
+## "when" and "do" pieces, which she drags onto a rule or taps and then taps the rule.
+## Rules are dragged onto each other to reorder, and keep Up, Down and Delete buttons.
+## During a Go the game shows each check here (`ADR-0015`): a pointer on the rule being
+## read, and "yes" or "no" on each card.
 
 signal rules_changed
 signal edit_mode_changed(editing: bool)
@@ -34,6 +36,12 @@ var _queued := 0
 ## True while a Go plays back: the program must not change under a running pass, or the
 ## queue would be judged by rules that are no longer there (push review, 2026-12-04).
 var _locked := false
+## The edit tray: one piece per condition and per action, shown only while editing.
+var _tray: VBoxContainer
+var _pieces: Array[RulePiece] = []
+## The piece chosen by a tap, waiting for a tap on a rule; empty kind for none.
+var _held_kind := ""
+var _held_key := ""
 
 
 func _init() -> void:
@@ -85,13 +93,14 @@ func _init() -> void:
 	_add_button.pressed.connect(add_rule)
 	_python = Label.new()
 	_python.add_theme_font_size_override("font_size", 15)
+	_tray = _build_tray()
 	# The rules scroll when there are more than the column holds (`ADR-0016`).
 	_scroll = ScrollContainer.new()
 	_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	var program := VBoxContainer.new()
 	program.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	for child in [_rows, _add_button, _python]:
+	for child in [_tray, _rows, _add_button, _python]:
 		program.add_child(child)
 	_scroll.add_child(program)
 	for child in [header, _queue_label, _note, views, _scroll]:
@@ -126,6 +135,8 @@ func set_editing(editing: bool) -> void:
 	if _blocked():
 		return
 	_editing = editing
+	_held_kind = ""
+	_held_key = ""
 	_refresh()
 	edit_mode_changed.emit(editing)
 
@@ -257,6 +268,54 @@ func move_rule(index: int, step: int) -> void:
 	_changed()
 
 
+## Moves a rule to another place: a rule dragged onto another (`ADR-0023`).
+func move_rule_to(from_index: int, to_index: int) -> void:
+	if _blocked():
+		return
+	_book.move_to(from_index, to_index)
+	_changed()
+
+
+## Puts a tray piece into rule `index`: a condition piece replaces its condition, an action
+## piece its action. Dragging and tapping both end here (`ADR-0023`).
+func put_piece(index: int, piece_kind: String, key: String) -> void:
+	if piece_kind == RulePiece.KIND_CONDITION:
+		set_condition(index, key)
+	else:
+		set_action(index, key)
+
+
+## A tap on a tray piece chooses it; a second tap on the same piece puts it back.
+func hold_piece(piece_kind: String, key: String) -> void:
+	if _held_kind == piece_kind and _held_key == key:
+		_held_kind = ""
+		_held_key = ""
+		set_note("")
+	else:
+		_held_kind = piece_kind
+		_held_key = key
+		set_note("Now tap a rule to put this card in it.")
+	_refresh()
+
+
+## The chosen piece as [kind, key], or an empty array for none.
+func get_held() -> Array:
+	return [] if _held_kind == "" else [_held_kind, _held_key]
+
+
+## A tap on rule `index`: with a piece chosen, the piece goes in and is put back.
+func tap_rule(index: int) -> void:
+	if _held_kind == "":
+		return
+	var piece_kind := _held_kind
+	var key := _held_key
+	_held_kind = ""
+	_held_key = ""
+	set_note("")
+	put_piece(index, piece_kind, key)
+	_refresh()
+
+
 func get_python() -> String:
 	return _python.text
 
@@ -282,6 +341,13 @@ func _refresh() -> void:
 				_edit_row(index, rules[index]) if _editing else _play_row(index, rules[index])
 			)
 	_edit_button.text = "Done" if _editing else "Edit rules"
+	_tray.visible = _editing
+	for piece in _pieces:
+		piece.set_view(_view if _view != "code" else RuleCard.VIEW_PICTURES)
+		var chosen := piece.kind == _held_kind and piece.key == _held_key
+		piece.set_pointed(chosen)
+		# While a piece is chosen the others fade, so the choice shows without colour.
+		piece.modulate.a = 1.0 if _held_kind == "" or chosen else 0.35
 	_add_button.visible = _editing
 	_python.visible = show_code or _editing
 	_python.text = _book.to_python({} if _editing else _checks)
@@ -310,43 +376,64 @@ func _play_row(index: int, rule: Rule) -> Control:
 
 func _edit_row(index: int, rule: Rule) -> Control:
 	var box := VBoxContainer.new()
-	var top := HBoxContainer.new()
+	var row := HBoxContainer.new()
 	var switch := CheckBox.new()
 	switch.focus_mode = Control.FOCUS_NONE
 	switch.button_pressed = rule.enabled
-	switch.text = "%d. if" % (index + 1)
+	switch.text = str(index + 1)
 	switch.toggled.connect(func(_on: bool): toggle_rule(index))
-	var condition := _menu(Rule.CONDITIONS, Rule.CONDITION_WORDS, rule.condition)
-	condition.item_selected.connect(func(item: int): set_condition(index, Rule.CONDITIONS[item]))
-	top.add_child(switch)
-	top.add_child(condition)
-	var bottom := HBoxContainer.new()
-	var then := Label.new()
-	then.text = "    then"
-	var action := _menu(Rule.ACTIONS, Rule.ACTION_WORDS, rule.action)
-	action.item_selected.connect(func(item: int): set_action(index, Rule.ACTIONS[item]))
-	bottom.add_child(then)
-	bottom.add_child(action)
+	var card := EditRuleCard.new(rule, index)
+	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	card.set_view(_view if _view != "code" else RuleCard.VIEW_PICTURES)
+	card.tapped.connect(tap_rule.bind(index))
+	card.piece_dropped.connect(put_piece)
+	card.rule_dropped.connect(move_rule_to)
+	row.add_child(switch)
+	row.add_child(card)
+	var buttons := HBoxContainer.new()
+	buttons.alignment = BoxContainer.ALIGNMENT_END
 	for spec in [["Up", -1], ["Down", 1]]:
 		var button := Button.new()
 		button.text = spec[0]
 		button.focus_mode = Control.FOCUS_NONE
 		button.pressed.connect(move_rule.bind(index, spec[1]))
-		bottom.add_child(button)
+		buttons.add_child(button)
 	var delete := Button.new()
 	delete.text = "Delete"
 	delete.focus_mode = Control.FOCUS_NONE
 	delete.pressed.connect(remove_rule.bind(index))
-	bottom.add_child(delete)
-	box.add_child(top)
-	box.add_child(bottom)
+	buttons.add_child(delete)
+	box.add_child(row)
+	box.add_child(buttons)
 	return box
 
 
-func _menu(keys: Array[String], words: Dictionary, selected: String) -> OptionButton:
-	var menu := OptionButton.new()
-	menu.focus_mode = Control.FOCUS_NONE
-	for key in keys:
-		menu.add_item(words[key])
-	menu.select(keys.find(selected))
-	return menu
+## The tray: a row of "when" pieces and a row of "do" pieces, each labelled.
+func _build_tray() -> VBoxContainer:
+	var tray := VBoxContainer.new()
+	tray.visible = false
+	var help := Label.new()
+	help.text = "Drag a card onto a rule, or tap it and then the rule."
+	help.autowrap_mode = TextServer.AUTOWRAP_WORD
+	help.add_theme_font_size_override("font_size", 14)
+	tray.add_child(help)
+	for spec in [
+		["When", RulePiece.KIND_CONDITION, Rule.CONDITIONS],
+		["Do", RulePiece.KIND_ACTION, Rule.ACTIONS],
+	]:
+		var row := HBoxContainer.new()
+		var label := Label.new()
+		label.text = spec[0]
+		label.custom_minimum_size = Vector2(44, 0)
+		row.add_child(label)
+		for key in spec[2]:
+			var piece := RulePiece.new(spec[1], key)
+			piece.tapped.connect(hold_piece.bind(spec[1], key))
+			_pieces.append(piece)
+			row.add_child(piece)
+		tray.add_child(row)
+	return tray
+
+
+func get_pieces() -> Array[RulePiece]:
+	return _pieces

@@ -4,9 +4,16 @@ class_name RuleCard
 ## shape), told apart by shape, not colour alone. Faces: a picture of the situation with
 ## the condition's symbol in the corner, the symbol alone, or words. Clicking flips the
 ## card to its back: words and the Simulated Python line. Placeholder art drawn in code
-## from one set of shapes (`design/visual-language.md`, The method).
+## from one set of shapes (`design/visual-language.md`, The method). A card can also draw
+## only one half: the pieces of the edit tray (`RulePiece`, `ADR-0023`).
 
 signal flipped
+## A click that was not the start of a drag, on a card that does not flip (`ADR-0023`).
+signal tapped
+
+const HALF_BOTH := "both"
+const HALF_WHEN := "when"
+const HALF_DO := "do"
 
 const VIEW_PICTURES := "pictures"
 const VIEW_SYMBOLS := "symbols"
@@ -39,6 +46,12 @@ var view := VIEW_PICTURES
 var _is_flipped := false
 var _check := CHECK_NONE
 var _is_pointed := false
+## Which halves this card draws.
+var half := HALF_BOTH
+## Play-mode cards flip on a click; edit-mode cards and pieces report a tap instead.
+var flips_on_click := true
+## Set when a drag starts after the press, so the release is not taken for a tap.
+var _dragged := false
 
 
 func _init(card_rule: Rule = null) -> void:
@@ -74,16 +87,43 @@ func flip() -> void:
 	flipped.emit()
 
 
+## Marks the card with the heavy frame: the rule being read during a Go, or the piece
+## chosen in the edit tray.
+func set_pointed(pointed: bool) -> void:
+	_is_pointed = pointed
+	queue_redraw()
+
+
+## A click acts on release, and only if no drag started in between: dragging a card must
+## not also tap it.
 func _gui_input(event: InputEvent) -> void:
-	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-		flip()
+	if not (event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT):
+		return
+	if event.pressed:
+		_dragged = false
 		accept_event()
+		return
+	if _dragged:
+		return
+	accept_event()
+	if flips_on_click:
+		flip()
+	else:
+		tapped.emit()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_DRAG_BEGIN:
+		_dragged = true
 
 
 func _draw() -> void:
 	if rule == null:
 		return
 	var alpha := 1.0 if rule.enabled and _check != CHECK_NO else 0.45
+	if half != HALF_BOTH:
+		_draw_half(alpha)
+		return
 	var when_rect := Rect2(0, 0, size.x * 0.56, size.y)
 	var do_rect := Rect2(size.x * 0.58, 0, size.x * 0.42, size.y)
 	_draw_when_box(when_rect, alpha)
@@ -120,6 +160,39 @@ func _draw() -> void:
 		frame.set_border_width_all(4)
 		frame.border_color = INK
 		draw_style_box(frame, Rect2(Vector2.ZERO, size).grow(-1))
+
+
+## One half filling the whole card: a tray piece, in the current view.
+func _draw_half(alpha: float) -> void:
+	var rect := Rect2(Vector2.ZERO, size)
+	if half == HALF_WHEN:
+		_draw_when_box(rect, alpha)
+		if view == VIEW_WORDS:
+			_text(Rule.CONDITION_WORDS[rule.condition], rect, 15, alpha)
+		elif view == VIEW_PICTURES and PICTURES.has(rule.condition):
+			var side := minf(rect.size.y - 12, rect.size.x - 12)
+			_draw_picture(
+				rule.condition,
+				Rect2(rect.get_center() - Vector2(side, side) * 0.5, Vector2(side, side)),
+				alpha
+			)
+		else:
+			_draw_symbol(
+				rule.condition, Rect2(rect.get_center() - Vector2(24, 24), Vector2(48, 48)), alpha
+			)
+	else:
+		_draw_do_arrow(rect, alpha)
+		if view == VIEW_WORDS:
+			_text(Rule.ACTION_WORDS[rule.action], _do_inner(rect), 15, alpha)
+		else:
+			_draw_action(rule.action, _do_inner(rect), alpha)
+	if _is_pointed:
+		var frame := StyleBoxFlat.new()
+		frame.draw_center = false
+		frame.set_corner_radius_all(12)
+		frame.set_border_width_all(4)
+		frame.border_color = INK
+		draw_style_box(frame, rect.grow(-1))
 
 
 ## A tick and "yes", or a cross and "no", on a paper badge.

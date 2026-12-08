@@ -385,3 +385,116 @@ func test_the_card_back_shows_the_same_python_as_the_code_view():
 		"what the back draws, words and code"
 	)
 	card.free()
+
+
+func _edit_cards(panel: RulePanel) -> Array[EditRuleCard]:
+	var cards: Array[EditRuleCard] = []
+	for node in panel.find_children("*", "", true, false):
+		if node is EditRuleCard:
+			cards.append(node)
+	return cards
+
+
+func test_the_rule_book_moves_a_rule_to_another_place():
+	var book := RuleBook.starter()
+	var first := book.get_rules()[0]
+	book.move_to(0, 2)
+	assert_eq(book.get_rules()[2], first, "the first rule is now third")
+	book.move_to(2, 0)
+	assert_eq(book.get_rules()[0], first, "and back")
+	book.move_to(0, 5)
+	assert_eq(book.get_rules()[0], first, "out of range changes nothing")
+
+
+# ADR-0023: edit mode keeps the picture cards and adds a tray of pieces.
+func test_edit_mode_shows_a_tray_of_pieces_and_picture_cards():
+	var panel := RulePanel.new()
+	panel.set_book(RuleBook.starter())
+	var pieces := panel.get_pieces()
+	assert_eq(pieces.size(), Rule.CONDITIONS.size() + Rule.ACTIONS.size(), "one piece each")
+	assert_false(pieces[0].is_visible_in_tree() or pieces[0].get_parent().get_parent().visible)
+	panel.set_editing(true)
+	assert_true(pieces[0].get_parent().get_parent().visible, "the tray shows while editing")
+	assert_eq(_edit_cards(panel).size(), 3, "every rule is a card")
+	panel.free()
+
+
+# ADR-0023, the second way: tap a piece, then tap a rule.
+func test_a_tapped_piece_goes_into_the_next_tapped_rule():
+	var book := RuleBook.starter()
+	var panel := RulePanel.new()
+	panel.set_book(book)
+	panel.set_editing(true)
+	var dead_end: RulePiece = null
+	for piece in panel.get_pieces():
+		if piece.key == Rule.CONDITION_DEAD_END:
+			dead_end = piece
+	dead_end.tapped.emit()
+	assert_eq(panel.get_held(), [RulePiece.KIND_CONDITION, Rule.CONDITION_DEAD_END])
+	assert_ne(book.get_rules()[0].condition, Rule.CONDITION_DEAD_END, "nothing changes yet")
+	_edit_cards(panel)[0].tapped.emit()
+	assert_eq(book.get_rules()[0].condition, Rule.CONDITION_DEAD_END, "rule 1 takes it")
+	assert_eq(panel.get_held(), [], "the piece is put back")
+	panel.hold_piece(RulePiece.KIND_ACTION, Rule.ACTION_CHALK_HERE)
+	panel.hold_piece(RulePiece.KIND_ACTION, Rule.ACTION_CHALK_HERE)
+	assert_eq(panel.get_held(), [], "a second tap on the same piece puts it back")
+	panel.free()
+
+
+# ADR-0023, the first way: drop a piece on a rule, or a rule on another rule.
+func test_a_dropped_piece_or_rule_changes_the_program():
+	var book := RuleBook.starter()
+	var panel := RulePanel.new()
+	panel.set_book(book)
+	panel.set_editing(true)
+	var cards := _edit_cards(panel)
+	var turn_back := RulePiece.new(RulePiece.KIND_ACTION, Rule.ACTION_TURN_BACK)
+	assert_true(cards[1]._can_drop_data(Vector2.ZERO, turn_back.drag_data()))
+	cards[1]._drop_data(Vector2.ZERO, turn_back.drag_data())
+	assert_eq(book.get_rules()[1].action, Rule.ACTION_TURN_BACK, "a do piece sets the action")
+	cards = _edit_cards(panel)
+	var third := book.get_rules()[2]
+	assert_false(cards[2]._can_drop_data(Vector2.ZERO, cards[2].drag_data()), "not on itself")
+	assert_true(cards[0]._can_drop_data(Vector2.ZERO, cards[2].drag_data()))
+	cards[0]._drop_data(Vector2.ZERO, cards[2].drag_data())
+	assert_eq(book.get_rules()[0], third, "rule 3 dragged onto rule 1 moves to the top")
+	assert_false(cards[0]._can_drop_data(Vector2.ZERO, "text"), "other drags are refused")
+	turn_back.free()
+	panel.free()
+
+
+func test_pieces_cannot_change_a_locked_program():
+	var book := RuleBook.starter()
+	var panel := RulePanel.new()
+	panel.set_book(book)
+	panel.set_editing(true)
+	panel.set_locked(true)
+	panel.put_piece(0, RulePiece.KIND_ACTION, Rule.ACTION_TURN_BACK)
+	panel.move_rule_to(2, 0)
+	assert_eq(book.to_python(), RuleBook.starter().to_python(), "nothing changed")
+	panel.free()
+
+
+func _click(card: Control, pressed: bool) -> void:
+	var event := InputEventMouseButton.new()
+	event.button_index = MOUSE_BUTTON_LEFT
+	event.pressed = pressed
+	card._gui_input(event)
+
+
+# A drag must not also count as a tap (ADR-0023): the tap fires on release, and only if no
+# drag began after the press.
+func test_a_click_taps_but_a_drag_does_not():
+	var piece := RulePiece.new(RulePiece.KIND_CONDITION, Rule.CONDITION_DEAD_END)
+	add_child_autofree(piece)
+	var taps := [0]
+	piece.tapped.connect(func(): taps[0] += 1)
+	_click(piece, true)
+	assert_eq(taps[0], 0, "not on the press")
+	_click(piece, false)
+	assert_eq(taps[0], 1, "on the release")
+	_click(piece, true)
+	piece._notification(Control.NOTIFICATION_DRAG_BEGIN)
+	_click(piece, false)
+	assert_eq(taps[0], 1, "a release that ends a drag is no tap")
+	assert_false(piece.is_flipped(), "pieces never flip")

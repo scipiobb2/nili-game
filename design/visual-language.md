@@ -89,8 +89,7 @@ dims. The Code view ends each checked rule's `if` line with `# yes` or `# no`.
 
 ## Open questions
 
-- **How cards are assembled:** dragging cards into a stack, or tapping slots to choose.
-  Dragging teaches "building"; tapping is easier on a tablet. The owner leans to dragging
-  (2026-12-04): rules are placed in a structure, not only switched on and off.
+- **How cards are assembled:** decided 2026-12-07, `ADR-0023` (drag, with tap as a second
+  way).
 - **When code view appears:** always visible small, behind a button, or unlocked later.
 - **Icon test with the player:** when to run the first five-minute check.

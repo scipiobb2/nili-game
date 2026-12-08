@@ -59,6 +59,16 @@ func move(index: int, step: int) -> void:
 	_rules[target] = rule
 
 
+## Moves the rule at `from_index` so it ends at `to_index`, the others closing up behind
+## it (a rule dragged onto another, `ADR-0023`). Out-of-range indexes change nothing.
+func move_to(from_index: int, to_index: int) -> void:
+	if from_index < 0 or from_index >= _rules.size() or to_index < 0 or to_index >= _rules.size():
+		return
+	var rule := _rules[from_index]
+	_rules.remove_at(from_index)
+	_rules.insert(to_index, rule)
+
+
 func size() -> int:
 	return _rules.size()
 

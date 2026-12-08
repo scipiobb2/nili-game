@@ -11,7 +11,7 @@ date_added: 2026-12-02
 
 | | |
 |---|---|
-| Phase | 0–3 done (3.4 parked, `ADR-0009`). Phase 4: experiments E1–E3 and rule cards built on 2026-12-03; execution model designed 2026-12-04 (`ADR-0013` to `ADR-0018`); 4.1k and 4.1l built 2026-12-04; outer-loop `/design` closed 2026-12-07 (`ADR-0021`, `ADR-0022`, review dispositioned); 4.1r, 4.1s and 4.1t built 2026-12-07; next: 4.1h (picture cards in edit mode) |
+| Phase | 0–3 done (3.4 parked, `ADR-0009`). Phase 4: experiments E1–E3 and rule cards built on 2026-12-03; execution model designed 2026-12-04 (`ADR-0013` to `ADR-0018`); 4.1k and 4.1l built 2026-12-04; outer-loop `/design` closed 2026-12-07 (`ADR-0021`, `ADR-0022`, review dispositioned); 4.1r, 4.1s, 4.1t and 4.1h built 2026-12-07; next: 4.1u (the Repeat ×N card) |
 | Working mode | The owner, 2026-12-02: go from block to block without stopping; record each decision as it is made; stop only for something important (a choice about what the player meets, money, anything hard to undo) or when the plan is done. This is the plan-wide `auto-start` of `vector-protocol.md`; each push still needs the owner's yes (core-rule 7) |
 | Where to work | `~/claude_projects/Nili game/`. Open sessions here and run `/start` |
 | Old folder | `~/PycharmProjects/nili-game` is the pre-scaffold clone. Not used any more; the owner may delete it once this folder is confirmed |
@@ -146,8 +146,11 @@ with a use-case class and a DTO (a plain copy of state passed between layers).
   file runs although it shows lower methods without bodies (design-batch review,
   2026-12-04): most likely the Child class inherits them from a base class the Child view
   does not show.
-- [ ] 4.1h Picture cards in edit mode: build rules by choosing cards, not words. After 4.1l;
-  drag or tap is still open (`design/visual-language.md`), the owner leans to drag.
+- [x] 4.1h Picture cards in edit mode: build rules by choosing cards, not words. After 4.1l.
+  Done 2026-12-07 (`ADR-0023`): edit mode keeps the picture cards; a tray holds the "when"
+  and "do" pieces; drag a piece onto a rule, or tap it and then the rule (the other
+  pieces fade while one is chosen); drag a rule onto another to move it; Up, Down and
+  Delete stay. The word menus are gone.
 - [x] 4.1i The action log as a strip of icons. Folded into 4.1l and done there, 2026-12-04.
 - [ ] 4.1n The Workshop and Mini layouts (`ADR-0016`), when programs outgrow the column.
   Also the Code view's pointer (push review, 2026-12-04): mark the line being read, and
