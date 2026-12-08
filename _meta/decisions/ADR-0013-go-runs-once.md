@@ -7,6 +7,9 @@ date_added: 2026-12-04
 
 # ADR-0013: Go runs the rules once; repeating is a card of its own
 
+> **Amended 2026-12-07 by `ADR-0021`:** the first repeat card is a fixed count, shown as
+> `for _ in range(N):` around the rules; `while` is the rung after it. The rest stands.
+
 **Decision.**
 
 - One press of Go runs the hero's rule list once, top to bottom: one pass.

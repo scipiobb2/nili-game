@@ -36,9 +36,29 @@ owner's play that started it is in `design/concept.md`.
   did nothing? Does she reorder rules on purpose? Does pressing Go repeatedly make her ask
   for something that repeats?
 
+## Repeat ×N, her first loop
+
+Settled by the outer-loop `/design` of 2026-12-07: `ADR-0021`. Not built yet.
+
+- **The concept it teaches:** a loop runs the same instructions a set number of times.
+  The count is fixed before the loop starts.
+- **The concept it assumes:** one Go runs the rules once (the rung above), and the queue
+  of Gos: pressing Space during a playback adds another pass.
+- **How she meets it:** crossing a long maze takes many Space presses, one per pass. The
+  card "Repeat ×N" wraps the whole rule list; she sets N and presses Go once. The Code
+  view shows `for _ in range(N):` above the indented rules, and the count goes down on
+  screen each time round (`design/research-notes.md`, repeat made visible).
+- **Blocks allowed:** the rung above's conditions and actions, plus Repeat around the
+  whole list. Repeat around a single action comes later.
+- **Failure:** too large an N runs passes that change nothing; too small leaves the hero
+  short. Both show on the board. Whether a loop that changes nothing stops early is the
+  `while` rung's job, not this one's.
+- **What to watch in a playtest:** does pressing Space many times make her ask for
+  something that repeats? Does she set N from the maze (counting corridors) or by trial?
+  Does she read the count going down?
+
 ## Next rungs (open)
 
-After plain `if`s she earns "end turn" (`return`), "otherwise" (`elif`) and repeat
-(`while`), each from a problem that makes it wanted. Their order is an open decision
-(`_meta/plans/bootstrap.md`, Open decisions). The queue of Gos (block 4.1l) may be the
-bridge to repeat: pressing Space N times is a count she sets by hand.
+After Repeat ×N: "repeat until nothing changes" (`while`), "end turn" (`return`) and
+"otherwise" (`elif`), each from a problem that makes it wanted. Their order is an open
+decision (`_meta/plans/bootstrap.md`, Open decisions).

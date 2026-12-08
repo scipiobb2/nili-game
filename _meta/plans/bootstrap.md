@@ -11,7 +11,7 @@ date_added: 2026-12-02
 
 | | |
 |---|---|
-| Phase | 0–3 done (3.4 parked, `ADR-0009`). Phase 4: experiments E1–E3 and rule cards built on 2026-12-03; execution model designed 2026-12-04 (`ADR-0013` to `ADR-0018`); 4.1k and 4.1l built 2026-12-04; next: the outer-loop `/design` (session-state) |
+| Phase | 0–3 done (3.4 parked, `ADR-0009`). Phase 4: experiments E1–E3 and rule cards built on 2026-12-03; execution model designed 2026-12-04 (`ADR-0013` to `ADR-0018`); 4.1k and 4.1l built 2026-12-04; outer-loop `/design` open 2026-12-07: the queue and the first loop decided (`ADR-0021`), the ladder next |
 | Working mode | The owner, 2026-12-02: go from block to block without stopping; record each decision as it is made; stop only for something important (a choice about what the player meets, money, anything hard to undo) or when the plan is done. This is the plan-wide `auto-start` of `vector-protocol.md`; each push still needs the owner's yes (core-rule 7) |
 | Where to work | `~/claude_projects/Nili game/`. Open sessions here and run `/start` |
 | Old folder | `~/PycharmProjects/nili-game` is the pre-scaffold clone. Not used any more; the owner may delete it once this folder is confirmed |
@@ -182,6 +182,12 @@ with a use-case class and a DTO (a plain copy of state passed between layers).
   expectation, 2026-12-07: Down steps the selection to the next move and Up back to the
   one before, to go through the moves; cutting stays a separate action. Open: how she
   marks a stretch from the keyboard (Shift with the arrows is the common way).
+- [ ] 4.1t The Go queue's handling (`ADR-0021`, the owner's notes of 2026-12-04): a
+  larger counter beside Go; Esc drops the waiting Gos and lets the current pass finish;
+  holding Space adds Gos at the arrow keys' repeat pace.
+- [ ] 4.1u The "Repeat ×N" card (`ADR-0021`, `design/curriculum.md`): wraps the whole rule
+  list, N set before Go, the count shown going down; the loop runs in the core and its
+  passes are events. After 4.1h, so it is built as a picture card.
 - [ ] 4.1j The five-minute icon test with the player (`design/visual-language.md`, The
   method): show each picture and symbol alone, ask what it means.
 - [ ] 4.2 Recorder: queue moves, press Go, watch them run with the current step highlighted.
@@ -216,22 +222,14 @@ both once there is evidence:
     order put loops first, its stage list puts `if` first. Answered for the rules track
     on 2026-12-04: `if` first, repeat as its own later card (`ADR-0013`).
   - The ladder of structures (`ADR-0014`): in what order she earns "end turn" (`return`),
-    "otherwise" (`elif`) and repeat (`while`) after plain `if`s, and what problem makes
-    each one wanted. Needs a short look at how other programming games order them,
-    before the second structure is built.
-  - The queue of Gos as the outer loop (the owner, 2026-12-04): queued Gos are a global
-    `for`, dropping them when nothing changed is a `break`, and a global `while` would
-    follow. This loop is special: it hands control between the player and the program,
-    like a game's main loop. Open: how she sets a count in advance, how the queue is
-    shown and managed, and running N passes without the playback to see the board after
-    step N. A `/design` topic tied to the ladder above; block 4.1l built only the plain
-    visible queue. The owner's notes from playing it, 2026-12-04: the queue is hard to
-    see ("Go (Space) +3" on the button is easy to miss); there is no way to pause or
-    cancel it partway (only R, which also restarts the run); and holding Space should
-    keep adding Gos, as pressing it again and again does. As built, "changes nothing"
-    means the pass made no move and no chalk mark (a rule's move cannot bump, and facing
-    changes only with a move); a rule can still say yes, as the chalk rule does on a
-    tile it already marked (design-batch review, 2026-12-04).
+    "otherwise" (`elif`) and "repeat until nothing changes" (`while`) after plain `if`s
+    and Repeat ×N (`ADR-0021`), and what problem makes each one wanted. The look at other
+    games was done 2026-12-07 (recorded in `ADR-0021`'s Why); the next decision of the
+    outer-loop `/design`.
+  - The queue of Gos as the outer loop: answered 2026-12-07 (`ADR-0021`). The queue
+    stays a control; her first loop is a "Repeat ×N" card around the rules, then
+    `while`. Still open: running N passes without the playback (settle when the card is
+    built). The queue's handling is block 4.1t.
   - Hand-made levels the player designs, next to the random generated mazes.
   - The game's name. The source calls it "Code Crawler / Maze Coder".
 - The hero's name. The first hello-world scene in the setup notes said "Hello Momo!";
