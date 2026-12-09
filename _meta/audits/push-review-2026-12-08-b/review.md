@@ -1,6 +1,8 @@
 # Push review, 2026-12-08 (second)
 
-**Status:** fixes done; the push waits on finding 1 (the owner). Covers the commits after
+**Status:** closed. Finding 1: the owner chose "just rephrase it" and to move on
+(2026-12-08); the line now names "the owner's household KB project", and history is left
+as it is. Pushed with the owner's yes. Covers the commits after
 `26a9ed9`: `587be3c`, `6914023`, `c275deb`, `57945dc`. Documents only, no code.
 
 ## Run 1: the four commits
