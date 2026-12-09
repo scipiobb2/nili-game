@@ -35,8 +35,8 @@ can try.
 | id | Ask | Covered by | Status |
 |---|---|---|---|
 | B1 | Deep review of technology, structure, strategy, requirements, clarity | `_meta/audits/2026-12-02-founding-review.md` | done |
-| B2 | Decide what to keep and change | Review answers; `_meta/decisions/ADR-0001` to `ADR-0027` | done |
-| B3 | A standard dual project (Claude Code and Codex) | This scaffold; `.agent-setup.json`; Codex scope review closed | done, native checks pending |
+| B2 | Decide what to keep and change | Review answers; the records in `_meta/decisions/` | done |
+| B3 | A standard dual project (Claude Code and Codex) | This scaffold; `.agent-setup.json`; Codex scope review closed; native Claude `/start` proven 2026-12-08 | done; native Codex `$start` check pending |
 | B4 | Old meta layer re-evaluated and recreated, not copied | `_meta/ingestion-log.md` (every source logged); `design/` | done |
 | B5 | Room to ingest references | `/ingest`, `Input/`, `Raw/` | done |
 | B6 | Install Godot | Godot 4.7.2 at `~/.local/bin/godot` (`ADR-0001`, Version) | done |

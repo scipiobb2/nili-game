@@ -5,13 +5,13 @@
   "validated": [
     "canonical-instruction-link",
     "shared-skills-exposed-through-agents-link",
-    "manual-only-metadata-on-disk-both-clients"
+    "manual-only-metadata-on-disk-both-clients",
+    "native-claude-loads-router-and-real-state",
+    "native-claude-start-skill-invocation"
   ],
   "pending": [
-    "native-claude-loads-router-and-real-state",
-    "native-claude-start-skill-invocation",
     "native-codex-start-skill-runs-on-real-state-and-stops",
     "private-remote-with-allowlist-ignore"
   ],
-  "evidence": "_meta/audits/scaffold-review-2026-12-02/review.md"
+  "evidence": "_meta/audits/governance-revisit-2026-12-08/report.md"
 }

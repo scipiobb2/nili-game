@@ -41,7 +41,7 @@ state_signals:
 mechanical_checker: ""
 
 last_audited:
-  full_set: null
+  full_set: 2026-12-08   # baseline: _meta/audits/governance-revisit-2026-12-08/report.md
 ---
 
 # Doc-audit manifest

@@ -47,6 +47,8 @@ Engineering rules live in `~/.claude/CLAUDE.md` § Code and `engineering-standar
     line, not an error the player sees.
 11. **Played beats planned.** A design or teaching claim is settled only by a recorded
     playtest (`playtest-standard.md`). Until then it is a hypothesis, and records say so.
+    The owner's play of a prototype settles controls and build order, never a teaching
+    claim (`playtest-standard.md`, Owner play).
 
 ## Second opinion
 

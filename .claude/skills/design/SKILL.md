@@ -36,8 +36,9 @@ Real forks (two ways to teach the same idea) are interviewed, not decided silent
 
 ## Close
 
-- Write to `design/`: the curriculum entry, and `design/levels/<nn>-<slug>.md` for a level.
-  The first `/design` creates these files.
+- Write the curriculum entry in `design/curriculum.md`, and a decision record for each
+  decided fork. A hand-made level also gets `design/levels/<nn>-<slug>.md`, created by its
+  first `/design`; generated mazes need none (`design/concept.md`, Random mazes).
 - Everything here is a hypothesis until a playtest settles it (core-rule 11). Mark it so.
 - Add any build or playtest block it implies to the plan.
 - Have the other model review the session's batch of records (core-rule 12), and

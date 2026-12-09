@@ -1,0 +1,97 @@
+{
+  "author": "claude",
+  "automatic_memory": false,
+  "caller_session_id": "9f8e27e5-6124-4dd8-a5a2-4c94fdbea232",
+  "caller_session_ledger": "/home/boris/claude_projects/Nili game/_meta/audits/governance-revisit-2026-12-08/session-ledger.json",
+  "cwd": "/home/boris/claude_projects/Nili game",
+  "desktop": {
+    "cwd": "/home/boris/claude_projects/Nili game",
+    "delivery_mode": "open",
+    "delivery_status": "open-requested",
+    "error": null,
+    "session_id": "01a25832-a123-7c72-984d-70d0a7179715",
+    "target": "codex",
+    "uri": "codex://threads/01a25832-a123-7c72-984d-70d0a7179715",
+    "visibility": "not-verified"
+  },
+  "effort_verification": "Native startup header",
+  "elapsed_seconds": 53.24,
+  "executable": "/usr/lib/chatgpt/resources/codex",
+  "exit_code": 0,
+  "files": [
+    {
+      "path": "/home/boris/claude_projects/Nili game/.claude/skills/design/SKILL.md",
+      "sha256": "5c49c81e796c87f653154b23ff78703e9662587695395e9d765510f03498d489"
+    },
+    {
+      "path": "/home/boris/claude_projects/Nili game/INDEX.md",
+      "sha256": "44c6217a36c98606d537ae4c04f6ab28832eb0d38a61f00b6c81f4e28173ef83"
+    },
+    {
+      "path": "/home/boris/claude_projects/Nili game/_meta/core-rules.md",
+      "sha256": "fa5fe43f69a2e1d24e60b84a071967a07a08d0a697da7bc269c3b2ef09d03947"
+    },
+    {
+      "path": "/home/boris/claude_projects/Nili game/_meta/playtest-standard.md",
+      "sha256": "dc9858af419261580f7753f18edd147f538177ed1e61c2e57e28a11c1c953b2e"
+    },
+    {
+      "path": "/home/boris/claude_projects/Nili game/_meta/review-briefs.md",
+      "sha256": "d2933680484202f3815427fd93120552729bd546d86cfb5e2505c352e41a9245"
+    },
+    {
+      "path": "/home/boris/claude_projects/Nili game/_meta/vector-protocol.md",
+      "sha256": "fcb7864ea414ffa828cb0f339e97c843e1af954cfcfb94dd6f50de497210bf6e"
+    },
+    {
+      "path": "/home/boris/claude_projects/Agent compatibility/_meta/evidence/codex-judge-nili-game-2026-12-02/approval.json",
+      "sha256": "758d9e21887092bbd14d615f3ec84a0a68ce01ac7558499495f4fd330b739784"
+    }
+  ],
+  "files_read": [
+    "/home/boris/claude_projects/Nili game/.claude/skills/design/SKILL.md",
+    "/home/boris/claude_projects/Nili game/INDEX.md",
+    "/home/boris/claude_projects/Nili game/_meta/core-rules.md",
+    "/home/boris/claude_projects/Nili game/_meta/playtest-standard.md",
+    "/home/boris/claude_projects/Nili game/_meta/review-briefs.md",
+    "/home/boris/claude_projects/Nili game/_meta/vector-protocol.md"
+  ],
+  "files_required": [
+    "/home/boris/claude_projects/Nili game/.claude/skills/design/SKILL.md",
+    "/home/boris/claude_projects/Nili game/INDEX.md",
+    "/home/boris/claude_projects/Nili game/_meta/core-rules.md",
+    "/home/boris/claude_projects/Nili game/_meta/playtest-standard.md",
+    "/home/boris/claude_projects/Nili game/_meta/review-briefs.md",
+    "/home/boris/claude_projects/Nili game/_meta/vector-protocol.md"
+  ],
+  "finished_at": "2026-12-09T00:28:15.960018+00:00",
+  "judge_policy": {
+    "approval": {
+      "path": "/home/boris/claude_projects/Agent compatibility/_meta/evidence/codex-judge-nili-game-2026-12-02/approval.json",
+      "sha256": "758d9e21887092bbd14d615f3ec84a0a68ce01ac7558499495f4fd330b739784"
+    },
+    "mode": "guarded_read_only",
+    "project_root": "/home/boris/claude_projects/Nili game",
+    "strict_tool_exclusion_verified": false
+  },
+  "kind": "scope",
+  "launch": 1,
+  "level": "PROJECT",
+  "native_session_persistence": true,
+  "replacements": [],
+  "reported_effort": "high",
+  "reported_model": "gpt-6.2-astra",
+  "requested_effort": "high",
+  "requested_max_turns": null,
+  "requested_model": "gpt-6.2-astra",
+  "review_eligible": true,
+  "session_grant": null,
+  "session_id": "01a25832-a123-7c72-984d-70d0a7179715",
+  "session_launch": 1,
+  "session_launch_ceiling": 25,
+  "started_at": "2026-12-09T00:27:22.715534+00:00",
+  "status": "completed",
+  "target": "codex",
+  "timeout_seconds": 900,
+  "version": "codex-cli 0.171.0-alpha.13.2"
+}

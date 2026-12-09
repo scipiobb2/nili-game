@@ -13,6 +13,9 @@ fill its `<placeholders>`, save it as the run's prompt file, and run `review.py`
 The reviewer reads anything in the project with its own tools. Attach the files under
 review with `--file` as well: they arrive as snapshots taken at launch, and the run proves
 the reviewer read each of them whole, the safeguard against a review that read nothing.
+A run stops at `timeout_seconds` in `~/.claude/tools/agent_interop/config.json`, so attach
+every file the reviewer must read rather than leave it to explore. The configured model is
+in the same file; `review.py` checks it and the record names it.
 Keep the evidence in `_meta/audits/<name>-<date>/`, with a `review.md` that records the
 run and the disposition of each finding.
 

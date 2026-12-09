@@ -5,10 +5,8 @@ Resume pointer. When it disagrees with the disk, the disk is right.
 - **Date:** 2026-12-08
 - **Session:** 4 closed (ran 2026-12-07 to 2026-12-08). Next is session 5, which opens the
   plan's Phase 6, the governance revisit.
-- **Working mode (the owner, 2026-12-08):** work through the whole backlog at once; at each
-  fork take the recommended option, record it as "taken on recommendation (owner to
-  review)" and list it in the plan (Taken on recommendation). Pushes, money and anything
-  hard to undo still stop for the owner (plan, You are here).
+- **Working mode:** backlog mode since 2026-12-08 (`_meta/vector-protocol.md`, Two
+  shortcuts). Pushes, money and anything hard to undo still stop for the owner.
 
 ## What is live
 
@@ -20,8 +18,8 @@ Resume pointer. When it disagrees with the disk, the disk is right.
 - Tests: `./game/run_tests.sh`, 161 passing. Play checks: `game/tests/visual/`, two
   drivers; the editor check refuses below 20 fps, so keep its window visible.
 - Pushed up to `26a9ed9` on 2026-12-08, after Codex push reviews; later commits are local.
-- Codex reviews run at `gpt-6.2-astra` since `~/.claude` commit `b7bf0de`. A review is
-  capped at 900 s: attach the files it needs rather than let it explore.
+- Codex reviews: model and time limit are in `review.py`'s config; how to brief one is
+  `_meta/review-briefs.md`.
 
 ## Waiting on the owner
 

@@ -12,7 +12,7 @@ date_added: 2026-12-02
 | | |
 |---|---|
 | Phase | 0–3 done (3.4 parked, `ADR-0009`). Phase 4: experiments E1–E3 and rule cards built on 2026-12-03; execution model designed 2026-12-04 (`ADR-0013` to `ADR-0018`); 4.1k and 4.1l built 2026-12-04; outer-loop `/design` closed 2026-12-07 (`ADR-0021`, `ADR-0022`, review dispositioned); 4.1r, 4.1s, 4.1t, 4.1h and 4.1u built 2026-12-07; pushed up to `26a9ed9` 2026-12-08; 4.1v and 4.1w built 2026-12-07; next: 4.1x, the teaching-ladder `/design`, after the owner plays 4.1u to 4.1w |
-| Working mode | The owner, 2026-12-02: go from block to block without stopping; record each decision as it is made; stop only for something important (a choice about what the player meets, money, anything hard to undo) or when the plan is done. This is the plan-wide `auto-start` of `vector-protocol.md`; each push still needs the owner's yes (core-rule 7). **Added 2026-12-08:** work through the whole backlog at once. At each fork take the recommended option without asking, record it as a decision marked "taken on recommendation (owner to review)", and list it under Taken on recommendation below; the owner reviews them together. Still stop for money, anything hard to undo, and each push |
+| Working mode | Plan-wide `auto-start` since 2026-12-02 and backlog mode since 2026-12-08, both the owner's; what each allows and where each still stops is `vector-protocol.md`, Two shortcuts. Decisions taken on recommendation are listed below |
 | Where to work | `~/claude_projects/Nili game/`. Open sessions here and run `/start` |
 | Old folder | `~/PycharmProjects/nili-game` is the pre-scaffold clone. Not used any more; the owner may delete it once this folder is confirmed |
 | Pushed | The repo stays public (`ADR-0005`), so each push needs the owner's yes (core-rule 7) |
@@ -255,11 +255,20 @@ with a use-case class and a DTO (a plain copy of state passed between layers).
 The verb set and `_meta/` were chosen at scaffold time, before any work here. Re-open
 both once there is evidence:
 
-- [ ] Does each verb still describe something actually done? Cut the ones that don't.
-- [ ] Did a rule get discovered that isn't written down? Add it where it belongs.
-- [ ] Has a Tier-3 file earned its existence yet? Create the ones that have.
-- [ ] Does anything here duplicate an archetype convention? Point at it instead.
-- [ ] Run `/audit-docs`. The first run is the baseline.
+- [x] Does each verb still describe something actually done? Cut the ones that don't.
+  Done 2026-12-08: all six kept; `/design`'s close no longer promises a level file per
+  design, since mazes are generated. `/playtest` has not run yet but is Phase 5.
+- [x] Did a rule get discovered that isn't written down? Add it where it belongs. Done
+  2026-12-08: the owner's play (`playtest-standard.md`, core-rule 11), the working modes
+  (`vector-protocol.md`), the review time limit (`review-briefs.md`).
+- [x] Has a Tier-3 file earned its existence yet? Create the ones that have. Done
+  2026-12-08: none created. A `system-backlog.md` is near: the open Phase 4 blocks act as
+  the backlog and the letters ran out at 4.1z. New Phase 4 blocks take 4.5 onward; open
+  blocks move to `_meta/system-backlog.md` when this plan closes.
+- [x] Does anything here duplicate an archetype convention? Point at it instead. Done
+  2026-12-08: nothing beyond `vector-protocol.md`, which the archetype copies on purpose.
+- [x] Run `/audit-docs`. The first run is the baseline. Done 2026-12-08:
+  `_meta/audits/governance-revisit-2026-12-08/report.md`.
 
 ## Open decisions
 
@@ -283,7 +292,14 @@ both once there is evidence:
   the reports use "Momo" and "doggy" as examples.
 - Story and characters: a mascot, who introduces each idea, worlds. None exists yet.
 - The visual language's open questions (`design/visual-language.md`): how cards are
-  assembled (drag or tap), the log as icons, when code view appears.
+  assembled (drag or tap), the log as icons, when code view appears. Corrected
+  2026-12-08: drag or tap is answered by `ADR-0023`, the log as icons by block 4.1l; when
+  the code view appears is still open.
+- Is the Recorder rung now the bear's replay? `CLAUDE.md` glosses Recorder as "queue moves
+  and press Go", and block 4.2 still plans that. `design/concept.md` (point 8) maps
+  Recorder to the bear repeating the logged route, built in E1 (4.1a). If the concept
+  wins, 4.2 closes as covered and the router's gloss changes. Raised by the governance
+  revisit, 2026-12-08; it shapes what the player meets, so it waits for the owner.
 - A standing push permission after each finished block with green tests: a change to
   core-rule 7, offered to the owner on 2026-12-03, unanswered.
 - From the requirements (`design/requirements.md`):
@@ -300,6 +316,10 @@ weighed; the owner reviews them together and may reverse any.
 
 - `ADR-0027`: the log strip scrolls; tapping a cell opens a card with its cause (block
   4.1p).
+- Governance revisit, 2026-12-08 (Phase 6; what was weighed is in its report): the
+  owner's play written down as settling controls and build order, not teaching claims;
+  the working modes moved into `vector-protocol.md`; no `system-backlog.md` until this
+  plan closes, with new Phase 4 blocks numbered from 4.5.
 
 ## Exit criteria
 
@@ -321,3 +341,8 @@ weighed; the owner reviews them together and may reverse any.
   needs it.
 - The design ideas in `design/research-notes.md` (story, hints, sandbox, solver and
   more). Each reopens through `/design`.
+
+Corrections, 2026-12-08 (governance revisit): two items above were overtaken by the work.
+Drag-and-drop editing of rule cards was built in block 4.1h (`ADR-0023`); signs are still
+out. Procedural mazes are in: mazes have been random since 2026-12-03 (`design/concept.md`,
+Random mazes). Hand-made levels are the open item now (Open decisions).

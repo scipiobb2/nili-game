@@ -41,3 +41,17 @@ playing, and the evidence is what she did.
   "player 2", "player 3".
 - `/playtest` creates `playtests/` with the first record. Until the repo is private, that
   folder stays out of git (`.gitignore`).
+
+## Owner play
+
+Between her playtests the owner plays each new prototype and sends notes. Example: does
+pressing Space give visible feedback when no rule applies?
+
+- **What it settles:** whether a control works and reads clearly to an adult, and what
+  gets built next. It never settles what she learns or enjoys; that stays a hypothesis
+  until her playtest (core-rule 11).
+- **Record:** each point becomes a plan block or a decision record that cites "the
+  owner's play, YYYY-MM-DD". A play that raises several points gets a dated section in
+  `design/concept.md` first (example: "E3 and the rule cards, the owner's play,
+  2026-12-04").
+- **No frozen question and no verdict.** It needs no `/playtest` run.

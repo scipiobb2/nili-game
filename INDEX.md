@@ -19,26 +19,27 @@ The longer map. `CLAUDE.md` is the short one.
 | `review-briefs.md` | The questions a second-opinion review asks (core-rule 12) |
 | `secrets-index.md` | Where credentials live, never their values |
 | `doc-audit.md` | The `/audit-docs` manifest |
-| `decisions/` | ADR-0001 engine, ADR-0002 goal, ADR-0003 telemetry, ADR-0004 governance, ADR-0005 repo and hosting, ADR-0006 player details, ADR-0007 test framework, ADR-0008 grid coordinates, ADR-0009 telemetry stays local, ADR-0010 moves and facing, ADR-0011 visible maze, ADR-0012 rule cards, ADR-0013 Go runs once, ADR-0014 rules as plain ifs, ADR-0015 pointer steps through rules, ADR-0016 three program layouts, ADR-0017 log of causes and effects, ADR-0018 hero library in real Python, ADR-0019 log strip follows the view, ADR-0020 second-opinion points, ADR-0021 Go queue and first repeat card, ADR-0022 mechanics first, ladder later, ADR-0023 cards drag or tap, ADR-0024 repeat until stuck, ADR-0025 otherwise per rule, ADR-0026 Go shows it ran, ADR-0027 log strip scrolls and opens |
+| `session-state.md` | The resume pointer, written by `/handoff` |
+| `ingestion-log.md` | One row per ingested source |
+| `decisions/` | One record per decided fork, `ADR-NNNN-<slug>.md`; `ls _meta/decisions` lists them |
 | `plans/bootstrap.md` | The build plan and its blocks |
-| `audits/` | The founding review and the scaffold review |
+| `audits/` | Reviews and audits, one folder each with its evidence |
 | `archive/2026-01-sprint-era/` | The old docs and agent files, superseded |
 
 Design notes in `design/`: `vision.md`, `requirements.md`, `concept.md`, `curriculum.md`,
 `visual-language.md`, `telemetry.md`, `research-notes.md`.
 
-Created later by the verb that first needs them: `session-state.md` (`/handoff`),
-`ingestion-log.md` (`/ingest`), `design/` files (`/ingest`, `/design`), `playtests/`
-(`/playtest`).
+`/playtest` creates `playtests/` with the first record. `/design` creates `design/levels/`
+with the first hand-made level.
 
 ## Game (`game/`)
 
 | Path | What it holds |
 |---|---|
 | `project.godot`, `export_presets.cfg` | Project settings and the web export preset |
-| `main.tscn`, `src/adapters/scenes/game_root.tscn` | Entry scene and the game root |
+| `main.tscn`, `src/views/game_root.tscn` | Entry scene and the game root |
 | `src/` | Game code; its layout is set in `_meta/architecture.md` |
-| `src/adapters/resources/demo_level.tres` | Demo level |
+| `src/data/levels/` | Level resources: the demo level and the E1 mazes |
 | `tests/`, `run_tests.sh` | GUT tests and the script that runs them headless |
 | `addons/gut/` | GUT 9.7.1, unchanged from the release (`ADR-0007`) |
 

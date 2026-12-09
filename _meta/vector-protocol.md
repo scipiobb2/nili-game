@@ -38,6 +38,16 @@ On entering a work verb (`/build`, `/design`, `/playtest`, `/ingest`):
     Fold it in; never reduce the request to the bare id.
 - **`auto-start`** (opt-in, default off). As an argument (`/build auto-start`) it means
   "take the top item without asking". **Report which item it took**, so a pick is never silent.
+  - **Plan-wide**, the owner can switch it on for a whole plan; the plan's `You are here`
+    says so and since when. Then go from block to block and record each decision as it is
+    made.
+  - **Backlog mode** (the owner, 2026-12-08), on top of plan-wide auto-start: at each
+    design fork, take the recommended option without asking. Record it as a decision
+    marked "taken on recommendation (owner to review)" and list it under the plan's
+    `Taken on recommendation`, so the owner reviews them together.
+  - Plan-wide auto-start still stops for a choice about what the player meets; backlog
+    mode takes those on recommendation too. Neither passes a stop for money, anything
+    hard to undo, or a push (core-rule 7).
 
 ## Present the design before building
 
