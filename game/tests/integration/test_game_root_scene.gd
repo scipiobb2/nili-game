@@ -444,6 +444,32 @@ func test_the_rule_panel_fits_its_column_while_editing_a_repeat():
 	assert_lte(panel.get_combined_minimum_size().x, column, "the panel fits its column")
 
 
+# Block 4.1m (`ADR-0031`): the Code view's library pages show the files as they are, and
+# fit the column.
+func test_the_code_view_shows_each_library_file_as_it_is_and_fits():
+	var game_root := _timed_game_root()
+	var panel: RulePanel = game_root._rule_panel
+	panel.set_view("code")
+	assert_eq(panel.get_code_page(), RulePanel.CODE_PAGE_PROGRAM, "the program comes first")
+	assert_true(panel.get_python().begins_with(RuleBook.PYTHON_HEADER))
+	var column := panel.offset_right - panel.offset_left
+	for level in HeroLibrarySource.LEVELS:
+		panel.set_code_page(level)
+		await wait_process_frames(2)
+		var file := FileAccess.get_file_as_string("res://hero_library/%s.py" % level)
+		assert_gt(file.length(), 0, "%s.py is readable" % level)
+		assert_eq(panel.get_python(), file, "%s is shown as it is" % level)
+		assert_lte(panel.get_combined_minimum_size().x, column, "%s fits the column" % level)
+	panel.set_view(RuleCard.VIEW_PICTURES)
+	assert_false(panel.is_code_page_row_visible(), "the page buttons belong to the Code view")
+
+
+func test_a_missing_library_file_says_so_instead_of_showing_nothing():
+	var source := HeroLibrarySource.new("res://no_such_folder")
+	assert_eq(source.read(HeroLibrarySource.LEVEL_CHILD), HeroLibrarySource.MISSING_TEXT)
+	assert_push_error("cannot read")
+
+
 # Push review, 2026-12-07: Esc must also end a Space that is still held, or the next
 # repeat refills the queue.
 func test_esc_while_space_is_held_stops_adding_gos():

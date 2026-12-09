@@ -15,6 +15,16 @@ signal edit_mode_changed(editing: bool)
 signal go_requested
 signal view_changed(view: String)
 
+const CODE_PAGE_PROGRAM := "program"
+## The Code view's pages, in order: key and button label.
+const CODE_PAGES := [
+	[CODE_PAGE_PROGRAM, "Program"],
+	[HeroLibrarySource.LEVEL_CHILD, "Hero (simple)"],
+	[HeroLibrarySource.LEVEL_FULL, "Hero (full)"],
+]
+## The page buttons are smaller than the view tabs so all three fit the column.
+const CODE_PAGE_FONT_SIZE := 14
+
 var _book: RuleBook
 var _editing := false
 var _view := RuleCard.VIEW_PICTURES
@@ -22,6 +32,11 @@ var _view_buttons := {}
 var _rows: VBoxContainer
 var _scroll: ScrollContainer
 var _python: Label
+## The Code view's page: the program, or a level of the hero's library (`ADR-0031`).
+var _code_page := CODE_PAGE_PROGRAM
+var _code_page_row: HBoxContainer
+var _code_page_buttons := {}
+var _library := HeroLibrarySource.new()
 var _edit_button: Button
 var _add_button: Button
 ## The last Go's checks, by rule number from 1: `RuleCard.CHECK_YES` or `CHECK_NO`.
@@ -99,6 +114,7 @@ func _init() -> void:
 		views.add_child(button)
 		_view_buttons[spec[0]] = button
 	_view_buttons[_view].button_pressed = true
+	_code_page_row = _build_code_page_row()
 	_rows = VBoxContainer.new()
 	_add_button = Button.new()
 	_add_button.text = "+ Add rule"
@@ -121,9 +137,28 @@ func _init() -> void:
 	for child in [_tray, loop_buttons, _repeat_line, _loop_frame, _add_button, _python]:
 		program.add_child(child)
 	_scroll.add_child(program)
-	for child in [header, _queue_label, _note, views, _scroll]:
+	for child in [header, _queue_label, _note, views, _code_page_row, _scroll]:
 		box.add_child(child)
 	add_child(box)
+
+
+## The Code view's pages: the program, then the hero's library at two levels (`ADR-0031`).
+func _build_code_page_row() -> HBoxContainer:
+	var row := HBoxContainer.new()
+	var group := ButtonGroup.new()
+	for spec in CODE_PAGES:
+		var button := Button.new()
+		button.text = spec[1]
+		button.toggle_mode = true
+		button.button_group = group
+		button.focus_mode = Control.FOCUS_NONE
+		button.add_theme_font_size_override("font_size", CODE_PAGE_FONT_SIZE)
+		button.pressed.connect(set_code_page.bind(spec[0]))
+		row.add_child(button)
+		_code_page_buttons[spec[0]] = button
+	_code_page_buttons[_code_page].button_pressed = true
+	row.visible = false
+	return row
 
 
 func set_book(book: RuleBook) -> void:
@@ -421,7 +456,32 @@ func _refresh() -> void:
 	_add_button.visible = _editing
 	_refresh_repeat()
 	_python.visible = show_code or _editing
-	_python.text = _book.to_python(_checks, _loop_note())
+	_code_page_row.visible = show_code
+	_python.text = _python_text()
+
+
+## The Code view's text: the program, or a level of the hero's library (`ADR-0031`).
+## Editing always shows the program.
+func _python_text() -> String:
+	if _view == "code" and not _editing and _code_page != CODE_PAGE_PROGRAM:
+		return _library.read(_code_page)
+	return _book.to_python(_checks, _loop_note())
+
+
+## Shows "program" or a library level ("child", "full") in the Code view.
+func set_code_page(page: String) -> void:
+	_code_page = page
+	for key in _code_page_buttons:
+		_code_page_buttons[key].set_pressed_no_signal(key == page)
+	_refresh()
+
+
+func get_code_page() -> String:
+	return _code_page
+
+
+func is_code_page_row_visible() -> bool:
+	return _code_page_row.visible
 
 
 func _play_row(index: int, rule: Rule) -> Control:
@@ -508,7 +568,7 @@ func _refresh_repeat() -> void:
 		text += "   " + _loop_note()
 	_repeat_label.text = text
 	if _book != null:
-		_python.text = _book.to_python(_checks, _loop_note())
+		_python.text = _python_text()
 	var frame := StyleBoxFlat.new()
 	frame.draw_center = false
 	# The frame holds the cards; the Code view shows the loop as text instead.

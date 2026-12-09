@@ -1,0 +1,39 @@
+# The hero's library, simple level.
+# Given, shown without their insides:
+# - at_goal(): on the goal?
+# - count_ways_on(): ways on, not back,
+#   not chalked
+# - count_open(): open tiles, not chalked
+# - one_way_on(): the one way on
+# - back(): the way it came from
+# - move(way) and chalk()
+from child_givens import Givens
+
+
+class Hero(Givens):
+
+    def only_one_way_on(self):
+        if self.at_goal():
+            return False
+        return self.count_ways_on() == 1
+
+    def dead_end(self):
+        if self.at_goal():
+            return False
+        return self.count_ways_on() == 0
+
+    def leads_nowhere(self):
+        if self.at_goal():
+            return False
+        return self.count_open() <= 1
+
+    def take_that_way(self):
+        if self.count_ways_on() == 1:
+            self.move(self.one_way_on())
+
+    def turn_back(self):
+        if self.back() is not None:
+            self.move(self.back())
+
+    def chalk_here(self):
+        self.chalk()

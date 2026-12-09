@@ -74,3 +74,7 @@ jobs:
 
       - name: Check GDScript formatting
         run: gdformat --check game/src game/tests
+
+      # The hero's library (ADR-0031): each level must give the game's stored runs.
+      - name: Check the hero library in real Python
+        run: python game/tests/regression/test_hero_library.py

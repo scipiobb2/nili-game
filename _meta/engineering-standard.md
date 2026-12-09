@@ -35,8 +35,9 @@ and here is a finding.
 - Editor: `~/.local/bin/godot --path game -e` from the repository root.
 - Core boundary: `./tools/check_core_boundary.sh` fails if `entities/` or `logic/` use the
   scene tree, input, a clock, unseeded randomness or `await`. `run_tests.sh` runs it first.
-- Tests: `./game/run_tests.sh` from the repository root. It imports the project, then runs
-  every `test_*.gd` under `game/tests/`. Green means the whole suite and the line
+- Tests: `./game/run_tests.sh` from the repository root. It runs the hero library's Python
+  check (`game/tests/regression/test_hero_library.py`, `ADR-0031`), imports the project,
+  then runs every `test_*.gd` under `game/tests/`. Green means the whole suite and the line
   `All tests passed`.
 - Play check: the visual tests in `game/tests/visual/`. A driver script opens the real game
   window, sends key presses and saves screenshots; its procedure says what each shot must

@@ -140,12 +140,16 @@ with a use-case class and a DTO (a plain copy of state passed between layers).
   step lit). Go presses during a playback queue and show on the Go button ("Go (Space)
   +3"); a pass that changes nothing drops the queue with a note (the owner's request).
   Play check: `game/tests/visual/play-check-rules.md`.
-- [ ] 4.1m The hero's library (`ADR-0018`): a `Hero` class in real Python at two levels,
+- [x] 4.1m The hero's library (`ADR-0018`): a `Hero` class in real Python at two levels,
   Child and Full, each one `.py` file shown in the Code view, and a CI test that runs every
   level against a mock maze and compares runs with the game. Settle first how the Child
   file runs although it shows lower methods without bodies (design-batch review,
   2026-12-04): most likely the Child class inherits them from a base class the Child view
   does not show.
+  Done 2026-12-08 (`ADR-0031`): `game/hero_library/` holds `child.py` and `full.py`, shown
+  as they are on two new Code-view pages; the Child level inherits its given methods. A
+  Godot test stores the game's runs with the exact program text; a Python test runs that
+  text with both levels and must match (CI and `run_tests.sh`). Every check seen to fail.
 - [x] 4.1h Picture cards in edit mode: build rules by choosing cards, not words. After 4.1l.
   Done 2026-12-07 (`ADR-0023`): edit mode keeps the picture cards; a tray holds the "when"
   and "do" pieces; drag a piece onto a rule, or tap it and then the rule (the other
@@ -333,6 +337,8 @@ weighed; the owner reviews them together and may reverse any.
   plan closes, with new Phase 4 blocks numbered from 4.5 (`ADR-0028`).
 - `ADR-0030`: the rules' "way back" is the tile the hero came from, drawn dashed on the
   board; a bump changes nothing for them (block 4.1q).
+- `ADR-0031`: the hero's library files, the Child level inheriting its givens, two
+  Code-view pages, and a Python check that runs the shown program text (block 4.1m).
 
 ## Exit criteria
 

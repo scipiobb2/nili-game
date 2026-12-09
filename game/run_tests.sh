@@ -18,6 +18,17 @@ else
 	echo "Formatting check skipped: no .venv (see requirements.txt)."
 fi
 
+# 0c. THE HERO LIBRARY'S PYTHON CHECK (ADR-0031)
+# Runs the program text the game stored (golden/hero_library_runs.json) with each level of
+# the hero's library. It runs before the Godot tests, so "All tests passed" stays the last
+# line of a green run. CI's format job runs it too; locally it runs when python3 exists
+# and otherwise says it skipped.
+if command -v python3 >/dev/null 2>&1; then
+	python3 "$SCRIPT_DIR/tests/regression/test_hero_library.py"
+else
+	echo "Hero library check skipped: no python3."
+fi
+
 # 1. IMPORT ASSETS (Safe Mode)
 # --recovery-mode: disables editor plugins and GDExtensions to avoid crashes
 # --import: runs the editor import process and automatically quits

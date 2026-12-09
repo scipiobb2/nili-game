@@ -1,0 +1,53 @@
+# The hero's library, full level.
+# Every rule card's code is defined here,
+# down to the hero's body:
+# is_open, is_chalked, back, move,
+# chalk, at_goal and stuck.
+from hero_body import HeroBody
+
+
+class Hero(HeroBody):
+
+    def ways_on(self):
+        # Open, not back, not chalked.
+        return [
+            way for way in self.DIRECTIONS
+            if way != self.back()
+            and self.is_open(way)
+            and not self.is_chalked(way)
+        ]
+
+    def open_ways(self):
+        # Open and not chalked, back too.
+        return [
+            way for way in self.DIRECTIONS
+            if self.is_open(way)
+            and not self.is_chalked(way)
+        ]
+
+    def only_one_way_on(self):
+        if self.at_goal():
+            return False
+        return len(self.ways_on()) == 1
+
+    def dead_end(self):
+        if self.at_goal():
+            return False
+        return len(self.ways_on()) == 0
+
+    def leads_nowhere(self):
+        if self.at_goal():
+            return False
+        return len(self.open_ways()) <= 1
+
+    def take_that_way(self):
+        ways = self.ways_on()
+        if len(ways) == 1:
+            self.move(ways[0])
+
+    def turn_back(self):
+        if self.back() is not None:
+            self.move(self.back())
+
+    def chalk_here(self):
+        self.chalk()

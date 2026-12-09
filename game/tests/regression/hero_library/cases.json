@@ -1,0 +1,95 @@
+{
+	"about": "Cases for the hero-library check (ADR-0031). Maze rows: # wall, . open, S start, G goal. keys: hand moves before the Gos. rules: [condition, action, otherwise]. loop: none, repeat or until_stuck.",
+	"cases": [
+		{
+			"name": "walker after a bump",
+			"maze": ["S..#", "##.#", "....", "##G#"],
+			"keys": ["right", "up"],
+			"rules": [["only_one_way_on", "take_that_way", false]],
+			"loop": "none",
+			"repeat": 0,
+			"gos": 2
+		},
+		{
+			"name": "turn back with no way back",
+			"maze": ["S..#", "##.#", "....", "##G#"],
+			"keys": ["up"],
+			"rules": [["only_one_way_on", "turn_back", false]],
+			"loop": "none",
+			"repeat": 0,
+			"gos": 1
+		},
+		{
+			"name": "otherwise chain at a dead end",
+			"maze": ["S..#", "##.#", "....", "##G#"],
+			"keys": ["right", "right", "down", "down", "left", "left"],
+			"rules": [["only_one_way_on", "take_that_way", false], ["dead_end", "turn_back", true]],
+			"loop": "none",
+			"repeat": 0,
+			"gos": 3
+		},
+		{
+			"name": "sealing a branch with chalk",
+			"maze": ["###.#####", "###.#####", "S........", "########.", "########G"],
+			"keys": ["right", "right", "right", "up"],
+			"rules": [
+				["leads_nowhere", "chalk_here", false],
+				["only_one_way_on", "take_that_way", false],
+				["leads_nowhere", "chalk_here", false],
+				["dead_end", "turn_back", false]
+			],
+			"loop": "none",
+			"repeat": 0,
+			"gos": 3
+		},
+		{
+			"name": "chalking a marked tile again does nothing",
+			"maze": ["###.#####", "###.#####", "S........", "########.", "########G"],
+			"keys": ["right", "right", "right", "up", "up"],
+			"rules": [["leads_nowhere", "chalk_here", false], ["leads_nowhere", "chalk_here", false]],
+			"loop": "none",
+			"repeat": 0,
+			"gos": 2
+		},
+		{
+			"name": "repeat six walks the corridor to the goal",
+			"maze": ["###.#####", "###.#####", "S........", "########.", "########G"],
+			"keys": ["right", "right", "right", "right"],
+			"rules": [["only_one_way_on", "take_that_way", false]],
+			"loop": "repeat",
+			"repeat": 6,
+			"gos": 1
+		},
+		{
+			"name": "repeat four out of the dead end",
+			"maze": ["###.#####", "###.#####", "S........", "########.", "########G"],
+			"keys": ["right", "right", "right", "up", "up"],
+			"rules": [
+				["leads_nowhere", "chalk_here", false],
+				["dead_end", "turn_back", false],
+				["only_one_way_on", "take_that_way", false]
+			],
+			"loop": "repeat",
+			"repeat": 4,
+			"gos": 1
+		},
+		{
+			"name": "until stuck stops at a junction",
+			"maze": ["S..#", "##.#", "....", "##G#"],
+			"keys": ["right"],
+			"rules": [["only_one_way_on", "take_that_way", false]],
+			"loop": "until_stuck",
+			"repeat": 0,
+			"gos": 2
+		},
+		{
+			"name": "until stuck on a ring stops at the round limit",
+			"maze": ["S...#G", ".##.##", "....##"],
+			"keys": ["right"],
+			"rules": [["only_one_way_on", "take_that_way", false]],
+			"loop": "until_stuck",
+			"repeat": 0,
+			"gos": 1
+		}
+	]
+}

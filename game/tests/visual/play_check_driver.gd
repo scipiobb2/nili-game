@@ -65,6 +65,13 @@ func _run() -> void:
 	_game._rule_panel.set_view("code")
 	await _settle(0.1)
 	await _shot("06-code-view")
+	# Block 4.1m (`ADR-0031`): the hero's library at both levels, by clicking the pages.
+	await _click_at(_code_page_button("child"))
+	await _shot("06a-library-simple")
+	await _click_at(_code_page_button("full"))
+	await _shot("06b-library-full")
+	print("CODE PAGE ", _game._rule_panel.get_code_page())
+	await _click_at(_code_page_button("program"))
 	_game._rule_panel.set_view("pictures")
 
 	# The bug of 2026-12-04: Up onto the dead end must not bounce back.
@@ -190,6 +197,11 @@ func _shot(name: String) -> void:
 	var path := _out.path_join(name + ".png")
 	root.get_texture().get_image().save_png(path)
 	print("shot ", path)
+
+
+## The window position of a Code view page button: "program", "child" or "full".
+func _code_page_button(page: String) -> Vector2:
+	return _game._rule_panel._code_page_buttons[page].get_global_rect().get_center()
 
 
 ## The window position of slot `slot` in the log strip (slot 0 is the leftmost).

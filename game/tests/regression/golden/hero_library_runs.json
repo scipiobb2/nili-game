@@ -1,0 +1,262 @@
+{
+	"generated_by": "tests/regression/test_hero_library_runs.gd with NILI_REGENERATE_GOLDEN=1; do not edit",
+	"runs": [
+		{
+			"effects": [
+				"move right (1, 0)",
+				"bump up",
+				"move right (2, 0)",
+				"move down (2, 1)"
+			],
+			"gos": 2,
+			"keys": [
+				"right",
+				"up"
+			],
+			"maze": [
+				"S..#",
+				"##.#",
+				"....",
+				"##G#"
+			],
+			"name": "walker after a bump",
+			"program": "# Go runs these once, top to bottom.\nif hero.only_one_way_on():\n    hero.take_that_way()",
+			"round_limit": 30
+		},
+		{
+			"effects": [
+				"bump up"
+			],
+			"gos": 1,
+			"keys": [
+				"up"
+			],
+			"maze": [
+				"S..#",
+				"##.#",
+				"....",
+				"##G#"
+			],
+			"name": "turn back with no way back",
+			"program": "# Go runs these once, top to bottom.\nif hero.only_one_way_on():\n    hero.turn_back()",
+			"round_limit": 30
+		},
+		{
+			"effects": [
+				"move right (1, 0)",
+				"move right (2, 0)",
+				"move down (2, 1)",
+				"move down (2, 2)",
+				"move left (1, 2)",
+				"move left (0, 2)",
+				"move right (1, 2)",
+				"move right (2, 2)"
+			],
+			"gos": 3,
+			"keys": [
+				"right",
+				"right",
+				"down",
+				"down",
+				"left",
+				"left"
+			],
+			"maze": [
+				"S..#",
+				"##.#",
+				"....",
+				"##G#"
+			],
+			"name": "otherwise chain at a dead end",
+			"program": "# Go runs these once, top to bottom.\nif hero.only_one_way_on():\n    hero.take_that_way()\nelif hero.dead_end():\n    hero.turn_back()",
+			"round_limit": 30
+		},
+		{
+			"effects": [
+				"move right (1, 2)",
+				"move right (2, 2)",
+				"move right (3, 2)",
+				"move up (3, 1)",
+				"move up (3, 0)",
+				"chalk (3, 0)",
+				"move down (3, 1)",
+				"chalk (3, 1)",
+				"move down (3, 2)"
+			],
+			"gos": 3,
+			"keys": [
+				"right",
+				"right",
+				"right",
+				"up"
+			],
+			"maze": [
+				"###.#####",
+				"###.#####",
+				"S........",
+				"########.",
+				"########G"
+			],
+			"name": "sealing a branch with chalk",
+			"program": "# Go runs these once, top to bottom.\nif hero.leads_nowhere():\n    hero.chalk_here()\nif hero.only_one_way_on():\n    hero.take_that_way()\nif hero.leads_nowhere():\n    hero.chalk_here()\nif hero.dead_end():\n    hero.turn_back()",
+			"round_limit": 30
+		},
+		{
+			"effects": [
+				"move right (1, 2)",
+				"move right (2, 2)",
+				"move right (3, 2)",
+				"move up (3, 1)",
+				"move up (3, 0)",
+				"chalk (3, 0)"
+			],
+			"gos": 2,
+			"keys": [
+				"right",
+				"right",
+				"right",
+				"up",
+				"up"
+			],
+			"maze": [
+				"###.#####",
+				"###.#####",
+				"S........",
+				"########.",
+				"########G"
+			],
+			"name": "chalking a marked tile again does nothing",
+			"program": "# Go runs these once, top to bottom.\nif hero.leads_nowhere():\n    hero.chalk_here()\nif hero.leads_nowhere():\n    hero.chalk_here()",
+			"round_limit": 30
+		},
+		{
+			"effects": [
+				"move right (1, 2)",
+				"move right (2, 2)",
+				"move right (3, 2)",
+				"move right (4, 2)",
+				"move right (5, 2)",
+				"move right (6, 2)",
+				"move right (7, 2)",
+				"move right (8, 2)",
+				"move down (8, 3)",
+				"move down (8, 4)"
+			],
+			"gos": 1,
+			"keys": [
+				"right",
+				"right",
+				"right",
+				"right"
+			],
+			"maze": [
+				"###.#####",
+				"###.#####",
+				"S........",
+				"########.",
+				"########G"
+			],
+			"name": "repeat six walks the corridor to the goal",
+			"program": "# Go runs this loop once.\nfor _ in range(6):\n    if hero.only_one_way_on():\n        hero.take_that_way()",
+			"round_limit": 30
+		},
+		{
+			"effects": [
+				"move right (1, 2)",
+				"move right (2, 2)",
+				"move right (3, 2)",
+				"move up (3, 1)",
+				"move up (3, 0)",
+				"chalk (3, 0)",
+				"move down (3, 1)",
+				"move down (3, 2)"
+			],
+			"gos": 1,
+			"keys": [
+				"right",
+				"right",
+				"right",
+				"up",
+				"up"
+			],
+			"maze": [
+				"###.#####",
+				"###.#####",
+				"S........",
+				"########.",
+				"########G"
+			],
+			"name": "repeat four out of the dead end",
+			"program": "# Go runs this loop once.\nfor _ in range(4):\n    if hero.leads_nowhere():\n        hero.chalk_here()\n    if hero.dead_end():\n        hero.turn_back()\n    if hero.only_one_way_on():\n        hero.take_that_way()",
+			"round_limit": 30
+		},
+		{
+			"effects": [
+				"move right (1, 0)",
+				"move right (2, 0)",
+				"move down (2, 1)",
+				"move down (2, 2)"
+			],
+			"gos": 2,
+			"keys": [
+				"right"
+			],
+			"maze": [
+				"S..#",
+				"##.#",
+				"....",
+				"##G#"
+			],
+			"name": "until stuck stops at a junction",
+			"program": "# Go runs this loop once.\nwhile not hero.stuck():\n    if hero.only_one_way_on():\n        hero.take_that_way()",
+			"round_limit": 30
+		},
+		{
+			"effects": [
+				"move right (1, 0)",
+				"move right (2, 0)",
+				"move right (3, 0)",
+				"move down (3, 1)",
+				"move down (3, 2)",
+				"move left (2, 2)",
+				"move left (1, 2)",
+				"move left (0, 2)",
+				"move up (0, 1)",
+				"move up (0, 0)",
+				"move right (1, 0)",
+				"move right (2, 0)",
+				"move right (3, 0)",
+				"move down (3, 1)",
+				"move down (3, 2)",
+				"move left (2, 2)",
+				"move left (1, 2)",
+				"move left (0, 2)",
+				"move up (0, 1)",
+				"move up (0, 0)",
+				"move right (1, 0)",
+				"move right (2, 0)",
+				"move right (3, 0)",
+				"move down (3, 1)",
+				"move down (3, 2)",
+				"move left (2, 2)",
+				"move left (1, 2)",
+				"move left (0, 2)",
+				"move up (0, 1)",
+				"move up (0, 0)",
+				"move right (1, 0)"
+			],
+			"gos": 1,
+			"keys": [
+				"right"
+			],
+			"maze": [
+				"S...#G",
+				".##.##",
+				"....##"
+			],
+			"name": "until stuck on a ring stops at the round limit",
+			"program": "# Go runs this loop once.\nwhile not hero.stuck():\n    if hero.only_one_way_on():\n        hero.take_that_way()",
+			"round_limit": 30
+		}
+	]
+}

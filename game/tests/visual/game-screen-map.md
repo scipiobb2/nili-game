@@ -37,7 +37,7 @@ and 4.1u.
 - **1-9:** switches that rule; badges cleared; Python updated; telemetry `rules_changed`.
 - **R:** hero to start, chalk wiped, strip cleared, badges cleared, a playback and its
   queue stop.
-- **View tab:** cards and strip redraw in that view; Code hides the cards.
+- **View tab:** cards and strip redraw in that view; Code hides the cards and shows the page buttons "Program", "Hero (simple)", "Hero (full)"; a page button swaps the program for that level of the hero's library (`ADR-0031`), and editing always shows the program.
 - **Edit rules:** the cards stay; the tray, the Repeat controls and the edit buttons appear
   in place.
 - **Log cell tap:** a card above the strip says what happened in words and code, and its cause: the rule's own card as it fired, a key cap, or nothing; the cell gets a middle frame; telemetry `log_cell_opened`. A new cell, R or the bear's walk closes the scroll-back; R and the bear also close the card.

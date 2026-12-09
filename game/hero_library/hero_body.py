@@ -1,0 +1,137 @@
+"""The hero's body and a small maze: the primitives the shown library builds on.
+
+Never shown in the game. `full.py` and `child.py` define the hero's conditions and actions
+on top of these (`_meta/decisions/ADR-0031-hero-library-files-and-check.md`). The game does
+not run this file; a test runs it to prove the shown code behaves like the game.
+"""
+
+from __future__ import annotations
+
+UP = (0, -1)
+DOWN = (0, 1)
+LEFT = (-1, 0)
+RIGHT = (1, 0)
+WAY_NAMES = {UP: "up", DOWN: "down", LEFT: "left", RIGHT: "right"}
+
+Tile = tuple[int, int]
+Way = tuple[int, int]
+
+
+class Maze:
+    """A grid of open tiles and walls, with one goal. Outside the grid is a wall."""
+
+    def __init__(self, width: int, height: int, walls: set[Tile], goal: Tile) -> None:
+        """Args:
+        width: Tiles across.
+        height: Tiles down.
+        walls: The wall tiles.
+        goal: The goal tile.
+        """
+        self.width = width
+        self.height = height
+        self.walls = set(walls)
+        self.goal = goal
+
+    @classmethod
+    def from_rows(cls, rows: list[str]) -> tuple[Maze, Tile]:
+        """Reads a maze drawn as text: "#" wall, "." open, "S" start, "G" goal.
+
+        Returns:
+            The maze and the start tile.
+        """
+        walls: set[Tile] = set()
+        start = goal = (-1, -1)
+        for y, row in enumerate(rows):
+            for x, mark in enumerate(row):
+                if mark == "#":
+                    walls.add((x, y))
+                elif mark == "S":
+                    start = (x, y)
+                elif mark == "G":
+                    goal = (x, y)
+        return cls(len(rows[0]), len(rows), walls, goal), start
+
+    def is_open(self, tile: Tile) -> bool:
+        """Whether `tile` is inside the grid and not a wall."""
+        x, y = tile
+        inside = 0 <= x < self.width and 0 <= y < self.height
+        return inside and tile not in self.walls
+
+
+class HeroBody:
+    """The hero's body: where it stands, what it can sense next to it, and what it can do.
+
+    Every effect is written to `effects` in the same words the game's check uses, such as
+    "move right (2, 0)", "bump up" or "chalk (1, 0)".
+    """
+
+    DIRECTIONS = (UP, DOWN, LEFT, RIGHT)
+
+    def __init__(self, maze: Maze, start: Tile, round_limit: int) -> None:
+        """Args:
+        maze: The maze the hero walks.
+        start: Where the hero starts.
+        round_limit: The most rounds a "repeat until stuck" loop runs (`ADR-0024`).
+        """
+        self.maze = maze
+        self.position = start
+        self.round_limit = round_limit
+        self.effects: list[str] = []
+        self._way_back: Way | None = None
+        self._marks: set[Tile] = set()
+        self._rounds = 0
+        self._effects_at_round_start = 0
+
+    def _next(self, way: Way) -> Tile:
+        return (self.position[0] + way[0], self.position[1] + way[1])
+
+    def is_open(self, way: Way) -> bool:
+        """Whether the tile that way is open."""
+        return self.maze.is_open(self._next(way))
+
+    def is_chalked(self, way: Way) -> bool:
+        """Whether the tile that way carries a chalk mark."""
+        return self._next(way) in self._marks
+
+    def back(self) -> Way | None:
+        """The way to the tile the hero came from; None before its first move (`ADR-0030`)."""
+        return self._way_back
+
+    def at_goal(self) -> bool:
+        """Whether the hero stands on the goal."""
+        return self.position == self.maze.goal
+
+    def move(self, way: Way) -> None:
+        """Steps one tile that way, or bumps when it is not open."""
+        if not self.is_open(way):
+            self.effects.append(f"bump {WAY_NAMES[way]}")
+            return
+        self.position = self._next(way)
+        self._way_back = (-way[0], -way[1])
+        self.effects.append(f"move {WAY_NAMES[way]} ({self.position[0]}, {self.position[1]})")
+
+    def chalk(self) -> None:
+        """Marks the hero's tile, unless it is marked already or is the goal."""
+        if self.position in self._marks or self.at_goal():
+            return
+        self._marks.add(self.position)
+        self.effects.append(f"chalk ({self.position[0]}, {self.position[1]})")
+
+    def stuck(self) -> bool:
+        """Whether the last round changed nothing, asked before each round of a loop.
+
+        The game also stops the loop after `round_limit` rounds, so this says stuck then
+        too. Each call that answers no starts a new round.
+        """
+        if self._rounds > 0 and len(self.effects) == self._effects_at_round_start:
+            return True
+        if self._rounds >= self.round_limit or self.at_goal():
+            return True
+        self._rounds += 1
+        self._effects_at_round_start = len(self.effects)
+        return False
+
+    def new_go(self) -> None:
+        """Starts a new Go: a loop's rounds count from zero again."""
+        self._rounds = 0
+        self._effects_at_round_start = len(self.effects)

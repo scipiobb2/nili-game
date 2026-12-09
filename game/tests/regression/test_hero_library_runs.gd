@@ -1,0 +1,116 @@
+extends GutTest
+## The game's half of the hero-library check (`ADR-0031`).
+##
+## Plays each case in `hero_library/cases.json` in the core and compares the result with
+## `golden/hero_library_runs.json`: per case, the maze, the hand moves, the number of Gos,
+## the round limit, the program exactly as the Code view prints it, and every effect
+## (moves, bumps, chalk marks). `test_hero_library.py` then executes that program text with
+## each level of the hero's library and must get the same effects.
+##
+## To regenerate after an intended change: run the suite with NILI_REGENERATE_GOLDEN=1.
+## The test rewrites the file and still fails, so a regeneration never passes as green.
+
+const CASES_PATH := "res://tests/regression/hero_library/cases.json"
+const GOLDEN_PATH := "res://tests/regression/golden/hero_library_runs.json"
+const PROGRAM_CONFIG_PATH := "res://src/config/program.tres"
+const REGENERATE_ENV := "NILI_REGENERATE_GOLDEN"
+const GENERATED_BY := "tests/regression/test_hero_library_runs.gd with NILI_REGENERATE_GOLDEN=1; do not edit"
+
+
+func test_the_game_runs_match_the_stored_runs():
+	var cases: Array = JSON.parse_string(FileAccess.get_file_as_string(CASES_PATH))["cases"]
+	assert_gt(cases.size(), 0, "the case file has cases")
+	var round_limit: int = load(PROGRAM_CONFIG_PATH).round_limit
+	var runs := []
+	for case in cases:
+		runs.append(_run(case, round_limit))
+	var actual := JSON.stringify({"generated_by": GENERATED_BY, "runs": runs}, "\t", true) + "\n"
+	var golden_file := ProjectSettings.globalize_path(GOLDEN_PATH)
+	if OS.get_environment(REGENERATE_ENV) == "1":
+		var file := FileAccess.open(golden_file, FileAccess.WRITE)
+		file.store_string(actual)
+		file.close()
+		fail_test(
+			"Regenerated %s. Rerun without %s and review the diff." % [GOLDEN_PATH, REGENERATE_ENV]
+		)
+		return
+	if not FileAccess.file_exists(golden_file):
+		fail_test("Missing %s. Run once with %s=1 to create it." % [GOLDEN_PATH, REGENERATE_ENV])
+		return
+	assert_eq(actual, FileAccess.get_file_as_string(golden_file), "runs match %s" % GOLDEN_PATH)
+
+
+## Every case's run has at least one effect, so an empty run cannot pass unnoticed.
+func test_every_case_has_effects():
+	var cases: Array = JSON.parse_string(FileAccess.get_file_as_string(CASES_PATH))["cases"]
+	for case in cases:
+		var run := _run(case, 30)
+		assert_gt(run["effects"].size(), 0, "%s has effects" % case["name"])
+
+
+func _run(case: Dictionary, round_limit: int) -> Dictionary:
+	var parsed := _world_from_rows(case["maze"])
+	var play := ManualPlay.new(parsed["world"], MovementService.new())
+	play.set_round_limit(round_limit)
+	var book := RuleBook.new()
+	for spec in case["rules"]:
+		var rule := Rule.new(spec[0], spec[1])
+		rule.otherwise = spec[2]
+		book.add(rule)
+	if case["loop"] == "repeat":
+		book.set_repeat(int(case["repeat"]))
+	elif case["loop"] == "until_stuck":
+		book.set_until_stuck(true)
+	play.set_rules(book)
+	for key in case["keys"]:
+		play.try_move(RunEvent.direction_vector(key))
+	for go in int(case["gos"]):
+		play.run_rules()
+		while play.has_passes_left():
+			play.run_next_pass()
+	return {
+		"name": case["name"],
+		"maze": case["maze"],
+		"keys": case["keys"],
+		"gos": int(case["gos"]),
+		"round_limit": round_limit,
+		"program": book.to_python(),
+		"effects": _effects(play.get_events()),
+	}
+
+
+## The effects in the words `hero_body.py` writes: "move right (2, 0)", "bump up",
+## "chalk (1, 0)".
+func _effects(events: Array[RunEvent]) -> Array:
+	var effects := []
+	for event in events:
+		var fields := event.get_fields()
+		match event.kind:
+			RunEvent.KIND_MOVE:
+				if fields["outcome"] == "moved":
+					var to: Dictionary = fields["position_after"]
+					effects.append("move %s (%d, %d)" % [fields["direction"], to["x"], to["y"]])
+				else:
+					effects.append("bump %s" % fields["direction"])
+			RunEvent.KIND_CHALK_MARKED:
+				effects.append("chalk (%d, %d)" % [fields["tile"]["x"], fields["tile"]["y"]])
+	return effects
+
+
+## A maze drawn as rows: "#" wall, "." open, "S" start, "G" goal.
+func _world_from_rows(rows: Array) -> Dictionary:
+	var walls: Array[Vector2i] = []
+	var start := GridPos.new(0, 0)
+	var goal := GridPos.new(0, 0)
+	for y in rows.size():
+		var row: String = rows[y]
+		for x in row.length():
+			match row[x]:
+				"#":
+					walls.append(Vector2i(x, y))
+				"S":
+					start = GridPos.new(x, y)
+				"G":
+					goal = GridPos.new(x, y)
+	var width: int = rows[0].length()
+	return {"world": GridWorld.new(width, rows.size(), start, goal, walls)}
