@@ -16,6 +16,9 @@ const KIND_CHALK_MARKED := "chalk_marked"
 const KIND_RULE_CHECKED := "rule_checked"
 ## A rule not checked because an earlier rule in its "otherwise" chain held (`ADR-0025`).
 const KIND_RULE_SKIPPED := "rule_skipped"
+## A rule that said no earlier in this pass would say yes where the hero now stands: it was
+## checked too early (`ADR-0035`). Stays in the core's stream, like `rule_checked`.
+const KIND_RULE_MISSED := "rule_missed"
 ## A pass of a Repeat ×N run begins (`ADR-0021`): pass `pass` of `of`. Stays in the core's
 ## stream, like `rule_checked`.
 const KIND_PASS_STARTED := "pass_started"
@@ -115,6 +118,11 @@ static func rule_checked(rule_number: int, rule: Rule, held: bool) -> RunEvent:
 ## Rule `rule_number` (from 1) was skipped: an earlier rule in its chain held (`ADR-0025`).
 static func rule_skipped(rule_number: int) -> RunEvent:
 	return RunEvent.new(KIND_RULE_SKIPPED, {"rule": rule_number})
+
+
+## Rule `rule_number` (from 1) said no earlier in this pass and would say yes now (`ADR-0035`).
+static func rule_missed(rule_number: int) -> RunEvent:
+	return RunEvent.new(KIND_RULE_MISSED, {"rule": rule_number})
 
 
 ## A "repeat until stuck" run stopped at the round limit after `rounds` rounds (`ADR-0024`).

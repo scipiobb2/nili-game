@@ -22,7 +22,7 @@ position is a fail before looking at the shots.
 | `02-on-T-starter-rules-on` | The junction tile under the hero has a dashed outline: the way back (`ADR-0030`) |
 | `03-pass-rule-1-no` | ">" beside rule 1; rule 1 dims and shows a cross with "no" |
 | `04-pass-rule-2-yes` | ">" beside rule 2; tick and "yes"; the hero has started up |
-| `05-pass-ended` | No pointer; badges no, yes, yes; the hero is back on T; the strip under the maze ends with an up arrow badged 2 and a down arrow badged 3; key presses carry a key cap |
+| `05-pass-ended` | No pointer; badges "too late" (hollow tick, `ADR-0035`: rule 1 said no on T, then the hero stood in the dead end), yes, yes; the hero is back on T; the strip under the maze ends with an up arrow badged 2 and a down arrow badged 3; key presses carry a key cap |
 | `06-code-view` | `# no`, `# yes`, `# yes` at the end of the three `if` lines; the strip reads `hero.move_right()` and so on, the same calls as the program |
 | `06a-library-simple` | "Hero (simple)" is pressed under the view tabs; the column shows `child.py` as it is: the "Given" list, then `class Hero(Givens):` and its methods; no line runs past the column |
 | `06b-library-full` | "Hero (full)" is pressed; the column shows `full.py` from its header to `ways_on` with its list. The driver prints `CODE PAGE full` |

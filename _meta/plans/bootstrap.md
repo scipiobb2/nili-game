@@ -272,7 +272,7 @@ with a use-case class and a DTO (a plain copy of state passed between layers).
   mode showed no code. Done 2026-12-08: in Column the tray is pinned above the scrolling
   rules; in the Code view each edit card shows its code side. Two scene tests, each seen to
   fail on a planted break; play-check shot 06d.
-- [ ] 4.7 Chalk feels broken (the owner's play, 2026-12-08): with the three starter rules on,
+- [x] 4.7 Chalk feels broken (the owner's play, 2026-12-08): with the three starter rules on,
   the hero walked into a dead end and turned back, and no chalk appeared. Cause, from the
   log strip: in one Go rule 1 (leads nowhere: chalk it) is checked before rule 2 walks into
   the dead end, and rule 3 turns back in the same Go, so rule 1 never sees the dead end.
@@ -292,6 +292,10 @@ with a use-case class and a DTO (a plain copy of state passed between layers).
     condition. Deterministic: the core records it as an event.
   Open: build the "missed" mark now as an owner prototype, or leave it to the teaching
   ladder (4.1x), which decides when hints fade.
+  Done 2026-12-08 as an owner prototype, the owner's yes (`ADR-0035`): a rule that said no
+  and would say yes after a later move in the same Go shows a hollow tick and "too late";
+  the Code view says `# no, then yes: too late`. Three tests, each seen to fail on a planted
+  break; play-check shot 05. When it fades is for 4.1x.
 
 ### Phase 5 — First playtest
 

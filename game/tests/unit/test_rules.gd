@@ -108,6 +108,49 @@ func test_turn_back_with_no_way_back_says_yes_and_stays_put():
 	assert_true(checks[0].get_fields()["held"], "the check says yes")
 
 
+# The "missed" mark (`ADR-0035`): the owner's dead end of 2026-12-08. Rule 1 is checked one
+# tile early, rule 2 walks into the dead end, where rule 1 would now say yes, then rule 3
+# turns back in the same Go.
+func test_a_rule_checked_too_early_is_marked_missed_after_the_move():
+	var play := ManualPlay.new(_world(), MovementService.new())
+	var book := RuleBook.starter()
+	for rule in book.get_rules():
+		rule.enabled = true
+	play.set_rules(book)
+	for direction in [Vector2i.RIGHT, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.DOWN, Vector2i.LEFT]:
+		play.try_move(direction)
+	play.take_new_events()
+	play.run_rules()
+	var steps := []
+	for event in play.take_new_events():
+		var fields := event.get_fields()
+		match event.kind:
+			RunEvent.KIND_RULE_CHECKED:
+				steps.append("check %d %s" % [fields["rule"], "yes" if fields["held"] else "no"])
+			RunEvent.KIND_MOVE:
+				steps.append("move %s" % fields["direction"])
+			RunEvent.KIND_RULE_MISSED:
+				steps.append("missed %d" % fields["rule"])
+	assert_eq(
+		steps,
+		["check 1 no", "check 2 yes", "move left", "missed 1", "check 3 yes", "move right"],
+		"rule 1 is missed right after the move into the dead end"
+	)
+
+
+func test_a_go_that_misses_nothing_has_no_missed_mark():
+	# In the top corridor rule 1 says no before the walk and would still say no after it.
+	var play := ManualPlay.new(_world(), MovementService.new())
+	var book := RuleBook.starter()
+	for rule in book.get_rules():
+		rule.enabled = true
+	play.set_rules(book)
+	play.try_move(Vector2i.RIGHT)
+	play.take_new_events()
+	play.run_rules()
+	assert_false(_kinds(play.take_new_events()).has(RunEvent.KIND_RULE_MISSED))
+
+
 func test_a_hand_move_runs_no_rules():
 	var play := _play(true)
 	play.try_move(Vector2i.RIGHT)

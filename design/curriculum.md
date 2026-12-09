@@ -35,7 +35,8 @@ owner's play that started it is in `design/concept.md`.
   branch under plain `if`s (`ADR-0014`, tested); finding an order that does, a chalk rule
   straight after the walker (chalk it, take it, chalk it, turn back), is the first puzzle.
 - **What to watch in a playtest:** does she follow the pointer, and can she say why a rule
-  did nothing? Does she reorder rules on purpose? Does pressing Go repeatedly make her ask
+  did nothing? Does she reorder rules on purpose? Does a "too late" mark
+  (`ADR-0035`) lead her to a working order? Does pressing Go repeatedly make her ask
   for something that repeats?
 
 ## Repeat ×N, her first loop

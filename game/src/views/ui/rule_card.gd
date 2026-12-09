@@ -27,6 +27,9 @@ const CHECK_NO := "no"
 ## Not checked: an earlier rule in its "otherwise" chain held (`ADR-0025`). A dash and the
 ## word.
 const CHECK_SKIPPED := "skipped"
+## Said no in its turn, but would say yes where the hero stands now: checked too early
+## (`ADR-0035`). A hollow tick and the words.
+const CHECK_MISSED := "too late"
 
 ## The situation each condition stands for, as a 3x3 picture with the hero in the middle,
 ## facing up. "#" wall, "." open, "^" the one way on, "b" the way back (dashed), "x" chalk.
@@ -135,7 +138,9 @@ func _notification(what: int) -> void:
 func _draw() -> void:
 	if rule == null:
 		return
-	var alpha := 1.0 if rule.enabled and _check not in [CHECK_NO, CHECK_SKIPPED] else 0.45
+	var alpha := (
+		1.0 if rule.enabled and _check not in [CHECK_NO, CHECK_SKIPPED, CHECK_MISSED] else 0.45
+	)
 	if half != HALF_BOTH:
 		_draw_half(alpha)
 		return
@@ -169,7 +174,7 @@ func _draw() -> void:
 		_draw_chain_tag(when_rect)
 	if _check != CHECK_NONE:
 		# Across the gap between the halves: empty in every view, so it hides no picture.
-		var width := 84.0 if _check == CHECK_SKIPPED else 58.0
+		var width := 84.0 if _check in [CHECK_SKIPPED, CHECK_MISSED] else 58.0
 		_draw_check_badge(Rect2(Vector2(size.x * 0.57 - width * 0.5, 2), Vector2(width, 24)))
 	if _is_pointed:
 		var frame := StyleBoxFlat.new()
@@ -229,18 +234,13 @@ func _draw_check_badge(rect: Rect2) -> void:
 			INK,
 			3.0
 		)
+	elif _check == CHECK_MISSED:
+		# A hollow tick: a thick ink tick with a paper line inside it.
+		var tick := _tick_points(mark)
+		draw_polyline(tick, INK, 5.0)
+		draw_polyline(tick, PAPER, 2.0)
 	elif _check == CHECK_YES:
-		draw_polyline(
-			PackedVector2Array(
-				[
-					mark.position + Vector2(0, mark.size.y * 0.55),
-					mark.position + Vector2(mark.size.x * 0.4, mark.size.y),
-					mark.position + Vector2(mark.size.x, 0)
-				]
-			),
-			INK,
-			3.0
-		)
+		draw_polyline(_tick_points(mark), INK, 3.0)
 	else:
 		_cross(mark, INK)
 	_text(
@@ -248,6 +248,17 @@ func _draw_check_badge(rect: Rect2) -> void:
 		Rect2(rect.position + Vector2(20, 0), Vector2(rect.size.x - 22, rect.size.y)),
 		15,
 		1.0
+	)
+
+
+## The three points of a tick inside `mark`.
+func _tick_points(mark: Rect2) -> PackedVector2Array:
+	return PackedVector2Array(
+		[
+			mark.position + Vector2(0, mark.size.y * 0.55),
+			mark.position + Vector2(mark.size.x * 0.4, mark.size.y),
+			mark.position + Vector2(mark.size.x, 0)
+		]
 	)
 
 

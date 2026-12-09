@@ -612,6 +612,42 @@ func _edit_cards(node: Node) -> Array:
 	return found
 
 
+# The "missed" mark (`ADR-0035`), through the real screen: on the card and in the Code view.
+func test_a_rule_checked_too_early_shows_too_late_on_its_card_and_in_code():
+	var game_root: Node2D = load("res://src/views/game_root.tscn").instantiate()
+	var level := LevelData.new()
+	level.width = 4
+	level.height = 4
+	level.start = Vector2i(0, 0)
+	level.goal = Vector2i(2, 3)
+	level.tile_size = 0.0
+	var walls: Array[Vector2i] = [
+		Vector2i(3, 0),
+		Vector2i(0, 1),
+		Vector2i(1, 1),
+		Vector2i(3, 1),
+		Vector2i(0, 3),
+		Vector2i(1, 3),
+		Vector2i(3, 3)
+	]
+	level.walls = walls
+	game_root.level_data = level
+	game_root.telemetry_enabled = false
+	game_root.progress_directory = "user://test_progress"
+	game_root.rule_seconds_per_step = 0.0
+	add_child_autofree(game_root)
+	var panel: RulePanel = game_root._rule_panel
+	for index in 3:
+		panel.toggle_rule(index)
+	for direction in [Vector2i.RIGHT, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.DOWN, Vector2i.LEFT]:
+		game_root._on_move_attempted(direction)
+	game_root._on_go_requested()
+	assert_eq(panel.get_check(1), RuleCard.CHECK_MISSED, "rule 1: too late")
+	assert_eq(panel.get_check(3), RuleCard.CHECK_YES, "rule 3 turned back")
+	panel.set_view("code")
+	assert_true(panel.get_python().contains("# " + RulePanel.MISSED_NOTE), "the Code view says it")
+
+
 func test_a_missing_library_file_says_so_instead_of_showing_nothing():
 	var source := HeroLibrarySource.new("res://no_such_folder")
 	assert_eq(source.read(HeroLibrarySource.LEVEL_CHILD), HeroLibrarySource.MISSING_TEXT)

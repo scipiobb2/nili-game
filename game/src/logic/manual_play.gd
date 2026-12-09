@@ -148,6 +148,9 @@ func _run_pass() -> int:
 	var rules := _rules.get_rules()
 	# Whether a rule in the current "otherwise" chain has held (`ADR-0025`).
 	var chain_held := false
+	# Rules that said no this pass, and those already marked missed (`ADR-0035`).
+	var said_no: Array[int] = []
+	var missed: Array[int] = []
 	for index in rules.size():
 		var rule := rules[index]
 		if not rule.enabled:
@@ -161,6 +164,7 @@ func _run_pass() -> int:
 		var held := _runner.holds(rule, _world, _chalk, _current_position, _way_back)
 		_events.append(RunEvent.rule_checked(number, rule, held))
 		if not held:
+			said_no.append(index)
 			continue
 		chain_held = true
 		if _runner.chalks(rule, _world, _chalk, _current_position):
@@ -172,11 +176,23 @@ func _run_pass() -> int:
 		if direction != Vector2i.ZERO:
 			_apply_move(direction, number)
 			moves += 1
+			_mark_missed(rules, said_no, missed)
 		if is_at_goal():
 			break
 	_last_changed = moves + marks > 0
 	_ran_pass = true
 	return moves
+
+
+## After a move: each rule that said no earlier in this pass and would say yes here now was
+## checked too early (`ADR-0035`). Each is marked once per pass.
+func _mark_missed(rules: Array[Rule], said_no: Array[int], missed: Array[int]) -> void:
+	for index in said_no:
+		if missed.has(index):
+			continue
+		if _runner.holds(rules[index], _world, _chalk, _current_position, _way_back):
+			missed.append(index)
+			_events.append(RunEvent.rule_missed(index + 1))
 
 
 ## The chalked tiles, sorted.

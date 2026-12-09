@@ -296,6 +296,8 @@ func _play_pass(events: Array[RunEvent]) -> void:
 				_rule_panel.show_pass(fields["pass"], fields["of"])
 			RunEvent.KIND_RULE_SKIPPED:
 				_rule_panel.show_skip(fields["rule"])
+			RunEvent.KIND_RULE_MISSED:
+				_rule_panel.show_missed(fields["rule"])
 			RunEvent.KIND_RULE_CHECKED:
 				_rule_panel.show_check(fields["rule"], fields["held"])
 			RunEvent.KIND_CHALK_MARKED:

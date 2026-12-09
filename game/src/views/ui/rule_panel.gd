@@ -28,6 +28,8 @@ const CODE_PAGE_FONT_SIZE := 14
 ## Ends the Code view line of the rule being read during a Go (`ADR-0032`): a comment, so
 ## the text stays Python.
 const POINTER_NOTE := "<- now"
+## The Code view's note for a rule checked too early (`ADR-0035`).
+const MISSED_NOTE := "no, then yes: too late"
 const LAYOUT_COLUMN := "column"
 const LAYOUT_WORKSHOP := "workshop"
 ## The layouts, in order: key and button label (`ADR-0016`, `ADR-0032`).
@@ -329,6 +331,13 @@ func show_skip(rule_number: int) -> void:
 		_keep_in_view.call_deferred(_rows.get_child(rule_number - 1))
 
 
+## Rule `rule_number` (from 1) said no in its turn but would say yes where the hero now
+## stands: it was checked too early (`ADR-0035`). The pointer stays where it is.
+func show_missed(rule_number: int) -> void:
+	_checks[rule_number] = RuleCard.CHECK_MISSED
+	_refresh()
+
+
 ## The pointer leaves the program; the yes and no marks stay until `clear_checks`.
 func end_checks() -> void:
 	_pointer = 0
@@ -566,6 +575,9 @@ func _python_text() -> String:
 	if _view == "code" and not _editing and _code_page != CODE_PAGE_PROGRAM:
 		return _library.read(_code_page)
 	var notes := _checks.duplicate()
+	for number in notes:
+		if notes[number] == RuleCard.CHECK_MISSED:
+			notes[number] = MISSED_NOTE
 	if _pointer > 0:
 		var check: String = notes.get(_pointer, "")
 		notes[_pointer] = (check + "  " if check != "" else "") + POINTER_NOTE
