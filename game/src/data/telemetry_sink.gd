@@ -13,12 +13,17 @@ const PLAYER_ID_FILE := "player_id.txt"
 
 ## Telemetry's name for the core's run entry (`design/telemetry.md`, Level attempt).
 const ENTRY_NAMES := {RunEvent.ENTRY_START: "select", RunEvent.ENTRY_RESTART: "restart"}
+## The fixed lists for `log_cell_opened` (`design/telemetry.md`). They mirror the log
+## strip's cell kinds and causes; a test keeps the two in step.
+const LOG_CELL_KINDS: Array[String] = ["move", "bump", "chalk", "goal", "go"]
+const LOG_CELL_CAUSES: Array[String] = ["key", "rule", "none"]
 
 ## The fields each event may carry beyond the envelope.
 const ALLOWED_PROPERTIES := {
 	"session_start": ["cold_start"],
 	"session_end": ["reason"],
 	"rules_changed": ["rules", "otherwise", "loop", "repeat_count"],
+	"log_cell_opened": ["kind", "cause"],
 	"level_start": ["level_id", "attempt_id", "entry", "maze_seed"],
 	"level_win": ["level_id", "attempt_id", "steps_taken", "attempt_elapsed_ms"],
 	"level_fail": ["level_id", "attempt_id", "attempt_elapsed_ms", "reason"],
@@ -144,6 +149,19 @@ func record_rules(book: RuleBook) -> void:
 		"rules_changed",
 		{"rules": rules, "otherwise": otherwise, "loop": loop, "repeat_count": book.get_repeat()}
 	)
+
+
+## Records `log_cell_opened` (`ADR-0027`): she tapped a log cell to see its details.
+## Only names from the fixed lists leave; anything else drops the event.
+##
+## Args:
+##     kind: The cell's kind, one of `LOG_CELL_KINDS`.
+##     cause: What caused it, one of `LOG_CELL_CAUSES`.
+func record_log_cell(kind: String, cause: String) -> void:
+	if not (LOG_CELL_KINDS.has(kind) and LOG_CELL_CAUSES.has(cause)):
+		print_debug("Telemetry: dropped log_cell_opened, a name is not on the fixed lists")
+		return
+	_emit("log_cell_opened", {"kind": kind, "cause": cause})
 
 
 ## Records `session_end`, best effort.

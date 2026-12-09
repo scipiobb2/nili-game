@@ -12,7 +12,7 @@ From the repository root. A game window opens for about 20 seconds.
 ~/.local/bin/godot --path game --resolution 1600x900 --script res://tests/visual/play_check_driver.gd -- /tmp/nili-play-check
 ```
 
-The driver prints `WALKER AT 5,2` and ends with `PLAY CHECK DONE at 8,4`. Any other
+The driver prints `WALKER AT 5,2`, the two `STRIP` lines named below, and ends with `PLAY CHECK DONE at 8,4`. Any other
 position is a fail before looking at the shots.
 
 ## Look at, and what counts as a pass
@@ -28,9 +28,13 @@ position is a fail before looking at the shots.
 | `10-queue-shown` | The Go button reads `Go (Space) +3` |
 | `11-queue-dropped` | `Go (Space)` again; the note says 3 waiting Go presses were dropped |
 | `12-walker-one-tile` | One tile right of the junction's neighbour; rules 1, 3, 4 show "off" and no badge |
+| `12a-strip-scrolled-back` | The strip starts at the first cell (three right arrows with key caps); the right end is an outlined "▶ 5 more" button, not a cell. The driver prints `STRIP HIDDEN BEFORE 5` |
+| `12b-details-rule-card` | A card above the strip, over the tapped cell: "Moved up", `hero.move_up()`, "Because of rule 2", and rule 2's own picture card; the tapped cell has a middle frame |
+| `12c-details-key-cap` | The card says "Moved right", `hero.move_right()`, and "Because of your key press" beside a key cap, with no rule card |
+| `12d-strip-follows-again` | The card is closed; the left end is an outlined "◀ 5 more" button and the newest cell is last. The driver prints `STRIP FOLLOWING true DETAILS OPEN -1` |
 | `13-goal-map-editor` | The map editor fills the column under the speed row; rule lines say `(rule)`; the hint under the maze does not reach the column |
 | `14-bear-walking-strip-lit` | The strip shows the bear's route without badges; one cell has a heavy frame |
-| `15-strip-in-code-view` | Code cells; the lit cell stays in view, earlier cells counted as `+N` |
+| `15-strip-in-code-view` | Code cells; the lit cell stays in view, between "◀ N more" and "N more ▶" buttons when hidden cells lie on both sides |
 | every shot | The speed row is at the top of the right column. No badge covers a card's picture, symbol or action icon; every state reads without colour |
 
 ## Records

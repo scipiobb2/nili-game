@@ -3,8 +3,8 @@
 Resume pointer. When it disagrees with the disk, the disk is right.
 
 - **Date:** 2026-12-08
-- **Session:** 5 in progress (2026-12-08). Phase 6, the governance revisit, is done; the
-  next block is 4.1p.
+- **Session:** 5 in progress (2026-12-08). Phase 6, the governance revisit, is done;
+  4.1p (the browsable log) is built; next is 4.1q.
 - **Working mode:** backlog mode since 2026-12-08 (`_meta/vector-protocol.md`, Two
   shortcuts). Pushes, money and anything hard to undo still stop for the owner.
 
@@ -15,9 +15,9 @@ Resume pointer. When it disagrees with the disk, the disk is right.
   (4.1w), Go cells in the log strip (4.1y), the queue counter, Esc and held Space (4.1t),
   and the end-of-maze key fixes (4.1r, 4.1s). Decisions `ADR-0021` to `ADR-0027`.
 - Commits are made without asking (core-rule 7, 2026-12-07); pushes still need the yes.
-- Tests: `./game/run_tests.sh`, 161 passing. Play checks: `game/tests/visual/`, two
+- Tests: `./game/run_tests.sh` (it prints the count). Play checks: `game/tests/visual/`, two
   drivers; the editor check refuses below 20 fps, so keep its window visible.
-- Pushed up to `26a9ed9` on 2026-12-08, after Codex push reviews; later commits are local.
+- Pushed up to `e3e3130` on 2026-12-08, after Codex push reviews; later commits are local.
 - Codex reviews: model and time limit are in `review.py`'s config; how to brief one is
   `_meta/review-briefs.md`.
 
@@ -34,5 +34,5 @@ Resume pointer. When it disagrees with the disk, the disk is right.
 ## Recommended next
 
 Phase 6 (governance revisit) is done (2026-12-08). Next, the backlog in backlog mode:
-4.1p (the browsable log, `ADR-0027`), then 4.1q, 4.1m, 4.1n and 4.1o. 4.1x waits for the
+4.1q, then 4.1m, 4.1n and 4.1o (4.1p done 2026-12-08). 4.1x waits for the
 owner's play; 4.1z comes after 4.1x.

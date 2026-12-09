@@ -132,6 +132,7 @@ it must answer" when its feature is built. Recorder: `record_mode_enter`,
 | Event | When | Fields |
 |---|---|---|
 | `rules_changed` | The player switches, edits, adds, removes or reorders a rule, or changes a loop card or an "otherwise" switch | `rules`: the switched-on rules in order, as `condition->action` names from the fixed lists; `otherwise`: for each of them, whether it continues a chain (`ADR-0025`); `loop`: `none`, `repeat` or `until_stuck`; `repeat_count`: N for Repeat ×N, else 0 (push review, 2026-12-08) |
+| `log_cell_opened` | The player taps a cell in the log strip to see its details (`ADR-0027`, block 4.1p) | `kind`: `move`, `bump`, `chalk`, `goal` or `go`; `cause`: `key`, `rule` or `none`. Nothing else: no rule content, no position |
 
 ### Errors
 

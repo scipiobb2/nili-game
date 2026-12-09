@@ -2,8 +2,8 @@ extends SceneTree
 ## Drives the real game window through the rule-pass play check
 ## (`game/tests/visual/play-check-rules.md`) and saves a screenshot at each step, so the
 ## check can be repeated and looked at. Keys go through Godot's input pipeline, as a
-## player's would; view switches and rule edits call the panel's public methods (no
-## mouse clicks yet).
+## player's would; view switches and rule edits call the panel's public methods. The log
+## strip's clicks and wheel notches go through the viewport's input (block 4.1p).
 ##
 ## Run from the repository root:
 ##     ~/.local/bin/godot --path game --resolution 1600x900 \
@@ -102,6 +102,32 @@ func _run() -> void:
 	await _shot("12-walker-one-tile")
 	var at: GridPos = _game.get_current_grid_position()
 	print("WALKER AT ", at.x, ",", at.y)
+
+	# Block 4.1p (`ADR-0027`): two more Gos overflow the strip; it scrolls, and a tapped
+	# cell opens its details. Clicks and the wheel go through the viewport's input.
+	for press in 2:
+		await _key(KEY_SPACE)
+		await _pass_end()
+	var strip: LogStrip = _game._log_strip
+	print("STRIP HIDDEN BEFORE ", strip.layout()["before"])
+	for notch in 5:
+		await _wheel(_strip_slot(1), MOUSE_BUTTON_WHEEL_UP)
+	await _shot("12a-strip-scrolled-back")
+	print("STRIP SCROLLED ", strip.layout())
+	await _click_at(_strip_slot(_slot_with_cause(LogStrip.CAUSE_RULE)))
+	await _shot("12b-details-rule-card")
+	for notch in 40:
+		await _wheel(_strip_slot(1), MOUSE_BUTTON_WHEEL_UP)
+	await _click_at(_strip_slot(_slot_with_cause(LogStrip.CAUSE_KEY)))
+	await _shot("12c-details-key-cap")
+	for tries in 20:
+		if strip.is_following():
+			break
+		await _click_at(_strip_slot(strip.slot_count() - 1))
+	await _click_at(strip.get_detail_card().get_global_rect().get_center())
+	await _shot("12d-strip-follows-again")
+	print("STRIP FOLLOWING ", strip.is_following(), " DETAILS OPEN ", strip.get_open_index())
+
 	for press in 6:
 		await _key(KEY_SPACE)
 	await _pass_end()
@@ -159,6 +185,52 @@ func _shot(name: String) -> void:
 	var path := _out.path_join(name + ".png")
 	root.get_texture().get_image().save_png(path)
 	print("shot ", path)
+
+
+## The window position of slot `slot` in the log strip (slot 0 is the leftmost).
+func _strip_slot(slot: int) -> Vector2:
+	var strip: LogStrip = _game._log_strip
+	var width := strip.cell_width()
+	var x := LogStrip.PAD + maxi(slot, 0) * (width + LogStrip.GAP) + width * 0.5
+	return strip.get_global_rect().position + Vector2(x, strip.size.y * 0.5)
+
+
+## The slot of the first shown cell caused by `cause`, or 0 when none shows.
+func _slot_with_cause(cause: String) -> int:
+	var strip: LogStrip = _game._log_strip
+	var shown := strip.layout()
+	var offset := 1 if shown["before"] > 0 else 0
+	for index in range(shown["first"], shown["first"] + shown["count"]):
+		if strip.details(index)["cause"] == cause:
+			return index - shown["first"] + offset
+	print("NO SHOWN CELL CAUSED BY ", cause)
+	return 0
+
+
+## A left click at `at`, through the viewport's input, as a player's mouse would.
+func _click_at(at: Vector2) -> void:
+	for pressed in [true, false]:
+		var event := InputEventMouseButton.new()
+		event.button_index = MOUSE_BUTTON_LEFT
+		event.pressed = pressed
+		event.button_mask = MOUSE_BUTTON_MASK_LEFT if pressed else 0
+		event.position = at
+		event.global_position = at
+		root.push_input(event, true)
+		await process_frame
+	await _settle(0.1)
+
+
+## One notch of the mouse wheel at `at`.
+func _wheel(at: Vector2, button: MouseButton) -> void:
+	for pressed in [true, false]:
+		var event := InputEventMouseButton.new()
+		event.button_index = button
+		event.pressed = pressed
+		event.position = at
+		event.global_position = at
+		root.push_input(event, true)
+		await process_frame
 
 
 ## Waits until the Go being played back, and any queued after it, has ended.

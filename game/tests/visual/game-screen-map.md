@@ -10,7 +10,7 @@ and 4.1u.
 
 | State | Controls | Indicators |
 |---|---|---|
-| **Play** (default) | Keys: arrows or WASD (move, held keys repeat), Space (Go; held, it adds Gos), Esc (drop waiting Gos, end a Repeat after this pass), 1-9 (switch rule N), - and + (speed), R (restart). Buttons: "Slower -", "+ Faster" (top of the right column), "Go (Space)", "Edit rules", view tabs "Pictures", "Symbols", "Words", "Code", one checkbox per rule (labelled 1, 2, 3...). A click on a card flips it | Maze with hero (yellow circle), goal (flag), chalk (X on tiles). "Speed Nx". Rule cards filling the right column (scroll when many), "off" on switched-off cards. Log strip under the maze (`ADR-0019`). Controls hint under the strip |
+| **Play** (default) | Keys: arrows or WASD (move, held keys repeat), Space (Go; held, it adds Gos), Esc (drop waiting Gos, end a Repeat after this pass), 1-9 (switch rule N), - and + (speed), R (restart). Buttons: "Slower -", "+ Faster" (top of the right column), "Go (Space)", "Edit rules", view tabs "Pictures", "Symbols", "Words", "Code", one checkbox per rule (labelled 1, 2, 3...). A click on a card flips it. On the strip: the wheel or a drag scrolls, a "more" button pages, a tap on a cell opens its details card above the strip, a tap on the card or the same cell closes it | Maze with hero (yellow circle), goal (flag), chalk (X on tiles). "Speed Nx". Rule cards filling the right column (scroll when many), "off" on switched-off cards. Log strip under the maze (`ADR-0019`); when full, "◀ N more" and "N more ▶" buttons at its ends (`ADR-0027`). Controls hint under the strip |
 | **Pass playing** (after Go, `ADR-0015`) | Moves are ignored until it ends; Space queues another Go. R still restarts | ">" pointer and heavy frame on the rule being read; badge "yes" (tick), "no" (cross) or "skipped" (dash) per card the pointer reaches; "no" and "skipped" cards dim. A card in an "otherwise" chain carries an "otherwise" tag. "Go (Space) +N" and a large line "N more Gos waiting (Esc stops)" while N wait. With a loop card, "Repeat ×N   left: L" or "Repeat until stuck   round R" above the framed rules; a run stopped at the round limit leaves a note. The strip adds cells badged with the rule's number. A pass that changes nothing drops the queue and shows a note under the header |
 | **After a pass** | As Play | Badges stay; the pointer is gone. A key press or a rule edit clears the badges |
 | **Code view** | As Play, without cards or checkboxes | The program as Python; each checked rule's `if` line ends `# yes` or `# no` |
@@ -40,5 +40,7 @@ and 4.1u.
 - **View tab:** cards and strip redraw in that view; Code hides the cards.
 - **Edit rules:** the cards stay; the tray, the Repeat controls and the edit buttons appear
   in place.
+- **Log cell tap:** a card above the strip says what happened in words and code, and its cause: the rule's own card as it fired, a key cap, or nothing; the cell gets a middle frame; telemetry `log_cell_opened`. A new cell, R or the bear's walk closes the scroll-back; R and the bear also close the card.
+- **Wheel, drag or "more" button on the strip:** older or newer cells come in; reaching the end follows the newest again, as does any new cell.
 - **Esc:** waiting Gos dropped, a held Space ended, a running Repeat ends after the pass
   playing now; a note says which.

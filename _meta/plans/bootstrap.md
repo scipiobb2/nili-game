@@ -160,12 +160,16 @@ with a use-case class and a DTO (a plain copy of state passed between layers).
 - [ ] 4.1o `/design` scoring and rewards: paying to edit the route, earning from the bear's
   walk, losing for bumps and extra steps (`design/concept.md`, the owner's play of
   2026-12-04, point 5).
-- [ ] 4.1p The log strip, browsable (the owner's notes, 2026-12-04, asked again 2026-12-08;
+- [x] 4.1p The log strip, browsable (the owner's notes, 2026-12-04, asked again 2026-12-08;
   shape decided by `ADR-0027`):
   the "+N" cell opens the earlier cells, and tapping a cell shows its details: what it
   was in words and code, and the rule that caused it, with that rule's condition and
   action as they were when it fired. More details will join as causes and effects grow
   (`ADR-0017`).
+  Done 2026-12-08: the strip scrolls by wheel, drag and "more" buttons and follows the
+  newest unless scrolled back; a tap opens `LogDetailCard` with the rule card as it
+  fired; telemetry `log_cell_opened`. 16 new tests, each seen to fail on a planted break;
+  play check `records/2026-12-08-rules.md`.
 - [ ] 4.1q `/design` how a rule knows which way is "on" (the owner, 2026-12-07; backlog):
   mid-corridor, "one way on: take it" goes the way the last move went. As built, every
   move sets the hero's facing (`ADR-0010`), a bump into a wall included, and "the way

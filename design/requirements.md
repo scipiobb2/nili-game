@@ -78,7 +78,7 @@ builds a requirement uses these as its tests.
   removed and the queue can be cleared, and the queue stays readable.
 - **R3 and R4:** walking into a wall leaves the hero on the same tile with a "blocked"
   result that reaches the screen, never a silent failure.
-- **R6 Log:** replaced by the log strip (`ADR-0019`, `game/src/views/ui/log_strip.gd`): while she plays, the newest cells show; after she scrolls back, older ones may; while the bear walks, its lit step stays in view (`ADR-0027`). Earlier cells are counted as "+N". The old text panel (`ActionLog`) was removed in block 4.1l.
+- **R6 Log:** replaced by the log strip (`ADR-0019`, `game/src/views/ui/log_strip.gd`): while she plays, the newest cells show; after she scrolls back, older ones may; while the bear walks, its lit step stays in view (`ADR-0027`). Hidden cells sit behind "◀ N more" and "N more ▶" buttons. The old text panel (`ActionLog`) was removed in block 4.1l.
 - **R7 Stop on failure, and Stop:** a Stop button halts a run and leaves the world
   consistent; a run past the step limit stops with a friendly message.
 - **R10 Win:** the win screen offers "Play again (R)" and "Next maze (Enter)" and stays

@@ -209,6 +209,20 @@ func _on_go_requested() -> void:
 	_play_pass(_forward_events())
 
 
+## The rule numbered `number` (from 1), for the log's details card (`ADR-0027`). The panel
+## is locked while a pass plays back, so this is the rule as it was when it fired; the
+## strip keeps its own copy.
+func _fired_rule(number: int) -> Rule:
+	var rules := _rule_book.get_rules()
+	if number < 1 or number > rules.size():
+		return null
+	return rules[number - 1]
+
+
+func _fired_in_chain(number: int) -> bool:
+	return number >= 1 and number <= _rule_book.size() and _rule_book.continues_chain(number - 1)
+
+
 func _set_queued(count: int) -> void:
 	_queued_gos = count
 	if _rule_panel != null:
@@ -258,7 +272,9 @@ func _play_pass(events: Array[RunEvent]) -> void:
 				changes += 1
 				_shown_chalk.append(Vector2i(fields["tile"]["x"], fields["tile"]["y"]))
 				_world_view.set_chalk(_shown_chalk)
-				_log_strip.add_chalk(fields["rule"])
+				_log_strip.add_chalk(
+					fields["rule"], _fired_rule(fields["rule"]), _fired_in_chain(fields["rule"])
+				)
 			RunEvent.KIND_MOVE:
 				changes += 1
 				var direction := RunEvent.direction_vector(fields["direction"])
@@ -269,7 +285,13 @@ func _play_pass(events: Array[RunEvent]) -> void:
 					_hero_view.move_along(tiles, _step_seconds() * 0.6)
 				else:
 					_hero_view.play_bonk(direction)
-				_log_strip.add_move(direction, moved, fields["rule"])
+				_log_strip.add_move(
+					direction,
+					moved,
+					fields["rule"],
+					_fired_rule(fields["rule"]),
+					_fired_in_chain(fields["rule"])
+				)
 			RunEvent.KIND_GOAL_REACHED:
 				_log_strip.add_goal()
 			_:
@@ -635,7 +657,13 @@ func _build_log_strip() -> void:
 	_log_strip.offset_bottom = STRIP_BOTTOM
 	_log_strip.set_view(_rule_panel.get_view())
 	_rule_panel.view_changed.connect(_log_strip.set_view)
+	_log_strip.cell_opened.connect(_on_log_cell_opened)
 	$HUD.add_child(_log_strip)
+
+
+func _on_log_cell_opened(kind: String, cause: String) -> void:
+	if _telemetry != null:
+		_telemetry.record_log_cell(kind, cause)
 
 
 func _on_rules_changed() -> void:

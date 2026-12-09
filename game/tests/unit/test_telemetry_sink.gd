@@ -246,3 +246,28 @@ func test_a_rule_name_off_the_fixed_lists_drops_the_event():
 	book.get_rules()[0].action = "sample text"
 	sink.record_rules(book)
 	assert_eq(_read(sink).size(), 1, "only the session start; the rules event was dropped")
+
+
+# Block 4.1p (`ADR-0027`): opening a log cell records what kind of cell and what kind of
+# cause, from fixed lists only.
+func test_opening_a_log_cell_records_its_kind_and_cause():
+	var sink := _sink()
+	sink.record_log_cell(LogStrip.KIND_BUMP, LogStrip.CAUSE_RULE)
+	var records := _read(sink)
+	assert_eq(records.size(), 2, "session_start, then the event")
+	var record: Dictionary = records[records.size() - 1]
+	assert_eq(record["event_name"], "log_cell_opened")
+	assert_eq(record.get("kind"), "bump")
+	assert_eq(record.get("cause"), "rule")
+
+
+func test_a_log_cell_outside_the_fixed_lists_is_dropped():
+	var sink := _sink()
+	sink.record_log_cell("anything", LogStrip.CAUSE_KEY)
+	sink.record_log_cell(LogStrip.KIND_MOVE, "free text")
+	assert_eq(_read(sink).size(), 1, "only session_start was written")
+
+
+func test_the_log_cell_lists_match_the_strip():
+	assert_eq(TelemetrySink.LOG_CELL_KINDS, LogStrip.KINDS)
+	assert_eq(TelemetrySink.LOG_CELL_CAUSES, LogStrip.CAUSES)

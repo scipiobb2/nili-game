@@ -109,6 +109,17 @@ func test_go_plays_one_pass_back_on_the_cards_and_in_the_log():
 	assert_eq(panel.get_pointer(), 0, "the pointer leaves when the pass ends")
 	var strip: LogStrip = game_root._log_strip
 	assert_true(strip.describe().ends_with("rule 2: hero.move_down()"), "the strip names the rule")
+	# Block 4.1p (`ADR-0027`): the cell carries the rule as it was when it fired.
+	var fired: Dictionary = strip.details(strip.entry_count() - 1)
+	var starter: Rule = RuleBook.starter().get_rules()[1]
+	assert_eq(fired["cause"], LogStrip.CAUSE_RULE)
+	var shown: Rule = fired["rule"]
+	assert_not_null(shown, "the cell kept a copy of the rule")
+	if shown != null:
+		assert_eq([shown.condition, shown.action], [starter.condition, starter.action])
+	assert_true(
+		strip.cell_opened.is_connected(game_root._on_log_cell_opened), "taps reach telemetry"
+	)
 	var hero_grid: GridPos = game_root.get_node("WorldView/HeroView").get_grid_position()
 	assert_eq(Vector2i(hero_grid.x, hero_grid.y), Vector2i(0, 1), "the view follows")
 	game_root._on_move_attempted(Vector2i.RIGHT)
