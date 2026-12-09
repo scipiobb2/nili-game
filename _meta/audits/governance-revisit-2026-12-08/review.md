@@ -22,3 +22,14 @@
 
 The plan, the brief, the resume pointer and `.agent-setup.json` are state, not standing
 instructions, so they were not part of this scope review.
+
+## Run 2: standing documents changed by blocks 4.1m (2026-12-08)
+
+- Target Codex, model `gpt-6.2-astra` (verified), effort `high`. Kind `scope`, level
+  `PROJECT`. Session `01a258a6-cebb-7843-857d-fdea0e2adb08`. Evidence in `run-2/`.
+- Files: `_meta/engineering-standard.md` (clean), `INDEX.md` (two findings).
+
+| # | Finding | Disposition |
+|---|---|---|
+| 1 | `INDEX.md`: "GUT 9.7.1, unchanged from the release" | Deferred again: text this session did not touch, as in run 1 |
+| 2 | `INDEX.md`: "the demo level and the E1 mazes" lists today's level sets | Fixed: "Level resources" |

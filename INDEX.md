@@ -39,7 +39,7 @@ with the first hand-made level.
 | `project.godot`, `export_presets.cfg` | Project settings and the web export preset |
 | `main.tscn`, `src/views/game_root.tscn` | Entry scene and the game root |
 | `src/` | Game code; its layout is set in `_meta/architecture.md` |
-| `src/data/levels/` | Level resources: the demo level and the E1 mazes |
+| `src/data/levels/` | Level resources |
 | `tests/`, `run_tests.sh` | GUT tests and the script that runs them headless, with the hero library's Python check |
 | `hero_library/` | The hero's library in real Python, shown in the Code view and run by a test (`ADR-0031`) |
 | `addons/gut/` | GUT 9.7.1, unchanged from the release (`ADR-0007`) |

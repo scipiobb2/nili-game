@@ -41,7 +41,7 @@ can try.
 | B5 | Room to ingest references | `/ingest`, `Input/`, `Raw/` | done |
 | B6 | Install Godot | Godot 4.7.2 at `~/.local/bin/godot` (`ADR-0001`, Version) | done |
 | B7 | Repo visibility and hosting, a few dollars acceptable | `_meta/decisions/ADR-0005` | done |
-| B8 | The daughter learns programming by playing | `design/concept.md`, `design/curriculum.md`; experiments E1–E3, the rule model (4.1k, 4.1l), picture-card editing (4.1h) and prototypes of Repeat ×N, Repeat until stuck and "otherwise" (4.1u–4.1w) built; plan Phase 4–5 | in progress; the owner plays the loop prototypes before the ladder (4.1x); her first playtest waits (4.1b) |
+| B8 | The daughter learns programming by playing | `design/concept.md`, `design/curriculum.md`; experiments E1–E3, the rule model (4.1k, 4.1l), picture-card editing (4.1h) and prototypes of Repeat ×N, Repeat until stuck and "otherwise" (4.1u–4.1w), the browsable log, the way back, the hero's library in real Python, Workshop and scoring with honey jars (4.1m–4.1q) built; plan Phase 4–5 | in progress; the owner plays the loop prototypes before the ladder (4.1x); her first playtest waits (4.1b) |
 | B9 | Telemetry to learn how the game is played | `ADR-0003`, `ADR-0009`; `design/telemetry.md`; local sink | in progress: local only |
 | B10 | Maybe Steam, as an indie example | `ADR-0002`: a later gate | parked |
 | B11 | Say when to switch to the new folder | `_meta/plans/bootstrap.md`, You are here | done |

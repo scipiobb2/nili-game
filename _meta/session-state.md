@@ -3,36 +3,46 @@
 Resume pointer. When it disagrees with the disk, the disk is right.
 
 - **Date:** 2026-12-08
-- **Session:** 5 in progress (2026-12-08). Phase 6, the governance revisit, is done;
-  4.1p, 4.1q, 4.1m, 4.1n and 4.1o are built.
+- **Session:** 5 closed (2026-12-08). Next is session 6.
 - **Working mode:** backlog mode since 2026-12-08 (`_meta/vector-protocol.md`, Two
   shortcuts). Pushes, money and anything hard to undo still stop for the owner.
 
 ## What is live
 
-- Built this session, as owner prototypes: picture-card editing by drag or tap (4.1h),
-  Repeat ×N (4.1u), Repeat until stuck with a round limit (4.1v), "otherwise" chains
-  (4.1w), Go cells in the log strip (4.1y), the queue counter, Esc and held Space (4.1t),
-  and the end-of-maze key fixes (4.1r, 4.1s). Decisions `ADR-0021` to `ADR-0027`.
+- Session 5: Phase 6, the governance revisit (`_meta/audits/governance-revisit-2026-12-08/`);
+  the Recorder stage parked by the owner (`ADR-0029`); then, in backlog mode, the browsable
+  log strip (4.1p, `ADR-0027`), the way back from the tile the hero came from (4.1q,
+  `ADR-0030`), the hero's library in real Python with its check (4.1m, `ADR-0031`), the
+  Code view's pointer and a first Workshop layout (4.1n, `ADR-0032`), and scoring with
+  honey jars (4.1o, `ADR-0033`). Two design-batch reviews in
+  `_meta/audits/design-batch-review-2026-12-08/`.
 - Commits are made without asking (core-rule 7, 2026-12-07); pushes still need the yes.
-- Tests: `./game/run_tests.sh` (it prints the count). Play checks: `game/tests/visual/`, two
-  drivers; the editor check refuses below 20 fps, so keep its window visible.
-- Pushed up to `e3e3130` on 2026-12-08, after Codex push reviews; later commits are local.
+- Tests: `./game/run_tests.sh` (it prints the count; it also runs the hero library's
+  Python check). Play checks: `game/tests/visual/`, two drivers; the editor check refuses
+  below 20 fps, so keep its window visible.
+- Saved progress: honey jars in `user://progress/progress.json`. Tests and play checks
+  write to `user://test_progress` instead; a break run in a scratch copy shares the real
+  `user://` folder, so it must not reach the default.
+- Pushed up to `e3e3130` on 2026-12-08; the commits after it are local and need a Codex
+  push review and the owner's yes.
 - Codex reviews: model and time limit are in `review.py`'s config; how to brief one is
   `_meta/review-briefs.md`.
 
 ## Waiting on the owner
 
+- Review the decisions under Taken on recommendation in the plan: `ADR-0027`, the
+  governance revisit's three, `ADR-0030` to `ADR-0033`.
+- A push of the local commits, after their Codex push review.
 - Play the loop and chain prototypes (4.1u–4.1w): the teaching ladder `/design` (4.1x)
   waits for that play.
-- Review the decisions listed under Taken on recommendation in the plan (`ADR-0027`, and
-  the governance revisit's three).
+- Art and sound sources (plan, Open decisions): block 4.4 (effects and first sounds)
+  waits for them.
 - The session "Define second-opinion points in existing projects": answers on eight
   projects; its Commerce branch is unmerged.
 - The player's first playtest (4.1b): postponed until the game is more mature.
 
 ## Recommended next
 
-Phase 6 (governance revisit) is done (2026-12-08). Next, the backlog in backlog mode:
-The backlog blocks 4.1m to 4.1q are done (2026-12-08); Mini is block 4.5. 4.1x waits for the
-owner's play; 4.1z comes after 4.1x.
+Every backlog block that does not wait on the owner is done. Next: the Codex push review
+of the local commits, then 4.1x once the owner has played the loop prototypes. After 4.1x:
+4.1z (pictures for the loop cards) and 4.5 (Mini).
