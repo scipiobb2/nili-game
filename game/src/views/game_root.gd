@@ -18,6 +18,9 @@ const NO_RULES_NOTE := "No rule is switched on. Press 1-9 or Edit rules to switc
 ## Screen space kept free for the program column on the right (`ADR-0016`), and the margin
 ## round the maze.
 const SIDE_PANEL_WIDTH := 376.0
+## In the Workshop layout the program takes about this share of the window, never less
+## than the column (`ADR-0032`).
+const WORKSHOP_SHARE := 0.5
 const MARGIN := 16.0
 ## Below the maze: the log strip (`ADR-0019`) above the controls hint.
 const STRIP_TOP := -116.0
@@ -64,6 +67,9 @@ var _controls: ControlsConfig
 var _speed_index := 1
 var _speed_label: Label
 var _speed_panel: PanelContainer
+## The right-hand area's width: the column, or wider in Workshop (`ADR-0032`).
+var _side_width := SIDE_PANEL_WIDTH
+var _hint: Label
 ## True while a Go plays back; key presses are ignored until it ends.
 var _is_playing_pass := false
 ## Go presses made during a playback; each runs as its own pass, in turn.
@@ -105,7 +111,7 @@ func _ready() -> void:
 	_build_map_editor()
 	_build_controls_hint()
 	if is_inside_tree():
-		get_viewport().size_changed.connect(_fit_to_screen)
+		get_viewport().size_changed.connect(_apply_layout)
 	_connect_input()
 	_initialize_world()
 	_sync_hero_to_state()
@@ -141,6 +147,23 @@ func _initialize_world() -> void:
 	_log_strip.clear()
 
 
+## Sizes the right-hand area for the layout (`ADR-0032`), moves the panels, the strip and the
+## hint to match, then fits the maze. Runs on a layout switch and a window resize.
+func _apply_layout() -> void:
+	var viewport := get_viewport_rect().size if is_inside_tree() else FALLBACK_VIEWPORT
+	_side_width = SIDE_PANEL_WIDTH
+	if _rule_panel != null and _rule_panel.get_layout() == RulePanel.LAYOUT_WORKSHOP:
+		_side_width = maxf(SIDE_PANEL_WIDTH, floorf(viewport.x * WORKSHOP_SHARE))
+	for panel in [_rule_panel, _map_editor]:
+		if panel != null:
+			panel.offset_left = -(_side_width - MARGIN)
+	if _log_strip != null:
+		_log_strip.offset_right = -_side_width
+	if _hint != null:
+		_hint.offset_right = -_side_width
+	_fit_to_screen()
+
+
 ## Sizes the maze to the screen (levels with tile size 0), also after a window resize.
 func _fit_to_screen() -> void:
 	var tile := _level_config.tile_size
@@ -158,7 +181,7 @@ func _fit_to_screen() -> void:
 
 func _fitted_tile_size(world: GridWorld) -> float:
 	var viewport := get_viewport_rect().size if is_inside_tree() else FALLBACK_VIEWPORT
-	var available := viewport - Vector2(SIDE_PANEL_WIDTH + 2 * MARGIN, BOTTOM_RESERVED + MARGIN)
+	var available := viewport - Vector2(_side_width + 2 * MARGIN, BOTTOM_RESERVED + MARGIN)
 	return maxf(floorf(minf(available.x / world.width, available.y / world.height)), MIN_TILE_SIZE)
 
 
@@ -649,6 +672,7 @@ func _build_rule_panel() -> void:
 	_rule_panel.set_book(_rule_book)
 	_rule_panel.rules_changed.connect(_on_rules_changed)
 	_rule_panel.go_requested.connect(_on_go_requested)
+	_rule_panel.layout_changed.connect(func(_layout: String): _apply_layout())
 	$HUD.add_child(_rule_panel)
 
 
@@ -659,7 +683,7 @@ func _build_log_strip() -> void:
 	_log_strip.anchor_bottom = 1.0
 	_log_strip.anchor_right = 1.0
 	_log_strip.offset_left = MARGIN
-	_log_strip.offset_right = -SIDE_PANEL_WIDTH
+	_log_strip.offset_right = -_side_width
 	_log_strip.offset_top = STRIP_TOP
 	_log_strip.offset_bottom = STRIP_BOTTOM
 	_log_strip.set_view(_rule_panel.get_view())
@@ -716,11 +740,12 @@ func _build_controls_hint() -> void:
 	hint.add_theme_font_size_override("font_size", 16)
 	# Stops at the program column, so it never runs under its buttons.
 	hint.anchor_right = 1.0
-	hint.offset_right = -SIDE_PANEL_WIDTH
+	hint.offset_right = -_side_width
 	hint.clip_text = true
 	hint.anchor_top = 1.0
 	hint.anchor_bottom = 1.0
 	hint.offset_left = MARGIN
 	hint.offset_top = -40
 	hint.offset_bottom = -12
+	_hint = hint
 	$HUD.add_child(hint)

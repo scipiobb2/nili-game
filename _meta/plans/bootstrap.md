@@ -156,11 +156,14 @@ with a use-case class and a DTO (a plain copy of state passed between layers).
   pieces fade while one is chosen); drag a rule onto another to move it; Up, Down and
   Delete stay. The word menus are gone.
 - [x] 4.1i The action log as a strip of icons. Folded into 4.1l and done there, 2026-12-04.
-- [ ] 4.1n The Workshop and Mini layouts (`ADR-0016`), when programs outgrow the column.
+- [x] 4.1n The Workshop and Mini layouts (`ADR-0016`), when programs outgrow the column.
   Also the Code view's pointer (push review, 2026-12-04): mark the line being read, and
   scroll a long program to it, as the card views do (`ADR-0015`).
   Seen 2026-12-08 (editor play check): a two-line note under the header pushes the third
   rule below the scrolling list's edge; the column is already full with the edit tray.
+  Done 2026-12-08 (`ADR-0032`): the Code view marks the line being read with `# <- now` and
+  scrolls to it; a first Workshop layout widens the program to half the window and puts
+  the edit tray beside the rules, which fixes the finding above. Mini moved to block 4.5.
 - [ ] 4.1o `/design` scoring and rewards: paying to edit the route, earning from the bear's
   walk, losing for bumps and extra steps (`design/concept.md`, the owner's play of
   2026-12-04, point 5).
@@ -256,6 +259,10 @@ with a use-case class and a DTO (a plain copy of state passed between layers).
 - [ ] 4.4 Bonk, win and step effects; first sounds. The world is drawn with rectangles
   (`WorldView._draw`); tile art and a `TileMapLayer` replace them here or when levels get
   art.
+- [ ] 4.5 The Mini layout (`ADR-0016`, `ADR-0032`): the program as a slim strip so the maze
+  is full size, with a compact speed row and a summary of the cards. After the teaching
+  ladder (4.1x), which says how long programs get. Also then: whether the Code view needs
+  a monospace font (its proportional font broke an aligned comment in `child.py`).
 
 ### Phase 5 — First playtest
 
@@ -339,6 +346,8 @@ weighed; the owner reviews them together and may reverse any.
   board; a bump changes nothing for them (block 4.1q).
 - `ADR-0031`: the hero's library files, the Child level inheriting its givens, two
   Code-view pages, and a Python check that runs the shown program text (block 4.1m).
+- `ADR-0032`: the Code view's `# <- now` pointer; a first Workshop layout with the tray beside
+  the rules; Mini postponed to block 4.5 (block 4.1n).
 
 ## Exit criteria
 

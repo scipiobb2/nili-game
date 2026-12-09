@@ -94,6 +94,10 @@ drawn as the rule's own card or a key cap.
 2026-12-08 (block 4.1q, `ADR-0030`): the board draws the way back as the card does: the
 tile the hero came from gets a dashed outline.
 
+2026-12-08 (block 4.1n, `ADR-0032`): a "Layout: Column | Workshop" row; in the Code view the
+line being read ends with `# <- now`. The Code view uses the theme's proportional font, so
+code never relies on aligned columns (block 4.5 weighs a monospace font).
+
 ## Open questions
 
 - **How cards are assembled:** decided 2026-12-07, `ADR-0023` (drag, with tap as a second

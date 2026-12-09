@@ -14,6 +14,7 @@ signal rules_changed
 signal edit_mode_changed(editing: bool)
 signal go_requested
 signal view_changed(view: String)
+signal layout_changed(layout: String)
 
 const CODE_PAGE_PROGRAM := "program"
 ## The Code view's pages, in order: key and button label.
@@ -24,6 +25,13 @@ const CODE_PAGES := [
 ]
 ## The page buttons are smaller than the view tabs so all three fit the column.
 const CODE_PAGE_FONT_SIZE := 14
+## Ends the Code view line of the rule being read during a Go (`ADR-0032`): a comment, so
+## the text stays Python.
+const POINTER_NOTE := "<- now"
+const LAYOUT_COLUMN := "column"
+const LAYOUT_WORKSHOP := "workshop"
+## The layouts, in order: key and button label (`ADR-0016`, `ADR-0032`).
+const LAYOUTS := [[LAYOUT_COLUMN, "Column"], [LAYOUT_WORKSHOP, "Workshop"]]
 
 var _book: RuleBook
 var _editing := false
@@ -37,6 +45,11 @@ var _code_page := CODE_PAGE_PROGRAM
 var _code_page_row: HBoxContainer
 var _code_page_buttons := {}
 var _library := HeroLibrarySource.new()
+## The layout (`ADR-0032`). In Workshop, editing puts the tray beside the rules.
+var _layout := LAYOUT_COLUMN
+var _layout_buttons := {}
+var _program: VBoxContainer
+var _side_tray: VBoxContainer
 var _edit_button: Button
 var _add_button: Button
 ## The last Go's checks, by rule number from 1: `RuleCard.CHECK_YES` or `CHECK_NO`.
@@ -128,18 +141,88 @@ func _init() -> void:
 	_scroll = ScrollContainer.new()
 	_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	var program := VBoxContainer.new()
-	program.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_program = VBoxContainer.new()
+	_program.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_loop_frame.add_child(_rows)
 	var loop_buttons := HBoxContainer.new()
 	loop_buttons.add_child(_add_repeat_button)
 	loop_buttons.add_child(_add_until_button)
 	for child in [_tray, loop_buttons, _repeat_line, _loop_frame, _add_button, _python]:
-		program.add_child(child)
-	_scroll.add_child(program)
-	for child in [header, _queue_label, _note, views, _code_page_row, _scroll]:
+		_program.add_child(child)
+	_scroll.add_child(_program)
+	_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_side_tray = VBoxContainer.new()
+	_side_tray.visible = false
+	var body := HBoxContainer.new()
+	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	body.add_child(_side_tray)
+	body.add_child(_scroll)
+	for child in [header, _build_layout_row(), _queue_label, _note, views, _code_page_row, body]:
 		box.add_child(child)
 	add_child(box)
+
+
+## "Layout: Column | Workshop" (`ADR-0032`).
+func _build_layout_row() -> HBoxContainer:
+	var row := HBoxContainer.new()
+	var label := Label.new()
+	label.text = "Layout:"
+	label.add_theme_font_size_override("font_size", CODE_PAGE_FONT_SIZE)
+	row.add_child(label)
+	var group := ButtonGroup.new()
+	for spec in LAYOUTS:
+		var button := Button.new()
+		button.text = spec[1]
+		button.toggle_mode = true
+		button.button_group = group
+		button.focus_mode = Control.FOCUS_NONE
+		button.add_theme_font_size_override("font_size", CODE_PAGE_FONT_SIZE)
+		button.pressed.connect(set_layout.bind(spec[0]))
+		row.add_child(button)
+		_layout_buttons[spec[0]] = button
+	_layout_buttons[_layout].button_pressed = true
+	return row
+
+
+## Switches between the Column and Workshop layouts. The game root resizes the panel and
+## the maze on `layout_changed`; the program and any Go in progress are untouched.
+func set_layout(layout: String) -> void:
+	_layout = layout
+	for key in _layout_buttons:
+		_layout_buttons[key].set_pressed_no_signal(key == layout)
+	_refresh()
+	layout_changed.emit(layout)
+
+
+func get_layout() -> String:
+	return _layout
+
+
+## In Workshop, editing puts the tray beside the rules; otherwise it sits above them.
+func _place_tray() -> void:
+	var beside := _layout == LAYOUT_WORKSHOP and _editing
+	var holder: Container = _side_tray if beside else _program
+	if _tray.get_parent() != holder:
+		_tray.get_parent().remove_child(_tray)
+		holder.add_child(_tray)
+		if holder == _program:
+			_program.move_child(_tray, 0)
+	_side_tray.visible = beside
+
+
+## Scrolls the Code view so the line being read shows (`ADR-0032`), once it has its layout.
+func _keep_pointer_line_in_view() -> void:
+	if not (_view == "code" and is_inside_tree()):
+		return
+	var lines := _python.text.split("\n")
+	for index in lines.size():
+		if lines[index].ends_with(POINTER_NOTE):
+			var line_height := (
+				_python.get_line_height() + _python.get_theme_constant("line_spacing")
+			)
+			var top := _python.position.y + index * line_height
+			_scroll.scroll_vertical = int(maxf(top - _scroll.size.y * 0.3, 0.0))
+			return
 
 
 ## The Code view's pages: the program, then the hero's library at two levels (`ADR-0031`).
@@ -210,6 +293,7 @@ func show_check(rule_number: int, held: bool) -> void:
 	_checks[rule_number] = RuleCard.CHECK_YES if held else RuleCard.CHECK_NO
 	_pointer = rule_number
 	_refresh()
+	_keep_pointer_line_in_view.call_deferred()
 	if rule_number - 1 < _rows.get_child_count():
 		_keep_in_view.call_deferred(_rows.get_child(rule_number - 1))
 
@@ -226,6 +310,7 @@ func show_skip(rule_number: int) -> void:
 	_checks[rule_number] = RuleCard.CHECK_SKIPPED
 	_pointer = rule_number
 	_refresh()
+	_keep_pointer_line_in_view.call_deferred()
 	if rule_number - 1 < _rows.get_child_count():
 		_keep_in_view.call_deferred(_rows.get_child(rule_number - 1))
 
@@ -455,6 +540,7 @@ func _refresh() -> void:
 		piece.modulate.a = 1.0 if _held_kind == "" or chosen else 0.35
 	_add_button.visible = _editing
 	_refresh_repeat()
+	_place_tray()
 	_python.visible = show_code or _editing
 	_code_page_row.visible = show_code
 	_python.text = _python_text()
@@ -465,7 +551,11 @@ func _refresh() -> void:
 func _python_text() -> String:
 	if _view == "code" and not _editing and _code_page != CODE_PAGE_PROGRAM:
 		return _library.read(_code_page)
-	return _book.to_python(_checks, _loop_note())
+	var notes := _checks.duplicate()
+	if _pointer > 0:
+		var check: String = notes.get(_pointer, "")
+		notes[_pointer] = (check + "  " if check != "" else "") + POINTER_NOTE
+	return _book.to_python(notes, _loop_note())
 
 
 ## Shows "program" or a library level ("child", "full") in the Code view.

@@ -143,6 +143,17 @@ func test_go_plays_one_pass_back_on_the_cards_and_in_the_log():
 	assert_eq(panel.get_check(2), RuleCard.CHECK_NONE, "a key press clears the marks")
 
 
+## The scene in the tree, on a demo level copy that fits its tiles to the window.
+func _fitted_game_root() -> Node2D:
+	var game_root: Node2D = load("res://src/views/game_root.tscn").instantiate()
+	var level: LevelData = load("res://src/data/levels/demo_level.tres").duplicate()
+	level.tile_size = 0.0
+	game_root.level_data = level
+	game_root.telemetry_enabled = false
+	add_child_autofree(game_root)
+	return game_root
+
+
 ## The scene in the tree, with a Go that plays back slowly enough to be caught midway.
 func _timed_game_root() -> Node2D:
 	var scene: PackedScene = load("res://src/views/game_root.tscn")
@@ -462,6 +473,69 @@ func test_the_code_view_shows_each_library_file_as_it_is_and_fits():
 		assert_lte(panel.get_combined_minimum_size().x, column, "%s fits the column" % level)
 	panel.set_view(RuleCard.VIEW_PICTURES)
 	assert_false(panel.is_code_page_row_visible(), "the page buttons belong to the Code view")
+
+
+# Block 4.1n (`ADR-0032`): the Code view marks the line being read and scrolls to it.
+func test_the_code_view_marks_and_scrolls_to_the_line_being_read():
+	var game_root := _timed_game_root()
+	var panel: RulePanel = game_root._rule_panel
+	var book := RuleBook.new()
+	for count in 30:
+		book.add(Rule.new(Rule.CONDITION_DEAD_END, Rule.ACTION_TURN_BACK))
+	panel.set_book(book)
+	panel.set_view("code")
+	await wait_process_frames(2)
+	panel.show_check(30, false)
+	await wait_process_frames(3)
+	var lines := panel.get_python().split("\n")
+	var marked := []
+	for line in lines:
+		if line.ends_with(RulePanel.POINTER_NOTE):
+			marked.append(line)
+	assert_eq(marked, ["if hero.dead_end():  # no  " + RulePanel.POINTER_NOTE], "rule 30 only")
+	assert_gt(panel._scroll.scroll_vertical, 0, "scrolled down to rule 30")
+	panel.end_checks()
+	assert_false(panel.get_python().contains(RulePanel.POINTER_NOTE), "gone when the Go ends")
+
+
+# Block 4.1n (`ADR-0032`): Workshop widens the program and the maze makes room.
+func test_workshop_widens_the_program_and_shrinks_the_maze():
+	var game_root := _fitted_game_root()
+	var panel: RulePanel = game_root._rule_panel
+	await wait_process_frames(2)
+	var column_tile: float = game_root._world_view.tile_size
+	var column_width := panel.size.x
+	panel.set_layout(RulePanel.LAYOUT_WORKSHOP)
+	await wait_process_frames(2)
+	assert_gt(panel.size.x, column_width + 100, "the program is wider")
+	assert_lt(game_root._world_view.tile_size, column_tile, "the maze shrinks to fit")
+	assert_eq(game_root._log_strip.offset_right, -game_root._side_width, "the strip follows")
+	panel.set_layout(RulePanel.LAYOUT_COLUMN)
+	await wait_process_frames(2)
+	assert_eq(game_root._world_view.tile_size, column_tile, "back to the column")
+
+
+# The editor play check of 2026-12-08: in Column a two-line note pushed the third rule out
+# of view while editing. In Workshop the tray sits beside the rules and all three fit.
+func test_in_workshop_editing_three_rules_and_a_note_fit():
+	var game_root := _timed_game_root()
+	var panel: RulePanel = game_root._rule_panel
+	panel.set_editing(true)
+	panel.set_note("A note that runs over two lines, as the no-rules hint and the round limit do.")
+	await wait_process_frames(3)
+	# In Column the tray stands above the rules, so the first rule starts below it.
+	var column_top: float = panel._rows.get_global_rect().position.y
+	var tray_height: float = panel._tray.size.y
+	panel.set_layout(RulePanel.LAYOUT_WORKSHOP)
+	await wait_process_frames(3)
+	var workshop_top: float = panel._rows.get_global_rect().position.y
+	assert_lt(workshop_top, column_top - tray_height * 0.8, "the rules move up by the tray")
+	var visible_area := panel._scroll.get_global_rect()
+	for row in panel._rows.get_children():
+		assert_lte(row.get_global_rect().end.y, visible_area.end.y, "each rule shows")
+	assert_false(panel._tray.get_parent() == panel._program, "the tray is beside the rules")
+	panel.set_layout(RulePanel.LAYOUT_COLUMN)
+	assert_true(panel._tray.get_parent() == panel._program, "and back above them in Column")
 
 
 func test_a_missing_library_file_says_so_instead_of_showing_nothing():
