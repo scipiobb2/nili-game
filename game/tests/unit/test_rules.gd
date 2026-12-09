@@ -1,5 +1,5 @@
 extends GutTest
-## The rules engine: facing, one pass per Go (`ADR-0013`), every rule as a plain `if` in
+## The rules engine: facing and the way back (`ADR-0030`), one pass per Go (`ADR-0013`), every rule as a plain `if` in
 ## order (`ADR-0014`), each check recorded (`ADR-0015`), chalk, and the rule panel.
 
 
@@ -35,12 +35,14 @@ func _walker() -> RuleBook:
 	return book
 
 
-func _decide(world: GridWorld, position: GridPos, facing: Vector2i) -> Vector2i:
+## The walker's move where the hero stands after arriving by `last_move`: the way back is
+## its opposite (`ADR-0030`).
+func _decide(world: GridWorld, position: GridPos, last_move: Vector2i) -> Vector2i:
 	var runner := RuleRunner.new()
 	var rule := _walker().get_rules()[0]
-	if not runner.holds(rule, world, Chalk.new(), position, facing):
+	if not runner.holds(rule, world, Chalk.new(), position, -last_move):
 		return Vector2i.ZERO
-	return runner.move_for(rule, world, Chalk.new(), position, facing)
+	return runner.move_for(rule, world, Chalk.new(), position, -last_move)
 
 
 ## A rule book from (condition, action) pairs, all switched on.
@@ -67,6 +69,43 @@ func test_facing_follows_every_attempt_even_a_bump():
 	assert_eq(play.get_facing(), Vector2i.RIGHT)
 	play.reset()
 	assert_eq(play.get_facing(), Vector2i.ZERO, "reset clears it")
+
+
+# Block 4.1q (`ADR-0030`): the way back is the tile the hero came from.
+func test_the_way_back_follows_successful_moves_only():
+	var play := _play(false)
+	assert_eq(play.get_way_back(), Vector2i.ZERO, "no way back before the first move")
+	play.try_move(Vector2i.RIGHT)
+	assert_eq(play.get_way_back(), Vector2i.LEFT)
+	play.try_move(Vector2i.UP)
+	assert_eq(play.get_way_back(), Vector2i.LEFT, "a bump leaves it")
+	assert_eq(play.get_facing(), Vector2i.UP, "while facing follows the bump (ADR-0010)")
+	play.reset()
+	assert_eq(play.get_way_back(), Vector2i.ZERO, "reset clears it")
+
+
+func test_after_a_bump_the_walker_still_walks_on():
+	# The owner's case of 2026-12-07: walk right along the top corridor, bump up, Go.
+	var play := _play(true)
+	play.try_move(Vector2i.RIGHT)
+	play.try_move(Vector2i.UP)
+	play.run_rules()
+	assert_true(play.get_current_position().equals(GridPos.new(2, 0)), "on to the right")
+
+
+func test_turn_back_with_no_way_back_says_yes_and_stays_put():
+	var play := ManualPlay.new(_world(), MovementService.new())
+	play.set_rules(_book([[Rule.CONDITION_ONE_WAY_ON, Rule.ACTION_TURN_BACK]]))
+	play.take_new_events()
+	play.try_move(Vector2i.UP)
+	play.take_new_events()
+	play.run_rules()
+	var events := play.take_new_events()
+	assert_true(play.get_current_position().equals(GridPos.new(0, 0)), "no move")
+	assert_false(_kinds(events).has(RunEvent.KIND_MOVE), "no move or bump in the log")
+	var checks := events.filter(func(event): return event.kind == RunEvent.KIND_RULE_CHECKED)
+	assert_eq(checks.size(), 1)
+	assert_true(checks[0].get_fields()["held"], "the check says yes")
 
 
 func test_a_hand_move_runs_no_rules():
@@ -262,7 +301,7 @@ func test_the_walker_treats_chalk_as_a_wall():
 	var world := _branch_world()
 	var chalk := Chalk.new()
 	chalk.mark(Vector2i(2, 1))
-	var ways := RuleRunner.new().ways_on(world, chalk, Vector2i(2, 2), Vector2i.RIGHT)
+	var ways := RuleRunner.new().ways_on(world, chalk, Vector2i(2, 2), Vector2i.LEFT)
 	assert_eq(ways, [Vector2i.RIGHT], "up is chalked, left is back")
 
 

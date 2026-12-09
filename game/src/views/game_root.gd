@@ -178,12 +178,14 @@ func _on_move_attempted(direction: Vector2i) -> void:
 		return
 	_rule_panel.clear_checks()
 	_rule_panel.set_note("")
+	var from := _manual_play.get_current_position()
 	var result := _manual_play.try_move(direction)
 	_forward_events()
 	_log_strip.add_move(direction, result.is_moved(), 0)
 	if result.is_blocked():
 		_hero_view.play_bonk(direction)
 		return
+	_world_view.set_way_back(Vector2i(from.x, from.y))
 	_sync_hero_to_state()
 	if _manual_play.is_at_goal():
 		_log_strip.add_goal()
@@ -283,6 +285,9 @@ func _play_pass(events: Array[RunEvent]) -> void:
 					var to: Dictionary = fields["position_after"]
 					var tiles: Array[GridPos] = [GridPos.new(to["x"], to["y"])]
 					_hero_view.move_along(tiles, _step_seconds() * 0.6)
+					# The way back follows what is shown, not the core's end state (`ADR-0030`).
+					var before: Dictionary = fields["position_before"]
+					_world_view.set_way_back(Vector2i(before["x"], before["y"]))
 				else:
 					_hero_view.play_bonk(direction)
 				_log_strip.add_move(
@@ -379,6 +384,7 @@ func _reset_run() -> void:
 	_forward_events()
 	_stop_pass()
 	_log_strip.clear()
+	_world_view.clear_way_back()
 	_sync_hero_to_state()
 
 
@@ -392,6 +398,7 @@ func _hand_over_to_bear() -> void:
 	_route_history.clear()
 	_rule_panel.visible = false
 	_log_strip.visible = false
+	_world_view.clear_way_back()
 	_show_route_for_editing()
 
 

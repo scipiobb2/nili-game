@@ -10,7 +10,7 @@ and 4.1u.
 
 | State | Controls | Indicators |
 |---|---|---|
-| **Play** (default) | Keys: arrows or WASD (move, held keys repeat), Space (Go; held, it adds Gos), Esc (drop waiting Gos, end a Repeat after this pass), 1-9 (switch rule N), - and + (speed), R (restart). Buttons: "Slower -", "+ Faster" (top of the right column), "Go (Space)", "Edit rules", view tabs "Pictures", "Symbols", "Words", "Code", one checkbox per rule (labelled 1, 2, 3...). A click on a card flips it. On the strip: the wheel or a drag scrolls, a "more" button pages, a tap on a cell opens its details card above the strip, a tap on the card or the same cell closes it | Maze with hero (yellow circle), goal (flag), chalk (X on tiles). "Speed Nx". Rule cards filling the right column (scroll when many), "off" on switched-off cards. Log strip under the maze (`ADR-0019`); when full, "◀ N more" and "N more ▶" buttons at its ends (`ADR-0027`). Controls hint under the strip |
+| **Play** (default) | Keys: arrows or WASD (move, held keys repeat), Space (Go; held, it adds Gos), Esc (drop waiting Gos, end a Repeat after this pass), 1-9 (switch rule N), - and + (speed), R (restart). Buttons: "Slower -", "+ Faster" (top of the right column), "Go (Space)", "Edit rules", view tabs "Pictures", "Symbols", "Words", "Code", one checkbox per rule (labelled 1, 2, 3...). A click on a card flips it. On the strip: the wheel or a drag scrolls, a "more" button pages, a tap on a cell opens its details card above the strip, a tap on the card or the same cell closes it | Maze with hero (yellow circle), goal (flag), chalk (X on tiles), the way back (dashed outline on the tile the hero came from, `ADR-0030`). "Speed Nx". Rule cards filling the right column (scroll when many), "off" on switched-off cards. Log strip under the maze (`ADR-0019`); when full, "◀ N more" and "N more ▶" buttons at its ends (`ADR-0027`). Controls hint under the strip |
 | **Pass playing** (after Go, `ADR-0015`) | Moves are ignored until it ends; Space queues another Go. R still restarts | ">" pointer and heavy frame on the rule being read; badge "yes" (tick), "no" (cross) or "skipped" (dash) per card the pointer reaches; "no" and "skipped" cards dim. A card in an "otherwise" chain carries an "otherwise" tag. "Go (Space) +N" and a large line "N more Gos waiting (Esc stops)" while N wait. With a loop card, "Repeat ×N   left: L" or "Repeat until stuck   round R" above the framed rules; a run stopped at the round limit leaves a note. The strip adds cells badged with the rule's number. A pass that changes nothing drops the queue and shows a note under the header |
 | **After a pass** | As Play | Badges stay; the pointer is gone. A key press or a rule edit clears the badges |
 | **Code view** | As Play, without cards or checkboxes | The program as Python; each checked rule's `if` line ends `# yes` or `# no` |
@@ -28,7 +28,7 @@ and 4.1u.
 
 ## Behaviour: what else changes when a control is touched
 
-- **Arrow key:** the hero moves one tile or bonks; one strip cell with a key cap; badges
+- **Arrow key:** the hero moves one tile or bonks; one strip cell with a key cap; a move puts the dashed way back on the tile it left, a bonk leaves it; badges
   and note cleared. On the goal: the map editor replaces the rule panel and the strip.
 - **Space:** one pass runs in the core at once; the screen then plays it back one step per
   `rule_seconds_per_step` (`config/controls.tres`, 0.35 s) divided by the speed. During a

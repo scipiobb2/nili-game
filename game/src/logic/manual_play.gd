@@ -19,6 +19,9 @@ var _undelivered_from := 0
 var _moves_in_run := 0
 ## The way the hero faces: the last direction it tried, even when blocked (`ADR-0010`).
 var _facing := Vector2i.ZERO
+## The way back for the rules: the opposite of the last move that succeeded, so a bump
+## leaves it; `Vector2i.ZERO` before the first move (`ADR-0030`).
+var _way_back := Vector2i.ZERO
 var _rules: RuleBook
 var _runner := RuleRunner.new()
 var _chalk := Chalk.new()
@@ -155,7 +158,7 @@ func _run_pass() -> int:
 		elif chain_held:
 			_events.append(RunEvent.rule_skipped(number))
 			continue
-		var held := _runner.holds(rule, _world, _chalk, _current_position, _facing)
+		var held := _runner.holds(rule, _world, _chalk, _current_position, _way_back)
 		_events.append(RunEvent.rule_checked(number, rule, held))
 		if not held:
 			continue
@@ -165,7 +168,7 @@ func _run_pass() -> int:
 			_chalk.mark(tile)
 			_events.append(RunEvent.chalk_marked(tile, number))
 			marks += 1
-		var direction := _runner.move_for(rule, _world, _chalk, _current_position, _facing)
+		var direction := _runner.move_for(rule, _world, _chalk, _current_position, _way_back)
 		if direction != Vector2i.ZERO:
 			_apply_move(direction, number)
 			moves += 1
@@ -186,6 +189,11 @@ func get_facing() -> Vector2i:
 	return _facing
 
 
+## The way back to the tile the hero came from; `Vector2i.ZERO` before its first move.
+func get_way_back() -> Vector2i:
+	return _way_back
+
+
 ## Moves the hero; `rule_number` is the rule that made the move, or 0 for a key press.
 func _apply_move(direction: Vector2i, rule_number: int) -> MoveResult:
 	var result := _movement_service.try_move(_world, _current_position, direction)
@@ -195,6 +203,7 @@ func _apply_move(direction: Vector2i, rule_number: int) -> MoveResult:
 	_moves_in_run += 1
 	if result.is_moved():
 		_current_position = GridPos.new(result.destination.x, result.destination.y)
+		_way_back = -direction
 		if is_at_goal():
 			_events.append(RunEvent.goal_reached(_moves_in_run))
 	return result
@@ -204,6 +213,7 @@ func _apply_move(direction: Vector2i, rule_number: int) -> MoveResult:
 func reset() -> void:
 	_current_position = GridPos.new(_start_position.x, _start_position.y)
 	_facing = Vector2i.ZERO
+	_way_back = Vector2i.ZERO
 	_end_loop()
 	_chalk.clear()
 	_start_run(RunEvent.ENTRY_RESTART)

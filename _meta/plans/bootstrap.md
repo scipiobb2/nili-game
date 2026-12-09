@@ -170,7 +170,7 @@ with a use-case class and a DTO (a plain copy of state passed between layers).
   newest unless scrolled back; a tap opens `LogDetailCard` with the rule card as it
   fired; telemetry `log_cell_opened`. 16 new tests, each seen to fail on a planted break;
   play check `records/2026-12-08-rules.md`.
-- [ ] 4.1q `/design` how a rule knows which way is "on" (the owner, 2026-12-07; backlog):
+- [x] 4.1q `/design` how a rule knows which way is "on" (the owner, 2026-12-07; backlog):
   mid-corridor, "one way on: take it" goes the way the last move went. As built, every
   move sets the hero's facing (`ADR-0010`), a bump into a wall included, and "the way
   back" is the opposite of facing (`game/src/logic/rule_runner.gd`, `ways_on`). So after
@@ -178,6 +178,9 @@ with a use-case class and a DTO (a plain copy of state passed between layers).
   and the rule says "no"; at the start, with no facing yet, every side counts. The hero is
   drawn as a plain circle, so facing is invisible. Open: is facing the right input, should
   a bump turn the hero, and how she sees which way the hero faces.
+  Done 2026-12-08 (`ADR-0030`, design-batch review dispositioned): the rules read the tile
+  the hero came from, not facing; a bump changes nothing for them; the board outlines that
+  tile dashed, as the cards do. Facing stays for later. Tests and play-check shot 07a.
 - [x] 4.1r Bug: the win screen vanishes and the same maze starts again (the owner,
   2026-12-07; backlog). Cause, checked in the real window the same day: the overlay gives
   "Play again" keyboard focus (`win_overlay.gd`, `show_overlay`), so the next Space, her
@@ -328,6 +331,8 @@ weighed; the owner reviews them together and may reverse any.
   owner's play written down as settling controls and build order, not teaching claims;
   the working modes moved into `vector-protocol.md`; no `system-backlog.md` until this
   plan closes, with new Phase 4 blocks numbered from 4.5 (`ADR-0028`).
+- `ADR-0030`: the rules' "way back" is the tile the hero came from, drawn dashed on the
+  board; a bump changes nothing for them (block 4.1q).
 
 ## Exit criteria
 

@@ -71,6 +71,11 @@ func _run() -> void:
 	await _key(KEY_UP)
 	await _settle(0.3)
 	await _shot("07-hand-up-stays")
+	# Block 4.1q (`ADR-0030`): a bump at the top edge leaves the way back on T.
+	await _key(KEY_UP)
+	await _settle(0.3)
+	await _shot("07a-bump-keeps-way-back")
+	print("WAY BACK ", _game._world_view.get_way_back())
 
 	# The sealing order: chalk it, take it, chalk it, turn back.
 	await _key(KEY_R)

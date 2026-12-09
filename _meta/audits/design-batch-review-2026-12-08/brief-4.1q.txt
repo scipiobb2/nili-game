@@ -1,0 +1,16 @@
+You are the second reviewer for the Nili game, a small deterministic Godot maze game that
+teaches a child to program. Read CLAUDE.md and _meta/core-rules.md first.
+
+The batch under review, written in one design session: _meta/decisions/ADR-0030-way-back-is-where-the-hero-came-from.md, the amendment banner at the top of _meta/decisions/ADR-0010-moves-and-facing.md, the 2026-12-08 entries at the end of the "Built so far" section of design/visual-language.md, and the first entry of design/curriculum.md (the sentence on the way back).
+Check it against every file in _meta/decisions/ and design/. The batch is attached as
+snapshots; read everything else with your own tools.
+
+Report:
+1. Contradictions, inside the batch or with earlier records. Quote both lines.
+2. Gaps: what a builder would have to guess.
+3. Claims written as settled that only a playtest can settle (core-rule 11).
+4. Anything that breaks a core rule.
+
+For each finding: file and line, the problem in one sentence, one concrete example, and a
+one-line fix. Rank by severity. If there are none, say so. Read only; change nothing. You
+should not need the web; if you fetch a page, never fetch a URL ending in /robots.txt.

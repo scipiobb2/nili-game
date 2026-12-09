@@ -22,8 +22,8 @@ settles it (core-rule 11).
    hero senses) and a DO half (what it does). A program is a stack of cards, read top to
    bottom, like Lego bricks.
 3. **Show the situation, not a word for it.** A condition is drawn as a tiny map of the
-   hero and the tiles round it: "one way on" is the hero with walls on three sides and one
-   open arrow. She matches pictures to what she sees in the maze; no reading needed.
+   hero and the tiles round it: "one way on" is the hero with walls on two sides, the way back dashed and one
+   onward arrow. She matches pictures to what she sees in the maze; no reading needed.
 4. **Shape carries meaning; colour only helps.** Sensing, moving and memory each have a
    shape family (for example round, arrow, square). Colour repeats it but never carries it
    alone (`design/requirements.md`, Accessible). The check: every screen still reads in
@@ -55,7 +55,7 @@ How a new mechanic gets its pictures, so the language stays one language:
 |---|---|---|---|---|
 | Move up, down, left, right | A bold arrow | Arrow (moving) | "up" | `move_up()` |
 | Bump | The hero with a star burst against a wall | Arrow with a stop bar | "bonk" | (a blocked move) |
-| One way on | Hero, three walls, one open arrow | Round (sensing): a 3x3 tile picture | "one way" | `only_one_way_on()` |
+| One way on | Hero, two side walls, the way back dashed, one onward arrow | Round (sensing): a 3x3 tile picture | "one way" | `only_one_way_on()` |
 | Dead end | Hero, walls on all sides but behind | Round: a 3x3 picture | "dead end" | `dead_end()` |
 | Leads nowhere | Hero on a tile whose exits are walls or chalk | Round: a 3x3 picture with chalk | "nowhere" | `leads_nowhere()` |
 | Take that way | An arrow following the one open way | Arrow | "go" | `take_that_way()` |
@@ -86,6 +86,13 @@ uses word menus.
 2026-12-04 (block 4.1k): during a Go a ">" pointer and a heavy frame mark the rule being
 read; each card shows a badge with a tick and "yes" or a cross and "no", and a "no" card
 dims. The Code view ends each checked rule's `if` line with `# yes` or `# no`.
+
+2026-12-08 (block 4.1p, `ADR-0027`): the log strip scrolls behind outlined "◀ N more" and
+"N more ▶" buttons; a tapped cell opens a card with its words, code and cause when it has one, the cause
+drawn as the rule's own card or a key cap.
+
+2026-12-08 (block 4.1q, `ADR-0030`): the board draws the way back as the card does: the
+tile the hero came from gets a dashed outline.
 
 ## Open questions
 

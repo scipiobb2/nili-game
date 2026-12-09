@@ -7,6 +7,10 @@ date_added: 2026-12-03
 
 # ADR-0010: Absolute moves, and a hero that faces the way it last tried to go
 
+> **Amended 2026-12-08 by `ADR-0030`:** the rules no longer read facing. Their "way back"
+> is the tile the hero came from, so a bump changes nothing for them. Facing still follows
+> every attempt and waits for interactions with the tile in front.
+
 **Decision.** Movement uses absolute commands: `move_up`, `move_down`, `move_left`,
 `move_right`, matching the arrow keys (`ADR-0008`). There is no turn-and-forward
 movement. The hero also has a **facing**: one of up, down, left, right. Every move
@@ -28,8 +32,8 @@ such as `look_ahead()` read the tile the hero faces.
   the arrow-key match and adds a known stumbling point at this age.
 - Absolute moves with no facing: simplest, but forecloses front-facing interactions.
 
-**Open.** When facing is built: with the first interaction that needs it, or with the
-hero's art (block 4.4), whichever comes first. Its event fields are added then
+**Open.** Facing is stored and follows every attempt (built 2026-12-03); no rule reads it since `ADR-0030`. Showing it on the hero comes with the
+hero's art (block 4.4) or the first interaction with the tile in front. Its event fields are added then
 (`design/telemetry.md`).
 
 **Reversible?** Yes until levels rely on facing.

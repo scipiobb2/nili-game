@@ -9,7 +9,7 @@ date_added: 2026-12-03
 
 **Decision.** Mazes are drawn whole, from above, like a maze-book page: the player can
 solve them by eye. The hero's rules, when they arrive, can sense only the tiles next to
-it (and, per `ADR-0010`, which way it faces). Programming is teaching a short-sighted hero
+it, and the tile it came from (`ADR-0030`; facing, `ADR-0010`, is kept for later). Programming is teaching a short-sighted hero
 what the player can see.
 
 **Why.** Solving a hard maze by eye is the fun the owner described. The gap between what

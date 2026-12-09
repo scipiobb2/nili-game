@@ -18,7 +18,9 @@ owner's play that started it is in `design/concept.md`.
 
 - **The concept it teaches:** a program is a list of instructions run in order, top to
   bottom. Each rule is `if condition: action`. Every rule whose condition holds acts,
-  checked where the hero stands at that moment. One Go runs the list once.
+  checked where the hero stands at that moment. One Go runs the list once. The rules
+  sense the tiles next to the hero; "the way back" is the tile it came from, drawn dashed
+  on the board as on the cards (`ADR-0030`), so a bump changes nothing for them.
 - **The concept it assumes:** moving the hero by hand with the arrow keys, and that the
   bear repeats the route (E1).
 - **How she meets it:** she switches rules on, or builds them from cards, and presses Go.

@@ -26,10 +26,18 @@ var _highlight_tiles: Array[GridPos] = []
 ## Chalk marks are drawn as a cross: a shape, not a colour.
 @export var chalk_color: Color = Color(0.35, 0.33, 0.4)
 
+## No tile to outline as the way back: before the first move, or after a restart.
+const NO_WAY_BACK := Vector2i(-1, -1)
+## How far the way back's dashed outline sits inside its tile, as a share of the tile.
+const WAY_BACK_INSET := 0.12
+
+var _way_back := NO_WAY_BACK
+
 
 func set_world(world: GridWorld) -> void:
 	_world = world
 	_walls = world.get_walls()
+	_way_back = NO_WAY_BACK
 	queue_redraw()
 
 
@@ -40,6 +48,7 @@ func _draw() -> void:
 	_draw_tiles()
 	_draw_walls()
 	_draw_goal()
+	_draw_way_back()
 	_draw_chalk()
 	_draw_route()
 
@@ -95,6 +104,37 @@ func _draw_goal() -> void:
 		]
 	)
 	draw_colored_polygon(flag, flag_color)
+
+
+## Outlines the tile the hero came from, dashed like the way back on the rule cards
+## (`ADR-0030`). The caller passes the starting tile of each move as it is shown.
+func set_way_back(tile: Vector2i) -> void:
+	_way_back = tile
+	queue_redraw()
+
+
+func clear_way_back() -> void:
+	set_way_back(NO_WAY_BACK)
+
+
+func get_way_back() -> Vector2i:
+	return _way_back
+
+
+func _draw_way_back() -> void:
+	if _way_back == NO_WAY_BACK:
+		return
+	var inset := tile_size * WAY_BACK_INSET
+	var rect := Rect2(
+		Vector2(_way_back.x * tile_size + inset, _way_back.y * tile_size + inset),
+		Vector2(tile_size - 2 * inset, tile_size - 2 * inset)
+	)
+	var corners := [rect.position, Vector2(rect.end.x, rect.position.y), rect.end]
+	corners.append(Vector2(rect.position.x, rect.end.y))
+	var width := maxf(tile_size * 0.04, 1.5)
+	var dash := maxf(tile_size * 0.1, 3.0)
+	for side in 4:
+		draw_dashed_line(corners[side], corners[(side + 1) % 4], chalk_color, width, dash)
 
 
 ## Shows the hero's chalk marks (experiment E3).

@@ -34,6 +34,21 @@ func test_successful_move_updates_hero_and_state():
 	game_root.free()
 
 
+# Block 4.1q (`ADR-0030`): the board outlines the tile the hero came from.
+func test_the_board_outlines_the_way_back_and_a_bump_leaves_it():
+	var game_root: Node2D = _create_game_root()
+	var world_view: WorldView = game_root._world_view
+	assert_eq(world_view.get_way_back(), WorldView.NO_WAY_BACK, "none before the first move")
+	# Demo level: start (1, 1); up is open, right is a wall.
+	game_root._on_move_attempted(Vector2i.UP)
+	assert_eq(world_view.get_way_back(), Vector2i(1, 1))
+	game_root._on_move_attempted(Vector2i.UP)
+	assert_eq(world_view.get_way_back(), Vector2i(1, 1), "a bump at the edge leaves it")
+	game_root._on_restart_requested()
+	assert_eq(world_view.get_way_back(), WorldView.NO_WAY_BACK, "a restart clears it")
+	game_root.free()
+
+
 func test_blocked_move_does_not_change_position():
 	var game_root: Node2D = _create_game_root()
 
@@ -122,6 +137,8 @@ func test_go_plays_one_pass_back_on_the_cards_and_in_the_log():
 	)
 	var hero_grid: GridPos = game_root.get_node("WorldView/HeroView").get_grid_position()
 	assert_eq(Vector2i(hero_grid.x, hero_grid.y), Vector2i(0, 1), "the view follows")
+	# Block 4.1q (`ADR-0030`): the shown move's starting tile is the dashed way back.
+	assert_eq(game_root._world_view.get_way_back(), Vector2i(0, 0))
 	game_root._on_move_attempted(Vector2i.RIGHT)
 	assert_eq(panel.get_check(2), RuleCard.CHECK_NONE, "a key press clears the marks")
 

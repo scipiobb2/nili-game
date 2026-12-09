@@ -1,0 +1,85 @@
+{
+  "author": "claude",
+  "automatic_memory": false,
+  "caller_session_id": "9f8e27e5-6124-4dd8-a5a2-4c94fdbea232",
+  "caller_session_ledger": "/home/boris/claude_projects/Nili game/_meta/audits/governance-revisit-2026-12-08/session-ledger.json",
+  "cwd": "/home/boris/claude_projects/Nili game",
+  "desktop": {
+    "cwd": "/home/boris/claude_projects/Nili game",
+    "delivery_mode": "open",
+    "delivery_status": "open-requested",
+    "error": null,
+    "session_id": "01a25882-0ed5-72c0-8137-f3b924d94d25",
+    "target": "codex",
+    "uri": "codex://threads/01a25882-0ed5-72c0-8137-f3b924d94d25",
+    "visibility": "not-verified"
+  },
+  "effort_verification": "Native startup header",
+  "elapsed_seconds": 112.73,
+  "executable": "/usr/lib/chatgpt/resources/codex",
+  "exit_code": 0,
+  "files": [
+    {
+      "path": "/home/boris/claude_projects/Nili game/_meta/decisions/ADR-0010-moves-and-facing.md",
+      "sha256": "9c2eb0995aded12c66cfeb4ca88cba36e2ac3b80dbc4af0c337699d6ae19de3d"
+    },
+    {
+      "path": "/home/boris/claude_projects/Nili game/_meta/decisions/ADR-0030-way-back-is-where-the-hero-came-from.md",
+      "sha256": "246f1ae773f3da27cadd3b3b02ae1bb2af12e8098f2dff75f075aafd1e899a5a"
+    },
+    {
+      "path": "/home/boris/claude_projects/Nili game/design/curriculum.md",
+      "sha256": "e24ce4c773cf09ed04b3114f53c00099c5869d61a4a3196a0a40612dedaaa984"
+    },
+    {
+      "path": "/home/boris/claude_projects/Nili game/design/visual-language.md",
+      "sha256": "68cc3eb11080833cb0de7803ff1ca2aa1b3abd72d655e548fa181ce4eea345cd"
+    },
+    {
+      "path": "/home/boris/claude_projects/Agent compatibility/_meta/evidence/codex-judge-nili-game-2026-12-02/approval.json",
+      "sha256": "758d9e21887092bbd14d615f3ec84a0a68ce01ac7558499495f4fd330b739784"
+    }
+  ],
+  "files_read": [
+    "/home/boris/claude_projects/Nili game/_meta/decisions/ADR-0010-moves-and-facing.md",
+    "/home/boris/claude_projects/Nili game/_meta/decisions/ADR-0030-way-back-is-where-the-hero-came-from.md",
+    "/home/boris/claude_projects/Nili game/design/curriculum.md",
+    "/home/boris/claude_projects/Nili game/design/visual-language.md"
+  ],
+  "files_required": [
+    "/home/boris/claude_projects/Nili game/_meta/decisions/ADR-0010-moves-and-facing.md",
+    "/home/boris/claude_projects/Nili game/_meta/decisions/ADR-0030-way-back-is-where-the-hero-came-from.md",
+    "/home/boris/claude_projects/Nili game/design/curriculum.md",
+    "/home/boris/claude_projects/Nili game/design/visual-language.md"
+  ],
+  "finished_at": "2026-12-09T01:56:00.796940+00:00",
+  "judge_policy": {
+    "approval": {
+      "path": "/home/boris/claude_projects/Agent compatibility/_meta/evidence/codex-judge-nili-game-2026-12-02/approval.json",
+      "sha256": "758d9e21887092bbd14d615f3ec84a0a68ce01ac7558499495f4fd330b739784"
+    },
+    "mode": "guarded_read_only",
+    "project_root": "/home/boris/claude_projects/Nili game",
+    "strict_tool_exclusion_verified": false
+  },
+  "kind": "acceptance",
+  "launch": 1,
+  "level": null,
+  "native_session_persistence": true,
+  "replacements": [],
+  "reported_effort": "high",
+  "reported_model": "gpt-6.2-astra",
+  "requested_effort": "high",
+  "requested_max_turns": null,
+  "requested_model": "gpt-6.2-astra",
+  "review_eligible": true,
+  "session_grant": null,
+  "session_id": "01a25882-0ed5-72c0-8137-f3b924d94d25",
+  "session_launch": 4,
+  "session_launch_ceiling": 25,
+  "started_at": "2026-12-09T01:54:08.070921+00:00",
+  "status": "completed",
+  "target": "codex",
+  "timeout_seconds": 900,
+  "version": "codex-cli 0.171.0-alpha.13.2"
+}

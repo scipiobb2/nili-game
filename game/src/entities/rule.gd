@@ -2,7 +2,7 @@ extends RefCounted
 class_name Rule
 ## One reflex rule: "if <condition>: <action>", switched on or off. The hero runs its rules
 ## each step, top to bottom (`RuleRunner`). Conditions sense only the tiles next to the
-## hero (`ADR-0011`) and its facing (`ADR-0010`).
+## hero (`ADR-0011`) and the tile it came from (`ADR-0030`).
 
 const CONDITION_ONE_WAY_ON := "only_one_way_on"
 const CONDITION_DEAD_END := "dead_end"

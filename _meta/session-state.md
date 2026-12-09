@@ -4,7 +4,7 @@ Resume pointer. When it disagrees with the disk, the disk is right.
 
 - **Date:** 2026-12-08
 - **Session:** 5 in progress (2026-12-08). Phase 6, the governance revisit, is done;
-  4.1p (the browsable log) is built; next is 4.1q.
+  4.1p and 4.1q are built; next is 4.1m.
 - **Working mode:** backlog mode since 2026-12-08 (`_meta/vector-protocol.md`, Two
   shortcuts). Pushes, money and anything hard to undo still stop for the owner.
 
@@ -34,5 +34,5 @@ Resume pointer. When it disagrees with the disk, the disk is right.
 ## Recommended next
 
 Phase 6 (governance revisit) is done (2026-12-08). Next, the backlog in backlog mode:
-4.1q, then 4.1m, 4.1n and 4.1o (4.1p done 2026-12-08). 4.1x waits for the
+4.1m, 4.1n and 4.1o (4.1p and 4.1q done 2026-12-08). 4.1x waits for the
 owner's play; 4.1z comes after 4.1x.
