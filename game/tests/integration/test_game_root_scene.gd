@@ -564,7 +564,52 @@ func test_in_workshop_editing_three_rules_and_a_note_fit():
 		assert_lte(row.get_global_rect().end.y, visible_area.end.y, "each rule shows")
 	assert_false(panel._tray.get_parent() == panel._program, "the tray is beside the rules")
 	panel.set_layout(RulePanel.LAYOUT_COLUMN)
-	assert_true(panel._tray.get_parent() == panel._program, "and back above them in Column")
+	assert_true(panel._tray.get_parent() == panel._top_tray, "and pinned above them in Column")
+
+
+# The owner's play, 2026-12-08: the tray must stay put while the rules scroll, or a piece
+# cannot be dragged onto a rule further down.
+func test_while_editing_in_column_the_tray_stays_above_the_scrolling_rules():
+	var game_root := _timed_game_root()
+	var panel: RulePanel = game_root._rule_panel
+	for count in 6:
+		panel.add_rule()
+	panel.set_editing(true)
+	await wait_process_frames(3)
+	assert_false(panel._scroll.is_ancestor_of(panel._tray), "the tray is outside the scroll")
+	var tray_top: float = panel._tray.get_global_rect().position.y
+	panel._scroll.scroll_vertical = 400
+	await wait_process_frames(2)
+	assert_gt(panel._scroll.scroll_vertical, 0, "the rules scrolled")
+	assert_eq(panel._tray.get_global_rect().position.y, tray_top, "the tray did not move")
+
+
+# The owner's play, 2026-12-08: the Code tab in edit mode showed no code. Each rule card
+# now turns to its code side.
+func test_the_code_tab_while_editing_turns_each_rule_card_to_its_code():
+	var game_root := _timed_game_root()
+	var panel: RulePanel = game_root._rule_panel
+	panel.set_editing(true)
+	panel.set_view("code")
+	await wait_process_frames(1)
+	var cards := _edit_cards(panel._rows)
+	assert_eq(cards.size(), 3, "one card per starter rule")
+	for card in cards:
+		assert_true(card.is_flipped(), "the code side shows")
+	panel.set_view(RuleCard.VIEW_PICTURES)
+	await wait_process_frames(1)
+	for card in _edit_cards(panel._rows):
+		assert_false(card.is_flipped(), "pictures again")
+
+
+## Every `EditRuleCard` under `node`.
+func _edit_cards(node: Node) -> Array:
+	var found := []
+	for child in node.get_children():
+		if child is EditRuleCard:
+			found.append(child)
+		found.append_array(_edit_cards(child))
+	return found
 
 
 func test_a_missing_library_file_says_so_instead_of_showing_nothing():

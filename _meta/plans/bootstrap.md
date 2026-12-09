@@ -267,6 +267,18 @@ with a use-case class and a DTO (a plain copy of state passed between layers).
   is full size, with a compact speed row and a summary of the cards. After the teaching
   ladder (4.1x), which says how long programs get. Also then: whether the Code view needs
   a monospace font (its proportional font broke an aligned comment in `child.py`).
+- [x] 4.6 Edit-mode fixes (the owner's play, 2026-12-08): the tray scrolled away with the
+  rules, so a piece could not be dragged onto a rule further down; and the Code tab in edit
+  mode showed no code. Done 2026-12-08: in Column the tray is pinned above the scrolling
+  rules; in the Code view each edit card shows its code side. Two scene tests, each seen to
+  fail on a planted break; play-check shot 06d.
+- [ ] 4.7 Chalk feels broken (the owner's play, 2026-12-08): with the three starter rules on,
+  the hero walked into a dead end and turned back, and no chalk appeared. Cause, from the
+  log strip: in one Go rule 1 (leads nowhere: chalk it) is checked before rule 2 walks into
+  the dead end, and rule 3 turns back in the same Go, so rule 1 never sees the dead end.
+  As designed (`ADR-0014`; finding an order that chalks is the curriculum's first puzzle),
+  but an adult took it for a bug. The owner also cannot chalk by hand. Waits on the owner:
+  hand chalk, a different starter order, or both.
 
 ### Phase 5 — First playtest
 

@@ -83,6 +83,21 @@ func _run() -> void:
 	_game._rule_panel.set_editing(false)
 	await _click_at(_game._rule_panel._layout_buttons["column"].get_global_rect().get_center())
 	await _settle(0.2)
+	# The owner's play, 2026-12-08: in Column editing the tray stays put while the rules
+	# scroll, and the Code tab turns each card to its code.
+	for count in 4:
+		_game._rule_panel.add_rule()
+	_game._rule_panel.set_editing(true)
+	_game._rule_panel.set_view("code")
+	await _settle(0.2)
+	_game._rule_panel._scroll.scroll_vertical = 10000
+	await _settle(0.2)
+	await _shot("06d-column-editing-code-scrolled")
+	_game._rule_panel.set_view("pictures")
+	_game._rule_panel.set_editing(false)
+	for count in 4:
+		_game._rule_panel.remove_rule(3)
+	await _settle(0.2)
 
 	# The bug of 2026-12-04: Up onto the dead end must not bounce back.
 	await _key(KEY_UP)

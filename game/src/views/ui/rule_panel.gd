@@ -50,6 +50,9 @@ var _layout := LAYOUT_COLUMN
 var _layout_buttons := {}
 var _program: VBoxContainer
 var _side_tray: VBoxContainer
+## While editing in Column the tray is pinned here, above the scrolling rules, so a piece
+## can be dragged onto any rule (the owner's play, 2026-12-08).
+var _top_tray: VBoxContainer
 var _edit_button: Button
 var _add_button: Button
 ## The last Go's checks, by rule number from 1: `RuleCard.CHECK_YES` or `CHECK_NO`.
@@ -153,11 +156,15 @@ func _init() -> void:
 	_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_side_tray = VBoxContainer.new()
 	_side_tray.visible = false
+	_top_tray = VBoxContainer.new()
+	_top_tray.visible = false
 	var body := HBoxContainer.new()
 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	body.add_child(_side_tray)
 	body.add_child(_scroll)
-	for child in [header, _build_layout_row(), _queue_label, _note, views, _code_page_row, body]:
+	for child in [
+		header, _build_layout_row(), _queue_label, _note, views, _code_page_row, _top_tray, body
+	]:
 		box.add_child(child)
 	add_child(box)
 
@@ -198,16 +205,23 @@ func get_layout() -> String:
 	return _layout
 
 
-## In Workshop, editing puts the tray beside the rules; otherwise it sits above them.
+## While editing, the tray never scrolls with the rules: in Workshop it sits beside them, in
+## Column above them. Out of edit mode it rests in the program, hidden.
 func _place_tray() -> void:
 	var beside := _layout == LAYOUT_WORKSHOP and _editing
-	var holder: Container = _side_tray if beside else _program
+	var above := _layout == LAYOUT_COLUMN and _editing
+	var holder: Container = _program
+	if beside:
+		holder = _side_tray
+	elif above:
+		holder = _top_tray
 	if _tray.get_parent() != holder:
 		_tray.get_parent().remove_child(_tray)
 		holder.add_child(_tray)
 		if holder == _program:
 			_program.move_child(_tray, 0)
 	_side_tray.visible = beside
+	_top_tray.visible = above
 
 
 ## Scrolls the Code view so the line being read shows (`ADR-0032`), once it has its layout.
@@ -610,6 +624,9 @@ func _edit_row(index: int, rule: Rule) -> Control:
 	# A Go can run from the editor; its checks show here too (push review, 2026-12-08).
 	card.set_check(get_check(index + 1), _pointer == index + 1)
 	card.set_view(_view if _view != "code" else RuleCard.VIEW_PICTURES)
+	# In the Code view each card shows its code side (the owner's play, 2026-12-08).
+	if _view == "code":
+		card.flip()
 	card.tapped.connect(tap_rule.bind(index))
 	card.piece_dropped.connect(put_piece)
 	card.rule_dropped.connect(move_rule_to)

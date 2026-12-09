@@ -27,6 +27,7 @@ position is a fail before looking at the shots.
 | `06a-library-simple` | "Hero (simple)" is pressed under the view tabs; the column shows `child.py` as it is: the "Given" list, then `class Hero(Givens):` and its methods; no line runs past the column |
 | `06b-library-full` | "Hero (full)" is pressed; the column shows `full.py` from its header to `ways_on` with its list. The driver prints `CODE PAGE full` |
 | `06c-workshop-editing` | "Workshop" is pressed; the program fills about half the window with the tray of pieces on its left and all three rules and "+ Add rule" on its right; the maze, the strip and the hint shrink to the rest. The driver prints `LAYOUT workshop` and a `SIDE` wider than 376 |
+| `06d-column-editing-code-scrolled` | Column, editing, Code tab, seven rules scrolled to the bottom: the "When" and "Do" tray still stands at the top of the column, and the Python of the rules shows below |
 | `07-hand-up-stays` | The hero stands on the top tile after Up: no bounce; no badges |
 | `07a-bump-keeps-way-back` | After a bump at the top edge the hero is still on the top tile and the dashed outline is still on T below it. The driver prints `WAY BACK (3, 1)` |
 | `09-seal-go-2` | Both branch tiles show chalk; the hero is on the junction; the strip's chalk cells carry badges 3 and 1 |
