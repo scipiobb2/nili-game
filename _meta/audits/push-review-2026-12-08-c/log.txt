@@ -1,0 +1,304 @@
+commit 16755299d3ec1bbcb138c52aef4acc0968720eb5
+Author: boris <scipiobb2@gmail.com>
+Date:   Tue Dec 8 22:20:02 2026 -0500
+
+    Mark a rule checked too early as "too late" (block 4.7, ADR-0035)
+    
+    After each rule move in a Go, any rule that said no earlier in the pass and
+    would say yes now is recorded as rule_missed, once per pass. Its card shows a
+    hollow tick and "too late"; the Code view says "# no, then yes: too late".
+    An owner prototype, on the owner's yes. Three tests, each seen to fail on a
+    planted break; play-check shot 05 now shows it.
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+ _meta/decisions/ADR-0035-missed-mark.md        | 38 +++++++++++++++++++++++
+ _meta/plans/bootstrap.md                       |  6 +++-
+ _meta/session-state.md                         |  4 +--
+ design/curriculum.md                           |  3 +-
+ game/src/entities/run_event.gd                 |  8 +++++
+ game/src/logic/manual_play.gd                  | 16 ++++++++++
+ game/src/views/game_root.gd                    |  2 ++
+ game/src/views/ui/rule_card.gd                 | 37 ++++++++++++++--------
+ game/src/views/ui/rule_panel.gd                | 12 +++++++
+ game/tests/integration/test_game_root_scene.gd | 36 +++++++++++++++++++++
+ game/tests/unit/test_rules.gd                  | 43 ++++++++++++++++++++++++++
+ game/tests/visual/game-screen-map.md           |  2 +-
+ game/tests/visual/play-check-rules.md          |  2 +-
+ game/tests/visual/records/2026-12-08-rules.md  |  6 ++++
+ 14 files changed, 196 insertions(+), 19 deletions(-)
+
+commit 706d646821593bfd2290a5f2bb51600273cd49b9
+Author: boris <scipiobb2@gmail.com>
+Date:   Tue Dec 8 22:08:14 2026 -0500
+
+    Record the owner's chalk answer (ADR-0034) and the missed-check options
+    
+    No hand chalk: chalk stays a perk of the rules. Block 4.7 now holds the
+    options for showing a rule checked too early, with a recommended "missed"
+    mark, open for the owner.
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+ _meta/decisions/ADR-0034-chalk-only-by-rules.md | 26 +++++++++++++++++++++++++
+ _meta/plans/bootstrap.md                        | 13 +++++++++++++
+ _meta/session-state.md                          |  2 +-
+ 3 files changed, 40 insertions(+), 1 deletion(-)
+
+commit 7a3a551f95db9731f0de020865c016afdfc7080c
+Author: boris <scipiobb2@gmail.com>
+Date:   Tue Dec 8 21:56:13 2026 -0500
+
+    Pin the edit tray and show code in edit mode (block 4.6, the owner's play)
+    
+    While editing in Column the tray of pieces now stays above the scrolling
+    rules, so a piece can be dragged onto any rule. In the Code view each edit
+    card shows its code side. Block 4.7 records the chalk confusion: the starter
+    order never lets the chalk rule see a dead end; it waits on the owner.
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+ _meta/plans/bootstrap.md                       | 12 +++++++
+ _meta/session-state.md                         |  3 +-
+ game/src/views/ui/rule_panel.gd                | 23 +++++++++++--
+ game/tests/integration/test_game_root_scene.gd | 47 +++++++++++++++++++++++++-
+ game/tests/visual/game-screen-map.md           |  2 +-
+ game/tests/visual/play-check-rules.md          |  1 +
+ game/tests/visual/play_check_driver.gd         | 15 ++++++++
+ game/tests/visual/records/2026-12-08-rules.md  |  6 ++++
+ 8 files changed, 103 insertions(+), 6 deletions(-)
+
+commit c784c216dfe95700518fb6d4b825716c10a34d85
+Author: boris <scipiobb2@gmail.com>
+Date:   Tue Dec 8 21:36:04 2026 -0500
+
+    Hand off session 5: resume pointer, brief status, scope review
+    
+    The resume pointer says what session 5 built, what waits on the owner (seven
+    decisions to review, a push, the loop play, art and sound sources) and that
+    every backlog block not waiting on the owner is done. Codex scope review of
+    the changed standing docs: one finding fixed, one deferred.
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+ INDEX.md                                           |   2 +-
+ .../governance-revisit-2026-12-08/console-2.log    |   3 +
+ .../audits/governance-revisit-2026-12-08/review.md |  11 ++
+ .../root-request.jsonl                             |   2 +-
+ .../run-2/reads.jsonl                              |   2 +
+ .../run-2/request.txt                              | 104 ++++++++++++++
+ .../governance-revisit-2026-12-08/run-2/result.md  |  24 ++++
+ .../governance-revisit-2026-12-08/run-2/run.json   |  73 ++++++++++
+ .../run-2/snapshots.json                           |  17 +++
+ .../governance-revisit-2026-12-08/run-2/stderr.txt | 151 +++++++++++++++++++++
+ .../governance-revisit-2026-12-08/run-2/stdout.txt |  24 ++++
+ .../session-ledger.json                            |   2 +-
+ _meta/brief.md                                     |   2 +-
+ _meta/session-state.md                             |  38 ++++--
+ 14 files changed, 437 insertions(+), 18 deletions(-)
+
+commit 934c0c4fc91dc080ecd25198ef93c7eee712bf25
+Author: boris <scipiobb2@gmail.com>
+Date:   Tue Dec 8 21:33:53 2026 -0500
+
+    Score Cuts and add honey jars that accumulate (block 4.1o, ADR-0033)
+    
+    Each Cut still applied at hand-over costs the bear 1 (config cut_cost); stars
+    stay the grade, so only a clean walk earns 3. Each finished walk adds its stars
+    as honey jars to a total saved on the device (versioned, damage counts as 0);
+    the win screen shows the cost line by line and the jars; telemetry
+    bear_scored. Codex design-batch review: eight findings, all fixed before
+    building. Tests point the save at user://test_progress. Every new test seen
+    to fail on a planted break; play-check shot 16.
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+ .../design-batch-review-2026-12-08/brief-4.1o.txt  |   16 +
+ .../design-batch-review-2026-12-08/console-2.log   |    3 +
+ .../design-batch-review-2026-12-08/review.md       |   18 +
+ .../root-request.jsonl                             |    2 +-
+ .../run-2/reads.jsonl                              |    2 +
+ .../run-2/request.txt                              |   20 +
+ .../design-batch-review-2026-12-08/run-2/result.md |   19 +
+ .../design-batch-review-2026-12-08/run-2/run.json  |   73 +
+ .../run-2/snapshots.json                           |   17 +
+ .../run-2/stderr.txt                               | 5044 ++++++++++++++++++++
+ .../run-2/stdout.txt                               |   19 +
+ .../session-ledger.json                            |    2 +-
+ .../ADR-0033-scoring-cuts-cost-and-honey.md        |   67 +
+ _meta/plans/bootstrap.md                           |    8 +-
+ _meta/session-state.md                             |    4 +-
+ design/concept.md                                  |   13 +-
+ design/requirements.md                             |    2 +-
+ design/telemetry.md                                |    1 +
+ game/src/config/scoring.tres                       |    1 +
+ game/src/config/scoring_config.gd                  |    2 +
+ game/src/data/progress_store.gd                    |   62 +
+ game/src/data/progress_store.gd.uid                |    1 +
+ game/src/data/telemetry_sink.gd                    |   17 +
+ game/src/entities/hand_over_score.gd               |   15 +-
+ game/src/views/game_root.gd                        |   51 +-
+ game/tests/integration/test_game_root_scene.gd     |   43 +-
+ game/tests/regression/test_manual_play_golden.gd   |    1 +
+ game/tests/unit/test_hand_over.gd                  |   11 +-
+ game/tests/unit/test_progress_store.gd             |   65 +
+ game/tests/unit/test_progress_store.gd.uid         |    1 +
+ game/tests/unit/test_telemetry_sink.gd             |   21 +
+ game/tests/visual/game-screen-map.md               |    2 +-
+ game/tests/visual/play-check-rules.md              |    3 +-
+ game/tests/visual/play_check_driver.gd             |   10 +
+ game/tests/visual/play_check_editor_driver.gd      |    1 +
+ game/tests/visual/records/2026-12-08-rules.md      |   14 +
+ 36 files changed, 5621 insertions(+), 30 deletions(-)
+
+commit 65513e4be19551f9f7beb2d2098aac45f125d430
+Author: boris <scipiobb2@gmail.com>
+Date:   Tue Dec 8 21:21:55 2026 -0500
+
+    Add the Code view's pointer and a first Workshop layout (block 4.1n)
+    
+    During a Go the Code view ends the line being read with "# <- now" and
+    scrolls to it. A "Layout: Column | Workshop" row widens the program to half
+    the window in Workshop, shrinks the maze to fit, and puts the edit tray beside
+    the rules, so three rules and a note fit while editing (ADR-0032). Mini moves
+    to a new block 4.5. Three scene tests, each seen to fail on a planted break;
+    play-check shot 06c.
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+ ...0032-workshop-first-version-and-code-pointer.md |  42 +++++++++
+ _meta/plans/bootstrap.md                           |  11 ++-
+ _meta/session-state.md                             |   4 +-
+ design/visual-language.md                          |   4 +
+ game/src/views/game_root.gd                        |  33 ++++++-
+ game/src/views/ui/rule_panel.gd                    | 102 +++++++++++++++++++--
+ game/tests/integration/test_game_root_scene.gd     |  74 +++++++++++++++
+ game/tests/visual/game-screen-map.md               |   4 +-
+ game/tests/visual/play-check-rules.md              |   3 +-
+ game/tests/visual/play_check_driver.gd             |   9 ++
+ game/tests/visual/records/2026-12-08-rules.md      |  10 ++
+ 11 files changed, 280 insertions(+), 16 deletions(-)
+
+commit aee2575253ab9d99c04b4ecbaf123f2f122724ee
+Author: boris <scipiobb2@gmail.com>
+Date:   Tue Dec 8 21:13:53 2026 -0500
+
+    Show the hero's library in real Python and prove it equal (block 4.1m)
+    
+    game/hero_library/ holds child.py and full.py, shown as they are on two new
+    Code-view pages; the Child level inherits its given methods from a hidden
+    base, so it runs as shown (ADR-0031). A Godot test stores the game's runs of
+    nine cases with the exact program text; a Python test executes that text
+    with both levels and must get the same moves, bumps and chalk marks. It runs
+    in run_tests.sh and in CI's Python job. export_presets.cfg includes
+    hero_library/*.py so the web build can show the files. Every check was seen
+    to fail on a planted break, except one guard in take_that_way that no
+    condition can reach today.
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+ .github/workflows/ci.yml                           |   4 +
+ INDEX.md                                           |   3 +-
+ .../ADR-0031-hero-library-files-and-check.md       |  54 +++++
+ _meta/engineering-standard.md                      |   5 +-
+ _meta/plans/bootstrap.md                           |   8 +-
+ _meta/session-state.md                             |   4 +-
+ game/export_presets.cfg                            |   2 +-
+ game/hero_library/child.py                         |  39 +++
+ game/hero_library/child_givens.py                  |  27 +++
+ game/hero_library/full.py                          |  53 +++++
+ game/hero_library/hero_body.py                     | 137 +++++++++++
+ game/run_tests.sh                                  |  11 +
+ game/src/data/hero_library_source.gd               |  31 +++
+ game/src/data/hero_library_source.gd.uid           |   1 +
+ game/src/views/ui/rule_panel.gd                    |  66 +++++-
+ game/tests/integration/test_game_root_scene.gd     |  26 ++
+ .../tests/regression/golden/hero_library_runs.json | 262 +++++++++++++++++++++
+ game/tests/regression/hero_library/cases.json      |  95 ++++++++
+ game/tests/regression/test_hero_library.py         |  77 ++++++
+ game/tests/regression/test_hero_library_runs.gd    | 116 +++++++++
+ .../tests/regression/test_hero_library_runs.gd.uid |   1 +
+ game/tests/visual/game-screen-map.md               |   2 +-
+ game/tests/visual/play-check-rules.md              |   4 +-
+ game/tests/visual/play_check_driver.gd             |  12 +
+ game/tests/visual/records/2026-12-08-rules.md      |  10 +
+ 25 files changed, 1038 insertions(+), 12 deletions(-)
+
+commit 294adb33282237662e8e1b23b2f393184c33478f
+Author: boris <scipiobb2@gmail.com>
+Date:   Tue Dec 8 21:02:58 2026 -0500
+
+    Read the way back from where the hero came from (block 4.1q, ADR-0030)
+    
+    The rules' way back is the tile the hero last stepped off, so a bump no
+    longer changes which exits count; facing stays for later interactions. The
+    board outlines that tile dashed, as the cards do, following each shown move.
+    Codex design-batch review: seven findings, all fixed. Seven new or changed
+    tests, each seen to fail on a planted break; play-check shots 02 and 07a.
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+ .../design-batch-review-2026-12-08/brief-4.1q.txt  |   16 +
+ .../design-batch-review-2026-12-08/console.log     |    3 +
+ .../design-batch-review-2026-12-08/review.md       |   22 +
+ .../root-request.jsonl                             |    4 +
+ .../run-1/reads.jsonl                              |    4 +
+ .../run-1/request.txt                              |   20 +
+ .../design-batch-review-2026-12-08/run-1/result.md |   15 +
+ .../design-batch-review-2026-12-08/run-1/run.json  |   85 +
+ .../run-1/snapshots.json                           |   27 +
+ .../run-1/stderr.txt                               | 3911 ++++++++++++++++++++
+ .../run-1/stdout.txt                               |   15 +
+ .../session-ledger.json                            |    2 +-
+ _meta/decisions/ADR-0010-moves-and-facing.md       |    8 +-
+ _meta/decisions/ADR-0011-visible-maze.md           |    2 +-
+ ...DR-0030-way-back-is-where-the-hero-came-from.md |   49 +
+ _meta/plans/bootstrap.md                           |    7 +-
+ _meta/session-state.md                             |    4 +-
+ design/curriculum.md                               |    4 +-
+ design/visual-language.md                          |   13 +-
+ game/src/entities/rule.gd                          |    2 +-
+ game/src/logic/manual_play.gd                      |   14 +-
+ game/src/logic/rule_runner.gd                      |   23 +-
+ game/src/views/game_root.gd                        |    7 +
+ game/src/views/world/world_view.gd                 |   40 +
+ game/tests/integration/test_game_root_scene.gd     |   17 +
+ game/tests/unit/test_rules.gd                      |   49 +-
+ game/tests/visual/game-screen-map.md               |    4 +-
+ game/tests/visual/play-check-rules.md              |    4 +-
+ game/tests/visual/play_check_driver.gd             |    5 +
+ game/tests/visual/records/2026-12-08-rules.md      |   10 +
+ 30 files changed, 4354 insertions(+), 32 deletions(-)
+
+commit 3d21aef899721ae1a80a691a1dc66fb1dc05fb37
+Author: boris <scipiobb2@gmail.com>
+Date:   Tue Dec 8 20:40:18 2026 -0500
+
+    Make the log strip browsable (block 4.1p, ADR-0027)
+    
+    The strip scrolls by wheel, drag and "more" buttons, follows the newest
+    cells unless scrolled back, and keeps the bear's lit step in view. A tap
+    opens a details card: what happened in words and code, and its cause, with
+    the rule card as it fired or a key cap. Telemetry log_cell_opened sends the
+    cell's kind and cause from fixed lists. 16 new tests, each seen to fail on
+    a planted break; the rules play check gains shots 12a to 12d.
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+ _meta/plans/bootstrap.md                       |   6 +-
+ _meta/session-state.md                         |  10 +-
+ design/requirements.md                         |   2 +-
+ design/telemetry.md                            |   1 +
+ game/src/data/telemetry_sink.gd                |  18 ++
+ game/src/views/game_root.gd                    |  32 ++-
+ game/src/views/ui/log_detail_card.gd           | 110 ++++++++
+ game/src/views/ui/log_detail_card.gd.uid       |   1 +
+ game/src/views/ui/log_strip.gd                 | 356 +++++++++++++++++++++++--
+ game/tests/integration/test_game_root_scene.gd |  11 +
+ game/tests/unit/test_log_strip.gd              | 189 +++++++++++++
+ game/tests/unit/test_telemetry_sink.gd         |  25 ++
+ game/tests/visual/game-screen-map.md           |   4 +-
+ game/tests/visual/play-check-rules.md          |   8 +-
+ game/tests/visual/play_check_driver.gd         |  76 +++++-
+ game/tests/visual/records/2026-12-08-rules.md  |  29 ++
+ 16 files changed, 836 insertions(+), 42 deletions(-)

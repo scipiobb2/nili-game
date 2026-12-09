@@ -21,12 +21,18 @@ fi
 # 0c. THE HERO LIBRARY'S PYTHON CHECK (ADR-0031)
 # Runs the program text the game stored (golden/hero_library_runs.json) with each level of
 # the hero's library. It runs before the Godot tests, so "All tests passed" stays the last
-# line of a green run. CI's format job runs it too; locally it runs when python3 exists
-# and otherwise says it skipped.
-if command -v python3 >/dev/null 2>&1; then
+# line of a green run. It never skips silently: while regenerating golden files it waits for
+# the verification pass (the stored runs may not exist yet), and NILI_SKIP_PYTHON_CHECK=1 is
+# only for CI's Godot job, since CI's format job runs the check. Otherwise python3 is required.
+if [ "${NILI_REGENERATE_GOLDEN:-}" = "1" ]; then
+	echo "Hero library check deferred: rerun without NILI_REGENERATE_GOLDEN to run it."
+elif command -v python3 >/dev/null 2>&1; then
 	python3 "$SCRIPT_DIR/tests/regression/test_hero_library.py"
+elif [ "${NILI_SKIP_PYTHON_CHECK:-}" = "1" ]; then
+	echo "Hero library check skipped: NILI_SKIP_PYTHON_CHECK=1 (CI runs it in its format job)."
 else
-	echo "Hero library check skipped: no python3."
+	echo "ERROR: the hero library check needs python3." >&2
+	exit 1
 fi
 
 # 1. IMPORT ASSETS (Safe Mode)

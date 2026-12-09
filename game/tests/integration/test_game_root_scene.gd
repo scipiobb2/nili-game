@@ -110,21 +110,45 @@ func test_cutting_a_bump_before_the_bear_walks_drops_it_from_the_bears_walk():
 
 
 # Block 4.1o (`ADR-0033`): only a finished walk earns jars; Undo takes a Cut back.
-func test_a_restart_during_the_bears_walk_earns_no_jars_and_undo_refunds_a_cut():
-	var game_root: Node2D = _create_game_root()
-	var store := ProgressStore.new(game_root.progress_directory)
-	store.reset()
-	for direction in [Vector2i.RIGHT, Vector2i.UP, Vector2i.RIGHT, Vector2i.RIGHT]:
-		game_root._on_move_attempted(direction)
-	for direction in [Vector2i.DOWN, Vector2i.DOWN, Vector2i.RIGHT, Vector2i.DOWN]:
-		game_root._on_move_attempted(direction)
-	game_root._on_cut_requested(0, 0)
-	game_root._on_undo_requested()
-	game_root.bear_seconds_per_step = 1.0
+func test_a_restart_during_the_bears_walk_earns_no_jars():
+	# In the tree, and waiting past the walk's end, so a late reward would show (push review).
+	var game_root := _timed_game_root()
+	ProgressStore.new(game_root.progress_directory).reset()
+	_walk_demo_with_a_bump(game_root)
+	game_root.bear_seconds_per_step = 0.05
 	game_root._give_map_to_bear()
 	game_root._on_restart_requested()
+	await wait_seconds(1.0)
 	assert_eq(ProgressStore.new(game_root.progress_directory).get_honey(), 0, "no jars")
+
+
+func test_undo_takes_back_a_cut_and_its_cost():
+	var game_root: Node2D = _create_game_root()
+	_walk_demo_with_a_bump(game_root)
+	game_root._on_cut_requested(0, 0)
+	game_root._on_undo_requested()
+	game_root._give_map_to_bear()
+	var overlay: WinOverlay = game_root.get_node("HUD/WinOverlay")
+	var subtitle: String = overlay.get_node("PanelContainer/MarginContainer/Content/Subtitle").text
+	assert_true(
+		subtitle.contains("Bear's walk: 7 moves + 1 bumps x 2 + 0 cuts x 1 = 9"), "no Cut charged"
+	)
 	game_root.free()
+
+
+## Demo level: a bump right at the start, then the 7 moves to the goal.
+func _walk_demo_with_a_bump(game_root: Node2D) -> void:
+	for direction in [
+		Vector2i.RIGHT,
+		Vector2i.UP,
+		Vector2i.RIGHT,
+		Vector2i.RIGHT,
+		Vector2i.DOWN,
+		Vector2i.DOWN,
+		Vector2i.RIGHT,
+		Vector2i.DOWN
+	]:
+		game_root._on_move_attempted(direction)
 
 
 func test_go_plays_one_pass_back_on_the_cards_and_in_the_log():
@@ -522,7 +546,15 @@ func test_the_code_view_marks_and_scrolls_to_the_line_being_read():
 		if line.ends_with(RulePanel.POINTER_NOTE):
 			marked.append(line)
 	assert_eq(marked, ["if hero.dead_end():  # no  " + RulePanel.POINTER_NOTE], "rule 30 only")
-	assert_gt(panel._scroll.scroll_vertical, 0, "scrolled down to rule 30")
+	# The header is line 0; rule n's if line is 1 + 2 * (n - 1): rule 30 is line 59.
+	assert_true(lines[59].ends_with(RulePanel.POINTER_NOTE), "the marked line is rule 30's")
+	var line_height: float = (
+		panel._python.get_line_height() + panel._python.get_theme_constant("line_spacing")
+	)
+	var line_top: float = (
+		panel._python.position.y + 59 * line_height - panel._scroll.scroll_vertical
+	)
+	assert_between(line_top, 0.0, panel._scroll.size.y - line_height, "the line is in view")
 	panel.end_checks()
 	assert_false(panel.get_python().contains(RulePanel.POINTER_NOTE), "gone when the Go ends")
 
@@ -542,6 +574,25 @@ func test_workshop_widens_the_program_and_shrinks_the_maze():
 	panel.set_layout(RulePanel.LAYOUT_COLUMN)
 	await wait_process_frames(2)
 	assert_eq(game_root._world_view.tile_size, column_tile, "back to the column")
+
+
+# Push review, 2026-12-08: switching layout during a Go's playback must not jump the hero to
+# the pass's end, which the core has already reached.
+func test_switching_layout_during_a_go_keeps_the_hero_where_the_playback_shows_it():
+	var game_root := _fitted_game_root()
+	game_root.rule_seconds_per_step = 0.3
+	await wait_process_frames(2)
+	# Demo level: up then left reaches the corner (0, 0); rule 2 walks down to (0, 1).
+	game_root._on_move_attempted(Vector2i.UP)
+	game_root._on_move_attempted(Vector2i.LEFT)
+	game_root._rule_panel.toggle_rule(1)
+	game_root._on_go_requested()
+	assert_true(game_root._is_playing_pass, "the playback runs")
+	game_root._rule_panel.set_layout(RulePanel.LAYOUT_WORKSHOP)
+	await wait_process_frames(2)
+	var shown: GridPos = game_root._hero_view.get_grid_position()
+	assert_eq(Vector2i(shown.x, shown.y), Vector2i(0, 0), "still in the corner, not at (0, 1)")
+	game_root._rule_panel.set_layout(RulePanel.LAYOUT_COLUMN)
 
 
 # The editor play check of 2026-12-08: in Column a two-line note pushed the third rule out
@@ -602,6 +653,16 @@ func test_the_code_tab_while_editing_turns_each_rule_card_to_its_code():
 		assert_false(card.is_flipped(), "pictures again")
 
 
+## Every `RuleCard` under `node`.
+func _rule_cards(node: Node) -> Array:
+	var found := []
+	for child in node.get_children():
+		if child is RuleCard:
+			found.append(child)
+		found.append_array(_rule_cards(child))
+	return found
+
+
 ## Every `EditRuleCard` under `node`.
 func _edit_cards(node: Node) -> Array:
 	var found := []
@@ -643,6 +704,8 @@ func test_a_rule_checked_too_early_shows_too_late_on_its_card_and_in_code():
 		game_root._on_move_attempted(direction)
 	game_root._on_go_requested()
 	assert_eq(panel.get_check(1), RuleCard.CHECK_MISSED, "rule 1: too late")
+	var card: RuleCard = _rule_cards(panel._rows.get_child(0))[0]
+	assert_eq(card.get_check(), RuleCard.CHECK_MISSED, "the card itself shows too late")
 	assert_eq(panel.get_check(3), RuleCard.CHECK_YES, "rule 3 turned back")
 	panel.set_view("code")
 	assert_true(panel.get_python().contains("# " + RulePanel.MISSED_NOTE), "the Code view says it")

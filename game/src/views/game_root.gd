@@ -180,7 +180,11 @@ func _fit_to_screen() -> void:
 	_hero_view.tile_size = tile
 	_bear_view.tile_size = tile
 	_bear_view.queue_redraw()
-	if _manual_play != null:
+	if _is_playing_pass:
+		# The core has already finished the pass; the hero stays on the tile the playback
+		# shows (push review, 2026-12-08).
+		_hero_view.set_grid_position(_hero_view.get_grid_position())
+	elif _manual_play != null:
 		_sync_hero_to_state()
 
 

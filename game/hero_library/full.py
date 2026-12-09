@@ -51,3 +51,16 @@ class Hero(HeroBody):
 
     def chalk_here(self):
         self.chalk()
+
+    # Your arrow keys, as in the log.
+    def move_up(self):
+        self.move(self.UP)
+
+    def move_down(self):
+        self.move(self.DOWN)
+
+    def move_left(self):
+        self.move(self.LEFT)
+
+    def move_right(self):
+        self.move(self.RIGHT)

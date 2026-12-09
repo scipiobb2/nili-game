@@ -138,6 +138,28 @@ func test_a_rule_checked_too_early_is_marked_missed_after_the_move():
 	)
 
 
+# Push review, 2026-12-08: a rule missed twice in one pass is marked once. In the branch,
+# rule 1 is missed in the dead end, then again on T once rule 3 has chalked the dead end.
+func test_a_rule_missed_twice_in_one_pass_is_marked_once():
+	var book := RuleBook.new()
+	for pair in [
+		[Rule.CONDITION_LEADS_NOWHERE, Rule.ACTION_CHALK_HERE],
+		[Rule.CONDITION_ONE_WAY_ON, Rule.ACTION_TAKE_THAT_WAY],
+		[Rule.CONDITION_LEADS_NOWHERE, Rule.ACTION_CHALK_HERE],
+		[Rule.CONDITION_DEAD_END, Rule.ACTION_TURN_BACK],
+	]:
+		book.add(Rule.new(pair[0], pair[1]))
+	var play := _into_the_branch(book)
+	play.take_new_events()
+	play.run_rules()
+	var missed := []
+	for event in play.take_new_events():
+		if event.kind == RunEvent.KIND_RULE_MISSED:
+			missed.append(event.get_fields()["rule"])
+	assert_eq(missed, [1], "once, though it would say yes in the dead end and again on T")
+	assert_true(play.get_current_position().equals(GridPos.new(2, 1)), "back on T")
+
+
 func test_a_go_that_misses_nothing_has_no_missed_mark():
 	# In the top corridor rule 1 says no before the walk and would still say no after it.
 	var play := ManualPlay.new(_world(), MovementService.new())

@@ -1,0 +1,1282 @@
+diff --git a/game/src/views/game_root.gd b/game/src/views/game_root.gd
+index d2bce5b..a736c28 100644
+--- a/game/src/views/game_root.gd
++++ b/game/src/views/game_root.gd
+@@ -18,6 +18,9 @@ const NO_RULES_NOTE := "No rule is switched on. Press 1-9 or Edit rules to switc
+ ## Screen space kept free for the program column on the right (`ADR-0016`), and the margin
+ ## round the maze.
+ const SIDE_PANEL_WIDTH := 376.0
++## In the Workshop layout the program takes about this share of the window, never less
++## than the column (`ADR-0032`).
++const WORKSHOP_SHARE := 0.5
+ const MARGIN := 16.0
+ ## Below the maze: the log strip (`ADR-0019`) above the controls hint.
+ const STRIP_TOP := -116.0
+@@ -36,6 +39,9 @@ const FALLBACK_VIEWPORT := Vector2(1152, 648)
+ @export var level_data: LevelData
+ ## Off in tests, so scene tests write no telemetry files.
+ @export var telemetry_enabled := true
++## Where the honey jars' total is saved (`ADR-0033`); tests point it elsewhere so they never
++## add jars to the player's real total.
++@export var progress_directory := ProgressStore.DIRECTORY
+ ## How long the bear takes per action at 1x; 0 finishes the walk at once (tests). Below 0
+ ## means "from config/controls.tres".
+ @export var bear_seconds_per_step := -1.0
+@@ -58,12 +64,17 @@ var _route_history: Array[Route] = []
+ var _level_index := 0
+ var _has_won := false
+ var _telemetry: TelemetrySink
++## The honey jars' saved total, opened at the first scored walk (`ADR-0033`).
++var _progress: ProgressStore
+ var _bear_view: BearView
+ var _bear_route: Route
+ var _controls: ControlsConfig
+ var _speed_index := 1
+ var _speed_label: Label
+ var _speed_panel: PanelContainer
++## The right-hand area's width: the column, or wider in Workshop (`ADR-0032`).
++var _side_width := SIDE_PANEL_WIDTH
++var _hint: Label
+ ## True while a Go plays back; key presses are ignored until it ends.
+ var _is_playing_pass := false
+ ## Go presses made during a playback; each runs as its own pass, in turn.
+@@ -105,7 +116,7 @@ func _ready() -> void:
+ 	_build_map_editor()
+ 	_build_controls_hint()
+ 	if is_inside_tree():
+-		get_viewport().size_changed.connect(_fit_to_screen)
++		get_viewport().size_changed.connect(_apply_layout)
+ 	_connect_input()
+ 	_initialize_world()
+ 	_sync_hero_to_state()
+@@ -141,6 +152,23 @@ func _initialize_world() -> void:
+ 	_log_strip.clear()
+ 
+ 
++## Sizes the right-hand area for the layout (`ADR-0032`), moves the panels, the strip and the
++## hint to match, then fits the maze. Runs on a layout switch and a window resize.
++func _apply_layout() -> void:
++	var viewport := get_viewport_rect().size if is_inside_tree() else FALLBACK_VIEWPORT
++	_side_width = SIDE_PANEL_WIDTH
++	if _rule_panel != null and _rule_panel.get_layout() == RulePanel.LAYOUT_WORKSHOP:
++		_side_width = maxf(SIDE_PANEL_WIDTH, floorf(viewport.x * WORKSHOP_SHARE))
++	for panel in [_rule_panel, _map_editor]:
++		if panel != null:
++			panel.offset_left = -(_side_width - MARGIN)
++	if _log_strip != null:
++		_log_strip.offset_right = -_side_width
++	if _hint != null:
++		_hint.offset_right = -_side_width
++	_fit_to_screen()
++
++
+ ## Sizes the maze to the screen (levels with tile size 0), also after a window resize.
+ func _fit_to_screen() -> void:
+ 	var tile := _level_config.tile_size
+@@ -158,7 +186,7 @@ func _fit_to_screen() -> void:
+ 
+ func _fitted_tile_size(world: GridWorld) -> float:
+ 	var viewport := get_viewport_rect().size if is_inside_tree() else FALLBACK_VIEWPORT
+-	var available := viewport - Vector2(SIDE_PANEL_WIDTH + 2 * MARGIN, BOTTOM_RESERVED + MARGIN)
++	var available := viewport - Vector2(_side_width + 2 * MARGIN, BOTTOM_RESERVED + MARGIN)
+ 	return maxf(floorf(minf(available.x / world.width, available.y / world.height)), MIN_TILE_SIZE)
+ 
+ 
+@@ -178,12 +206,14 @@ func _on_move_attempted(direction: Vector2i) -> void:
+ 		return
+ 	_rule_panel.clear_checks()
+ 	_rule_panel.set_note("")
++	var from := _manual_play.get_current_position()
+ 	var result := _manual_play.try_move(direction)
+ 	_forward_events()
+ 	_log_strip.add_move(direction, result.is_moved(), 0)
+ 	if result.is_blocked():
+ 		_hero_view.play_bonk(direction)
+ 		return
++	_world_view.set_way_back(Vector2i(from.x, from.y))
+ 	_sync_hero_to_state()
+ 	if _manual_play.is_at_goal():
+ 		_log_strip.add_goal()
+@@ -209,6 +239,20 @@ func _on_go_requested() -> void:
+ 	_play_pass(_forward_events())
+ 
+ 
++## The rule numbered `number` (from 1), for the log's details card (`ADR-0027`). The panel
++## is locked while a pass plays back, so this is the rule as it was when it fired; the
++## strip keeps its own copy.
++func _fired_rule(number: int) -> Rule:
++	var rules := _rule_book.get_rules()
++	if number < 1 or number > rules.size():
++		return null
++	return rules[number - 1]
++
++
++func _fired_in_chain(number: int) -> bool:
++	return number >= 1 and number <= _rule_book.size() and _rule_book.continues_chain(number - 1)
++
++
+ func _set_queued(count: int) -> void:
+ 	_queued_gos = count
+ 	if _rule_panel != null:
+@@ -252,13 +296,17 @@ func _play_pass(events: Array[RunEvent]) -> void:
+ 				_rule_panel.show_pass(fields["pass"], fields["of"])
+ 			RunEvent.KIND_RULE_SKIPPED:
+ 				_rule_panel.show_skip(fields["rule"])
++			RunEvent.KIND_RULE_MISSED:
++				_rule_panel.show_missed(fields["rule"])
+ 			RunEvent.KIND_RULE_CHECKED:
+ 				_rule_panel.show_check(fields["rule"], fields["held"])
+ 			RunEvent.KIND_CHALK_MARKED:
+ 				changes += 1
+ 				_shown_chalk.append(Vector2i(fields["tile"]["x"], fields["tile"]["y"]))
+ 				_world_view.set_chalk(_shown_chalk)
+-				_log_strip.add_chalk(fields["rule"])
++				_log_strip.add_chalk(
++					fields["rule"], _fired_rule(fields["rule"]), _fired_in_chain(fields["rule"])
++				)
+ 			RunEvent.KIND_MOVE:
+ 				changes += 1
+ 				var direction := RunEvent.direction_vector(fields["direction"])
+@@ -267,9 +315,18 @@ func _play_pass(events: Array[RunEvent]) -> void:
+ 					var to: Dictionary = fields["position_after"]
+ 					var tiles: Array[GridPos] = [GridPos.new(to["x"], to["y"])]
+ 					_hero_view.move_along(tiles, _step_seconds() * 0.6)
++					# The way back follows what is shown, not the core's end state (`ADR-0030`).
++					var before: Dictionary = fields["position_before"]
++					_world_view.set_way_back(Vector2i(before["x"], before["y"]))
+ 				else:
+ 					_hero_view.play_bonk(direction)
+-				_log_strip.add_move(direction, moved, fields["rule"])
++				_log_strip.add_move(
++					direction,
++					moved,
++					fields["rule"],
++					_fired_rule(fields["rule"]),
++					_fired_in_chain(fields["rule"])
++				)
+ 			RunEvent.KIND_GOAL_REACHED:
+ 				_log_strip.add_goal()
+ 			_:
+@@ -357,6 +414,7 @@ func _reset_run() -> void:
+ 	_forward_events()
+ 	_stop_pass()
+ 	_log_strip.clear()
++	_world_view.clear_way_back()
+ 	_sync_hero_to_state()
+ 
+ 
+@@ -370,6 +428,7 @@ func _hand_over_to_bear() -> void:
+ 	_route_history.clear()
+ 	_rule_panel.visible = false
+ 	_log_strip.visible = false
++	_world_view.clear_way_back()
+ 	_show_route_for_editing()
+ 
+ 
+@@ -423,29 +482,53 @@ func _on_bear_step_started(index: int) -> void:
+ func _on_bear_finished() -> void:
+ 	var shortest := PathFinder.new().shortest_steps(_world, _world.start, _world.goal)
+ 	var config: ScoringConfig = load(SCORING_PATH)
++	# Each Cut still applied costs `cut_cost` (`ADR-0033`); Undo has already taken its own back.
++	var cuts := _route_history.size()
+ 	var score := HandOverScore.score(
+-		_bear_route, shortest, config.two_star_ratio, config.bump_cost, _walked_route.press_count()
++		_bear_route,
++		shortest,
++		config.two_star_ratio,
++		config.bump_cost,
++		_walked_route.press_count(),
++		cuts,
++		config.cut_cost
+ 	)
++	if _progress == null:
++		_progress = ProgressStore.new(progress_directory)
++	var total := _progress.add_honey(score.stars)
++	if _telemetry != null:
++		_telemetry.record_bear_scored(score.stars, cuts, score.bear_cost, score.best_steps)
+ 	var titles := {
+ 		3: "The bear is delighted!", 2: "The bear is happy.", 1: "The bear is home, but tired."
+ 	}
+ 	_win_overlay.set_result(
+ 		"%s  (%d of 3 stars)" % [titles[score.stars], score.stars],
++		_score_lines(score, config, total)
++	)
++	_win_overlay.show_overlay()
++
++
++## The win screen's lines (`ADR-0033`): the cost piece by piece against the best, then the
++## honey jars.
++func _score_lines(score: HandOverScore, config: ScoringConfig, total: int) -> String:
++	var moves := score.bear_actions - score.bumps
++	var lines: Array[String] = [
++		"Your key presses: %d (+%d automatic)" % [score.presses, _walked_route.automatic_count()],
+ 		(
+-			(
+-				"Your key presses: %d (+%d automatic)\n"
+-				+ "Bear's walk: %d (%d bumps count double)   Best possible: %d"
+-			)
++			"Bear's walk: %d moves + %d bumps x %d + %d cuts x %d = %d   Best possible: %d"
+ 			% [
+-				score.presses,
+-				_walked_route.automatic_count(),
+-				score.bear_cost,
++				moves,
+ 				score.bumps,
++				config.bump_cost,
++				score.cuts,
++				config.cut_cost,
++				score.bear_cost,
+ 				score.best_steps
+ 			]
+-		)
+-	)
+-	_win_overlay.show_overlay()
++		),
++		"Honey: +%d jars   (%d in total)" % [score.stars, total],
++	]
++	return "\n".join(lines)
+ 
+ 
+ func _sync_hero_to_state() -> void:
+@@ -620,6 +703,7 @@ func _build_rule_panel() -> void:
+ 	_rule_panel.set_book(_rule_book)
+ 	_rule_panel.rules_changed.connect(_on_rules_changed)
+ 	_rule_panel.go_requested.connect(_on_go_requested)
++	_rule_panel.layout_changed.connect(func(_layout: String): _apply_layout())
+ 	$HUD.add_child(_rule_panel)
+ 
+ 
+@@ -630,14 +714,20 @@ func _build_log_strip() -> void:
+ 	_log_strip.anchor_bottom = 1.0
+ 	_log_strip.anchor_right = 1.0
+ 	_log_strip.offset_left = MARGIN
+-	_log_strip.offset_right = -SIDE_PANEL_WIDTH
++	_log_strip.offset_right = -_side_width
+ 	_log_strip.offset_top = STRIP_TOP
+ 	_log_strip.offset_bottom = STRIP_BOTTOM
+ 	_log_strip.set_view(_rule_panel.get_view())
+ 	_rule_panel.view_changed.connect(_log_strip.set_view)
++	_log_strip.cell_opened.connect(_on_log_cell_opened)
+ 	$HUD.add_child(_log_strip)
+ 
+ 
++func _on_log_cell_opened(kind: String, cause: String) -> void:
++	if _telemetry != null:
++		_telemetry.record_log_cell(kind, cause)
++
++
+ func _on_rules_changed() -> void:
+ 	# The no-rules hint is wrong once a rule is on (push review follow-up, 2026-12-08).
+ 	if _rule_book.has_enabled_rules() and _rule_panel.get_note().contains(NO_RULES_NOTE):
+@@ -681,11 +771,12 @@ func _build_controls_hint() -> void:
+ 	hint.add_theme_font_size_override("font_size", 16)
+ 	# Stops at the program column, so it never runs under its buttons.
+ 	hint.anchor_right = 1.0
+-	hint.offset_right = -SIDE_PANEL_WIDTH
++	hint.offset_right = -_side_width
+ 	hint.clip_text = true
+ 	hint.anchor_top = 1.0
+ 	hint.anchor_bottom = 1.0
+ 	hint.offset_left = MARGIN
+ 	hint.offset_top = -40
+ 	hint.offset_bottom = -12
++	_hint = hint
+ 	$HUD.add_child(hint)
+diff --git a/game/src/views/ui/log_detail_card.gd b/game/src/views/ui/log_detail_card.gd
+new file mode 100644
+index 0000000..b0a28cb
+--- /dev/null
++++ b/game/src/views/ui/log_detail_card.gd
+@@ -0,0 +1,110 @@
++extends Control
++class_name LogDetailCard
++## The small card above the log strip that opens when she taps a cell (`ADR-0027`): what
++## happened, in words and as code, and its cause. A rule shows as its own `RuleCard`, as it
++## was when it fired; a key press shows as a key cap; a cell with no cause (a Go, the goal,
++## a step of the bear's walk) shows no cause at all. Tapping the card closes it.
++
++## Emitted when she taps the card, which closes it.
++signal tapped
++
++const WIDTH := 290.0
++const PAD := 10.0
++const LINE_HEIGHT := 22.0
++const KEY_CAP_SIZE := 18.0
++
++const RULE_CAUSE_LINE := "Because of rule %d"
++const KEY_CAUSE_LINE := "Because of your key press"
++
++var _lines := PackedStringArray()
++var _cause := LogStrip.CAUSE_NONE
++var _rule_card: RuleCard = null
++
++
++func _init() -> void:
++	mouse_filter = Control.MOUSE_FILTER_STOP
++	visible = false
++
++
++## Shows one cell's details.
++##
++## Args:
++##     details: What `LogStrip.details()` returns for the cell.
++##     view: The program's view; the Code view turns the rule card to its code side.
++func show_details(details: Dictionary, view: String) -> void:
++	_cause = details["cause"]
++	_lines = PackedStringArray([details["sentence"], details["code"]])
++	if _cause == LogStrip.CAUSE_RULE:
++		_lines.append(RULE_CAUSE_LINE % details["rule_number"])
++	elif _cause == LogStrip.CAUSE_KEY:
++		_lines.append(KEY_CAUSE_LINE)
++	if _rule_card != null:
++		remove_child(_rule_card)
++		_rule_card.free()
++		_rule_card = null
++	var height := PAD * 2 + LINE_HEIGHT * _lines.size()
++	if _cause == LogStrip.CAUSE_RULE and details["rule"] != null:
++		_rule_card = _card_for(details["rule"], details["chained"], view)
++		_rule_card.position = Vector2(PAD, height - PAD + 4)
++		add_child(_rule_card)
++		height += _rule_card.custom_minimum_size.y + 4
++	size = Vector2(WIDTH, height)
++	visible = true
++	queue_redraw()
++
++
++func lines() -> PackedStringArray:
++	return _lines
++
++
++func get_rule_card() -> RuleCard:
++	return _rule_card
++
++
++func _card_for(rule: Rule, chained: bool, view: String) -> RuleCard:
++	var card := RuleCard.new(rule)
++	card.flips_on_click = false
++	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
++	card.in_chain = chained
++	var card_views := [RuleCard.VIEW_PICTURES, RuleCard.VIEW_SYMBOLS, RuleCard.VIEW_WORDS]
++	card.set_view(view if card_views.has(view) else RuleCard.VIEW_PICTURES)
++	if not card_views.has(view):
++		card.flip()
++	card.size = Vector2(WIDTH - 2 * PAD, card.custom_minimum_size.y)
++	return card
++
++
++func _gui_input(event: InputEvent) -> void:
++	if (
++		event is InputEventMouseButton
++		and event.button_index == MOUSE_BUTTON_LEFT
++		and not event.pressed
++	):
++		accept_event()
++		tapped.emit()
++
++
++func _draw() -> void:
++	var panel := StyleBoxFlat.new()
++	panel.bg_color = RuleCard.PAPER
++	panel.set_corner_radius_all(6)
++	panel.set_border_width_all(2)
++	panel.border_color = RuleCard.INK
++	draw_style_box(panel, Rect2(Vector2.ZERO, size))
++	var font := ThemeDB.fallback_font
++	for index in _lines.size():
++		var baseline := PAD + LINE_HEIGHT * index + 16
++		var font_size := 13 if index == 1 else 16
++		var x := PAD
++		if index == 2 and _cause == LogStrip.CAUSE_KEY:
++			LogStrip.draw_key_cap_on(self, Rect2(x, baseline - 15, KEY_CAP_SIZE, KEY_CAP_SIZE))
++			x += KEY_CAP_SIZE + 6
++		draw_string(
++			font,
++			Vector2(x, baseline),
++			_lines[index],
++			HORIZONTAL_ALIGNMENT_LEFT,
++			WIDTH - x - PAD,
++			font_size,
++			RuleCard.INK
++		)
+diff --git a/game/src/views/ui/log_detail_card.gd.uid b/game/src/views/ui/log_detail_card.gd.uid
+new file mode 100644
+index 0000000..edf8483
+--- /dev/null
++++ b/game/src/views/ui/log_detail_card.gd.uid
+@@ -0,0 +1 @@
++uid://mka3vyyxiuam
+diff --git a/game/src/views/ui/log_strip.gd b/game/src/views/ui/log_strip.gd
+index 1039104..6ee130a 100644
+--- a/game/src/views/ui/log_strip.gd
++++ b/game/src/views/ui/log_strip.gd
+@@ -7,6 +7,15 @@ class_name LogStrip
+ ## colour alone. The program's view switch decides how cells read: icons in Pictures and
+ ## Symbols, words in Words, code in Code. While the bear walks, one cell is lit at a time.
+ ## Placeholder art drawn in code from the card's shapes (`design/visual-language.md`).
++##
++## The strip scrolls (`ADR-0027`): "◀ N more" and "N more ▶" buttons, the mouse wheel or a
++## drag. While she plays it follows the newest cells; after she scrolls back it stays put
++## until she returns to the end or a new cell arrives; while the bear walks, the lit step
++## stays in view. Tapping a cell opens a `LogDetailCard` above the strip.
++
++## Emitted when a tap opens a cell's details, for telemetry: the cell's kind and its
++## cause, both from fixed lists.
++signal cell_opened(kind: String, cause: String)
+ 
+ ## A cell whose effect has no cause to show, such as a step of the bear's walk.
+ const NO_CAUSE := -1
+@@ -16,6 +25,28 @@ const KIND_BUMP := "bump"
+ const KIND_CHALK := "chalk"
+ const KIND_GOAL := "goal"
+ const KIND_GO := "go"
++const KINDS: Array[String] = [KIND_MOVE, KIND_BUMP, KIND_CHALK, KIND_GOAL, KIND_GO]
++
++## What caused a cell, as the details card names it.
++const CAUSE_KEY := "key"
++const CAUSE_RULE := "rule"
++const CAUSE_NONE := "none"
++const CAUSES: Array[String] = [CAUSE_KEY, CAUSE_RULE, CAUSE_NONE]
++
++## A press that travels this far, in pixels, before release is a drag, not a tap.
++const DRAG_THRESHOLD := 8.0
++## The space between the strip and the details card above it, in pixels.
++const DETAIL_GAP := 8.0
++
++## What the details card says each kind of cell did. `%s` is the direction in words.
++const SENTENCES := {
++	KIND_MOVE: "Moved %s",
++	KIND_BUMP: "Bumped into a wall going %s",
++	KIND_CHALK: "Chalked this tile",
++	KIND_GOAL: "Reached the goal",
++	KIND_GO: "Go",
++}
++const EMPTY_GO_SENTENCE := "Go: nothing happened"
+ 
+ ## Cell width by view, in pixels: code needs room for `move_right()`.
+ const CELL_WIDTHS := {
+@@ -43,30 +74,73 @@ class Entry:
+ 	var cause: int
+ 	## A Go cell whose Go changed nothing (`ADR-0026`).
+ 	var empty := false
++	## The rule that caused it, copied when it fired; null when no rule did.
++	var rule: Rule = null
++	## The rule fired as part of an "otherwise" chain (`ADR-0025`).
++	var chained := false
+ 
+ 	func _init(entry_kind: String, entry_direction: Vector2i, entry_cause: int):
+ 		kind = entry_kind
+ 		direction = entry_direction
+ 		cause = entry_cause
+ 
++	## The cause in the details card's terms.
++	func cause_kind() -> String:
++		if cause == 0:
++			return CAUSE_KEY
++		if cause > 0:
++			return CAUSE_RULE
++		return CAUSE_NONE
++
+ 
+ var _entries: Array[Entry] = []
+ var _view := RuleCard.VIEW_PICTURES
+ var _highlight := -1
++## The first cell shown after she scrolled back; -1 while the strip follows the newest.
++var _first := -1
++## The cell whose details are open; -1 for none.
++var _open := -1
++## A left press in progress: where it started, how far it travelled, and whether it
++## became a drag.
++var _pressing := false
++var _travel := 0.0
++var _drag_carry := 0.0
++var _dragging := false
++var _detail: LogDetailCard
+ 
+ 
+ func _init() -> void:
+-	mouse_filter = Control.MOUSE_FILTER_IGNORE
++	mouse_filter = Control.MOUSE_FILTER_STOP
+ 	custom_minimum_size = Vector2(0, 64)
++	_detail = LogDetailCard.new()
++	_detail.tapped.connect(close_details)
++	add_child(_detail)
++
+ 
++## A move or a bump.
++##
++## Args:
++##     direction: Which way the hero tried to go.
++##     moved: False for a bump.
++##     cause: 0 for a key press, the rule's number from 1, or `NO_CAUSE`.
++##     rule: The rule that fired, when a rule did; copied, so later edits leave it alone.
++##     chained: The rule fired as part of an "otherwise" chain.
++func add_move(
++	direction: Vector2i, moved: bool, cause: int, rule: Rule = null, chained := false
++) -> void:
++	_add(_entry(KIND_MOVE if moved else KIND_BUMP, direction, cause, rule, chained))
+ 
+-## A move or a bump. `cause`: 0 for a key press, a rule's number, or `NO_CAUSE`.
+-func add_move(direction: Vector2i, moved: bool, cause: int) -> void:
+-	_add(Entry.new(KIND_MOVE if moved else KIND_BUMP, direction, cause))
+ 
++func add_chalk(rule_number: int, rule: Rule = null, chained := false) -> void:
++	_add(_entry(KIND_CHALK, Vector2i.ZERO, rule_number, rule, chained))
+ 
+-func add_chalk(rule_number: int) -> void:
+-	_add(Entry.new(KIND_CHALK, Vector2i.ZERO, rule_number))
++
++func _entry(kind: String, direction: Vector2i, cause: int, rule: Rule, chained: bool) -> Entry:
++	var entry := Entry.new(kind, direction, cause)
++	if rule != null:
++		entry.rule = rule.duplicate_rule()
++		entry.chained = chained
++	return entry
+ 
+ 
+ func add_goal() -> void:
+@@ -90,6 +164,8 @@ func mark_last_go_empty() -> void:
+ func clear() -> void:
+ 	_entries.clear()
+ 	_highlight = -1
++	_first = -1
++	close_details()
+ 	queue_redraw()
+ 
+ 
+@@ -99,6 +175,8 @@ func entry_count() -> int:
+ 
+ func set_view(view: String) -> void:
+ 	_view = view
++	if _open >= 0:
++		_detail.show_details(details(_open), _view)
+ 	queue_redraw()
+ 
+ 
+@@ -164,8 +242,200 @@ func describe() -> String:
+ 	return " | ".join(parts)
+ 
+ 
++## What cell `index` was, for the details card (`ADR-0027`).
++##
++## Returns:
++##     `sentence` and `code`, what happened in words and as code; `cause`, one of
++##     `CAUSES`; `rule_number`, 0 unless a rule caused it; `rule`, a copy of the rule as it
++##     was when it fired, or null; `chained`, whether it fired in an "otherwise" chain.
++func details(index: int) -> Dictionary:
++	var entry := _entries[index]
++	var sentence: String = SENTENCES[entry.kind]
++	if entry.kind == KIND_GO and entry.empty:
++		sentence = EMPTY_GO_SENTENCE
++	elif sentence.contains("%s"):
++		sentence = sentence % DIRECTION_WORDS[entry.direction]
++	return {
++		"sentence": sentence,
++		"code": entry_text(index, "code"),
++		"cause": entry.cause_kind(),
++		"rule_number": maxi(entry.cause, 0) if entry.cause_kind() == CAUSE_RULE else 0,
++		"rule": entry.rule.duplicate_rule() if entry.rule != null else null,
++		"chained": entry.chained,
++	}
++
++
++## Opens the details card for cell `index`, above that cell.
++func open_details(index: int) -> void:
++	_open = index
++	_detail.show_details(details(index), _view)
++	var x := PAD
++	var shown := layout()
++	if index >= shown["first"] and index < shown["first"] + shown["count"]:
++		var slot: int = index - shown["first"] + (1 if shown["before"] > 0 else 0)
++		x = PAD + slot * (cell_width() + GAP)
++	x = clampf(x, 0.0, maxf(size.x - _detail.size.x, 0.0))
++	_detail.position = Vector2(x, -_detail.size.y - DETAIL_GAP)
++	queue_redraw()
++
++
++func close_details() -> void:
++	_open = -1
++	_detail.visible = false
++	queue_redraw()
++
++
++func get_open_index() -> int:
++	return _open
++
++
++func get_detail_card() -> LogDetailCard:
++	return _detail
++
++
++func cell_width() -> float:
++	return CELL_WIDTHS.get(_view, 56.0)
++
++
++## How many slots fit across the strip, each a cell or a "more" button.
++func slot_count() -> int:
++	return int((size.x - PAD) / (cell_width() + GAP))
++
++
++func is_following() -> bool:
++	return _first < 0
++
++
++## Which cells show now: `first` and `count`, and how many are hidden `before` and
++## `after`. Each hidden side takes one slot for its "more" button.
++func layout() -> Dictionary:
++	return _fit(slot_count())
++
++
++## Which cells show when `slots` fit: (first index, count). Kept for the bear's tests.
++func visible_range(slots: int) -> Vector2i:
++	var shown := _fit(slots)
++	return Vector2i(shown["first"], shown["count"])
++
++
++func _fit(slots: int) -> Dictionary:
++	slots = maxi(slots, 3)
++	var shown := _fit_from(_first, slots)
++	var last: int = shown["first"] + shown["count"] - 1
++	if _highlight >= 0 and (_highlight < shown["first"] or _highlight > last):
++		shown = _fit_from(_highlight, slots)
++	return shown
++
++
++## The cells shown when the strip starts at `want` (-1: follow the newest).
++func _fit_from(want: int, slots: int) -> Dictionary:
++	var count := _entries.size()
++	if count <= slots:
++		return {"first": 0, "count": count, "before": 0, "after": 0}
++	var at_end := count - (slots - 1)
++	var first := at_end if want < 0 else clampi(want, 0, at_end)
++	var room := slots - (1 if first > 0 else 0)
++	if first + room >= count:
++		first = at_end
++		return {"first": first, "count": count - first, "before": first, "after": 0}
++	room -= 1
++	return {"first": first, "count": room, "before": first, "after": count - first - room}
++
++
++## Moves the shown cells by `cells`: negative brings older ones in. Reaching the end
++## follows the newest again.
++func scroll_by(cells: int) -> void:
++	var shown := _fit_from(maxi(int(layout()["first"]) + cells, 0), maxi(slot_count(), 3))
++	_first = -1 if shown["after"] == 0 else int(shown["first"])
++	queue_redraw()
++
++
++## What sits at `x` across the strip: `kind` is "before", "after", "cell" or "none";
++## `index` is the cell's index, else -1.
++func item_at(x: float) -> Dictionary:
++	var slot := floori((x - PAD) / (cell_width() + GAP))
++	var items := _slot_items()
++	if x < PAD or slot >= items.size():
++		return {"kind": "none", "index": -1}
++	return items[slot]
++
++
++func _slot_items() -> Array[Dictionary]:
++	var shown := layout()
++	var items: Array[Dictionary] = []
++	if shown["before"] > 0:
++		items.append({"kind": "before", "index": -1})
++	for index in range(shown["first"], shown["first"] + shown["count"]):
++		items.append({"kind": "cell", "index": index})
++	if shown["after"] > 0:
++		items.append({"kind": "after", "index": -1})
++	return items
++
++
++## Taps open and close cells and page with the "more" buttons; a drag or the wheel
++## scrolls. A press that travels past `DRAG_THRESHOLD` is a drag and opens nothing.
++func _gui_input(event: InputEvent) -> void:
++	if event is InputEventMouseButton:
++		_on_button(event)
++	elif event is InputEventMouseMotion and _pressing:
++		_on_drag(event)
++
++
++func _on_button(event: InputEventMouseButton) -> void:
++	if event.button_index == MOUSE_BUTTON_WHEEL_UP and event.pressed:
++		scroll_by(-1)
++		accept_event()
++	elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN and event.pressed:
++		scroll_by(1)
++		accept_event()
++	elif event.button_index == MOUSE_BUTTON_LEFT:
++		accept_event()
++		if event.pressed:
++			_pressing = true
++			_dragging = false
++			_travel = 0.0
++			_drag_carry = 0.0
++			return
++		_pressing = false
++		if not _dragging:
++			_tap(event.position.x)
++
++
++func _on_drag(event: InputEventMouseMotion) -> void:
++	accept_event()
++	_travel += absf(event.relative.x)
++	if not _dragging and _travel < DRAG_THRESHOLD:
++		return
++	_dragging = true
++	# Dragging right pulls older cells in from the left, like sliding a paper strip.
++	_drag_carry += event.relative.x
++	var step := cell_width() + GAP
++	var cells := int(_drag_carry / step)
++	if cells != 0:
++		_drag_carry -= cells * step
++		scroll_by(-cells)
++
++
++func _tap(x: float) -> void:
++	var item := item_at(x)
++	var page := maxi(slot_count() - 2, 1)
++	match item["kind"]:
++		"before":
++			scroll_by(-page)
++		"after":
++			scroll_by(page)
++		"cell":
++			if item["index"] == _open:
++				close_details()
++			else:
++				open_details(item["index"])
++				var entry := _entries[item["index"]]
++				cell_opened.emit(entry.kind, entry.cause_kind())
++
++
+ func _add(entry: Entry) -> void:
+ 	_entries.append(entry)
++	_first = -1
+ 	queue_redraw()
+ 
+ 
+@@ -174,30 +444,48 @@ func _draw() -> void:
+ 	panel.bg_color = Color(0.2, 0.2, 0.2)
+ 	panel.set_corner_radius_all(6)
+ 	draw_style_box(panel, Rect2(Vector2.ZERO, get_rect().size))
+-	var width: float = CELL_WIDTHS.get(_view, 56.0)
++	var width := cell_width()
+ 	var height := get_rect().size.y - 2 * PAD
+-	var shown := visible_range(int((get_rect().size.x - PAD) / (width + GAP)))
++	var shown := layout()
+ 	var x := PAD
+-	if shown.x > 0:
+-		_text("+%d" % shown.x, Rect2(x, PAD, width, height), 15, RuleCard.PAPER)
+-		x += width + GAP
+-	for index in range(shown.x, shown.x + shown.y):
+-		_draw_cell(index, Rect2(x, PAD, width, height))
++	for item in _slot_items():
++		var rect := Rect2(x, PAD, width, height)
++		match item["kind"]:
++			"before":
++				_draw_more_button(shown["before"], rect, true)
++			"after":
++				_draw_more_button(shown["after"], rect, false)
++			"cell":
++				_draw_cell(item["index"], rect)
+ 		x += width + GAP
+ 
+ 
+-## Which cells show when `slots` cells fit: (first index, count). The newest cells show;
+-## when earlier ones are hidden, one slot counts them ("+N"). A lit cell stays in view.
+-func visible_range(slots: int) -> Vector2i:
+-	slots = maxi(slots, 2)
+-	var count := _entries.size()
+-	if count <= slots:
+-		return Vector2i(0, count)
+-	var room := slots - 1
+-	var first := count - room
+-	if _highlight >= 0 and _highlight < first:
+-		first = _highlight
+-	return Vector2i(first, mini(room, count - first))
++## A "more" button: an outlined box with a triangle pointing to the hidden cells and how
++## many there are, so it never reads as a log cell. The triangle is drawn, not a glyph,
++## since the fallback font may lack one.
++func _draw_more_button(hidden: int, rect: Rect2, points_left: bool) -> void:
++	var box := StyleBoxFlat.new()
++	box.draw_center = false
++	box.set_corner_radius_all(6)
++	box.set_border_width_all(2)
++	box.border_color = RuleCard.PAPER
++	draw_style_box(box, rect)
++	var centre := rect.get_center() - Vector2(0, rect.size.y * 0.15)
++	var reach := (-1.0 if points_left else 1.0) * 9.0
++	draw_colored_polygon(
++		PackedVector2Array(
++			[
++				centre + Vector2(reach, 0),
++				centre + Vector2(-reach, -8),
++				centre + Vector2(-reach, 8),
++			]
++		),
++		RuleCard.PAPER
++	)
++	var label_rect := Rect2(
++		rect.position + Vector2(0, rect.size.y * 0.5), rect.size * Vector2(1, 0.5)
++	)
++	_text("%d more" % hidden, label_rect, 12, RuleCard.PAPER)
+ 
+ 
+ func _draw_cell(index: int, rect: Rect2) -> void:
+@@ -205,7 +493,14 @@ func _draw_cell(index: int, rect: Rect2) -> void:
+ 	var box := StyleBoxFlat.new()
+ 	box.bg_color = RuleCard.PAPER
+ 	box.set_corner_radius_all(6)
+-	box.set_border_width_all(4 if index == _highlight else 1)
++	# The bear's lit step has the heaviest frame; the cell whose details are open, a
++	# middle one.
++	var border := 1
++	if index == _highlight:
++		border = 4
++	elif index == _open:
++		border = 3
++	box.set_border_width_all(border)
+ 	box.border_color = RuleCard.INK
+ 	draw_style_box(box, rect)
+ 	var words := entry_text(index, _view)
+@@ -272,15 +567,20 @@ func _draw_icon(entry: Entry, rect: Rect2) -> void:
+ 			)
+ 
+ 
+-## A key press: a key cap, a square with a thicker bottom edge.
+ func _draw_key_cap(rect: Rect2) -> void:
++	draw_key_cap_on(self, rect)
++
++
++## A key press: a key cap, a square with a thicker bottom edge. Static, so the details
++## card draws the same cap.
++static func draw_key_cap_on(canvas: CanvasItem, rect: Rect2) -> void:
+ 	var cap := StyleBoxFlat.new()
+ 	cap.bg_color = RuleCard.PAPER
+ 	cap.set_corner_radius_all(3)
+ 	cap.set_border_width_all(2)
+ 	cap.border_width_bottom = 4
+ 	cap.border_color = RuleCard.INK
+-	draw_style_box(cap, rect)
++	canvas.draw_style_box(cap, rect)
+ 
+ 
+ ## A rule: a circle with the rule's number.
+diff --git a/game/src/views/ui/rule_card.gd b/game/src/views/ui/rule_card.gd
+index 61d731c..30a43c8 100644
+--- a/game/src/views/ui/rule_card.gd
++++ b/game/src/views/ui/rule_card.gd
+@@ -27,6 +27,9 @@ const CHECK_NO := "no"
+ ## Not checked: an earlier rule in its "otherwise" chain held (`ADR-0025`). A dash and the
+ ## word.
+ const CHECK_SKIPPED := "skipped"
++## Said no in its turn, but would say yes where the hero stands now: checked too early
++## (`ADR-0035`). A hollow tick and the words.
++const CHECK_MISSED := "too late"
+ 
+ ## The situation each condition stands for, as a 3x3 picture with the hero in the middle,
+ ## facing up. "#" wall, "." open, "^" the one way on, "b" the way back (dashed), "x" chalk.
+@@ -135,7 +138,9 @@ func _notification(what: int) -> void:
+ func _draw() -> void:
+ 	if rule == null:
+ 		return
+-	var alpha := 1.0 if rule.enabled and _check not in [CHECK_NO, CHECK_SKIPPED] else 0.45
++	var alpha := (
++		1.0 if rule.enabled and _check not in [CHECK_NO, CHECK_SKIPPED, CHECK_MISSED] else 0.45
++	)
+ 	if half != HALF_BOTH:
+ 		_draw_half(alpha)
+ 		return
+@@ -169,7 +174,7 @@ func _draw() -> void:
+ 		_draw_chain_tag(when_rect)
+ 	if _check != CHECK_NONE:
+ 		# Across the gap between the halves: empty in every view, so it hides no picture.
+-		var width := 84.0 if _check == CHECK_SKIPPED else 58.0
++		var width := 84.0 if _check in [CHECK_SKIPPED, CHECK_MISSED] else 58.0
+ 		_draw_check_badge(Rect2(Vector2(size.x * 0.57 - width * 0.5, 2), Vector2(width, 24)))
+ 	if _is_pointed:
+ 		var frame := StyleBoxFlat.new()
+@@ -229,18 +234,13 @@ func _draw_check_badge(rect: Rect2) -> void:
+ 			INK,
+ 			3.0
+ 		)
++	elif _check == CHECK_MISSED:
++		# A hollow tick: a thick ink tick with a paper line inside it.
++		var tick := _tick_points(mark)
++		draw_polyline(tick, INK, 5.0)
++		draw_polyline(tick, PAPER, 2.0)
+ 	elif _check == CHECK_YES:
+-		draw_polyline(
+-			PackedVector2Array(
+-				[
+-					mark.position + Vector2(0, mark.size.y * 0.55),
+-					mark.position + Vector2(mark.size.x * 0.4, mark.size.y),
+-					mark.position + Vector2(mark.size.x, 0)
+-				]
+-			),
+-			INK,
+-			3.0
+-		)
++		draw_polyline(_tick_points(mark), INK, 3.0)
+ 	else:
+ 		_cross(mark, INK)
+ 	_text(
+@@ -251,6 +251,17 @@ func _draw_check_badge(rect: Rect2) -> void:
+ 	)
+ 
+ 
++## The three points of a tick inside `mark`.
++func _tick_points(mark: Rect2) -> PackedVector2Array:
++	return PackedVector2Array(
++		[
++			mark.position + Vector2(0, mark.size.y * 0.55),
++			mark.position + Vector2(mark.size.x * 0.4, mark.size.y),
++			mark.position + Vector2(mark.size.x, 0)
++		]
++	)
++
++
+ ## "otherwise" on a paper tag in the strip under the picture (the card's extra height), so a
+ ## chained rule reads as part of the chain above it in every view.
+ func _draw_chain_tag(when_rect: Rect2) -> void:
+diff --git a/game/src/views/ui/rule_panel.gd b/game/src/views/ui/rule_panel.gd
+index 0153eee..f1dec0f 100644
+--- a/game/src/views/ui/rule_panel.gd
++++ b/game/src/views/ui/rule_panel.gd
+@@ -14,6 +14,26 @@ signal rules_changed
+ signal edit_mode_changed(editing: bool)
+ signal go_requested
+ signal view_changed(view: String)
++signal layout_changed(layout: String)
++
++const CODE_PAGE_PROGRAM := "program"
++## The Code view's pages, in order: key and button label.
++const CODE_PAGES := [
++	[CODE_PAGE_PROGRAM, "Program"],
++	[HeroLibrarySource.LEVEL_CHILD, "Hero (simple)"],
++	[HeroLibrarySource.LEVEL_FULL, "Hero (full)"],
++]
++## The page buttons are smaller than the view tabs so all three fit the column.
++const CODE_PAGE_FONT_SIZE := 14
++## Ends the Code view line of the rule being read during a Go (`ADR-0032`): a comment, so
++## the text stays Python.
++const POINTER_NOTE := "<- now"
++## The Code view's note for a rule checked too early (`ADR-0035`).
++const MISSED_NOTE := "no, then yes: too late"
++const LAYOUT_COLUMN := "column"
++const LAYOUT_WORKSHOP := "workshop"
++## The layouts, in order: key and button label (`ADR-0016`, `ADR-0032`).
++const LAYOUTS := [[LAYOUT_COLUMN, "Column"], [LAYOUT_WORKSHOP, "Workshop"]]
+ 
+ var _book: RuleBook
+ var _editing := false
+@@ -22,6 +42,19 @@ var _view_buttons := {}
+ var _rows: VBoxContainer
+ var _scroll: ScrollContainer
+ var _python: Label
++## The Code view's page: the program, or a level of the hero's library (`ADR-0031`).
++var _code_page := CODE_PAGE_PROGRAM
++var _code_page_row: HBoxContainer
++var _code_page_buttons := {}
++var _library := HeroLibrarySource.new()
++## The layout (`ADR-0032`). In Workshop, editing puts the tray beside the rules.
++var _layout := LAYOUT_COLUMN
++var _layout_buttons := {}
++var _program: VBoxContainer
++var _side_tray: VBoxContainer
++## While editing in Column the tray is pinned here, above the scrolling rules, so a piece
++## can be dragged onto any rule (the owner's play, 2026-12-08).
++var _top_tray: VBoxContainer
+ var _edit_button: Button
+ var _add_button: Button
+ ## The last Go's checks, by rule number from 1: `RuleCard.CHECK_YES` or `CHECK_NO`.
+@@ -99,6 +132,7 @@ func _init() -> void:
+ 		views.add_child(button)
+ 		_view_buttons[spec[0]] = button
+ 	_view_buttons[_view].button_pressed = true
++	_code_page_row = _build_code_page_row()
+ 	_rows = VBoxContainer.new()
+ 	_add_button = Button.new()
+ 	_add_button.text = "+ Add rule"
+@@ -112,20 +146,120 @@ func _init() -> void:
+ 	_scroll = ScrollContainer.new()
+ 	_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+ 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+-	var program := VBoxContainer.new()
+-	program.size_flags_horizontal = Control.SIZE_EXPAND_FILL
++	_program = VBoxContainer.new()
++	_program.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+ 	_loop_frame.add_child(_rows)
+ 	var loop_buttons := HBoxContainer.new()
+ 	loop_buttons.add_child(_add_repeat_button)
+ 	loop_buttons.add_child(_add_until_button)
+ 	for child in [_tray, loop_buttons, _repeat_line, _loop_frame, _add_button, _python]:
+-		program.add_child(child)
+-	_scroll.add_child(program)
+-	for child in [header, _queue_label, _note, views, _scroll]:
++		_program.add_child(child)
++	_scroll.add_child(_program)
++	_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
++	_side_tray = VBoxContainer.new()
++	_side_tray.visible = false
++	_top_tray = VBoxContainer.new()
++	_top_tray.visible = false
++	var body := HBoxContainer.new()
++	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
++	body.add_child(_side_tray)
++	body.add_child(_scroll)
++	for child in [
++		header, _build_layout_row(), _queue_label, _note, views, _code_page_row, _top_tray, body
++	]:
+ 		box.add_child(child)
+ 	add_child(box)
+ 
+ 
++## "Layout: Column | Workshop" (`ADR-0032`).
++func _build_layout_row() -> HBoxContainer:
++	var row := HBoxContainer.new()
++	var label := Label.new()
++	label.text = "Layout:"
++	label.add_theme_font_size_override("font_size", CODE_PAGE_FONT_SIZE)
++	row.add_child(label)
++	var group := ButtonGroup.new()
++	for spec in LAYOUTS:
++		var button := Button.new()
++		button.text = spec[1]
++		button.toggle_mode = true
++		button.button_group = group
++		button.focus_mode = Control.FOCUS_NONE
++		button.add_theme_font_size_override("font_size", CODE_PAGE_FONT_SIZE)
++		button.pressed.connect(set_layout.bind(spec[0]))
++		row.add_child(button)
++		_layout_buttons[spec[0]] = button
++	_layout_buttons[_layout].button_pressed = true
++	return row
++
++
++## Switches between the Column and Workshop layouts. The game root resizes the panel and
++## the maze on `layout_changed`; the program and any Go in progress are untouched.
++func set_layout(layout: String) -> void:
++	_layout = layout
++	for key in _layout_buttons:
++		_layout_buttons[key].set_pressed_no_signal(key == layout)
++	_refresh()
++	layout_changed.emit(layout)
++
++
++func get_layout() -> String:
++	return _layout
++
++
++## While editing, the tray never scrolls with the rules: in Workshop it sits beside them, in
++## Column above them. Out of edit mode it rests in the program, hidden.
++func _place_tray() -> void:
++	var beside := _layout == LAYOUT_WORKSHOP and _editing
++	var above := _layout == LAYOUT_COLUMN and _editing
++	var holder: Container = _program
++	if beside:
++		holder = _side_tray
++	elif above:
++		holder = _top_tray
++	if _tray.get_parent() != holder:
++		_tray.get_parent().remove_child(_tray)
++		holder.add_child(_tray)
++		if holder == _program:
++			_program.move_child(_tray, 0)
++	_side_tray.visible = beside
++	_top_tray.visible = above
++
++
++## Scrolls the Code view so the line being read shows (`ADR-0032`), once it has its layout.
++func _keep_pointer_line_in_view() -> void:
++	if not (_view == "code" and is_inside_tree()):
++		return
++	var lines := _python.text.split("\n")
++	for index in lines.size():
++		if lines[index].ends_with(POINTER_NOTE):
++			var line_height := (
++				_python.get_line_height() + _python.get_theme_constant("line_spacing")
++			)
++			var top := _python.position.y + index * line_height
++			_scroll.scroll_vertical = int(maxf(top - _scroll.size.y * 0.3, 0.0))
++			return
++
++
++## The Code view's pages: the program, then the hero's library at two levels (`ADR-0031`).
++func _build_code_page_row() -> HBoxContainer:
++	var row := HBoxContainer.new()
++	var group := ButtonGroup.new()
++	for spec in CODE_PAGES:
++		var button := Button.new()
++		button.text = spec[1]
++		button.toggle_mode = true
++		button.button_group = group
++		button.focus_mode = Control.FOCUS_NONE
++		button.add_theme_font_size_override("font_size", CODE_PAGE_FONT_SIZE)
++		button.pressed.connect(set_code_page.bind(spec[0]))
++		row.add_child(button)
++		_code_page_buttons[spec[0]] = button
++	_code_page_buttons[_code_page].button_pressed = true
++	row.visible = false
++	return row
++
++
+ func set_book(book: RuleBook) -> void:
+ 	_book = book
+ 	_refresh()
+@@ -175,6 +309,7 @@ func show_check(rule_number: int, held: bool) -> void:
+ 	_checks[rule_number] = RuleCard.CHECK_YES if held else RuleCard.CHECK_NO
+ 	_pointer = rule_number
+ 	_refresh()
++	_keep_pointer_line_in_view.call_deferred()
+ 	if rule_number - 1 < _rows.get_child_count():
+ 		_keep_in_view.call_deferred(_rows.get_child(rule_number - 1))
+ 
+@@ -191,10 +326,18 @@ func show_skip(rule_number: int) -> void:
+ 	_checks[rule_number] = RuleCard.CHECK_SKIPPED
+ 	_pointer = rule_number
+ 	_refresh()
++	_keep_pointer_line_in_view.call_deferred()
+ 	if rule_number - 1 < _rows.get_child_count():
+ 		_keep_in_view.call_deferred(_rows.get_child(rule_number - 1))
+ 
+ 
++## Rule `rule_number` (from 1) said no in its turn but would say yes where the hero now
++## stands: it was checked too early (`ADR-0035`). The pointer stays where it is.
++func show_missed(rule_number: int) -> void:
++	_checks[rule_number] = RuleCard.CHECK_MISSED
++	_refresh()
++
++
+ ## The pointer leaves the program; the yes and no marks stay until `clear_checks`.
+ func end_checks() -> void:
+ 	_pointer = 0
+@@ -420,8 +563,41 @@ func _refresh() -> void:
+ 		piece.modulate.a = 1.0 if _held_kind == "" or chosen else 0.35
+ 	_add_button.visible = _editing
+ 	_refresh_repeat()
++	_place_tray()
+ 	_python.visible = show_code or _editing
+-	_python.text = _book.to_python(_checks, _loop_note())
++	_code_page_row.visible = show_code
++	_python.text = _python_text()
++
++
++## The Code view's text: the program, or a level of the hero's library (`ADR-0031`).
++## Editing always shows the program.
++func _python_text() -> String:
++	if _view == "code" and not _editing and _code_page != CODE_PAGE_PROGRAM:
++		return _library.read(_code_page)
++	var notes := _checks.duplicate()
++	for number in notes:
++		if notes[number] == RuleCard.CHECK_MISSED:
++			notes[number] = MISSED_NOTE
++	if _pointer > 0:
++		var check: String = notes.get(_pointer, "")
++		notes[_pointer] = (check + "  " if check != "" else "") + POINTER_NOTE
++	return _book.to_python(notes, _loop_note())
++
++
++## Shows "program" or a library level ("child", "full") in the Code view.
++func set_code_page(page: String) -> void:
++	_code_page = page
++	for key in _code_page_buttons:
++		_code_page_buttons[key].set_pressed_no_signal(key == page)
++	_refresh()
++
++
++func get_code_page() -> String:
++	return _code_page
++
++
++func is_code_page_row_visible() -> bool:
++	return _code_page_row.visible
+ 
+ 
+ func _play_row(index: int, rule: Rule) -> Control:
+@@ -460,6 +636,9 @@ func _edit_row(index: int, rule: Rule) -> Control:
+ 	# A Go can run from the editor; its checks show here too (push review, 2026-12-08).
+ 	card.set_check(get_check(index + 1), _pointer == index + 1)
+ 	card.set_view(_view if _view != "code" else RuleCard.VIEW_PICTURES)
++	# In the Code view each card shows its code side (the owner's play, 2026-12-08).
++	if _view == "code":
++		card.flip()
+ 	card.tapped.connect(tap_rule.bind(index))
+ 	card.piece_dropped.connect(put_piece)
+ 	card.rule_dropped.connect(move_rule_to)
+@@ -508,7 +687,7 @@ func _refresh_repeat() -> void:
+ 		text += "   " + _loop_note()
+ 	_repeat_label.text = text
+ 	if _book != null:
+-		_python.text = _book.to_python(_checks, _loop_note())
++		_python.text = _python_text()
+ 	var frame := StyleBoxFlat.new()
+ 	frame.draw_center = false
+ 	# The frame holds the cards; the Code view shows the loop as text instead.
+diff --git a/game/src/views/world/world_view.gd b/game/src/views/world/world_view.gd
+index 7241339..fa02c18 100644
+--- a/game/src/views/world/world_view.gd
++++ b/game/src/views/world/world_view.gd
+@@ -26,10 +26,18 @@ var _highlight_tiles: Array[GridPos] = []
+ ## Chalk marks are drawn as a cross: a shape, not a colour.
+ @export var chalk_color: Color = Color(0.35, 0.33, 0.4)
+ 
++## No tile to outline as the way back: before the first move, or after a restart.
++const NO_WAY_BACK := Vector2i(-1, -1)
++## How far the way back's dashed outline sits inside its tile, as a share of the tile.
++const WAY_BACK_INSET := 0.12
++
++var _way_back := NO_WAY_BACK
++
+ 
+ func set_world(world: GridWorld) -> void:
+ 	_world = world
+ 	_walls = world.get_walls()
++	_way_back = NO_WAY_BACK
+ 	queue_redraw()
+ 
+ 
+@@ -40,6 +48,7 @@ func _draw() -> void:
+ 	_draw_tiles()
+ 	_draw_walls()
+ 	_draw_goal()
++	_draw_way_back()
+ 	_draw_chalk()
+ 	_draw_route()
+ 
+@@ -97,6 +106,37 @@ func _draw_goal() -> void:
+ 	draw_colored_polygon(flag, flag_color)
+ 
+ 
++## Outlines the tile the hero came from, dashed like the way back on the rule cards
++## (`ADR-0030`). The caller passes the starting tile of each move as it is shown.
++func set_way_back(tile: Vector2i) -> void:
++	_way_back = tile
++	queue_redraw()
++
++
++func clear_way_back() -> void:
++	set_way_back(NO_WAY_BACK)
++
++
++func get_way_back() -> Vector2i:
++	return _way_back
++
++
++func _draw_way_back() -> void:
++	if _way_back == NO_WAY_BACK:
++		return
++	var inset := tile_size * WAY_BACK_INSET
++	var rect := Rect2(
++		Vector2(_way_back.x * tile_size + inset, _way_back.y * tile_size + inset),
++		Vector2(tile_size - 2 * inset, tile_size - 2 * inset)
++	)
++	var corners := [rect.position, Vector2(rect.end.x, rect.position.y), rect.end]
++	corners.append(Vector2(rect.position.x, rect.end.y))
++	var width := maxf(tile_size * 0.04, 1.5)
++	var dash := maxf(tile_size * 0.1, 3.0)
++	for side in 4:
++		draw_dashed_line(corners[side], corners[(side + 1) % 4], chalk_color, width, dash)
++
++
+ ## Shows the hero's chalk marks (experiment E3).
+ func set_chalk(tiles: Array[Vector2i]) -> void:
+ 	_chalk = tiles.duplicate()

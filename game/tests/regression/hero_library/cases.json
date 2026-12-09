@@ -43,6 +43,15 @@
 			"gos": 3
 		},
 		{
+			"name": "take that way at a dead end does nothing",
+			"maze": ["S..#", "##.#", "....", "##G#"],
+			"keys": ["right", "right", "down", "down", "left", "left"],
+			"rules": [["dead_end", "take_that_way", false]],
+			"loop": "none",
+			"repeat": 0,
+			"gos": 1
+		},
+		{
 			"name": "chalking a marked tile again does nothing",
 			"maze": ["###.#####", "###.#####", "S........", "########.", "########G"],
 			"keys": ["right", "right", "right", "up", "up"],

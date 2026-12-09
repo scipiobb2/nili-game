@@ -57,6 +57,9 @@ jobs:
 
       - name: Run headless tests
         working-directory: ${{ env.PROJECT_PATH }}
+        # The format job runs the hero library's Python check (ADR-0031).
+        env:
+          NILI_SKIP_PYTHON_CHECK: "1"
         run: ./run_tests.sh
 
   format:

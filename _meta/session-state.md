@@ -20,10 +20,12 @@ Resume pointer. When it disagrees with the disk, the disk is right.
 - Tests: `./game/run_tests.sh` (it prints the count; it also runs the hero library's
   Python check). Play checks: `game/tests/visual/`, two drivers; the editor check refuses
   below 20 fps, so keep its window visible.
-- Saved progress: honey jars in `user://progress/progress.json`. Tests and play checks
+- Saved progress: honey jars in `user://progress/progress.json` (its 2 jars, written 2026-12-08 21:52 by no test, are most likely the owner's own
+  play; kept). Tests and play checks
   write to `user://test_progress` instead; a break run in a scratch copy shares the real
   `user://` folder, so it must not reach the default.
-- Pushed up to `e3e3130` on 2026-12-08; the commits after it are local and need a Codex
+- Pushed on 2026-12-08 after the third Codex push review (`_meta/audits/push-review-2026-12-08-c/`);
+  later commits, if any, need a Codex
   push review and the owner's yes.
 - Codex reviews: model and time limit are in `review.py`'s config; how to brief one is
   `_meta/review-briefs.md`.

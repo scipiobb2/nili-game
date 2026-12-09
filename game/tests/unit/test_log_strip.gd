@@ -23,7 +23,7 @@ func test_each_view_reads_the_same_entries_its_own_way():
 	var strip := _strip()
 	assert_eq(
 		_texts(strip, "code"),
-		["hero.move_up()", "hero.move_right()  # bonk", "hero.chalk_here()", "hero.goal_reached()"],
+		["hero.move_up()", "hero.move_right()  # bonk", "hero.chalk_here()", "# goal reached"],
 		"the same calls as the program's Code view (ADR-0018)"
 	)
 	assert_eq(_texts(strip, RuleCard.VIEW_WORDS), ["up", "bonk", "chalk", "goal"])
@@ -37,7 +37,7 @@ func test_describe_names_each_cause_and_the_lit_cell():
 		strip.describe(),
 		(
 			"key: hero.move_up() | rule 2: hero.move_right()  # bonk"
-			+ " | rule 1: hero.chalk_here() | hero.goal_reached()"
+			+ " | rule 1: hero.chalk_here() | # goal reached"
 		)
 	)
 	strip.set_highlight(1)
@@ -283,4 +283,25 @@ func test_a_go_cell_reads_go_and_can_say_nothing_happened():
 	assert_eq(strip.entry_text(2, "code"), "# Go: nothing happened")
 	assert_eq(strip.entry_text(2, RuleCard.VIEW_WORDS), "nothing")
 	assert_eq(strip.entry_text(2, RuleCard.VIEW_PICTURES), "", "pictures draw an icon instead")
+	strip.free()
+
+
+# Push review, 2026-12-08: the card follows its cell, closes when it leaves the view, and a
+# Go cell that turns into "nothing happened" says so.
+func test_the_details_card_closes_when_its_cell_scrolls_away():
+	var strip := _long_strip(10)
+	strip.open_details(8)
+	assert_true(strip.get_detail_card().visible)
+	strip.scroll_by(-100)
+	assert_eq(strip.get_open_index(), -1, "cell 8 left the view")
+	assert_false(strip.get_detail_card().visible)
+	strip.free()
+
+
+func test_an_open_go_card_updates_when_the_go_changed_nothing():
+	var strip := LogStrip.new()
+	strip.add_go()
+	strip.open_details(0)
+	strip.mark_last_go_empty()
+	assert_eq(strip.get_detail_card().lines()[0], LogStrip.EMPTY_GO_SENTENCE)
 	strip.free()

@@ -41,6 +41,12 @@ func test_the_game_runs_match_the_stored_runs():
 
 
 ## Every case's run has at least one effect, so an empty run cannot pass unnoticed.
+func test_an_ambiguous_maze_is_refused():
+	for rows in [["SSG"], ["S.", "G"], ["S?G"], ["S.."]]:
+		assert_ne(_maze_problem(rows), "", str(rows))
+	assert_eq(_maze_problem(["S.G"]), "")
+
+
 func test_every_case_has_effects():
 	var cases: Array = JSON.parse_string(FileAccess.get_file_as_string(CASES_PATH))["cases"]
 	for case in cases:
@@ -49,6 +55,7 @@ func test_every_case_has_effects():
 
 
 func _run(case: Dictionary, round_limit: int) -> Dictionary:
+	assert_eq(_maze_problem(case["maze"]), "", "%s: a clear maze" % case["name"])
 	var parsed := _world_from_rows(case["maze"])
 	var play := ManualPlay.new(parsed["world"], MovementService.new())
 	play.set_round_limit(round_limit)
@@ -95,6 +102,24 @@ func _effects(events: Array[RunEvent]) -> Array:
 			RunEvent.KIND_CHALK_MARKED:
 				effects.append("chalk (%d, %d)" % [fields["tile"]["x"], fields["tile"]["y"]])
 	return effects
+
+
+## What is wrong with a maze drawn as rows, or "" when nothing is: rows of one length, only
+## the four symbols, one start and one goal (push review, 2026-12-08).
+func _maze_problem(rows: Array) -> String:
+	if rows.is_empty() or str(rows[0]).is_empty():
+		return "no rows"
+	var text := ""
+	for row in rows:
+		if str(row).length() != str(rows[0]).length():
+			return "rows of different lengths"
+		text += str(row)
+	for mark in text:
+		if not "#.SG".contains(mark):
+			return "unknown symbol %s" % mark
+	if text.count("S") != 1 or text.count("G") != 1:
+		return "not exactly one S and one G"
+	return ""
 
 
 ## A maze drawn as rows: "#" wall, "." open, "S" start, "G" goal.

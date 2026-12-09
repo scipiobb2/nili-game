@@ -39,6 +39,14 @@ class Maze:
         Returns:
             The maze and the start tile.
         """
+        width = len(rows[0]) if rows else 0
+        if width == 0 or any(len(row) != width for row in rows):
+            raise ValueError(f"maze rows must be equal and not empty: {rows}")
+        marks = "".join(rows)
+        if set(marks) - set("#.SG"):
+            raise ValueError(f"unknown maze symbol in {rows}")
+        if marks.count("S") != 1 or marks.count("G") != 1:
+            raise ValueError(f"a maze needs exactly one S and one G: {rows}")
         walls: set[Tile] = set()
         start = goal = (-1, -1)
         for y, row in enumerate(rows):
@@ -65,6 +73,10 @@ class HeroBody:
     "move right (2, 0)", "bump up" or "chalk (1, 0)".
     """
 
+    UP = UP
+    DOWN = DOWN
+    LEFT = LEFT
+    RIGHT = RIGHT
     DIRECTIONS = (UP, DOWN, LEFT, RIGHT)
 
     def __init__(self, maze: Maze, start: Tile, round_limit: int) -> None:

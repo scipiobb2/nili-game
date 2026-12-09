@@ -103,6 +103,34 @@
 		},
 		{
 			"effects": [
+				"move right (1, 0)",
+				"move right (2, 0)",
+				"move down (2, 1)",
+				"move down (2, 2)",
+				"move left (1, 2)",
+				"move left (0, 2)"
+			],
+			"gos": 1,
+			"keys": [
+				"right",
+				"right",
+				"down",
+				"down",
+				"left",
+				"left"
+			],
+			"maze": [
+				"S..#",
+				"##.#",
+				"....",
+				"##G#"
+			],
+			"name": "take that way at a dead end does nothing",
+			"program": "# Go runs these once, top to bottom.\nif hero.dead_end():\n    hero.take_that_way()",
+			"round_limit": 30
+		},
+		{
+			"effects": [
 				"move right (1, 2)",
 				"move right (2, 2)",
 				"move right (3, 2)",

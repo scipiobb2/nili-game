@@ -1,0 +1,1177 @@
+diff --git a/game/tests/regression/hero_library/cases.json b/game/tests/regression/hero_library/cases.json
+new file mode 100644
+index 0000000..7aa1db0
+--- /dev/null
++++ b/game/tests/regression/hero_library/cases.json
+@@ -0,0 +1,95 @@
++{
++	"about": "Cases for the hero-library check (ADR-0031). Maze rows: # wall, . open, S start, G goal. keys: hand moves before the Gos. rules: [condition, action, otherwise]. loop: none, repeat or until_stuck.",
++	"cases": [
++		{
++			"name": "walker after a bump",
++			"maze": ["S..#", "##.#", "....", "##G#"],
++			"keys": ["right", "up"],
++			"rules": [["only_one_way_on", "take_that_way", false]],
++			"loop": "none",
++			"repeat": 0,
++			"gos": 2
++		},
++		{
++			"name": "turn back with no way back",
++			"maze": ["S..#", "##.#", "....", "##G#"],
++			"keys": ["up"],
++			"rules": [["only_one_way_on", "turn_back", false]],
++			"loop": "none",
++			"repeat": 0,
++			"gos": 1
++		},
++		{
++			"name": "otherwise chain at a dead end",
++			"maze": ["S..#", "##.#", "....", "##G#"],
++			"keys": ["right", "right", "down", "down", "left", "left"],
++			"rules": [["only_one_way_on", "take_that_way", false], ["dead_end", "turn_back", true]],
++			"loop": "none",
++			"repeat": 0,
++			"gos": 3
++		},
++		{
++			"name": "sealing a branch with chalk",
++			"maze": ["###.#####", "###.#####", "S........", "########.", "########G"],
++			"keys": ["right", "right", "right", "up"],
++			"rules": [
++				["leads_nowhere", "chalk_here", false],
++				["only_one_way_on", "take_that_way", false],
++				["leads_nowhere", "chalk_here", false],
++				["dead_end", "turn_back", false]
++			],
++			"loop": "none",
++			"repeat": 0,
++			"gos": 3
++		},
++		{
++			"name": "chalking a marked tile again does nothing",
++			"maze": ["###.#####", "###.#####", "S........", "########.", "########G"],
++			"keys": ["right", "right", "right", "up", "up"],
++			"rules": [["leads_nowhere", "chalk_here", false], ["leads_nowhere", "chalk_here", false]],
++			"loop": "none",
++			"repeat": 0,
++			"gos": 2
++		},
++		{
++			"name": "repeat six walks the corridor to the goal",
++			"maze": ["###.#####", "###.#####", "S........", "########.", "########G"],
++			"keys": ["right", "right", "right", "right"],
++			"rules": [["only_one_way_on", "take_that_way", false]],
++			"loop": "repeat",
++			"repeat": 6,
++			"gos": 1
++		},
++		{
++			"name": "repeat four out of the dead end",
++			"maze": ["###.#####", "###.#####", "S........", "########.", "########G"],
++			"keys": ["right", "right", "right", "up", "up"],
++			"rules": [
++				["leads_nowhere", "chalk_here", false],
++				["dead_end", "turn_back", false],
++				["only_one_way_on", "take_that_way", false]
++			],
++			"loop": "repeat",
++			"repeat": 4,
++			"gos": 1
++		},
++		{
++			"name": "until stuck stops at a junction",
++			"maze": ["S..#", "##.#", "....", "##G#"],
++			"keys": ["right"],
++			"rules": [["only_one_way_on", "take_that_way", false]],
++			"loop": "until_stuck",
++			"repeat": 0,
++			"gos": 2
++		},
++		{
++			"name": "until stuck on a ring stops at the round limit",
++			"maze": ["S...#G", ".##.##", "....##"],
++			"keys": ["right"],
++			"rules": [["only_one_way_on", "take_that_way", false]],
++			"loop": "until_stuck",
++			"repeat": 0,
++			"gos": 1
++		}
++	]
++}
+diff --git a/game/tests/regression/test_hero_library.py b/game/tests/regression/test_hero_library.py
+new file mode 100644
+index 0000000..84efa75
+--- /dev/null
++++ b/game/tests/regression/test_hero_library.py
+@@ -0,0 +1,77 @@
++"""The Python half of the hero-library check (`ADR-0031`).
++
++For every run the game stored in `golden/hero_library_runs.json`, this executes the stored
++program text, exactly as the Code view prints it, with each level of the hero's library
++(`game/hero_library/child.py` and `full.py`) on the same maze, and asserts the same effects.
++`test_hero_library_runs.gd` keeps the stored runs equal to the game.
++
++Run from the repository root: `python3 game/tests/regression/test_hero_library.py`.
++"""
++
++from __future__ import annotations
++
++import importlib
++import json
++import sys
++import unittest
++from pathlib import Path
++
++HERE = Path(__file__).resolve().parent
++LIBRARY = HERE.parent.parent / "hero_library"
++GOLDEN = HERE / "golden" / "hero_library_runs.json"
++LEVELS = ("child", "full")
++WAYS = {"up": (0, -1), "down": (0, 1), "left": (-1, 0), "right": (1, 0)}
++
++sys.path.insert(0, str(LIBRARY))
++hero_body = importlib.import_module("hero_body")
++
++
++class LibraryRun:
++    """Plays one stored run with one level of the library."""
++
++    def __init__(self, level: str, run: dict) -> None:
++        """Args:
++        level: The library file's name without `.py`, such as "child".
++        run: One entry of the golden file's `runs`.
++        """
++        self.hero_class = importlib.import_module(level).Hero
++        self.run = run
++
++    def effects(self) -> list[str]:
++        """Plays the hand moves, then each Go's program text, and returns the effects."""
++        maze, start = hero_body.Maze.from_rows(self.run["maze"])
++        hero = self.hero_class(maze, start, self.run["round_limit"])
++        for key in self.run["keys"]:
++            hero.move(WAYS[key])
++        for _ in range(self.run["gos"]):
++            hero.new_go()
++            exec(self.run["program"], {"hero": hero})
++        return hero.effects
++
++
++class HeroLibraryTest(unittest.TestCase):
++    """Each level of the library gives the game's effects for every stored run."""
++
++    @classmethod
++    def setUpClass(cls) -> None:
++        cls.runs = json.loads(GOLDEN.read_text(encoding="utf-8"))["runs"]
++
++    def test_there_are_runs_to_check(self) -> None:
++        self.assertGreater(len(self.runs), 0)
++
++    def test_every_level_matches_the_game(self) -> None:
++        for level in LEVELS:
++            for run in self.runs:
++                with self.subTest(level=level, case=run["name"]):
++                    self.assertEqual(LibraryRun(level, run).effects(), run["effects"])
++
++    def test_the_shown_files_have_no_hidden_lines(self) -> None:
++        # The Code view shows each level's file as it is: nothing may hide in it.
++        for level in LEVELS:
++            text = (LIBRARY / f"{level}.py").read_text(encoding="utf-8")
++            with self.subTest(level=level):
++                self.assertNotIn("\t", text, "tabs would show as wide gaps")
++
++
++if __name__ == "__main__":
++    unittest.main()
+diff --git a/game/tests/regression/test_hero_library_runs.gd b/game/tests/regression/test_hero_library_runs.gd
+new file mode 100644
+index 0000000..3f29e9c
+--- /dev/null
++++ b/game/tests/regression/test_hero_library_runs.gd
+@@ -0,0 +1,116 @@
++extends GutTest
++## The game's half of the hero-library check (`ADR-0031`).
++##
++## Plays each case in `hero_library/cases.json` in the core and compares the result with
++## `golden/hero_library_runs.json`: per case, the maze, the hand moves, the number of Gos,
++## the round limit, the program exactly as the Code view prints it, and every effect
++## (moves, bumps, chalk marks). `test_hero_library.py` then executes that program text with
++## each level of the hero's library and must get the same effects.
++##
++## To regenerate after an intended change: run the suite with NILI_REGENERATE_GOLDEN=1.
++## The test rewrites the file and still fails, so a regeneration never passes as green.
++
++const CASES_PATH := "res://tests/regression/hero_library/cases.json"
++const GOLDEN_PATH := "res://tests/regression/golden/hero_library_runs.json"
++const PROGRAM_CONFIG_PATH := "res://src/config/program.tres"
++const REGENERATE_ENV := "NILI_REGENERATE_GOLDEN"
++const GENERATED_BY := "tests/regression/test_hero_library_runs.gd with NILI_REGENERATE_GOLDEN=1; do not edit"
++
++
++func test_the_game_runs_match_the_stored_runs():
++	var cases: Array = JSON.parse_string(FileAccess.get_file_as_string(CASES_PATH))["cases"]
++	assert_gt(cases.size(), 0, "the case file has cases")
++	var round_limit: int = load(PROGRAM_CONFIG_PATH).round_limit
++	var runs := []
++	for case in cases:
++		runs.append(_run(case, round_limit))
++	var actual := JSON.stringify({"generated_by": GENERATED_BY, "runs": runs}, "\t", true) + "\n"
++	var golden_file := ProjectSettings.globalize_path(GOLDEN_PATH)
++	if OS.get_environment(REGENERATE_ENV) == "1":
++		var file := FileAccess.open(golden_file, FileAccess.WRITE)
++		file.store_string(actual)
++		file.close()
++		fail_test(
++			"Regenerated %s. Rerun without %s and review the diff." % [GOLDEN_PATH, REGENERATE_ENV]
++		)
++		return
++	if not FileAccess.file_exists(golden_file):
++		fail_test("Missing %s. Run once with %s=1 to create it." % [GOLDEN_PATH, REGENERATE_ENV])
++		return
++	assert_eq(actual, FileAccess.get_file_as_string(golden_file), "runs match %s" % GOLDEN_PATH)
++
++
++## Every case's run has at least one effect, so an empty run cannot pass unnoticed.
++func test_every_case_has_effects():
++	var cases: Array = JSON.parse_string(FileAccess.get_file_as_string(CASES_PATH))["cases"]
++	for case in cases:
++		var run := _run(case, 30)
++		assert_gt(run["effects"].size(), 0, "%s has effects" % case["name"])
++
++
++func _run(case: Dictionary, round_limit: int) -> Dictionary:
++	var parsed := _world_from_rows(case["maze"])
++	var play := ManualPlay.new(parsed["world"], MovementService.new())
++	play.set_round_limit(round_limit)
++	var book := RuleBook.new()
++	for spec in case["rules"]:
++		var rule := Rule.new(spec[0], spec[1])
++		rule.otherwise = spec[2]
++		book.add(rule)
++	if case["loop"] == "repeat":
++		book.set_repeat(int(case["repeat"]))
++	elif case["loop"] == "until_stuck":
++		book.set_until_stuck(true)
++	play.set_rules(book)
++	for key in case["keys"]:
++		play.try_move(RunEvent.direction_vector(key))
++	for go in int(case["gos"]):
++		play.run_rules()
++		while play.has_passes_left():
++			play.run_next_pass()
++	return {
++		"name": case["name"],
++		"maze": case["maze"],
++		"keys": case["keys"],
++		"gos": int(case["gos"]),
++		"round_limit": round_limit,
++		"program": book.to_python(),
++		"effects": _effects(play.get_events()),
++	}
++
++
++## The effects in the words `hero_body.py` writes: "move right (2, 0)", "bump up",
++## "chalk (1, 0)".
++func _effects(events: Array[RunEvent]) -> Array:
++	var effects := []
++	for event in events:
++		var fields := event.get_fields()
++		match event.kind:
++			RunEvent.KIND_MOVE:
++				if fields["outcome"] == "moved":
++					var to: Dictionary = fields["position_after"]
++					effects.append("move %s (%d, %d)" % [fields["direction"], to["x"], to["y"]])
++				else:
++					effects.append("bump %s" % fields["direction"])
++			RunEvent.KIND_CHALK_MARKED:
++				effects.append("chalk (%d, %d)" % [fields["tile"]["x"], fields["tile"]["y"]])
++	return effects
++
++
++## A maze drawn as rows: "#" wall, "." open, "S" start, "G" goal.
++func _world_from_rows(rows: Array) -> Dictionary:
++	var walls: Array[Vector2i] = []
++	var start := GridPos.new(0, 0)
++	var goal := GridPos.new(0, 0)
++	for y in rows.size():
++		var row: String = rows[y]
++		for x in row.length():
++			match row[x]:
++				"#":
++					walls.append(Vector2i(x, y))
++				"S":
++					start = GridPos.new(x, y)
++				"G":
++					goal = GridPos.new(x, y)
++	var width: int = rows[0].length()
++	return {"world": GridWorld.new(width, rows.size(), start, goal, walls)}
+diff --git a/game/tests/regression/test_hero_library_runs.gd.uid b/game/tests/regression/test_hero_library_runs.gd.uid
+new file mode 100644
+index 0000000..e468e8d
+--- /dev/null
++++ b/game/tests/regression/test_hero_library_runs.gd.uid
+@@ -0,0 +1 @@
++uid://da5fh70er11y2
+diff --git a/game/tests/regression/test_manual_play_golden.gd b/game/tests/regression/test_manual_play_golden.gd
+index d3504f8..7a887c1 100644
+--- a/game/tests/regression/test_manual_play_golden.gd
++++ b/game/tests/regression/test_manual_play_golden.gd
+@@ -87,6 +87,7 @@ func _play_script() -> Dictionary:
+ 	var game_root: Node2D = load(SCENE_PATH).instantiate()
+ 	game_root.level_data = _build_level()
+ 	game_root.telemetry_enabled = false
++	game_root.progress_directory = "user://test_progress"
+ 	game_root.bear_seconds_per_step = 0.0
+ 	add_child_autofree(game_root)
+ 
+diff --git a/game/tests/unit/test_hand_over.gd b/game/tests/unit/test_hand_over.gd
+index b955967..4ac7e51 100644
+--- a/game/tests/unit/test_hand_over.gd
++++ b/game/tests/unit/test_hand_over.gd
+@@ -219,12 +219,17 @@ func test_a_detour_or_a_bump_can_be_cut_and_the_route_still_fits():
+ 	assert_null(route.cut(0, 0), "an invalid cut gives nothing")
+ 
+ 
+-func test_cleaning_raises_the_stars():
++func test_cleaning_raises_the_stars_but_each_cut_costs():
++	# Block 4.1o (`ADR-0033`): one Cut costs `cut_cost`, so a cleaned route earns at most 2.
+ 	var route := _detour_route()
+ 	var messy := HandOverScore.score(route, 3, 1.5, 2)
+-	var clean := HandOverScore.score(route.cut(0, 2), 3, 1.5, 2)
++	var clean := HandOverScore.score(route.cut(0, 2), 3, 1.5, 2, -1, 1, 1)
+ 	assert_eq([messy.bear_cost, messy.stars], [7, 1])
+-	assert_eq([clean.bear_cost, clean.stars], [3, 3])
++	assert_eq([clean.bear_cost, clean.cuts, clean.stars], [4, 1, 2], "3 steps + 1 Cut")
++	var twice := HandOverScore.score(route.cut(0, 2), 3, 1.5, 2, -1, 2, 1)
++	assert_eq([twice.bear_cost, twice.stars], [5, 1], "the same stretch in two Cuts costs more")
++	var free := HandOverScore.score(route.cut(0, 2), 3, 1.5, 2)
++	assert_eq([free.bear_cost, free.stars], [3, 3], "no Cuts counted: the clean walk")
+ 
+ 
+ func test_cleaning_does_not_change_the_presses_scored():
+diff --git a/game/tests/unit/test_log_strip.gd b/game/tests/unit/test_log_strip.gd
+index 1c03283..6e8b0b8 100644
+--- a/game/tests/unit/test_log_strip.gd
++++ b/game/tests/unit/test_log_strip.gd
+@@ -81,6 +81,195 @@ func test_the_newest_cell_always_shows_when_the_strip_overflows():
+ 	strip.free()
+ 
+ 
++# Block 4.1p (`ADR-0027`): the strip scrolls. Picture cells are 56 px with a 4 px gap, so
++# a strip 6 + 5 * 60 px wide holds five slots.
++const FIVE_SLOTS := 306.0
++
++
++func _long_strip(cells: int) -> LogStrip:
++	var strip := LogStrip.new()
++	strip.size = Vector2(FIVE_SLOTS, 64)
++	for step in cells:
++		strip.add_move(Vector2i.RIGHT, true, 0)
++	return strip
++
++
++func test_a_full_strip_follows_the_run_and_counts_what_is_hidden():
++	var strip := _long_strip(10)
++	assert_eq(strip.slot_count(), 5)
++	assert_eq(strip.layout(), {"first": 6, "count": 4, "before": 6, "after": 0})
++	assert_true(strip.is_following())
++	strip.free()
++
++
++func test_scrolling_back_shows_older_cells_with_a_button_each_side():
++	var strip := _long_strip(10)
++	strip.scroll_by(-2)
++	assert_false(strip.is_following())
++	assert_eq(
++		strip.layout(),
++		{"first": 4, "count": 3, "before": 4, "after": 3},
++		"one slot each for '◀ 4 more' and '3 more ▶'"
++	)
++	strip.scroll_by(-100)
++	assert_eq(
++		strip.layout(), {"first": 0, "count": 4, "before": 0, "after": 6}, "stops at the start"
++	)
++	strip.free()
++
++
++func test_scrolling_forward_to_the_end_follows_again():
++	var strip := _long_strip(10)
++	strip.scroll_by(-3)
++	strip.scroll_by(100)
++	assert_true(strip.is_following())
++	assert_eq(strip.layout()["first"], 6)
++	strip.free()
++
++
++func test_a_new_cell_brings_the_strip_back_to_the_newest():
++	var strip := _long_strip(10)
++	strip.scroll_by(-4)
++	strip.add_goal()
++	assert_true(strip.is_following(), "R6: while she plays, the newest cells show")
++	assert_eq(strip.layout(), {"first": 7, "count": 4, "before": 7, "after": 0})
++	strip.free()
++
++
++func test_the_bear_lit_step_stays_in_view_even_when_scrolled_elsewhere():
++	var strip := _long_strip(10)
++	strip.scroll_by(-100)
++	strip.set_highlight(8)
++	var shown: Dictionary = strip.layout()
++	assert_between(8, shown["first"], shown["first"] + shown["count"] - 1, "lit cell shown")
++	strip.free()
++
++
++func test_hits_tell_the_buttons_from_the_cells():
++	var strip := _long_strip(10)
++	strip.scroll_by(-2)
++	# Slots: [◀ 4 more] [4] [5] [6] [3 more ▶], each 60 px from x = 6.
++	assert_eq(strip.item_at(20.0), {"kind": "before", "index": -1})
++	assert_eq(strip.item_at(80.0), {"kind": "cell", "index": 4})
++	assert_eq(strip.item_at(200.0), {"kind": "cell", "index": 6})
++	assert_eq(strip.item_at(260.0), {"kind": "after", "index": -1})
++	strip.free()
++
++
++func _click(strip: LogStrip, x: float) -> void:
++	for pressed in [true, false]:
++		var click := InputEventMouseButton.new()
++		click.button_index = MOUSE_BUTTON_LEFT
++		click.pressed = pressed
++		click.position = Vector2(x, 30)
++		strip._gui_input(click)
++
++
++func test_tapping_a_cell_opens_its_details_and_tapping_again_closes_them():
++	var strip := _long_strip(10)
++	var opened := []
++	strip.cell_opened.connect(func(kind, cause): opened.append([kind, cause]))
++	_click(strip, 80.0)
++	assert_eq(strip.get_open_index(), 6, "first shown cell after '◀ 6 more'")
++	assert_eq(opened, [[LogStrip.KIND_MOVE, LogStrip.CAUSE_KEY]], "one telemetry signal")
++	_click(strip, 80.0)
++	assert_eq(strip.get_open_index(), -1)
++	strip.free()
++
++
++func test_the_more_buttons_page_through_the_log():
++	var strip := _long_strip(10)
++	_click(strip, 20.0)
++	assert_eq(strip.layout()["first"], 3, "back by the three cells shown between two buttons")
++	_click(strip, 260.0)
++	assert_true(strip.is_following(), "forward again reaches the end")
++	strip.free()
++
++
++func test_a_drag_scrolls_and_does_not_open_a_cell():
++	var strip := _long_strip(10)
++	var press := InputEventMouseButton.new()
++	press.button_index = MOUSE_BUTTON_LEFT
++	press.pressed = true
++	press.position = Vector2(80, 30)
++	strip._gui_input(press)
++	var motion := InputEventMouseMotion.new()
++	motion.button_mask = MOUSE_BUTTON_MASK_LEFT
++	motion.position = Vector2(200, 30)
++	motion.relative = Vector2(120, 0)
++	strip._gui_input(motion)
++	var release := press.duplicate()
++	release.pressed = false
++	release.position = Vector2(200, 30)
++	strip._gui_input(release)
++	assert_eq(strip.layout()["first"], 4, "dragged right by two cells: older cells come in")
++	assert_eq(strip.get_open_index(), -1, "a drag is not a tap")
++	strip.free()
++
++
++func test_the_mouse_wheel_scrolls_one_cell():
++	var strip := _long_strip(10)
++	var wheel := InputEventMouseButton.new()
++	wheel.button_index = MOUSE_BUTTON_WHEEL_UP
++	wheel.pressed = true
++	strip._gui_input(wheel)
++	assert_eq(strip.layout()["first"], 5)
++	strip.free()
++
++
++func test_details_say_what_happened_in_words_and_code_and_name_the_cause():
++	var strip := LogStrip.new()
++	strip.add_move(Vector2i.UP, true, 0)
++	var rule := Rule.new(Rule.CONDITION_ONE_WAY_ON, Rule.ACTION_TAKE_THAT_WAY)
++	strip.add_move(Vector2i.RIGHT, false, 2, rule, true)
++	strip.add_go()
++	strip.mark_last_go_empty()
++	strip.add_goal()
++	var key: Dictionary = strip.details(0)
++	assert_eq(key["sentence"], "Moved up")
++	assert_eq(key["code"], "hero.move_up()")
++	assert_eq(key["cause"], LogStrip.CAUSE_KEY)
++	var bump: Dictionary = strip.details(1)
++	assert_eq(bump["sentence"], "Bumped into a wall going right")
++	assert_eq(bump["cause"], LogStrip.CAUSE_RULE)
++	assert_eq(bump["rule_number"], 2)
++	assert_true(bump["chained"], "it fired as part of an 'otherwise' chain")
++	assert_eq(strip.details(2)["sentence"], "Go: nothing happened")
++	assert_eq(strip.details(2)["cause"], LogStrip.CAUSE_NONE, "a Go cell has no cause badge")
++	assert_eq(strip.details(3)["sentence"], "Reached the goal")
++	strip.free()
++
++
++func test_the_rule_in_the_details_is_the_rule_as_it_was_when_it_fired():
++	var strip := LogStrip.new()
++	var rule := Rule.new(Rule.CONDITION_DEAD_END, Rule.ACTION_TURN_BACK)
++	strip.add_move(Vector2i.LEFT, true, 1, rule)
++	rule.action = Rule.ACTION_CHALK_HERE
++	var shown: Rule = strip.details(0)["rule"]
++	assert_eq(shown.action, Rule.ACTION_TURN_BACK, "a later edit does not change the record")
++	strip.free()
++
++
++func test_the_details_card_shows_the_lines_and_the_rule_card():
++	var strip := LogStrip.new()
++	var rule := Rule.new(Rule.CONDITION_DEAD_END, Rule.ACTION_TURN_BACK)
++	strip.add_move(Vector2i.LEFT, true, 1, rule)
++	strip.add_move(Vector2i.UP, true, 0)
++	strip.open_details(0)
++	var card: LogDetailCard = strip.get_detail_card()
++	assert_true(card.visible)
++	assert_eq(
++		card.lines(), PackedStringArray(["Moved left", "hero.move_left()", "Because of rule 1"])
++	)
++	assert_not_null(card.get_rule_card(), "a rule shows as its own card")
++	strip.open_details(1)
++	assert_eq(card.lines()[2], "Because of your key press")
++	assert_null(card.get_rule_card(), "a key press shows a key cap, not a card")
++	strip.clear()
++	assert_false(card.visible, "clearing the strip closes the card")
++	strip.free()
++
++
+ # ADR-0026: the Go cell in each view, and its "nothing happened" form.
+ func test_a_go_cell_reads_go_and_can_say_nothing_happened():
+ 	var strip := LogStrip.new()
+diff --git a/game/tests/unit/test_progress_store.gd b/game/tests/unit/test_progress_store.gd
+new file mode 100644
+index 0000000..a080f60
+--- /dev/null
++++ b/game/tests/unit/test_progress_store.gd
+@@ -0,0 +1,65 @@
++extends GutTest
++## The honey jars' saved total (`ADR-0033`, requirement R13): versioned, survives a reload,
++## and a missing or damaged file counts as zero.
++
++const DIRECTORY := "user://test_progress"
++
++
++func before_each():
++	_remove()
++
++
++func after_all():
++	_remove()
++
++
++func _store() -> ProgressStore:
++	return ProgressStore.new(DIRECTORY)
++
++
++func _remove() -> void:
++	var absolute := ProjectSettings.globalize_path(DIRECTORY)
++	if DirAccess.dir_exists_absolute(absolute):
++		for file in DirAccess.get_files_at(absolute):
++			DirAccess.remove_absolute("%s/%s" % [absolute, file])
++		DirAccess.remove_absolute(absolute)
++
++
++func test_no_file_means_no_honey():
++	assert_eq(_store().get_honey(), 0)
++
++
++func test_jars_add_up_and_survive_a_reload():
++	var store := _store()
++	assert_eq(store.add_honey(2), 2)
++	assert_eq(store.add_honey(3), 5, "a retry earns again")
++	assert_eq(_store().get_honey(), 5, "a new store reads the saved total")
++
++
++func test_the_file_has_a_version():
++	_store().add_honey(1)
++	var saved: Dictionary = JSON.parse_string(
++		FileAccess.get_file_as_string(DIRECTORY.path_join(ProgressStore.FILE_NAME))
++	)
++	assert_eq(int(saved.get("version", -1)), ProgressStore.VERSION)
++	assert_eq(int(saved.get("honey", -1)), 1)
++
++
++func test_a_damaged_file_or_a_missing_field_counts_as_zero():
++	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(DIRECTORY))
++	var path := DIRECTORY.path_join(ProgressStore.FILE_NAME)
++	var file := FileAccess.open(path, FileAccess.WRITE)
++	file.store_string("{not json")
++	file.close()
++	assert_eq(_store().get_honey(), 0, "damaged")
++	file = FileAccess.open(path, FileAccess.WRITE)
++	file.store_string('{"version": 1}')
++	file.close()
++	assert_eq(_store().get_honey(), 0, "no honey field")
++
++
++func test_reset_clears_the_total():
++	var store := _store()
++	store.add_honey(4)
++	store.reset()
++	assert_eq(_store().get_honey(), 0)
+diff --git a/game/tests/unit/test_progress_store.gd.uid b/game/tests/unit/test_progress_store.gd.uid
+new file mode 100644
+index 0000000..9067ff2
+--- /dev/null
++++ b/game/tests/unit/test_progress_store.gd.uid
+@@ -0,0 +1 @@
++uid://duidatosuhc3o
+diff --git a/game/tests/unit/test_rules.gd b/game/tests/unit/test_rules.gd
+index dbb10e3..3555b64 100644
+--- a/game/tests/unit/test_rules.gd
++++ b/game/tests/unit/test_rules.gd
+@@ -1,5 +1,5 @@
+ extends GutTest
+-## The rules engine: facing, one pass per Go (`ADR-0013`), every rule as a plain `if` in
++## The rules engine: facing and the way back (`ADR-0030`), one pass per Go (`ADR-0013`), every rule as a plain `if` in
+ ## order (`ADR-0014`), each check recorded (`ADR-0015`), chalk, and the rule panel.
+ 
+ 
+@@ -35,12 +35,14 @@ func _walker() -> RuleBook:
+ 	return book
+ 
+ 
+-func _decide(world: GridWorld, position: GridPos, facing: Vector2i) -> Vector2i:
++## The walker's move where the hero stands after arriving by `last_move`: the way back is
++## its opposite (`ADR-0030`).
++func _decide(world: GridWorld, position: GridPos, last_move: Vector2i) -> Vector2i:
+ 	var runner := RuleRunner.new()
+ 	var rule := _walker().get_rules()[0]
+-	if not runner.holds(rule, world, Chalk.new(), position, facing):
++	if not runner.holds(rule, world, Chalk.new(), position, -last_move):
+ 		return Vector2i.ZERO
+-	return runner.move_for(rule, world, Chalk.new(), position, facing)
++	return runner.move_for(rule, world, Chalk.new(), position, -last_move)
+ 
+ 
+ ## A rule book from (condition, action) pairs, all switched on.
+@@ -69,6 +71,86 @@ func test_facing_follows_every_attempt_even_a_bump():
+ 	assert_eq(play.get_facing(), Vector2i.ZERO, "reset clears it")
+ 
+ 
++# Block 4.1q (`ADR-0030`): the way back is the tile the hero came from.
++func test_the_way_back_follows_successful_moves_only():
++	var play := _play(false)
++	assert_eq(play.get_way_back(), Vector2i.ZERO, "no way back before the first move")
++	play.try_move(Vector2i.RIGHT)
++	assert_eq(play.get_way_back(), Vector2i.LEFT)
++	play.try_move(Vector2i.UP)
++	assert_eq(play.get_way_back(), Vector2i.LEFT, "a bump leaves it")
++	assert_eq(play.get_facing(), Vector2i.UP, "while facing follows the bump (ADR-0010)")
++	play.reset()
++	assert_eq(play.get_way_back(), Vector2i.ZERO, "reset clears it")
++
++
++func test_after_a_bump_the_walker_still_walks_on():
++	# The owner's case of 2026-12-07: walk right along the top corridor, bump up, Go.
++	var play := _play(true)
++	play.try_move(Vector2i.RIGHT)
++	play.try_move(Vector2i.UP)
++	play.run_rules()
++	assert_true(play.get_current_position().equals(GridPos.new(2, 0)), "on to the right")
++
++
++func test_turn_back_with_no_way_back_says_yes_and_stays_put():
++	var play := ManualPlay.new(_world(), MovementService.new())
++	play.set_rules(_book([[Rule.CONDITION_ONE_WAY_ON, Rule.ACTION_TURN_BACK]]))
++	play.take_new_events()
++	play.try_move(Vector2i.UP)
++	play.take_new_events()
++	play.run_rules()
++	var events := play.take_new_events()
++	assert_true(play.get_current_position().equals(GridPos.new(0, 0)), "no move")
++	assert_false(_kinds(events).has(RunEvent.KIND_MOVE), "no move or bump in the log")
++	var checks := events.filter(func(event): return event.kind == RunEvent.KIND_RULE_CHECKED)
++	assert_eq(checks.size(), 1)
++	assert_true(checks[0].get_fields()["held"], "the check says yes")
++
++
++# The "missed" mark (`ADR-0035`): the owner's dead end of 2026-12-08. Rule 1 is checked one
++# tile early, rule 2 walks into the dead end, where rule 1 would now say yes, then rule 3
++# turns back in the same Go.
++func test_a_rule_checked_too_early_is_marked_missed_after_the_move():
++	var play := ManualPlay.new(_world(), MovementService.new())
++	var book := RuleBook.starter()
++	for rule in book.get_rules():
++		rule.enabled = true
++	play.set_rules(book)
++	for direction in [Vector2i.RIGHT, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.DOWN, Vector2i.LEFT]:
++		play.try_move(direction)
++	play.take_new_events()
++	play.run_rules()
++	var steps := []
++	for event in play.take_new_events():
++		var fields := event.get_fields()
++		match event.kind:
++			RunEvent.KIND_RULE_CHECKED:
++				steps.append("check %d %s" % [fields["rule"], "yes" if fields["held"] else "no"])
++			RunEvent.KIND_MOVE:
++				steps.append("move %s" % fields["direction"])
++			RunEvent.KIND_RULE_MISSED:
++				steps.append("missed %d" % fields["rule"])
++	assert_eq(
++		steps,
++		["check 1 no", "check 2 yes", "move left", "missed 1", "check 3 yes", "move right"],
++		"rule 1 is missed right after the move into the dead end"
++	)
++
++
++func test_a_go_that_misses_nothing_has_no_missed_mark():
++	# In the top corridor rule 1 says no before the walk and would still say no after it.
++	var play := ManualPlay.new(_world(), MovementService.new())
++	var book := RuleBook.starter()
++	for rule in book.get_rules():
++		rule.enabled = true
++	play.set_rules(book)
++	play.try_move(Vector2i.RIGHT)
++	play.take_new_events()
++	play.run_rules()
++	assert_false(_kinds(play.take_new_events()).has(RunEvent.KIND_RULE_MISSED))
++
++
+ func test_a_hand_move_runs_no_rules():
+ 	var play := _play(true)
+ 	play.try_move(Vector2i.RIGHT)
+@@ -262,7 +344,7 @@ func test_the_walker_treats_chalk_as_a_wall():
+ 	var world := _branch_world()
+ 	var chalk := Chalk.new()
+ 	chalk.mark(Vector2i(2, 1))
+-	var ways := RuleRunner.new().ways_on(world, chalk, Vector2i(2, 2), Vector2i.RIGHT)
++	var ways := RuleRunner.new().ways_on(world, chalk, Vector2i(2, 2), Vector2i.LEFT)
+ 	assert_eq(ways, [Vector2i.RIGHT], "up is chalked, left is back")
+ 
+ 
+diff --git a/game/tests/unit/test_telemetry_sink.gd b/game/tests/unit/test_telemetry_sink.gd
+index af45a7f..4e997dc 100644
+--- a/game/tests/unit/test_telemetry_sink.gd
++++ b/game/tests/unit/test_telemetry_sink.gd
+@@ -246,3 +246,49 @@ func test_a_rule_name_off_the_fixed_lists_drops_the_event():
+ 	book.get_rules()[0].action = "sample text"
+ 	sink.record_rules(book)
+ 	assert_eq(_read(sink).size(), 1, "only the session start; the rules event was dropped")
++
++
++# Block 4.1p (`ADR-0027`): opening a log cell records what kind of cell and what kind of
++# cause, from fixed lists only.
++func test_opening_a_log_cell_records_its_kind_and_cause():
++	var sink := _sink()
++	sink.record_log_cell(LogStrip.KIND_BUMP, LogStrip.CAUSE_RULE)
++	var records := _read(sink)
++	assert_eq(records.size(), 2, "session_start, then the event")
++	var record: Dictionary = records[records.size() - 1]
++	assert_eq(record["event_name"], "log_cell_opened")
++	assert_eq(record.get("kind"), "bump")
++	assert_eq(record.get("cause"), "rule")
++
++
++func test_a_log_cell_outside_the_fixed_lists_is_dropped():
++	var sink := _sink()
++	sink.record_log_cell("anything", LogStrip.CAUSE_KEY)
++	sink.record_log_cell(LogStrip.KIND_MOVE, "free text")
++	assert_eq(_read(sink).size(), 1, "only session_start was written")
++
++
++func test_the_log_cell_lists_match_the_strip():
++	assert_eq(TelemetrySink.LOG_CELL_KINDS, LogStrip.KINDS)
++	assert_eq(TelemetrySink.LOG_CELL_CAUSES, LogStrip.CAUSES)
++
++
++# Block 4.1o (`ADR-0033`): the bear's scored walk, numbers and IDs only.
++func test_a_scored_walk_records_stars_cuts_and_cost():
++	var sink := _sink()
++	sink.record(_play().take_new_events())
++	sink.record_bear_scored(2, 1, 4, 3)
++	var records := _read(sink)
++	var record: Dictionary = records[records.size() - 1]
++	assert_eq(record["event_name"], "bear_scored")
++	assert_eq(
++		[
++			int(record["stars"]),
++			int(record["cuts"]),
++			int(record["bear_cost"]),
++			int(record["best_steps"])
++		],
++		[2, 1, 4, 3]
++	)
++	assert_eq(record.get("level_id"), "level-1")
++	assert_true(record.has("attempt_id"))
+diff --git a/game/tests/visual/game-screen-map.md b/game/tests/visual/game-screen-map.md
+index af40768..df61f41 100644
+--- a/game/tests/visual/game-screen-map.md
++++ b/game/tests/visual/game-screen-map.md
+@@ -10,14 +10,14 @@ and 4.1u.
+ 
+ | State | Controls | Indicators |
+ |---|---|---|
+-| **Play** (default) | Keys: arrows or WASD (move, held keys repeat), Space (Go; held, it adds Gos), Esc (drop waiting Gos, end a Repeat after this pass), 1-9 (switch rule N), - and + (speed), R (restart). Buttons: "Slower -", "+ Faster" (top of the right column), "Go (Space)", "Edit rules", view tabs "Pictures", "Symbols", "Words", "Code", one checkbox per rule (labelled 1, 2, 3...). A click on a card flips it | Maze with hero (yellow circle), goal (flag), chalk (X on tiles). "Speed Nx". Rule cards filling the right column (scroll when many), "off" on switched-off cards. Log strip under the maze (`ADR-0019`). Controls hint under the strip |
+-| **Pass playing** (after Go, `ADR-0015`) | Moves are ignored until it ends; Space queues another Go. R still restarts | ">" pointer and heavy frame on the rule being read; badge "yes" (tick), "no" (cross) or "skipped" (dash) per card the pointer reaches; "no" and "skipped" cards dim. A card in an "otherwise" chain carries an "otherwise" tag. "Go (Space) +N" and a large line "N more Gos waiting (Esc stops)" while N wait. With a loop card, "Repeat ×N   left: L" or "Repeat until stuck   round R" above the framed rules; a run stopped at the round limit leaves a note. The strip adds cells badged with the rule's number. A pass that changes nothing drops the queue and shows a note under the header |
++| **Play** (default) | Keys: arrows or WASD (move, held keys repeat), Space (Go; held, it adds Gos), Esc (drop waiting Gos, end a Repeat after this pass), 1-9 (switch rule N), - and + (speed), R (restart). Buttons: "Slower -", "+ Faster" (top of the right column), "Layout: Column | Workshop" (`ADR-0032`: Workshop widens the program to half the window, puts the edit tray beside the rules, and shrinks the maze), "Go (Space)", "Edit rules", view tabs "Pictures", "Symbols", "Words", "Code", one checkbox per rule (labelled 1, 2, 3...). A click on a card flips it. On the strip: the wheel or a drag scrolls, a "more" button pages, a tap on a cell opens its details card above the strip, a tap on the card or the same cell closes it | Maze with hero (yellow circle), goal (flag), chalk (X on tiles), the way back (dashed outline on the tile the hero came from, `ADR-0030`). "Speed Nx". Rule cards filling the right column (scroll when many), "off" on switched-off cards. Log strip under the maze (`ADR-0019`); when full, "◀ N more" and "N more ▶" buttons at its ends (`ADR-0027`). Controls hint under the strip |
++| **Pass playing** (after Go, `ADR-0015`) | Moves are ignored until it ends; Space queues another Go. R still restarts | ">" pointer and heavy frame on the rule being read; badge "yes" (tick), "no" (cross) or "skipped" (dash) per card the pointer reaches, and "too late" (hollow tick, `ADR-0035`) on a card that said no but would say yes after a later move; "no" and "skipped" cards dim; in the Code view the line being read ends with `# <- now` and scrolls into view. A card in an "otherwise" chain carries an "otherwise" tag. "Go (Space) +N" and a large line "N more Gos waiting (Esc stops)" while N wait. With a loop card, "Repeat ×N   left: L" or "Repeat until stuck   round R" above the framed rules; a run stopped at the round limit leaves a note. The strip adds cells badged with the rule's number. A pass that changes nothing drops the queue and shows a note under the header |
+ | **After a pass** | As Play | Badges stay; the pointer is gone. A key press or a rule edit clears the badges |
+ | **Code view** | As Play, without cards or checkboxes | The program as Python; each checked rule's `if` line ends `# yes` or `# no` |
+ | **Edit mode** ("Edit rules", `ADR-0023`) | Tray: three "When" pieces and three "Do" pieces (drag onto a rule, or tap, then tap a rule). Per rule: checkbox "N", an edit card (drop target, drag source), "otherwise" (every rule but the first), Up, Down, Delete. "+ Repeat" and "+ Until stuck", or the loop line's "-", "+" (Repeat ×N only) and "Remove". "+ Add rule", "Done" | Help line above the tray; a chosen piece has a heavy frame and the others fade, with a note; Python text under the rules |
+ | **Map editor** (hero on the goal) | Route lines (select a stretch by click and shift-click, or Down, Up and Shift with them; the list has the keys when it opens), "Cut", "Undo", "Give the map to the bear" | Route drawn on the maze, status line; rule panel and strip hidden |
+ | **Bear walking** | Speed buttons and keys | Bear on the maze; the strip shows its route and lights the current step |
+-| **Win overlay** | "Play again (R)", "Next maze (Enter)"; neither takes focus, so Space does nothing | Stars, presses, bear's walk |
++| **Win overlay** | "Play again (R)", "Next maze (Enter)"; neither takes focus, so Space does nothing | Stars, presses, the bear's cost line by line (moves, bumps, Cuts) against the best, and honey jars: this walk and the saved total (`ADR-0033`) |
+ 
+ ## Duplicated labels (findings)
+ 
+@@ -28,7 +28,7 @@ and 4.1u.
+ 
+ ## Behaviour: what else changes when a control is touched
+ 
+-- **Arrow key:** the hero moves one tile or bonks; one strip cell with a key cap; badges
++- **Arrow key:** the hero moves one tile or bonks; one strip cell with a key cap; a move puts the dashed way back on the tile it left, a bonk leaves it; badges
+   and note cleared. On the goal: the map editor replaces the rule panel and the strip.
+ - **Space:** one pass runs in the core at once; the screen then plays it back one step per
+   `rule_seconds_per_step` (`config/controls.tres`, 0.35 s) divided by the speed. During a
+@@ -37,8 +37,10 @@ and 4.1u.
+ - **1-9:** switches that rule; badges cleared; Python updated; telemetry `rules_changed`.
+ - **R:** hero to start, chalk wiped, strip cleared, badges cleared, a playback and its
+   queue stop.
+-- **View tab:** cards and strip redraw in that view; Code hides the cards.
+-- **Edit rules:** the cards stay; the tray, the Repeat controls and the edit buttons appear
++- **View tab:** cards and strip redraw in that view; Code hides the cards and shows the page buttons "Program", "Hero (simple)", "Hero (full)"; a page button swaps the program for that level of the hero's library (`ADR-0031`), and editing always shows the program.
++- **Edit rules:** the cards stay (in the Code view, turned to their code side); the tray, pinned above the scrolling rules in Column and beside them in Workshop, the Repeat controls and the edit buttons appear
+   in place.
++- **Log cell tap:** a card above the strip says what happened in words and code, and its cause: the rule's own card as it fired, a key cap, or nothing; the cell gets a middle frame; telemetry `log_cell_opened`. A new cell, R or the bear's walk closes the scroll-back; R and the bear also close the card.
++- **Wheel, drag or "more" button on the strip:** older or newer cells come in; reaching the end follows the newest again, as does any new cell.
+ - **Esc:** waiting Gos dropped, a held Space ended, a running Repeat ends after the pass
+   playing now; a note says which.
+diff --git a/game/tests/visual/play-check-rules.md b/game/tests/visual/play-check-rules.md
+index 7bcadcc..30e46ba 100644
+--- a/game/tests/visual/play-check-rules.md
++++ b/game/tests/visual/play-check-rules.md
+@@ -12,25 +12,36 @@ From the repository root. A game window opens for about 20 seconds.
+ ~/.local/bin/godot --path game --resolution 1600x900 --script res://tests/visual/play_check_driver.gd -- /tmp/nili-play-check
+ ```
+ 
+-The driver prints `WALKER AT 5,2` and ends with `PLAY CHECK DONE at 8,4`. Any other
++The driver prints `CODE PAGE full`, `LAYOUT workshop SIDE ...`, `WAY BACK (3, 1)`, `WALKER AT 5,2`, the two `STRIP` lines named below, `WIN SHOWN true`, and ends with `PLAY CHECK DONE at 8,4`. Any other
+ position is a fail before looking at the shots.
+ 
+ ## Look at, and what counts as a pass
+ 
+ | Shot | Pass when |
+ |---|---|
++| `02-on-T-starter-rules-on` | The junction tile under the hero has a dashed outline: the way back (`ADR-0030`) |
+ | `03-pass-rule-1-no` | ">" beside rule 1; rule 1 dims and shows a cross with "no" |
+ | `04-pass-rule-2-yes` | ">" beside rule 2; tick and "yes"; the hero has started up |
+-| `05-pass-ended` | No pointer; badges no, yes, yes; the hero is back on T; the strip under the maze ends with an up arrow badged 2 and a down arrow badged 3; key presses carry a key cap |
++| `05-pass-ended` | No pointer; badges "too late" (hollow tick, `ADR-0035`: rule 1 said no on T, then the hero stood in the dead end), yes, yes; the hero is back on T; the strip under the maze ends with an up arrow badged 2 and a down arrow badged 3; key presses carry a key cap |
+ | `06-code-view` | `# no`, `# yes`, `# yes` at the end of the three `if` lines; the strip reads `hero.move_right()` and so on, the same calls as the program |
++| `06a-library-simple` | "Hero (simple)" is pressed under the view tabs; the column shows `child.py` as it is: the "Given" list, then `class Hero(Givens):` and its methods; no line runs past the column |
++| `06b-library-full` | "Hero (full)" is pressed; the column shows `full.py` from its header to `ways_on` with its list. The driver prints `CODE PAGE full` |
++| `06c-workshop-editing` | "Workshop" is pressed; the program fills about half the window with the tray of pieces on its left and all three rules and "+ Add rule" on its right; the maze, the strip and the hint shrink to the rest. The driver prints `LAYOUT workshop` and a `SIDE` wider than 376 |
++| `06d-column-editing-code-scrolled` | Column, editing, Code tab, seven rules scrolled to the bottom: the "When" and "Do" tray still stands at the top of the column, and the Python of the rules shows below |
+ | `07-hand-up-stays` | The hero stands on the top tile after Up: no bounce; no badges |
++| `07a-bump-keeps-way-back` | After a bump at the top edge the hero is still on the top tile and the dashed outline is still on T below it. The driver prints `WAY BACK (3, 1)` |
+ | `09-seal-go-2` | Both branch tiles show chalk; the hero is on the junction; the strip's chalk cells carry badges 3 and 1 |
+ | `10-queue-shown` | The Go button reads `Go (Space) +3` |
+ | `11-queue-dropped` | `Go (Space)` again; the note says 3 waiting Go presses were dropped |
+ | `12-walker-one-tile` | One tile right of the junction's neighbour; rules 1, 3, 4 show "off" and no badge |
++| `12a-strip-scrolled-back` | The strip starts at the first cell (three right arrows with key caps); the right end is an outlined "▶ 5 more" button, not a cell. The driver prints `STRIP HIDDEN BEFORE 5` |
++| `12b-details-rule-card` | A card above the strip, over the tapped cell: "Moved up", `hero.move_up()`, "Because of rule 2", and rule 2's own picture card; the tapped cell has a middle frame |
++| `12c-details-key-cap` | The card says "Moved right", `hero.move_right()`, and "Because of your key press" beside a key cap, with no rule card |
++| `12d-strip-follows-again` | The card is closed; the left end is an outlined "◀ 5 more" button and the newest cell is last. The driver prints `STRIP FOLLOWING true DETAILS OPEN -1` |
+ | `13-goal-map-editor` | The map editor fills the column under the speed row; rule lines say `(rule)`; the hint under the maze does not reach the column |
+ | `14-bear-walking-strip-lit` | The strip shows the bear's route without badges; one cell has a heavy frame |
+-| `15-strip-in-code-view` | Code cells; the lit cell stays in view, earlier cells counted as `+N` |
++| `15-strip-in-code-view` | Code cells; the lit cell stays in view, between "◀ N more" and "N more ▶" buttons when hidden cells lie on both sides |
++| `16-win-score` | After the bear's walk: the stars line, then the key presses, then "Bear's walk: N moves + B bumps x 2 + C cuts x 1 = cost   Best possible: n", then "Honey: +S jars (T in total)". The driver prints `WIN SHOWN true` |
+ | every shot | The speed row is at the top of the right column. No badge covers a card's picture, symbol or action icon; every state reads without colour |
+ 
+ ## Records
+diff --git a/game/tests/visual/play_check_driver.gd b/game/tests/visual/play_check_driver.gd
+index 63fa2a8..a4dd4a8 100644
+--- a/game/tests/visual/play_check_driver.gd
++++ b/game/tests/visual/play_check_driver.gd
+@@ -2,8 +2,8 @@ extends SceneTree
+ ## Drives the real game window through the rule-pass play check
+ ## (`game/tests/visual/play-check-rules.md`) and saves a screenshot at each step, so the
+ ## check can be repeated and looked at. Keys go through Godot's input pipeline, as a
+-## player's would; view switches and rule edits call the panel's public methods (no
+-## mouse clicks yet).
++## player's would; view switches and rule edits call the panel's public methods. The log
++## strip's clicks and wheel notches go through the viewport's input (block 4.1p).
+ ##
+ ## Run from the repository root:
+ ##     ~/.local/bin/godot --path game --resolution 1600x900 \
+@@ -48,6 +48,7 @@ func _run() -> void:
+ 	_game = scene.instantiate()
+ 	_game.level_data = _check_level()
+ 	_game.telemetry_enabled = false
++	_game.progress_directory = "user://test_progress"
+ 	root.add_child(_game)
+ 	await _settle(0.3)
+ 	await _shot("01-start")
+@@ -65,12 +66,48 @@ func _run() -> void:
+ 	_game._rule_panel.set_view("code")
+ 	await _settle(0.1)
+ 	await _shot("06-code-view")
++	# Block 4.1m (`ADR-0031`): the hero's library at both levels, by clicking the pages.
++	await _click_at(_code_page_button("child"))
++	await _shot("06a-library-simple")
++	await _click_at(_code_page_button("full"))
++	await _shot("06b-library-full")
++	print("CODE PAGE ", _game._rule_panel.get_code_page())
++	await _click_at(_code_page_button("program"))
+ 	_game._rule_panel.set_view("pictures")
++	# Block 4.1n (`ADR-0032`): Workshop while editing: the tray beside the rules.
++	await _click_at(_game._rule_panel._layout_buttons["workshop"].get_global_rect().get_center())
++	_game._rule_panel.set_editing(true)
++	await _settle(0.2)
++	await _shot("06c-workshop-editing")
++	print("LAYOUT ", _game._rule_panel.get_layout(), " SIDE ", _game._side_width)
++	_game._rule_panel.set_editing(false)
++	await _click_at(_game._rule_panel._layout_buttons["column"].get_global_rect().get_center())
++	await _settle(0.2)
++	# The owner's play, 2026-12-08: in Column editing the tray stays put while the rules
++	# scroll, and the Code tab turns each card to its code.
++	for count in 4:
++		_game._rule_panel.add_rule()
++	_game._rule_panel.set_editing(true)
++	_game._rule_panel.set_view("code")
++	await _settle(0.2)
++	_game._rule_panel._scroll.scroll_vertical = 10000
++	await _settle(0.2)
++	await _shot("06d-column-editing-code-scrolled")
++	_game._rule_panel.set_view("pictures")
++	_game._rule_panel.set_editing(false)
++	for count in 4:
++		_game._rule_panel.remove_rule(3)
++	await _settle(0.2)
+ 
+ 	# The bug of 2026-12-04: Up onto the dead end must not bounce back.
+ 	await _key(KEY_UP)
+ 	await _settle(0.3)
+ 	await _shot("07-hand-up-stays")
++	# Block 4.1q (`ADR-0030`): a bump at the top edge leaves the way back on T.
++	await _key(KEY_UP)
++	await _settle(0.3)
++	await _shot("07a-bump-keeps-way-back")
++	print("WAY BACK ", _game._world_view.get_way_back())
+ 
+ 	# The sealing order: chalk it, take it, chalk it, turn back.
+ 	await _key(KEY_R)
+@@ -102,6 +139,32 @@ func _run() -> void:
+ 	await _shot("12-walker-one-tile")
+ 	var at: GridPos = _game.get_current_grid_position()
+ 	print("WALKER AT ", at.x, ",", at.y)
++
++	# Block 4.1p (`ADR-0027`): two more Gos overflow the strip; it scrolls, and a tapped
++	# cell opens its details. Clicks and the wheel go through the viewport's input.
++	for press in 2:
++		await _key(KEY_SPACE)
++		await _pass_end()
++	var strip: LogStrip = _game._log_strip
++	print("STRIP HIDDEN BEFORE ", strip.layout()["before"])
++	for notch in 5:
++		await _wheel(_strip_slot(1), MOUSE_BUTTON_WHEEL_UP)
++	await _shot("12a-strip-scrolled-back")
++	print("STRIP SCROLLED ", strip.layout())
++	await _click_at(_strip_slot(_slot_with_cause(LogStrip.CAUSE_RULE)))
++	await _shot("12b-details-rule-card")
++	for notch in 40:
++		await _wheel(_strip_slot(1), MOUSE_BUTTON_WHEEL_UP)
++	await _click_at(_strip_slot(_slot_with_cause(LogStrip.CAUSE_KEY)))
++	await _shot("12c-details-key-cap")
++	for tries in 20:
++		if strip.is_following():
++			break
++		await _click_at(_strip_slot(strip.slot_count() - 1))
++	await _click_at(strip.get_detail_card().get_global_rect().get_center())
++	await _shot("12d-strip-follows-again")
++	print("STRIP FOLLOWING ", strip.is_following(), " DETAILS OPEN ", strip.get_open_index())
++
+ 	for press in 6:
+ 		await _key(KEY_SPACE)
+ 	await _pass_end()
+@@ -112,6 +175,15 @@ func _run() -> void:
+ 	_game._rule_panel.set_view("code")
+ 	await _settle(0.1)
+ 	await _shot("15-strip-in-code-view")
++	# Block 4.1o (`ADR-0033`): the win screen after the bear's walk: cost lines and honey.
++	var overlay: Control = _game.get_node("HUD/WinOverlay")
++	for wait in 200:
++		if overlay.visible:
++			break
++		await _settle(0.1)
++	await _settle(0.3)
++	await _shot("16-win-score")
++	print("WIN SHOWN ", overlay.visible)
+ 	at = _game.get_current_grid_position()
+ 	print("PLAY CHECK DONE at ", at.x, ",", at.y)
+ 	quit()
+@@ -161,6 +233,57 @@ func _shot(name: String) -> void:
+ 	print("shot ", path)
+ 
+ 
++## The window position of a Code view page button: "program", "child" or "full".
++func _code_page_button(page: String) -> Vector2:
++	return _game._rule_panel._code_page_buttons[page].get_global_rect().get_center()
++
++
++## The window position of slot `slot` in the log strip (slot 0 is the leftmost).
++func _strip_slot(slot: int) -> Vector2:
++	var strip: LogStrip = _game._log_strip
++	var width := strip.cell_width()
++	var x := LogStrip.PAD + maxi(slot, 0) * (width + LogStrip.GAP) + width * 0.5
++	return strip.get_global_rect().position + Vector2(x, strip.size.y * 0.5)
++
++
++## The slot of the first shown cell caused by `cause`, or 0 when none shows.
++func _slot_with_cause(cause: String) -> int:
++	var strip: LogStrip = _game._log_strip
++	var shown := strip.layout()
++	var offset := 1 if shown["before"] > 0 else 0
++	for index in range(shown["first"], shown["first"] + shown["count"]):
++		if strip.details(index)["cause"] == cause:
++			return index - shown["first"] + offset
++	print("NO SHOWN CELL CAUSED BY ", cause)
++	return 0
++
++
++## A left click at `at`, through the viewport's input, as a player's mouse would.
++func _click_at(at: Vector2) -> void:
++	for pressed in [true, false]:
++		var event := InputEventMouseButton.new()
++		event.button_index = MOUSE_BUTTON_LEFT
++		event.pressed = pressed
++		event.button_mask = MOUSE_BUTTON_MASK_LEFT if pressed else 0
++		event.position = at
++		event.global_position = at
++		root.push_input(event, true)
++		await process_frame
++	await _settle(0.1)
++
++
++## One notch of the mouse wheel at `at`.
++func _wheel(at: Vector2, button: MouseButton) -> void:
++	for pressed in [true, false]:
++		var event := InputEventMouseButton.new()
++		event.button_index = button
++		event.pressed = pressed
++		event.position = at
++		event.global_position = at
++		root.push_input(event, true)
++		await process_frame
++
++
+ ## Waits until the Go being played back, and any queued after it, has ended.
+ func _pass_end() -> void:
+ 	while _game._is_playing_pass or _game._queued_gos > 0:
+diff --git a/game/tests/visual/play_check_editor_driver.gd b/game/tests/visual/play_check_editor_driver.gd
+index c6baeff..42b2c66 100644
+--- a/game/tests/visual/play_check_editor_driver.gd
++++ b/game/tests/visual/play_check_editor_driver.gd
+@@ -33,6 +33,7 @@ func _run() -> void:
+ 	_game = load("res://src/views/game_root.tscn").instantiate()
+ 	_game.level_data = rules_driver._check_level()
+ 	_game.telemetry_enabled = false
++	_game.progress_directory = "user://test_progress"
+ 	root.add_child(_game)
+ 	await _settle(1.2)
+ 	var fps := Engine.get_frames_per_second()
+diff --git a/game/tests/visual/records/2026-12-08-rules.md b/game/tests/visual/records/2026-12-08-rules.md
+new file mode 100644
+index 0000000..84dcce2
+--- /dev/null
++++ b/game/tests/visual/records/2026-12-08-rules.md
+@@ -0,0 +1,85 @@
++# Rules play check, 2026-12-08
++
++Run of `play-check-rules.md` for block 4.1p (the browsable log strip, `ADR-0027`), which
++added shots 12a to 12d and changed what shot 15 shows. Godot 4.7.2, 1600x900.
++
++## Printed lines
++
++All matched the procedure: `WALKER AT 5,2`; `STRIP HIDDEN BEFORE 5`;
++`STRIP FOLLOWING true DETAILS OPEN -1`; `PLAY CHECK DONE at 8,4`.
++
++## Seen
++
++- Shot 12a: pass. The strip starts at the first cell; the right end is the outlined
++  "5 more" button with a right-pointing triangle.
++- Shot 12b: pass. The card above the strip reads "Moved up", `hero.move_up()`, "Because of
++  rule 2", with rule 2's picture card; the tapped cell has the middle frame.
++- Shot 12c: pass. "Moved right", `hero.move_right()`, a key cap and "Because of your key
++  press"; no rule card.
++- Shot 12d: pass. The card is closed; "◀ 5 more" at the left, the newest cell last.
++- Shot 14: pass. The bear's route without badges; one cell has the heavy frame.
++- Shot 15: pass. In the Code view the lit cell sits between "4 more" and "7 more" buttons.
++- Shots 01 to 11 and 13 were not looked at in this run: the strip did not overflow
++  before shot 12, and nothing else on screen changed in this block.
++
++## Found while building the check
++
++- The first version tapped the strip after the goal. The strip is hidden while the map
++  editor is open, so the clicks reached nothing and the shots showed no strip. The steps
++  now run before the goal, after two Gos that overflow the strip.
++
++## Second run, block 4.1q (`ADR-0030`)
++
++Printed lines matched, with the new `WAY BACK (3, 1)` first.
++
++- Shot 02: pass. The junction under the hero has the dashed outline.
++- Shot 07a: pass. After a bump at the top edge the hero stays on the top tile and the
++  dashed outline stays on T, the same square the cards draw as the way back.
++- The other printed positions are unchanged, so the passes of shots 03 to 15 ran as
++  before. Those shots were not looked at again.
++
++## Third run, block 4.1m (`ADR-0031`)
++
++Printed lines matched, with the new `CODE PAGE full` first.
++
++- Shot 06a: pass, with one fix. `child.py` showed whole and inside the column, but the
++  Code view's font is proportional, so the "Given" list's aligned columns did not line
++  up. The list now uses one "- name(): meaning" line per method; a scene test checks the
++  width. The shot was looked at before that rewrite, not after.
++- Shot 06b: pass. `full.py` from its header to `ways_on`, inside the column.
++
++## Fourth run, block 4.1n (`ADR-0032`)
++
++Printed lines matched, with the new `LAYOUT workshop SIDE 654.0`.
++
++- Shot 06c: pass. The program takes the right half; the tray stands left of the rules;
++  rules 1 to 3, their buttons and "+ Add rule" all show above the Python. The maze, the
++  strip and the hint end before the program. A gap of about 45 px stays between the maze
++  and the program, since the maze keeps whole tiles.
++- The Code view's pointer is tested in the scene tests, not shot.
++
++## Fifth run, block 4.1o (`ADR-0033`)
++
++Printed lines matched, with the new `WIN SHOWN true`.
++
++- Shot 16: pass. "The bear is happy. (2 of 3 stars)"; key presses 5 (+9 automatic);
++  "Bear's walk: 14 moves + 0 bumps x 2 + 0 cuts x 1 = 14   Best possible: 10";
++  "Honey: +2 jars (2 in total)". The cost line is long for her; a shorter form waits for
++  her playtest.
++- Found while checking: a planted break that made the game ignore `progress_directory`
++  wrote 6 test jars into the real save folder, because the scratch copy shares the
++  game's `user://` folder. Honey did not exist before this block, so the file held only
++  test jars; it was removed. Breaks that touch saving belong in a copy whose project name
++  differs, or must not reach the default folder.
++
++## Sixth run, block 4.6 (the owner's play, 2026-12-08)
++
++All printed lines matched. Shot 06d: pass. With seven rules scrolled to the bottom, the
++tray stays at the top of the column. The flipped code side of the edit cards is tested in
++the scene tests; this shot is scrolled past them.
++
++## Seventh run, the "missed" mark (`ADR-0035`)
++
++All printed lines matched. Shot 05: pass, with its procedure row updated. Rule 1 shows a
++hollow tick and "too late", dimmed; rules 2 and 3 show "yes". The badge reaches a little
++past the picture half, as the "skipped" badge does.

@@ -1,0 +1,97 @@
+{
+  "author": "claude",
+  "automatic_memory": false,
+  "caller_session_id": "9f8e27e5-6124-4dd8-a5a2-4c94fdbea232",
+  "caller_session_ledger": "/home/boris/claude_projects/Nili game/_meta/audits/governance-revisit-2026-12-08/session-ledger.json",
+  "cwd": "/home/boris/claude_projects/Nili game",
+  "desktop": {
+    "cwd": "/home/boris/claude_projects/Nili game",
+    "delivery_mode": "open",
+    "delivery_status": "open-requested",
+    "error": null,
+    "session_id": "01a258d3-313d-7ca1-a6b3-720ac9b23c5a",
+    "target": "codex",
+    "uri": "codex://threads/01a258d3-313d-7ca1-a6b3-720ac9b23c5a",
+    "visibility": "not-verified"
+  },
+  "effort_verification": "Native startup header",
+  "elapsed_seconds": 195.22,
+  "executable": "/usr/lib/chatgpt/resources/codex",
+  "exit_code": 0,
+  "files": [
+    {
+      "path": "/home/boris/claude_projects/Nili game/_meta/audits/push-review-2026-12-08-c/diff-core.patch",
+      "sha256": "100d320a10c9cb87157edf42660a06c3cca9ef0fb19c4afde50e3fa5f99a7e13"
+    },
+    {
+      "path": "/home/boris/claude_projects/Nili game/_meta/audits/push-review-2026-12-08-c/diff-docs.patch",
+      "sha256": "83aedb87b3d7c2c871b5c7e3cb7f27fe67e421ad8c50878e9d078d74e5893d05"
+    },
+    {
+      "path": "/home/boris/claude_projects/Nili game/_meta/audits/push-review-2026-12-08-c/diff-tests-integration.patch",
+      "sha256": "b0009f83f679800c5a4136cef93c58edfb5a6942da1c056cf8a9e719a8bc0fce"
+    },
+    {
+      "path": "/home/boris/claude_projects/Nili game/_meta/audits/push-review-2026-12-08-c/diff-tests-other.patch",
+      "sha256": "f9a1bf930dc21d3b49adb1c716f7e03589205364d59c18649c13f842a39f2ce4"
+    },
+    {
+      "path": "/home/boris/claude_projects/Nili game/_meta/audits/push-review-2026-12-08-c/diff-views.patch",
+      "sha256": "75ececfa7efb4782746711600cc7e161e024973b8570eb88302b3728b22153bb"
+    },
+    {
+      "path": "/home/boris/claude_projects/Nili game/_meta/audits/push-review-2026-12-08-c/log.txt",
+      "sha256": "ad0bfa46fd10f809444e1a2c85f1be67ba90bcd76f6ce6bff2c583514773d73d"
+    },
+    {
+      "path": "/home/boris/claude_projects/Agent compatibility/_meta/evidence/codex-judge-nili-game-2026-12-02/approval.json",
+      "sha256": "758d9e21887092bbd14d615f3ec84a0a68ce01ac7558499495f4fd330b739784"
+    }
+  ],
+  "files_read": [
+    "/home/boris/claude_projects/Nili game/_meta/audits/push-review-2026-12-08-c/diff-core.patch",
+    "/home/boris/claude_projects/Nili game/_meta/audits/push-review-2026-12-08-c/diff-docs.patch",
+    "/home/boris/claude_projects/Nili game/_meta/audits/push-review-2026-12-08-c/diff-tests-integration.patch",
+    "/home/boris/claude_projects/Nili game/_meta/audits/push-review-2026-12-08-c/diff-tests-other.patch",
+    "/home/boris/claude_projects/Nili game/_meta/audits/push-review-2026-12-08-c/diff-views.patch",
+    "/home/boris/claude_projects/Nili game/_meta/audits/push-review-2026-12-08-c/log.txt"
+  ],
+  "files_required": [
+    "/home/boris/claude_projects/Nili game/_meta/audits/push-review-2026-12-08-c/diff-core.patch",
+    "/home/boris/claude_projects/Nili game/_meta/audits/push-review-2026-12-08-c/diff-docs.patch",
+    "/home/boris/claude_projects/Nili game/_meta/audits/push-review-2026-12-08-c/diff-tests-integration.patch",
+    "/home/boris/claude_projects/Nili game/_meta/audits/push-review-2026-12-08-c/diff-tests-other.patch",
+    "/home/boris/claude_projects/Nili game/_meta/audits/push-review-2026-12-08-c/diff-views.patch",
+    "/home/boris/claude_projects/Nili game/_meta/audits/push-review-2026-12-08-c/log.txt"
+  ],
+  "finished_at": "2026-12-09T03:26:00.508474+00:00",
+  "judge_policy": {
+    "approval": {
+      "path": "/home/boris/claude_projects/Agent compatibility/_meta/evidence/codex-judge-nili-game-2026-12-02/approval.json",
+      "sha256": "758d9e21887092bbd14d615f3ec84a0a68ce01ac7558499495f4fd330b739784"
+    },
+    "mode": "guarded_read_only",
+    "project_root": "/home/boris/claude_projects/Nili game",
+    "strict_tool_exclusion_verified": false
+  },
+  "kind": "acceptance",
+  "launch": 1,
+  "level": null,
+  "native_session_persistence": true,
+  "replacements": [],
+  "reported_effort": "high",
+  "reported_model": "gpt-6.2-astra",
+  "requested_effort": "high",
+  "requested_max_turns": null,
+  "requested_model": "gpt-6.2-astra",
+  "review_eligible": true,
+  "session_grant": null,
+  "session_id": "01a258d3-313d-7ca1-a6b3-720ac9b23c5a",
+  "session_launch": 7,
+  "session_launch_ceiling": 25,
+  "started_at": "2026-12-09T03:22:45.287643+00:00",
+  "status": "completed",
+  "target": "codex",
+  "timeout_seconds": 900,
+  "version": "codex-cli 0.171.0-alpha.13.2"
+}

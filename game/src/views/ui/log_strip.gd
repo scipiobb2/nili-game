@@ -157,6 +157,8 @@ func mark_last_go_empty() -> void:
 	for index in range(_entries.size() - 1, -1, -1):
 		if _entries[index].kind == KIND_GO:
 			_entries[index].empty = true
+			if index == _open:
+				_detail.show_details(details(index), _view)
 			queue_redraw()
 			return
 
@@ -187,6 +189,7 @@ func get_view() -> String:
 ## Lights cell `index` (the bear's current step); -1 for none.
 func set_highlight(index: int) -> void:
 	_highlight = index
+	_follow_open_cell()
 	queue_redraw()
 
 
@@ -207,7 +210,7 @@ func entry_text(index: int, view: String) -> String:
 			KIND_CHALK:
 				return "hero.chalk_here()"
 			KIND_GOAL:
-				return "hero.goal_reached()"
+				return "# goal reached"
 			KIND_GO:
 				return "# Go: nothing happened" if entry.empty else "# Go"
 	if view == RuleCard.VIEW_WORDS:
@@ -269,14 +272,22 @@ func details(index: int) -> Dictionary:
 func open_details(index: int) -> void:
 	_open = index
 	_detail.show_details(details(index), _view)
-	var x := PAD
-	var shown := layout()
-	if index >= shown["first"] and index < shown["first"] + shown["count"]:
-		var slot: int = index - shown["first"] + (1 if shown["before"] > 0 else 0)
-		x = PAD + slot * (cell_width() + GAP)
-	x = clampf(x, 0.0, maxf(size.x - _detail.size.x, 0.0))
-	_detail.position = Vector2(x, -_detail.size.y - DETAIL_GAP)
+	_follow_open_cell()
 	queue_redraw()
+
+
+## Keeps the details card over its cell after the strip moves (push review, 2026-12-08): it
+## follows the cell, and closes when the cell leaves the strip's view.
+func _follow_open_cell() -> void:
+	if _open < 0:
+		return
+	var shown := layout()
+	if _open < shown["first"] or _open >= shown["first"] + shown["count"]:
+		close_details()
+		return
+	var slot: int = _open - shown["first"] + (1 if shown["before"] > 0 else 0)
+	var x := clampf(PAD + slot * (cell_width() + GAP), 0.0, maxf(size.x - _detail.size.x, 0.0))
+	_detail.position = Vector2(x, -_detail.size.y - DETAIL_GAP)
 
 
 func close_details() -> void:
@@ -347,6 +358,7 @@ func _fit_from(want: int, slots: int) -> Dictionary:
 func scroll_by(cells: int) -> void:
 	var shown := _fit_from(maxi(int(layout()["first"]) + cells, 0), maxi(slot_count(), 3))
 	_first = -1 if shown["after"] == 0 else int(shown["first"])
+	_follow_open_cell()
 	queue_redraw()
 
 
@@ -436,6 +448,7 @@ func _tap(x: float) -> void:
 func _add(entry: Entry) -> void:
 	_entries.append(entry)
 	_first = -1
+	_follow_open_cell()
 	queue_redraw()
 
 

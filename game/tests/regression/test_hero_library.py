@@ -45,7 +45,10 @@ class LibraryRun:
             hero.move(WAYS[key])
         for _ in range(self.run["gos"]):
             hero.new_go()
-            exec(self.run["program"], {"hero": hero})
+            try:
+                exec(self.run["program"], {"hero": hero})
+            except Exception as error:  # A crash is a mismatch, reported as an effect.
+                hero.effects.append(f"error {type(error).__name__}")
         return hero.effects
 
 
@@ -64,6 +67,27 @@ class HeroLibraryTest(unittest.TestCase):
             for run in self.runs:
                 with self.subTest(level=level, case=run["name"]):
                     self.assertEqual(LibraryRun(level, run).effects(), run["effects"])
+
+    def test_the_log_lines_run_in_every_level(self) -> None:
+        # The log strip shows key presses as these calls (`game/src/views/ui/log_strip.gd`).
+        lines = {
+            "hero.move_up()": "move up (1, 0)",
+            "hero.move_down()": "move down (1, 2)",
+            "hero.move_left()": "move left (0, 1)",
+            "hero.move_right()": "move right (2, 1)",
+        }
+        for level in LEVELS:
+            for line, effect in lines.items():
+                maze, start = hero_body.Maze.from_rows(["G.#", ".S.", "..."])
+                hero = importlib.import_module(level).Hero(maze, start, 1)
+                exec(line + "  # bonk\n# goal reached", {"hero": hero})
+                with self.subTest(level=level, line=line):
+                    self.assertEqual(hero.effects, [effect])
+
+    def test_an_ambiguous_maze_is_refused(self) -> None:
+        for rows in (["SSG"], ["S.", "G"], ["S?G"], ["S.."]):
+            with self.subTest(rows=rows), self.assertRaises(ValueError):
+                hero_body.Maze.from_rows(rows)
 
     def test_the_shown_files_have_no_hidden_lines(self) -> None:
         # The Code view shows each level's file as it is: nothing may hide in it.

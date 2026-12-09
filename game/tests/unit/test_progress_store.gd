@@ -63,3 +63,31 @@ func test_reset_clears_the_total():
 	store.add_honey(4)
 	store.reset()
 	assert_eq(_store().get_honey(), 0)
+
+
+# Push review, 2026-12-08: a missing version, another version or a part jar counts 0.
+func test_a_wrong_version_or_a_part_jar_counts_as_zero():
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(DIRECTORY))
+	var path := DIRECTORY.path_join(ProgressStore.FILE_NAME)
+	for text in ['{"honey": 7}', '{"version": 2, "honey": 7}', '{"version": 1, "honey": 2.5}']:
+		var file := FileAccess.open(path, FileAccess.WRITE)
+		file.store_string(text)
+		file.close()
+		assert_eq(_store().get_honey(), 0, text)
+
+
+# Push review, 2026-12-08: a second open game's jars are not overwritten.
+func test_adding_reads_the_file_again_first():
+	var first := _store()
+	var second := _store()
+	first.add_honey(2)
+	second.add_honey(3)
+	assert_eq(first.add_honey(1), 6, "2 + 3 + 1, not 2 + 1")
+
+
+# Push review, 2026-12-08: a save leaves no temporary file behind.
+func test_a_save_replaces_the_file_and_leaves_no_temporary_one():
+	_store().add_honey(1)
+	var path := DIRECTORY.path_join(ProgressStore.FILE_NAME)
+	assert_true(FileAccess.file_exists(path))
+	assert_false(FileAccess.file_exists(path + ProgressStore.TEMPORARY_SUFFIX))

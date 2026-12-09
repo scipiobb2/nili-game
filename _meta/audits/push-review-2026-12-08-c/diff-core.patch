@@ -1,0 +1,769 @@
+diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
+index 9e9dc73..25dd074 100644
+--- a/.github/workflows/ci.yml
++++ b/.github/workflows/ci.yml
+@@ -74,3 +74,7 @@ jobs:
+ 
+       - name: Check GDScript formatting
+         run: gdformat --check game/src game/tests
++
++      # The hero's library (ADR-0031): each level must give the game's stored runs.
++      - name: Check the hero library in real Python
++        run: python game/tests/regression/test_hero_library.py
+diff --git a/game/export_presets.cfg b/game/export_presets.cfg
+index 82c34cf..be8cfc5 100644
+--- a/game/export_presets.cfg
++++ b/game/export_presets.cfg
+@@ -7,7 +7,7 @@ advanced_options=false
+ dedicated_server=false
+ custom_features=""
+ export_filter="all_resources"
+-include_filter=""
++include_filter="hero_library/*.py"
+ exclude_filter=""
+ export_path="res://build/web/index.html"
+ patches=PackedStringArray()
+diff --git a/game/hero_library/child.py b/game/hero_library/child.py
+new file mode 100644
+index 0000000..93615ef
+--- /dev/null
++++ b/game/hero_library/child.py
+@@ -0,0 +1,39 @@
++# The hero's library, simple level.
++# Given, shown without their insides:
++# - at_goal(): on the goal?
++# - count_ways_on(): ways on, not back,
++#   not chalked
++# - count_open(): open tiles, not chalked
++# - one_way_on(): the one way on
++# - back(): the way it came from
++# - move(way) and chalk()
++from child_givens import Givens
++
++
++class Hero(Givens):
++
++    def only_one_way_on(self):
++        if self.at_goal():
++            return False
++        return self.count_ways_on() == 1
++
++    def dead_end(self):
++        if self.at_goal():
++            return False
++        return self.count_ways_on() == 0
++
++    def leads_nowhere(self):
++        if self.at_goal():
++            return False
++        return self.count_open() <= 1
++
++    def take_that_way(self):
++        if self.count_ways_on() == 1:
++            self.move(self.one_way_on())
++
++    def turn_back(self):
++        if self.back() is not None:
++            self.move(self.back())
++
++    def chalk_here(self):
++        self.chalk()
+diff --git a/game/hero_library/child_givens.py b/game/hero_library/child_givens.py
+new file mode 100644
+index 0000000..1ee903c
+--- /dev/null
++++ b/game/hero_library/child_givens.py
+@@ -0,0 +1,27 @@
++"""The lower methods the Child level counts as given (`ADR-0031`).
++
++Never shown in the game: `child.py` names these in a comment and inherits them, so it runs
++exactly as it is shown. Each one is built on the Full level's definitions.
++"""
++
++from __future__ import annotations
++
++from full import Hero as FullHero
++from hero_body import Way
++
++
++class Givens(FullHero):
++    """The Full hero, plus the counting helpers the Child level reads."""
++
++    def count_ways_on(self) -> int:
++        """How many ways on there are: open, not back, not chalked."""
++        return len(self.ways_on())
++
++    def count_open(self) -> int:
++        """How many open, unchalked tiles are next to the hero, back included."""
++        return len(self.open_ways())
++
++    def one_way_on(self) -> Way | None:
++        """The way on when there is exactly one; else None."""
++        ways = self.ways_on()
++        return ways[0] if len(ways) == 1 else None
+diff --git a/game/hero_library/full.py b/game/hero_library/full.py
+new file mode 100644
+index 0000000..0453c1b
+--- /dev/null
++++ b/game/hero_library/full.py
+@@ -0,0 +1,53 @@
++# The hero's library, full level.
++# Every rule card's code is defined here,
++# down to the hero's body:
++# is_open, is_chalked, back, move,
++# chalk, at_goal and stuck.
++from hero_body import HeroBody
++
++
++class Hero(HeroBody):
++
++    def ways_on(self):
++        # Open, not back, not chalked.
++        return [
++            way for way in self.DIRECTIONS
++            if way != self.back()
++            and self.is_open(way)
++            and not self.is_chalked(way)
++        ]
++
++    def open_ways(self):
++        # Open and not chalked, back too.
++        return [
++            way for way in self.DIRECTIONS
++            if self.is_open(way)
++            and not self.is_chalked(way)
++        ]
++
++    def only_one_way_on(self):
++        if self.at_goal():
++            return False
++        return len(self.ways_on()) == 1
++
++    def dead_end(self):
++        if self.at_goal():
++            return False
++        return len(self.ways_on()) == 0
++
++    def leads_nowhere(self):
++        if self.at_goal():
++            return False
++        return len(self.open_ways()) <= 1
++
++    def take_that_way(self):
++        ways = self.ways_on()
++        if len(ways) == 1:
++            self.move(ways[0])
++
++    def turn_back(self):
++        if self.back() is not None:
++            self.move(self.back())
++
++    def chalk_here(self):
++        self.chalk()
+diff --git a/game/hero_library/hero_body.py b/game/hero_library/hero_body.py
+new file mode 100644
+index 0000000..30558de
+--- /dev/null
++++ b/game/hero_library/hero_body.py
+@@ -0,0 +1,137 @@
++"""The hero's body and a small maze: the primitives the shown library builds on.
++
++Never shown in the game. `full.py` and `child.py` define the hero's conditions and actions
++on top of these (`_meta/decisions/ADR-0031-hero-library-files-and-check.md`). The game does
++not run this file; a test runs it to prove the shown code behaves like the game.
++"""
++
++from __future__ import annotations
++
++UP = (0, -1)
++DOWN = (0, 1)
++LEFT = (-1, 0)
++RIGHT = (1, 0)
++WAY_NAMES = {UP: "up", DOWN: "down", LEFT: "left", RIGHT: "right"}
++
++Tile = tuple[int, int]
++Way = tuple[int, int]
++
++
++class Maze:
++    """A grid of open tiles and walls, with one goal. Outside the grid is a wall."""
++
++    def __init__(self, width: int, height: int, walls: set[Tile], goal: Tile) -> None:
++        """Args:
++        width: Tiles across.
++        height: Tiles down.
++        walls: The wall tiles.
++        goal: The goal tile.
++        """
++        self.width = width
++        self.height = height
++        self.walls = set(walls)
++        self.goal = goal
++
++    @classmethod
++    def from_rows(cls, rows: list[str]) -> tuple[Maze, Tile]:
++        """Reads a maze drawn as text: "#" wall, "." open, "S" start, "G" goal.
++
++        Returns:
++            The maze and the start tile.
++        """
++        walls: set[Tile] = set()
++        start = goal = (-1, -1)
++        for y, row in enumerate(rows):
++            for x, mark in enumerate(row):
++                if mark == "#":
++                    walls.add((x, y))
++                elif mark == "S":
++                    start = (x, y)
++                elif mark == "G":
++                    goal = (x, y)
++        return cls(len(rows[0]), len(rows), walls, goal), start
++
++    def is_open(self, tile: Tile) -> bool:
++        """Whether `tile` is inside the grid and not a wall."""
++        x, y = tile
++        inside = 0 <= x < self.width and 0 <= y < self.height
++        return inside and tile not in self.walls
++
++
++class HeroBody:
++    """The hero's body: where it stands, what it can sense next to it, and what it can do.
++
++    Every effect is written to `effects` in the same words the game's check uses, such as
++    "move right (2, 0)", "bump up" or "chalk (1, 0)".
++    """
++
++    DIRECTIONS = (UP, DOWN, LEFT, RIGHT)
++
++    def __init__(self, maze: Maze, start: Tile, round_limit: int) -> None:
++        """Args:
++        maze: The maze the hero walks.
++        start: Where the hero starts.
++        round_limit: The most rounds a "repeat until stuck" loop runs (`ADR-0024`).
++        """
++        self.maze = maze
++        self.position = start
++        self.round_limit = round_limit
++        self.effects: list[str] = []
++        self._way_back: Way | None = None
++        self._marks: set[Tile] = set()
++        self._rounds = 0
++        self._effects_at_round_start = 0
++
++    def _next(self, way: Way) -> Tile:
++        return (self.position[0] + way[0], self.position[1] + way[1])
++
++    def is_open(self, way: Way) -> bool:
++        """Whether the tile that way is open."""
++        return self.maze.is_open(self._next(way))
++
++    def is_chalked(self, way: Way) -> bool:
++        """Whether the tile that way carries a chalk mark."""
++        return self._next(way) in self._marks
++
++    def back(self) -> Way | None:
++        """The way to the tile the hero came from; None before its first move (`ADR-0030`)."""
++        return self._way_back
++
++    def at_goal(self) -> bool:
++        """Whether the hero stands on the goal."""
++        return self.position == self.maze.goal
++
++    def move(self, way: Way) -> None:
++        """Steps one tile that way, or bumps when it is not open."""
++        if not self.is_open(way):
++            self.effects.append(f"bump {WAY_NAMES[way]}")
++            return
++        self.position = self._next(way)
++        self._way_back = (-way[0], -way[1])
++        self.effects.append(f"move {WAY_NAMES[way]} ({self.position[0]}, {self.position[1]})")
++
++    def chalk(self) -> None:
++        """Marks the hero's tile, unless it is marked already or is the goal."""
++        if self.position in self._marks or self.at_goal():
++            return
++        self._marks.add(self.position)
++        self.effects.append(f"chalk ({self.position[0]}, {self.position[1]})")
++
++    def stuck(self) -> bool:
++        """Whether the last round changed nothing, asked before each round of a loop.
++
++        The game also stops the loop after `round_limit` rounds, so this says stuck then
++        too. Each call that answers no starts a new round.
++        """
++        if self._rounds > 0 and len(self.effects) == self._effects_at_round_start:
++            return True
++        if self._rounds >= self.round_limit or self.at_goal():
++            return True
++        self._rounds += 1
++        self._effects_at_round_start = len(self.effects)
++        return False
++
++    def new_go(self) -> None:
++        """Starts a new Go: a loop's rounds count from zero again."""
++        self._rounds = 0
++        self._effects_at_round_start = len(self.effects)
+diff --git a/game/run_tests.sh b/game/run_tests.sh
+index 9d8e58c..bfa4339 100755
+--- a/game/run_tests.sh
++++ b/game/run_tests.sh
+@@ -18,6 +18,17 @@ else
+ 	echo "Formatting check skipped: no .venv (see requirements.txt)."
+ fi
+ 
++# 0c. THE HERO LIBRARY'S PYTHON CHECK (ADR-0031)
++# Runs the program text the game stored (golden/hero_library_runs.json) with each level of
++# the hero's library. It runs before the Godot tests, so "All tests passed" stays the last
++# line of a green run. CI's format job runs it too; locally it runs when python3 exists
++# and otherwise says it skipped.
++if command -v python3 >/dev/null 2>&1; then
++	python3 "$SCRIPT_DIR/tests/regression/test_hero_library.py"
++else
++	echo "Hero library check skipped: no python3."
++fi
++
+ # 1. IMPORT ASSETS (Safe Mode)
+ # --recovery-mode: disables editor plugins and GDExtensions to avoid crashes
+ # --import: runs the editor import process and automatically quits
+diff --git a/game/src/config/scoring.tres b/game/src/config/scoring.tres
+index 64d1c1c..4bae0a3 100644
+--- a/game/src/config/scoring.tres
++++ b/game/src/config/scoring.tres
+@@ -6,3 +6,4 @@
+ script = ExtResource("1_cfg")
+ two_star_ratio = 1.5
+ bump_cost = 2
++cut_cost = 1
+diff --git a/game/src/config/scoring_config.gd b/game/src/config/scoring_config.gd
+index 03eb343..4d2ef5f 100644
+--- a/game/src/config/scoring_config.gd
++++ b/game/src/config/scoring_config.gd
+@@ -7,3 +7,5 @@ class_name ScoringConfig
+ @export var two_star_ratio: float = 1.5
+ ## What one bump costs the bear, in moves (the owner's choice, 2026-12-03).
+ @export var bump_cost: int = 2
++## What one Cut in the map editor costs the bear, in moves (`ADR-0033`).
++@export var cut_cost: int = 1
+diff --git a/game/src/data/hero_library_source.gd b/game/src/data/hero_library_source.gd
+new file mode 100644
+index 0000000..5b352ef
+--- /dev/null
++++ b/game/src/data/hero_library_source.gd
+@@ -0,0 +1,31 @@
++extends RefCounted
++class_name HeroLibrarySource
++## Reads the hero's library files (`ADR-0031`), so the Code view shows each level's real
++## Python exactly as it is in `game/hero_library/`. A test runs the same files.
++
++const DIRECTORY := "res://hero_library"
++const LEVEL_CHILD := "child"
++const LEVEL_FULL := "full"
++const LEVELS: Array[String] = [LEVEL_CHILD, LEVEL_FULL]
++## Shown in place of a file that cannot be read, so the page never looks empty by mistake.
++const MISSING_TEXT := "# The hero's library could not be read."
++
++var _directory: String
++
++
++func _init(directory: String = DIRECTORY) -> void:
++	_directory = directory
++
++
++## The text of one level's file.
++##
++## Args:
++##     level: One of `LEVELS`.
++## Returns:
++##     The file as it is, or `MISSING_TEXT` after reporting the error.
++func read(level: String) -> String:
++	var path := "%s/%s.py" % [_directory, level]
++	if not LEVELS.has(level) or not FileAccess.file_exists(path):
++		push_error("Hero library: cannot read %s" % path)
++		return MISSING_TEXT
++	return FileAccess.get_file_as_string(path)
+diff --git a/game/src/data/hero_library_source.gd.uid b/game/src/data/hero_library_source.gd.uid
+new file mode 100644
+index 0000000..dcd20f8
+--- /dev/null
++++ b/game/src/data/hero_library_source.gd.uid
+@@ -0,0 +1 @@
++uid://poxaeo1m6oj3
+diff --git a/game/src/data/progress_store.gd b/game/src/data/progress_store.gd
+new file mode 100644
+index 0000000..d76bd44
+--- /dev/null
++++ b/game/src/data/progress_store.gd
+@@ -0,0 +1,62 @@
++extends RefCounted
++class_name ProgressStore
++## The player's saved progress on the device (requirement R13): today only the honey jars'
++## total (`ADR-0033`). The file is versioned JSON; a missing or damaged file, or a missing
++## field, counts as zero, so progress can never stop the game.
++
++const DIRECTORY := "user://progress"
++const FILE_NAME := "progress.json"
++const VERSION := 1
++
++var _path: String
++var _honey := 0
++
++
++func _init(directory: String = DIRECTORY) -> void:
++	_path = directory.path_join(FILE_NAME)
++	_honey = _read_honey()
++
++
++func get_honey() -> int:
++	return _honey
++
++
++## Adds jars to the total and saves it.
++##
++## Args:
++##     jars: How many jars this scored walk earned (its stars).
++## Returns:
++##     The new total.
++func add_honey(jars: int) -> int:
++	_honey += maxi(jars, 0)
++	_write()
++	return _honey
++
++
++## Clears the saved progress, for the in-game "reset progress" (requirements).
++func reset() -> void:
++	_honey = 0
++	_write()
++
++
++func _read_honey() -> int:
++	if not FileAccess.file_exists(_path):
++		return 0
++	# A JSON instance reports a parse error as a code; the static parser logs an engine error.
++	var json := JSON.new()
++	var parsed := json.parse(FileAccess.get_file_as_string(_path)) == OK
++	var saved = json.data if parsed else null
++	if not (saved is Dictionary and saved.get("honey") is float):
++		print_debug("Progress: %s is damaged or has no honey; counting 0" % _path)
++		return 0
++	return maxi(int(saved["honey"]), 0)
++
++
++func _write() -> void:
++	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(_path.get_base_dir()))
++	var file := FileAccess.open(_path, FileAccess.WRITE)
++	if file == null:
++		push_error("Progress: cannot write %s" % _path)
++		return
++	file.store_string(JSON.stringify({"version": VERSION, "honey": _honey}, "", true) + "\n")
++	file.close()
+diff --git a/game/src/data/progress_store.gd.uid b/game/src/data/progress_store.gd.uid
+new file mode 100644
+index 0000000..6e9f278
+--- /dev/null
++++ b/game/src/data/progress_store.gd.uid
+@@ -0,0 +1 @@
++uid://bqxxbypru8w0r
+diff --git a/game/src/data/telemetry_sink.gd b/game/src/data/telemetry_sink.gd
+index f66e34d..801aec6 100644
+--- a/game/src/data/telemetry_sink.gd
++++ b/game/src/data/telemetry_sink.gd
+@@ -13,12 +13,18 @@ const PLAYER_ID_FILE := "player_id.txt"
+ 
+ ## Telemetry's name for the core's run entry (`design/telemetry.md`, Level attempt).
+ const ENTRY_NAMES := {RunEvent.ENTRY_START: "select", RunEvent.ENTRY_RESTART: "restart"}
++## The fixed lists for `log_cell_opened` (`design/telemetry.md`). They mirror the log
++## strip's cell kinds and causes; a test keeps the two in step.
++const LOG_CELL_KINDS: Array[String] = ["move", "bump", "chalk", "goal", "go"]
++const LOG_CELL_CAUSES: Array[String] = ["key", "rule", "none"]
+ 
+ ## The fields each event may carry beyond the envelope.
+ const ALLOWED_PROPERTIES := {
+ 	"session_start": ["cold_start"],
+ 	"session_end": ["reason"],
+ 	"rules_changed": ["rules", "otherwise", "loop", "repeat_count"],
++	"log_cell_opened": ["kind", "cause"],
++	"bear_scored": ["level_id", "attempt_id", "stars", "cuts", "bear_cost", "best_steps"],
+ 	"level_start": ["level_id", "attempt_id", "entry", "maze_seed"],
+ 	"level_win": ["level_id", "attempt_id", "steps_taken", "attempt_elapsed_ms"],
+ 	"level_fail": ["level_id", "attempt_id", "attempt_elapsed_ms", "reason"],
+@@ -146,6 +152,35 @@ func record_rules(book: RuleBook) -> void:
+ 	)
+ 
+ 
++## Records `log_cell_opened` (`ADR-0027`): she tapped a log cell to see its details.
++## Only names from the fixed lists leave; anything else drops the event.
++##
++## Args:
++##     kind: The cell's kind, one of `LOG_CELL_KINDS`.
++##     cause: What caused it, one of `LOG_CELL_CAUSES`.
++func record_log_cell(kind: String, cause: String) -> void:
++	if not (LOG_CELL_KINDS.has(kind) and LOG_CELL_CAUSES.has(cause)):
++		print_debug("Telemetry: dropped log_cell_opened, a name is not on the fixed lists")
++		return
++	_emit("log_cell_opened", {"kind": kind, "cause": cause})
++
++
++## Records `bear_scored` (`ADR-0033`): the bear's walk ended and the route was scored.
++##
++## Args:
++##     stars: 1 to 3.
++##     cuts: Cuts made in the map editor.
++##     bear_cost: The scored cost of the walk.
++##     best_steps: The best possible route.
++func record_bear_scored(stars: int, cuts: int, bear_cost: int, best_steps: int) -> void:
++	_emit(
++		"bear_scored",
++		_attempt_fields(
++			{"stars": stars, "cuts": cuts, "bear_cost": bear_cost, "best_steps": best_steps}
++		)
++	)
++
++
+ ## Records `session_end`, best effort.
+ ##
+ ## Args:
+diff --git a/game/src/entities/hand_over_score.gd b/game/src/entities/hand_over_score.gd
+index 446740c..9d624bf 100644
+--- a/game/src/entities/hand_over_score.gd
++++ b/game/src/entities/hand_over_score.gd
+@@ -7,7 +7,9 @@ class_name HandOverScore
+ var presses: int
+ var bear_actions: int
+ var bumps: int
+-## What the bear's walk costs: one per move, `bump_cost` per bump.
++## How many Cuts she made in the map editor before the hand-over (`ADR-0033`).
++var cuts: int
++## What the bear's walk costs: one per move, `bump_cost` per bump, `cut_cost` per Cut.
+ var bear_cost: int
+ var best_steps: int
+ var stars: int
+@@ -23,6 +25,8 @@ var stars: int
+ ##     bump_cost: What one bump costs the bear, in moves (`config/scoring.tres`).
+ ##     presses_override: The player's real key presses when `route` was cleaned
+ ##         (experiment E3 B); below 0 means count them from `route`.
++##     cuts: How many Cuts made `route` from the walked route (`ADR-0033`).
++##     cut_cost: What one Cut costs, in moves (`config/scoring.tres`).
+ ## Returns:
+ ##     The score.
+ static func score(
+@@ -30,14 +34,19 @@ static func score(
+ 	shortest: int,
+ 	two_star_ratio: float,
+ 	bump_cost: int = 2,
+-	presses_override: int = -1
++	presses_override: int = -1,
++	cuts: int = 0,
++	cut_cost: int = 1
+ ) -> HandOverScore:
+ 	var result := HandOverScore.new()
+ 	result.presses = presses_override if presses_override >= 0 else route.press_count()
+ 	result.bear_actions = route.action_count()
+ 	result.bumps = route.bump_count()
+ 	result.best_steps = shortest
+-	result.bear_cost = result.bear_actions - result.bumps + result.bumps * bump_cost
++	result.cuts = cuts
++	result.bear_cost = (
++		result.bear_actions - result.bumps + result.bumps * bump_cost + cuts * cut_cost
++	)
+ 	if result.bear_cost <= shortest:
+ 		result.stars = 3
+ 	elif result.bear_cost <= shortest * two_star_ratio:
+diff --git a/game/src/entities/rule.gd b/game/src/entities/rule.gd
+index afc6bba..3c773b8 100644
+--- a/game/src/entities/rule.gd
++++ b/game/src/entities/rule.gd
+@@ -2,7 +2,7 @@ extends RefCounted
+ class_name Rule
+ ## One reflex rule: "if <condition>: <action>", switched on or off. The hero runs its rules
+ ## each step, top to bottom (`RuleRunner`). Conditions sense only the tiles next to the
+-## hero (`ADR-0011`) and its facing (`ADR-0010`).
++## hero (`ADR-0011`) and the tile it came from (`ADR-0030`).
+ 
+ const CONDITION_ONE_WAY_ON := "only_one_way_on"
+ const CONDITION_DEAD_END := "dead_end"
+diff --git a/game/src/entities/run_event.gd b/game/src/entities/run_event.gd
+index 14b6d55..4e4045a 100644
+--- a/game/src/entities/run_event.gd
++++ b/game/src/entities/run_event.gd
+@@ -16,6 +16,9 @@ const KIND_CHALK_MARKED := "chalk_marked"
+ const KIND_RULE_CHECKED := "rule_checked"
+ ## A rule not checked because an earlier rule in its "otherwise" chain held (`ADR-0025`).
+ const KIND_RULE_SKIPPED := "rule_skipped"
++## A rule that said no earlier in this pass would say yes where the hero now stands: it was
++## checked too early (`ADR-0035`). Stays in the core's stream, like `rule_checked`.
++const KIND_RULE_MISSED := "rule_missed"
+ ## A pass of a Repeat ×N run begins (`ADR-0021`): pass `pass` of `of`. Stays in the core's
+ ## stream, like `rule_checked`.
+ const KIND_PASS_STARTED := "pass_started"
+@@ -117,6 +120,11 @@ static func rule_skipped(rule_number: int) -> RunEvent:
+ 	return RunEvent.new(KIND_RULE_SKIPPED, {"rule": rule_number})
+ 
+ 
++## Rule `rule_number` (from 1) said no earlier in this pass and would say yes now (`ADR-0035`).
++static func rule_missed(rule_number: int) -> RunEvent:
++	return RunEvent.new(KIND_RULE_MISSED, {"rule": rule_number})
++
++
+ ## A "repeat until stuck" run stopped at the round limit after `rounds` rounds (`ADR-0024`).
+ static func loop_limit_reached(rounds: int) -> RunEvent:
+ 	return RunEvent.new(KIND_LOOP_LIMIT_REACHED, {"rounds": rounds})
+diff --git a/game/src/logic/manual_play.gd b/game/src/logic/manual_play.gd
+index 9a67205..5d0ebc0 100644
+--- a/game/src/logic/manual_play.gd
++++ b/game/src/logic/manual_play.gd
+@@ -19,6 +19,9 @@ var _undelivered_from := 0
+ var _moves_in_run := 0
+ ## The way the hero faces: the last direction it tried, even when blocked (`ADR-0010`).
+ var _facing := Vector2i.ZERO
++## The way back for the rules: the opposite of the last move that succeeded, so a bump
++## leaves it; `Vector2i.ZERO` before the first move (`ADR-0030`).
++var _way_back := Vector2i.ZERO
+ var _rules: RuleBook
+ var _runner := RuleRunner.new()
+ var _chalk := Chalk.new()
+@@ -145,6 +148,9 @@ func _run_pass() -> int:
+ 	var rules := _rules.get_rules()
+ 	# Whether a rule in the current "otherwise" chain has held (`ADR-0025`).
+ 	var chain_held := false
++	# Rules that said no this pass, and those already marked missed (`ADR-0035`).
++	var said_no: Array[int] = []
++	var missed: Array[int] = []
+ 	for index in rules.size():
+ 		var rule := rules[index]
+ 		if not rule.enabled:
+@@ -155,9 +161,10 @@ func _run_pass() -> int:
+ 		elif chain_held:
+ 			_events.append(RunEvent.rule_skipped(number))
+ 			continue
+-		var held := _runner.holds(rule, _world, _chalk, _current_position, _facing)
++		var held := _runner.holds(rule, _world, _chalk, _current_position, _way_back)
+ 		_events.append(RunEvent.rule_checked(number, rule, held))
+ 		if not held:
++			said_no.append(index)
+ 			continue
+ 		chain_held = true
+ 		if _runner.chalks(rule, _world, _chalk, _current_position):
+@@ -165,10 +172,11 @@ func _run_pass() -> int:
+ 			_chalk.mark(tile)
+ 			_events.append(RunEvent.chalk_marked(tile, number))
+ 			marks += 1
+-		var direction := _runner.move_for(rule, _world, _chalk, _current_position, _facing)
++		var direction := _runner.move_for(rule, _world, _chalk, _current_position, _way_back)
+ 		if direction != Vector2i.ZERO:
+ 			_apply_move(direction, number)
+ 			moves += 1
++			_mark_missed(rules, said_no, missed)
+ 		if is_at_goal():
+ 			break
+ 	_last_changed = moves + marks > 0
+@@ -176,6 +184,17 @@ func _run_pass() -> int:
+ 	return moves
+ 
+ 
++## After a move: each rule that said no earlier in this pass and would say yes here now was
++## checked too early (`ADR-0035`). Each is marked once per pass.
++func _mark_missed(rules: Array[Rule], said_no: Array[int], missed: Array[int]) -> void:
++	for index in said_no:
++		if missed.has(index):
++			continue
++		if _runner.holds(rules[index], _world, _chalk, _current_position, _way_back):
++			missed.append(index)
++			_events.append(RunEvent.rule_missed(index + 1))
++
++
+ ## The chalked tiles, sorted.
+ func get_chalk() -> Array[Vector2i]:
+ 	return _chalk.get_tiles()
+@@ -186,6 +205,11 @@ func get_facing() -> Vector2i:
+ 	return _facing
+ 
+ 
++## The way back to the tile the hero came from; `Vector2i.ZERO` before its first move.
++func get_way_back() -> Vector2i:
++	return _way_back
++
++
+ ## Moves the hero; `rule_number` is the rule that made the move, or 0 for a key press.
+ func _apply_move(direction: Vector2i, rule_number: int) -> MoveResult:
+ 	var result := _movement_service.try_move(_world, _current_position, direction)
+@@ -195,6 +219,7 @@ func _apply_move(direction: Vector2i, rule_number: int) -> MoveResult:
+ 	_moves_in_run += 1
+ 	if result.is_moved():
+ 		_current_position = GridPos.new(result.destination.x, result.destination.y)
++		_way_back = -direction
+ 		if is_at_goal():
+ 			_events.append(RunEvent.goal_reached(_moves_in_run))
+ 	return result
+@@ -204,6 +229,7 @@ func _apply_move(direction: Vector2i, rule_number: int) -> MoveResult:
+ func reset() -> void:
+ 	_current_position = GridPos.new(_start_position.x, _start_position.y)
+ 	_facing = Vector2i.ZERO
++	_way_back = Vector2i.ZERO
+ 	_end_loop()
+ 	_chalk.clear()
+ 	_start_run(RunEvent.ENTRY_RESTART)
+diff --git a/game/src/logic/rule_runner.gd b/game/src/logic/rule_runner.gd
+index 05692f4..da3b504 100644
+--- a/game/src/logic/rule_runner.gd
++++ b/game/src/logic/rule_runner.gd
+@@ -15,18 +15,21 @@ class_name RuleRunner
+ ##     world: The level, for walls and bounds.
+ ##     chalk: The marks; chalked tiles count as walls.
+ ##     position: Where the hero stands.
+-##     facing: The way the hero faces; the way back is its opposite.
++##     way_back: The way to the tile the hero came from, or `Vector2i.ZERO` before its
++##         first move (`ADR-0030`).
+ ## Returns:
+ ##     True when the condition holds.
+-func holds(rule: Rule, world: GridWorld, chalk: Chalk, position: GridPos, facing: Vector2i) -> bool:
++func holds(
++	rule: Rule, world: GridWorld, chalk: Chalk, position: GridPos, way_back: Vector2i
++) -> bool:
+ 	if world.is_goal(position):
+ 		return false
+ 	var tile := Vector2i(position.x, position.y)
+ 	match rule.condition:
+ 		Rule.CONDITION_ONE_WAY_ON:
+-			return ways_on(world, chalk, tile, facing).size() == 1
++			return ways_on(world, chalk, tile, way_back).size() == 1
+ 		Rule.CONDITION_DEAD_END:
+-			return ways_on(world, chalk, tile, facing).is_empty()
++			return ways_on(world, chalk, tile, way_back).is_empty()
+ 		Rule.CONDITION_LEADS_NOWHERE:
+ 			var unchalked := 0
+ 			for direction in MazeGenerator.DIRECTIONS:
+@@ -40,17 +43,17 @@ func holds(rule: Rule, world: GridWorld, chalk: Chalk, position: GridPos, facing
+ ## The way `rule`'s action moves the hero, or `Vector2i.ZERO` for no move: a chalk action,
+ ## "take it" with no single way on, or "turn back" with no way back.
+ func move_for(
+-	rule: Rule, world: GridWorld, chalk: Chalk, position: GridPos, facing: Vector2i
++	rule: Rule, world: GridWorld, chalk: Chalk, position: GridPos, way_back: Vector2i
+ ) -> Vector2i:
+ 	var tile := Vector2i(position.x, position.y)
+ 	match rule.action:
+ 		Rule.ACTION_TAKE_THAT_WAY:
+-			var ways := ways_on(world, chalk, tile, facing)
++			var ways := ways_on(world, chalk, tile, way_back)
+ 			if ways.size() == 1:
+ 				return ways[0]
+ 		Rule.ACTION_TURN_BACK:
+-			if facing != Vector2i.ZERO and world.is_walkable(tile - facing):
+-				return -facing
++			if way_back != Vector2i.ZERO and world.is_walkable(tile + way_back):
++				return way_back
+ 	return Vector2i.ZERO
+ 
+ 
+@@ -65,10 +68,10 @@ func chalks(rule: Rule, world: GridWorld, chalk: Chalk, position: GridPos) -> bo
+ 
+ 
+ ## The open neighbours except the way back and chalked tiles.
+-func ways_on(world: GridWorld, chalk: Chalk, tile: Vector2i, facing: Vector2i) -> Array[Vector2i]:
++func ways_on(world: GridWorld, chalk: Chalk, tile: Vector2i, way_back: Vector2i) -> Array[Vector2i]:
+ 	var ways: Array[Vector2i] = []
+ 	for direction in MazeGenerator.DIRECTIONS:
+ 		var next := tile + direction
+-		if direction != -facing and world.is_walkable(next) and not chalk.is_marked(next):
++		if direction != way_back and world.is_walkable(next) and not chalk.is_marked(next):
+ 			ways.append(direction)
+ 	return ways

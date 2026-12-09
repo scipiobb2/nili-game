@@ -1,0 +1,365 @@
+diff --git a/game/tests/integration/test_game_root_scene.gd b/game/tests/integration/test_game_root_scene.gd
+index 4dbd52c..5d4f9a3 100644
+--- a/game/tests/integration/test_game_root_scene.gd
++++ b/game/tests/integration/test_game_root_scene.gd
+@@ -6,6 +6,7 @@ func _create_game_root() -> Node2D:
+ 	var instance: Node2D = scene.instantiate()
+ 	instance.level_data = load("res://src/data/levels/demo_level.tres")
+ 	instance.telemetry_enabled = false
++	instance.progress_directory = "user://test_progress"
+ 	instance.bear_seconds_per_step = 0.0
+ 	instance.rule_seconds_per_step = 0.0
+ 	instance._ready()
+@@ -34,6 +35,21 @@ func test_successful_move_updates_hero_and_state():
+ 	game_root.free()
+ 
+ 
++# Block 4.1q (`ADR-0030`): the board outlines the tile the hero came from.
++func test_the_board_outlines_the_way_back_and_a_bump_leaves_it():
++	var game_root: Node2D = _create_game_root()
++	var world_view: WorldView = game_root._world_view
++	assert_eq(world_view.get_way_back(), WorldView.NO_WAY_BACK, "none before the first move")
++	# Demo level: start (1, 1); up is open, right is a wall.
++	game_root._on_move_attempted(Vector2i.UP)
++	assert_eq(world_view.get_way_back(), Vector2i(1, 1))
++	game_root._on_move_attempted(Vector2i.UP)
++	assert_eq(world_view.get_way_back(), Vector2i(1, 1), "a bump at the edge leaves it")
++	game_root._on_restart_requested()
++	assert_eq(world_view.get_way_back(), WorldView.NO_WAY_BACK, "a restart clears it")
++	game_root.free()
++
++
+ func test_blocked_move_does_not_change_position():
+ 	var game_root: Node2D = _create_game_root()
+ 
+@@ -74,16 +90,40 @@ func test_cutting_a_bump_before_the_bear_walks_drops_it_from_the_bears_walk():
+ 	# Hand the cleaned map over: the bear must walk it, not the route as walked.
+ 	var steps := [0]
+ 	game_root._bear_view.acted.connect(func(_index: int): steps[0] += 1)
++	var jars_before := ProgressStore.new(game_root.progress_directory).get_honey()
+ 	game_root._give_map_to_bear()
++	assert_eq(
++		ProgressStore.new(game_root.progress_directory).get_honey(),
++		jars_before + 2,
++		"the jars land in the folder the game was given, never the real save"
++	)
+ 	assert_eq(steps[0], 7, "the bear takes the 7 moves of the cleaned map, not 8")
+ 	var overlay: WinOverlay = game_root.get_node("HUD/WinOverlay")
+ 	assert_true(overlay.visible, "the score shows when the bear is home")
++	var subtitle: String = overlay.get_node("PanelContainer/MarginContainer/Content/Subtitle").text
+ 	assert_true(
+-		overlay.get_node("PanelContainer/MarginContainer/Content/Subtitle").text.contains(
+-			"Bear's walk: 7"
+-		),
+-		"no bump left to cost the bear 2"
++		subtitle.contains("Bear's walk: 7 moves + 0 bumps x 2 + 1 cuts x 1 = 8"),
++		"no bump left to cost 2, and the Cut costs 1 (ADR-0033)"
+ 	)
++	assert_true(subtitle.contains("Honey: +2 jars"), "best 7, cost 8: two stars, two jars")
++	game_root.free()
++
++
++# Block 4.1o (`ADR-0033`): only a finished walk earns jars; Undo takes a Cut back.
++func test_a_restart_during_the_bears_walk_earns_no_jars_and_undo_refunds_a_cut():
++	var game_root: Node2D = _create_game_root()
++	var store := ProgressStore.new(game_root.progress_directory)
++	store.reset()
++	for direction in [Vector2i.RIGHT, Vector2i.UP, Vector2i.RIGHT, Vector2i.RIGHT]:
++		game_root._on_move_attempted(direction)
++	for direction in [Vector2i.DOWN, Vector2i.DOWN, Vector2i.RIGHT, Vector2i.DOWN]:
++		game_root._on_move_attempted(direction)
++	game_root._on_cut_requested(0, 0)
++	game_root._on_undo_requested()
++	game_root.bear_seconds_per_step = 1.0
++	game_root._give_map_to_bear()
++	game_root._on_restart_requested()
++	assert_eq(ProgressStore.new(game_root.progress_directory).get_honey(), 0, "no jars")
+ 	game_root.free()
+ 
+ 
+@@ -93,6 +133,7 @@ func test_go_plays_one_pass_back_on_the_cards_and_in_the_log():
+ 	var game_root: Node2D = scene.instantiate()
+ 	game_root.level_data = load("res://src/data/levels/demo_level.tres")
+ 	game_root.telemetry_enabled = false
++	game_root.progress_directory = "user://test_progress"
+ 	game_root.bear_seconds_per_step = 0.0
+ 	game_root.rule_seconds_per_step = 0.0
+ 	add_child_autofree(game_root)
+@@ -109,18 +150,44 @@ func test_go_plays_one_pass_back_on_the_cards_and_in_the_log():
+ 	assert_eq(panel.get_pointer(), 0, "the pointer leaves when the pass ends")
+ 	var strip: LogStrip = game_root._log_strip
+ 	assert_true(strip.describe().ends_with("rule 2: hero.move_down()"), "the strip names the rule")
++	# Block 4.1p (`ADR-0027`): the cell carries the rule as it was when it fired.
++	var fired: Dictionary = strip.details(strip.entry_count() - 1)
++	var starter: Rule = RuleBook.starter().get_rules()[1]
++	assert_eq(fired["cause"], LogStrip.CAUSE_RULE)
++	var shown: Rule = fired["rule"]
++	assert_not_null(shown, "the cell kept a copy of the rule")
++	if shown != null:
++		assert_eq([shown.condition, shown.action], [starter.condition, starter.action])
++	assert_true(
++		strip.cell_opened.is_connected(game_root._on_log_cell_opened), "taps reach telemetry"
++	)
+ 	var hero_grid: GridPos = game_root.get_node("WorldView/HeroView").get_grid_position()
+ 	assert_eq(Vector2i(hero_grid.x, hero_grid.y), Vector2i(0, 1), "the view follows")
++	# Block 4.1q (`ADR-0030`): the shown move's starting tile is the dashed way back.
++	assert_eq(game_root._world_view.get_way_back(), Vector2i(0, 0))
+ 	game_root._on_move_attempted(Vector2i.RIGHT)
+ 	assert_eq(panel.get_check(2), RuleCard.CHECK_NONE, "a key press clears the marks")
+ 
+ 
++## The scene in the tree, on a demo level copy that fits its tiles to the window.
++func _fitted_game_root() -> Node2D:
++	var game_root: Node2D = load("res://src/views/game_root.tscn").instantiate()
++	var level: LevelData = load("res://src/data/levels/demo_level.tres").duplicate()
++	level.tile_size = 0.0
++	game_root.level_data = level
++	game_root.telemetry_enabled = false
++	game_root.progress_directory = "user://test_progress"
++	add_child_autofree(game_root)
++	return game_root
++
++
+ ## The scene in the tree, with a Go that plays back slowly enough to be caught midway.
+ func _timed_game_root() -> Node2D:
+ 	var scene: PackedScene = load("res://src/views/game_root.tscn")
+ 	var game_root: Node2D = scene.instantiate()
+ 	game_root.level_data = load("res://src/data/levels/demo_level.tres")
+ 	game_root.telemetry_enabled = false
++	game_root.progress_directory = "user://test_progress"
+ 	game_root.bear_seconds_per_step = 0.0
+ 	game_root.rule_seconds_per_step = 0.05
+ 	add_child_autofree(game_root)
+@@ -234,6 +301,7 @@ func test_the_strip_lights_the_bears_first_step_while_it_walks():
+ 	var game_root: Node2D = scene.instantiate()
+ 	game_root.level_data = load("res://src/data/levels/demo_level.tres")
+ 	game_root.telemetry_enabled = false
++	game_root.progress_directory = "user://test_progress"
+ 	game_root.bear_seconds_per_step = 0.3
+ 	game_root.rule_seconds_per_step = 0.0
+ 	add_child_autofree(game_root)
+@@ -416,6 +484,176 @@ func test_the_rule_panel_fits_its_column_while_editing_a_repeat():
+ 	assert_lte(panel.get_combined_minimum_size().x, column, "the panel fits its column")
+ 
+ 
++# Block 4.1m (`ADR-0031`): the Code view's library pages show the files as they are, and
++# fit the column.
++func test_the_code_view_shows_each_library_file_as_it_is_and_fits():
++	var game_root := _timed_game_root()
++	var panel: RulePanel = game_root._rule_panel
++	panel.set_view("code")
++	assert_eq(panel.get_code_page(), RulePanel.CODE_PAGE_PROGRAM, "the program comes first")
++	assert_true(panel.get_python().begins_with(RuleBook.PYTHON_HEADER))
++	var column := panel.offset_right - panel.offset_left
++	for level in HeroLibrarySource.LEVELS:
++		panel.set_code_page(level)
++		await wait_process_frames(2)
++		var file := FileAccess.get_file_as_string("res://hero_library/%s.py" % level)
++		assert_gt(file.length(), 0, "%s.py is readable" % level)
++		assert_eq(panel.get_python(), file, "%s is shown as it is" % level)
++		assert_lte(panel.get_combined_minimum_size().x, column, "%s fits the column" % level)
++	panel.set_view(RuleCard.VIEW_PICTURES)
++	assert_false(panel.is_code_page_row_visible(), "the page buttons belong to the Code view")
++
++
++# Block 4.1n (`ADR-0032`): the Code view marks the line being read and scrolls to it.
++func test_the_code_view_marks_and_scrolls_to_the_line_being_read():
++	var game_root := _timed_game_root()
++	var panel: RulePanel = game_root._rule_panel
++	var book := RuleBook.new()
++	for count in 30:
++		book.add(Rule.new(Rule.CONDITION_DEAD_END, Rule.ACTION_TURN_BACK))
++	panel.set_book(book)
++	panel.set_view("code")
++	await wait_process_frames(2)
++	panel.show_check(30, false)
++	await wait_process_frames(3)
++	var lines := panel.get_python().split("\n")
++	var marked := []
++	for line in lines:
++		if line.ends_with(RulePanel.POINTER_NOTE):
++			marked.append(line)
++	assert_eq(marked, ["if hero.dead_end():  # no  " + RulePanel.POINTER_NOTE], "rule 30 only")
++	assert_gt(panel._scroll.scroll_vertical, 0, "scrolled down to rule 30")
++	panel.end_checks()
++	assert_false(panel.get_python().contains(RulePanel.POINTER_NOTE), "gone when the Go ends")
++
++
++# Block 4.1n (`ADR-0032`): Workshop widens the program and the maze makes room.
++func test_workshop_widens_the_program_and_shrinks_the_maze():
++	var game_root := _fitted_game_root()
++	var panel: RulePanel = game_root._rule_panel
++	await wait_process_frames(2)
++	var column_tile: float = game_root._world_view.tile_size
++	var column_width := panel.size.x
++	panel.set_layout(RulePanel.LAYOUT_WORKSHOP)
++	await wait_process_frames(2)
++	assert_gt(panel.size.x, column_width + 100, "the program is wider")
++	assert_lt(game_root._world_view.tile_size, column_tile, "the maze shrinks to fit")
++	assert_eq(game_root._log_strip.offset_right, -game_root._side_width, "the strip follows")
++	panel.set_layout(RulePanel.LAYOUT_COLUMN)
++	await wait_process_frames(2)
++	assert_eq(game_root._world_view.tile_size, column_tile, "back to the column")
++
++
++# The editor play check of 2026-12-08: in Column a two-line note pushed the third rule out
++# of view while editing. In Workshop the tray sits beside the rules and all three fit.
++func test_in_workshop_editing_three_rules_and_a_note_fit():
++	var game_root := _timed_game_root()
++	var panel: RulePanel = game_root._rule_panel
++	panel.set_editing(true)
++	panel.set_note("A note that runs over two lines, as the no-rules hint and the round limit do.")
++	await wait_process_frames(3)
++	# In Column the tray stands above the rules, so the first rule starts below it.
++	var column_top: float = panel._rows.get_global_rect().position.y
++	var tray_height: float = panel._tray.size.y
++	panel.set_layout(RulePanel.LAYOUT_WORKSHOP)
++	await wait_process_frames(3)
++	var workshop_top: float = panel._rows.get_global_rect().position.y
++	assert_lt(workshop_top, column_top - tray_height * 0.8, "the rules move up by the tray")
++	var visible_area := panel._scroll.get_global_rect()
++	for row in panel._rows.get_children():
++		assert_lte(row.get_global_rect().end.y, visible_area.end.y, "each rule shows")
++	assert_false(panel._tray.get_parent() == panel._program, "the tray is beside the rules")
++	panel.set_layout(RulePanel.LAYOUT_COLUMN)
++	assert_true(panel._tray.get_parent() == panel._top_tray, "and pinned above them in Column")
++
++
++# The owner's play, 2026-12-08: the tray must stay put while the rules scroll, or a piece
++# cannot be dragged onto a rule further down.
++func test_while_editing_in_column_the_tray_stays_above_the_scrolling_rules():
++	var game_root := _timed_game_root()
++	var panel: RulePanel = game_root._rule_panel
++	for count in 6:
++		panel.add_rule()
++	panel.set_editing(true)
++	await wait_process_frames(3)
++	assert_false(panel._scroll.is_ancestor_of(panel._tray), "the tray is outside the scroll")
++	var tray_top: float = panel._tray.get_global_rect().position.y
++	panel._scroll.scroll_vertical = 400
++	await wait_process_frames(2)
++	assert_gt(panel._scroll.scroll_vertical, 0, "the rules scrolled")
++	assert_eq(panel._tray.get_global_rect().position.y, tray_top, "the tray did not move")
++
++
++# The owner's play, 2026-12-08: the Code tab in edit mode showed no code. Each rule card
++# now turns to its code side.
++func test_the_code_tab_while_editing_turns_each_rule_card_to_its_code():
++	var game_root := _timed_game_root()
++	var panel: RulePanel = game_root._rule_panel
++	panel.set_editing(true)
++	panel.set_view("code")
++	await wait_process_frames(1)
++	var cards := _edit_cards(panel._rows)
++	assert_eq(cards.size(), 3, "one card per starter rule")
++	for card in cards:
++		assert_true(card.is_flipped(), "the code side shows")
++	panel.set_view(RuleCard.VIEW_PICTURES)
++	await wait_process_frames(1)
++	for card in _edit_cards(panel._rows):
++		assert_false(card.is_flipped(), "pictures again")
++
++
++## Every `EditRuleCard` under `node`.
++func _edit_cards(node: Node) -> Array:
++	var found := []
++	for child in node.get_children():
++		if child is EditRuleCard:
++			found.append(child)
++		found.append_array(_edit_cards(child))
++	return found
++
++
++# The "missed" mark (`ADR-0035`), through the real screen: on the card and in the Code view.
++func test_a_rule_checked_too_early_shows_too_late_on_its_card_and_in_code():
++	var game_root: Node2D = load("res://src/views/game_root.tscn").instantiate()
++	var level := LevelData.new()
++	level.width = 4
++	level.height = 4
++	level.start = Vector2i(0, 0)
++	level.goal = Vector2i(2, 3)
++	level.tile_size = 0.0
++	var walls: Array[Vector2i] = [
++		Vector2i(3, 0),
++		Vector2i(0, 1),
++		Vector2i(1, 1),
++		Vector2i(3, 1),
++		Vector2i(0, 3),
++		Vector2i(1, 3),
++		Vector2i(3, 3)
++	]
++	level.walls = walls
++	game_root.level_data = level
++	game_root.telemetry_enabled = false
++	game_root.progress_directory = "user://test_progress"
++	game_root.rule_seconds_per_step = 0.0
++	add_child_autofree(game_root)
++	var panel: RulePanel = game_root._rule_panel
++	for index in 3:
++		panel.toggle_rule(index)
++	for direction in [Vector2i.RIGHT, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.DOWN, Vector2i.LEFT]:
++		game_root._on_move_attempted(direction)
++	game_root._on_go_requested()
++	assert_eq(panel.get_check(1), RuleCard.CHECK_MISSED, "rule 1: too late")
++	assert_eq(panel.get_check(3), RuleCard.CHECK_YES, "rule 3 turned back")
++	panel.set_view("code")
++	assert_true(panel.get_python().contains("# " + RulePanel.MISSED_NOTE), "the Code view says it")
++
++
++func test_a_missing_library_file_says_so_instead_of_showing_nothing():
++	var source := HeroLibrarySource.new("res://no_such_folder")
++	assert_eq(source.read(HeroLibrarySource.LEVEL_CHILD), HeroLibrarySource.MISSING_TEXT)
++	assert_push_error("cannot read")
++
++
+ # Push review, 2026-12-07: Esc must also end a Space that is still held, or the next
+ # repeat refills the queue.
+ func test_esc_while_space_is_held_stops_adding_gos():
+@@ -435,6 +673,7 @@ func test_enter_on_the_win_screen_goes_to_the_next_campaign_maze():
+ 	var scene: PackedScene = load("res://src/views/game_root.tscn")
+ 	var game_root: Node2D = scene.instantiate()
+ 	game_root.telemetry_enabled = false
++	game_root.progress_directory = "user://test_progress"
+ 	game_root.bear_seconds_per_step = 0.0
+ 	game_root._ready()
+ 	assert_eq(game_root._level_index, 0, "the campaign starts on its first maze")
+@@ -460,6 +699,7 @@ func test_arrow_keys_reach_the_focused_map_list():
+ 	var game_root: Node2D = scene.instantiate()
+ 	game_root.level_data = load("res://src/data/levels/demo_level.tres")
+ 	game_root.telemetry_enabled = false
++	game_root.progress_directory = "user://test_progress"
+ 	game_root.bear_seconds_per_step = 0.0
+ 	add_child_autofree(game_root)
+ 	_win_demo_level(game_root)
+@@ -651,6 +891,7 @@ func _ring_root(step_seconds: float, config: ProgramConfig = null) -> Node2D:
+ 	game_root.level_data = _ring_level()
+ 	game_root.program_config = config
+ 	game_root.telemetry_enabled = false
++	game_root.progress_directory = "user://test_progress"
+ 	game_root.bear_seconds_per_step = 0.0
+ 	game_root.rule_seconds_per_step = step_seconds
+ 	add_child_autofree(game_root)
+@@ -722,6 +963,7 @@ func test_stepping_down_a_long_map_list_keeps_the_line_in_view():
+ 	var game_root: Node2D = scene.instantiate()
+ 	game_root.level_data = load("res://src/data/levels/demo_level.tres")
+ 	game_root.telemetry_enabled = false
++	game_root.progress_directory = "user://test_progress"
+ 	game_root.bear_seconds_per_step = 0.0
+ 	add_child_autofree(game_root)
+ 	# About 90 lines at 27 px: taller than the list in any window this test runs in.
+@@ -771,6 +1013,7 @@ func test_a_go_cell_with_rules_on_marks_only_a_go_that_changed_nothing():
+ 	var chalker: Node2D = scene.instantiate()
+ 	chalker.level_data = _corridor_level()
+ 	chalker.telemetry_enabled = false
++	chalker.progress_directory = "user://test_progress"
+ 	chalker.bear_seconds_per_step = 0.0
+ 	chalker.rule_seconds_per_step = 0.0
+ 	chalker._ready()
+@@ -821,6 +1064,7 @@ func test_shift_click_stretches_from_the_line_the_keys_chose():
+ 	var game_root: Node2D = scene.instantiate()
+ 	game_root.level_data = load("res://src/data/levels/demo_level.tres")
+ 	game_root.telemetry_enabled = false
++	game_root.progress_directory = "user://test_progress"
+ 	game_root.bear_seconds_per_step = 0.0
+ 	add_child_autofree(game_root)
+ 	_win_demo_level(game_root)
