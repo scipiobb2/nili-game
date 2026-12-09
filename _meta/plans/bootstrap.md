@@ -279,6 +279,19 @@ with a use-case class and a DTO (a plain copy of state passed between layers).
   As designed (`ADR-0014`; finding an order that chalks is the curriculum's first puzzle),
   but an adult took it for a bug. The owner also cannot chalk by hand. Waits on the owner:
   hand chalk, a different starter order, or both.
+  The owner, 2026-12-08: no hand chalk (`ADR-0034`). The real problem is a rule checked
+  before the moment it was meant for. Ideas weighed (the owner's, thinking aloud):
+  - Reorder automatically, moves before other actions: hides that order matters, and some
+    actions belong before a move (a later "look ahead"). Not as a default.
+  - Order hints per action ("chalk works after a move"), turning to a warning when the
+    order is wrong: helpful, but each action needs its own rule of thumb, and it hands
+    her the answer.
+  - Recommended: a "missed" mark. During a Go's playback, when the hero stands where a
+    rule already checked this Go would now say yes, that rule shows a hollow tick and
+    "yes now, too late". It says what happened, never how to fix it, and works for every
+    condition. Deterministic: the core records it as an event.
+  Open: build the "missed" mark now as an owner prototype, or leave it to the teaching
+  ladder (4.1x), which decides when hints fade.
 
 ### Phase 5 — First playtest
 

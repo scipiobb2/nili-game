@@ -43,7 +43,7 @@ Resume pointer. When it disagrees with the disk, the disk is right.
 
 ## Recommended next
 
-Every backlog block that does not wait on the owner is done; block 4.7 (chalk) waits on the
+Every backlog block that does not wait on the owner is done; block 4.7 (the "missed" mark) waits on the
 owner's answer. Next: the Codex push review
 of the local commits, then 4.1x once the owner has played the loop prototypes. After 4.1x:
 4.1z (pictures for the loop cards) and 4.5 (Mini).
