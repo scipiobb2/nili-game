@@ -155,6 +155,8 @@ with a use-case class and a DTO (a plain copy of state passed between layers).
 - [ ] 4.1n The Workshop and Mini layouts (`ADR-0016`), when programs outgrow the column.
   Also the Code view's pointer (push review, 2026-12-04): mark the line being read, and
   scroll a long program to it, as the card views do (`ADR-0015`).
+  Seen 2026-12-08 (editor play check): a two-line note under the header pushes the third
+  rule below the scrolling list's edge; the column is already full with the edit tray.
 - [ ] 4.1o `/design` scoring and rewards: paying to edit the route, earning from the bear's
   walk, losing for bumps and extra steps (`design/concept.md`, the owner's play of
   2026-12-04, point 5).

@@ -2,38 +2,38 @@
 
 Resume pointer. When it disagrees with the disk, the disk is right.
 
-- **Date:** 2026-12-07
-- **Session:** 3 closed (ran 2026-12-04 to 2026-12-07). Next is session 4.
-- **Working mode:** the owner's keep-going rule (plan, You are here); every design fork is
-  interviewed; each push needs the owner's yes (core-rule 7) and a review (core-rule 12).
+- **Date:** 2026-12-08
+- **Session:** 4 closed (ran 2026-12-07 to 2026-12-08). Next is session 5, which opens the
+  plan's Phase 6, the governance revisit.
+- **Working mode (the owner, 2026-12-08):** work through the whole backlog at once; at each
+  fork take the recommended option, record it as "taken on recommendation (owner to
+  review)" and list it in the plan (Taken on recommendation). Pushes, money and anything
+  hard to undo still stop for the owner (plan, You are here).
 
 ## What is live
 
-- Plan `_meta/plans/bootstrap.md`: Phase 4 has E1–E3, rule cards, and blocks 4.1k (rules
-  run once per Go as plain ifs, a pointer, a cause-and-effect log) and 4.1l (Column
-  layout, log strip, one speed control, a visible Go queue) built. Decisions ADR-0013 to
-  ADR-0020; the curriculum's first entry in `design/curriculum.md`.
-- The game: Space runs the rules once and plays the pass back; key presses run no rules;
-  rule edits lock during a playback; Space presses queue and drop when nothing changes.
-- Tests: `./game/run_tests.sh`, 105 passing. Play check: `game/tests/visual/` (a driver
-  takes screenshots of the real window; procedure and dated records there).
-- Second opinions (`ADR-0020`, core-rule 12): Codex reviews each design batch and each
-  push, with briefs from `_meta/review-briefs.md`. The first of each closed on
-  2026-12-04, with records in `_meta/audits/`. Codex reads the whole project with its
-  own tools; the review tool was fixed in `~/.claude` (`f1f475a`).
-- Pushed to GitHub up to `0889c4b` on 2026-12-07; the handoff commit after it is local.
+- Built this session, as owner prototypes: picture-card editing by drag or tap (4.1h),
+  Repeat ×N (4.1u), Repeat until stuck with a round limit (4.1v), "otherwise" chains
+  (4.1w), Go cells in the log strip (4.1y), the queue counter, Esc and held Space (4.1t),
+  and the end-of-maze key fixes (4.1r, 4.1s). Decisions `ADR-0021` to `ADR-0027`.
+- Commits are made without asking (core-rule 7, 2026-12-07); pushes still need the yes.
+- Tests: `./game/run_tests.sh`, 161 passing. Play checks: `game/tests/visual/`, two
+  drivers; the editor check refuses below 20 fps, so keep its window visible.
+- Pushed up to `26a9ed9` on 2026-12-08, after Codex push reviews; later commits are local.
+- Codex reviews run at `gpt-6.2-astra` since `~/.claude` commit `b7bf0de`. A review is
+  capped at 900 s: attach the files it needs rather than let it explore.
 
 ## Waiting on the owner
 
-- The outer-loop design: the queue as the loop that hands control between player and
-  program (seeing, pausing and cancelling it, holding Space, a set count, running N
-  passes without playback), with the order of later structures (plan, Open decisions).
-- The session "Define second-opinion points in existing projects" waits for answers on
-  eight other projects; its Commerce branch is unmerged.
+- Play the loop and chain prototypes (4.1u–4.1w): the teaching ladder `/design` (4.1x)
+  waits for that play.
+- Review the decisions listed under Taken on recommendation in the plan (`ADR-0027` so far).
+- The session "Define second-opinion points in existing projects": answers on eight
+  projects; its Commerce branch is unmerged.
 - The player's first playtest (4.1b): postponed until the game is more mature.
 
-## Recommended next block
+## Recommended next
 
-A `/design` session on the outer loop and the ladder of structures: block 4.1h (picture
-cards in edit mode) builds on its answer. Alternatives: 4.1m (the hero's library in real
-Python, independent), 4.1p (a browsable log strip).
+Session 5 opens Phase 6 (governance revisit) first, since its trigger is the session count.
+Then the backlog under the new working mode, starting with 4.1p (the browsable log,
+`ADR-0027`), then 4.1q, 4.1m, 4.1n, 4.1o and 4.1z. 4.1x stays blocked on the owner's play.
