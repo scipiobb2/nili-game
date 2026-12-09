@@ -68,7 +68,9 @@ settles it (core-rule 11). Decisions move to `design/vision.md` or a decision re
 
 ## Open
 
-- Score by presses and route, or include time?
+- Score by presses and route, or include time? Answered for this build 2026-12-08
+  (`ADR-0033`): the route is scored, no timer, presses shown but not scored. A reward
+  for automation (the brief above) waits for the teaching ladder.
 - Who receives the map, and the story around it (story stays open in the plan).
 - How big the first maze is, and whether it fits on one screen.
 
@@ -178,3 +180,12 @@ fires nothing, "so you're back to manual". Built in block 4.1l, cancelling when 
 changes nothing. The owner then named the queue a global `for` loop, with a global
 `while` to come, special because it controls the switch between automatic and manual.
 Recorded as an open design question (`_meta/plans/bootstrap.md`, Open decisions).
+
+## Scoring and rewards, 2026-12-08
+
+Block 4.1o, from the owner's point 5 above; decided in `ADR-0033` (taken on recommendation,
+owner to review). The bear's cost is its moves, bumps at `bump_cost`, and now each detour
+she cut at `cut_cost`. Stars stay the grade, so only a clean walk earns 3. Each maze's stars
+become honey jars added to a total on the device; the win screen shows the cost line by line
+and the jars. Nothing spends them yet. Playtest questions: does she try for 3 stars, and
+does the total matter to her?

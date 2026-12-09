@@ -219,12 +219,17 @@ func test_a_detour_or_a_bump_can_be_cut_and_the_route_still_fits():
 	assert_null(route.cut(0, 0), "an invalid cut gives nothing")
 
 
-func test_cleaning_raises_the_stars():
+func test_cleaning_raises_the_stars_but_each_cut_costs():
+	# Block 4.1o (`ADR-0033`): one Cut costs `cut_cost`, so a cleaned route earns at most 2.
 	var route := _detour_route()
 	var messy := HandOverScore.score(route, 3, 1.5, 2)
-	var clean := HandOverScore.score(route.cut(0, 2), 3, 1.5, 2)
+	var clean := HandOverScore.score(route.cut(0, 2), 3, 1.5, 2, -1, 1, 1)
 	assert_eq([messy.bear_cost, messy.stars], [7, 1])
-	assert_eq([clean.bear_cost, clean.stars], [3, 3])
+	assert_eq([clean.bear_cost, clean.cuts, clean.stars], [4, 1, 2], "3 steps + 1 Cut")
+	var twice := HandOverScore.score(route.cut(0, 2), 3, 1.5, 2, -1, 2, 1)
+	assert_eq([twice.bear_cost, twice.stars], [5, 1], "the same stretch in two Cuts costs more")
+	var free := HandOverScore.score(route.cut(0, 2), 3, 1.5, 2)
+	assert_eq([free.bear_cost, free.stars], [3, 3], "no Cuts counted: the clean walk")
 
 
 func test_cleaning_does_not_change_the_presses_scored():

@@ -1,0 +1,65 @@
+extends GutTest
+## The honey jars' saved total (`ADR-0033`, requirement R13): versioned, survives a reload,
+## and a missing or damaged file counts as zero.
+
+const DIRECTORY := "user://test_progress"
+
+
+func before_each():
+	_remove()
+
+
+func after_all():
+	_remove()
+
+
+func _store() -> ProgressStore:
+	return ProgressStore.new(DIRECTORY)
+
+
+func _remove() -> void:
+	var absolute := ProjectSettings.globalize_path(DIRECTORY)
+	if DirAccess.dir_exists_absolute(absolute):
+		for file in DirAccess.get_files_at(absolute):
+			DirAccess.remove_absolute("%s/%s" % [absolute, file])
+		DirAccess.remove_absolute(absolute)
+
+
+func test_no_file_means_no_honey():
+	assert_eq(_store().get_honey(), 0)
+
+
+func test_jars_add_up_and_survive_a_reload():
+	var store := _store()
+	assert_eq(store.add_honey(2), 2)
+	assert_eq(store.add_honey(3), 5, "a retry earns again")
+	assert_eq(_store().get_honey(), 5, "a new store reads the saved total")
+
+
+func test_the_file_has_a_version():
+	_store().add_honey(1)
+	var saved: Dictionary = JSON.parse_string(
+		FileAccess.get_file_as_string(DIRECTORY.path_join(ProgressStore.FILE_NAME))
+	)
+	assert_eq(int(saved.get("version", -1)), ProgressStore.VERSION)
+	assert_eq(int(saved.get("honey", -1)), 1)
+
+
+func test_a_damaged_file_or_a_missing_field_counts_as_zero():
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(DIRECTORY))
+	var path := DIRECTORY.path_join(ProgressStore.FILE_NAME)
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	file.store_string("{not json")
+	file.close()
+	assert_eq(_store().get_honey(), 0, "damaged")
+	file = FileAccess.open(path, FileAccess.WRITE)
+	file.store_string('{"version": 1}')
+	file.close()
+	assert_eq(_store().get_honey(), 0, "no honey field")
+
+
+func test_reset_clears_the_total():
+	var store := _store()
+	store.add_honey(4)
+	store.reset()
+	assert_eq(_store().get_honey(), 0)

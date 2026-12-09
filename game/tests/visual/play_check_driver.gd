@@ -48,6 +48,7 @@ func _run() -> void:
 	_game = scene.instantiate()
 	_game.level_data = _check_level()
 	_game.telemetry_enabled = false
+	_game.progress_directory = "user://test_progress"
 	root.add_child(_game)
 	await _settle(0.3)
 	await _shot("01-start")
@@ -159,6 +160,15 @@ func _run() -> void:
 	_game._rule_panel.set_view("code")
 	await _settle(0.1)
 	await _shot("15-strip-in-code-view")
+	# Block 4.1o (`ADR-0033`): the win screen after the bear's walk: cost lines and honey.
+	var overlay: Control = _game.get_node("HUD/WinOverlay")
+	for wait in 200:
+		if overlay.visible:
+			break
+		await _settle(0.1)
+	await _settle(0.3)
+	await _shot("16-win-score")
+	print("WIN SHOWN ", overlay.visible)
 	at = _game.get_current_grid_position()
 	print("PLAY CHECK DONE at ", at.x, ",", at.y)
 	quit()

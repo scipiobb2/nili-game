@@ -47,7 +47,7 @@ Each requirement has the check that proves it.
 | R7 | **Stop on failure** with a pointer and a friendly hint | On a bump, the run stops within one step and points at that step. For the recorder (block 4.2); a rule's move cannot bump (`ADR-0014`) |
 | R8 | **Step-through** | She can advance one step at a time, with no timing involved |
 | R9 | **A small command set** | About 5 commands; every first-milestone level is solvable with them |
-| R10 | **Win with celebration** | Reaching the goal shows a distinct win screen with sound and effects |
+| R10 | **Win with celebration** | Reaching the goal shows a distinct win screen with sound and effects. Since E1 the win screen follows the bear's walk (`ADR-0033`) |
 | R11 | **Restart** | One key or click returns the level to its start |
 | R12 | **Level select and progress** | Completed levels are marked; the next one is clearly unlocked |
 | R13 | **Saved progress** | Progress survives a reload on the same device and browser |

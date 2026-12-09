@@ -6,6 +6,7 @@ func _create_game_root() -> Node2D:
 	var instance: Node2D = scene.instantiate()
 	instance.level_data = load("res://src/data/levels/demo_level.tres")
 	instance.telemetry_enabled = false
+	instance.progress_directory = "user://test_progress"
 	instance.bear_seconds_per_step = 0.0
 	instance.rule_seconds_per_step = 0.0
 	instance._ready()
@@ -89,16 +90,40 @@ func test_cutting_a_bump_before_the_bear_walks_drops_it_from_the_bears_walk():
 	# Hand the cleaned map over: the bear must walk it, not the route as walked.
 	var steps := [0]
 	game_root._bear_view.acted.connect(func(_index: int): steps[0] += 1)
+	var jars_before := ProgressStore.new(game_root.progress_directory).get_honey()
 	game_root._give_map_to_bear()
+	assert_eq(
+		ProgressStore.new(game_root.progress_directory).get_honey(),
+		jars_before + 2,
+		"the jars land in the folder the game was given, never the real save"
+	)
 	assert_eq(steps[0], 7, "the bear takes the 7 moves of the cleaned map, not 8")
 	var overlay: WinOverlay = game_root.get_node("HUD/WinOverlay")
 	assert_true(overlay.visible, "the score shows when the bear is home")
+	var subtitle: String = overlay.get_node("PanelContainer/MarginContainer/Content/Subtitle").text
 	assert_true(
-		overlay.get_node("PanelContainer/MarginContainer/Content/Subtitle").text.contains(
-			"Bear's walk: 7"
-		),
-		"no bump left to cost the bear 2"
+		subtitle.contains("Bear's walk: 7 moves + 0 bumps x 2 + 1 cuts x 1 = 8"),
+		"no bump left to cost 2, and the Cut costs 1 (ADR-0033)"
 	)
+	assert_true(subtitle.contains("Honey: +2 jars"), "best 7, cost 8: two stars, two jars")
+	game_root.free()
+
+
+# Block 4.1o (`ADR-0033`): only a finished walk earns jars; Undo takes a Cut back.
+func test_a_restart_during_the_bears_walk_earns_no_jars_and_undo_refunds_a_cut():
+	var game_root: Node2D = _create_game_root()
+	var store := ProgressStore.new(game_root.progress_directory)
+	store.reset()
+	for direction in [Vector2i.RIGHT, Vector2i.UP, Vector2i.RIGHT, Vector2i.RIGHT]:
+		game_root._on_move_attempted(direction)
+	for direction in [Vector2i.DOWN, Vector2i.DOWN, Vector2i.RIGHT, Vector2i.DOWN]:
+		game_root._on_move_attempted(direction)
+	game_root._on_cut_requested(0, 0)
+	game_root._on_undo_requested()
+	game_root.bear_seconds_per_step = 1.0
+	game_root._give_map_to_bear()
+	game_root._on_restart_requested()
+	assert_eq(ProgressStore.new(game_root.progress_directory).get_honey(), 0, "no jars")
 	game_root.free()
 
 
@@ -108,6 +133,7 @@ func test_go_plays_one_pass_back_on_the_cards_and_in_the_log():
 	var game_root: Node2D = scene.instantiate()
 	game_root.level_data = load("res://src/data/levels/demo_level.tres")
 	game_root.telemetry_enabled = false
+	game_root.progress_directory = "user://test_progress"
 	game_root.bear_seconds_per_step = 0.0
 	game_root.rule_seconds_per_step = 0.0
 	add_child_autofree(game_root)
@@ -150,6 +176,7 @@ func _fitted_game_root() -> Node2D:
 	level.tile_size = 0.0
 	game_root.level_data = level
 	game_root.telemetry_enabled = false
+	game_root.progress_directory = "user://test_progress"
 	add_child_autofree(game_root)
 	return game_root
 
@@ -160,6 +187,7 @@ func _timed_game_root() -> Node2D:
 	var game_root: Node2D = scene.instantiate()
 	game_root.level_data = load("res://src/data/levels/demo_level.tres")
 	game_root.telemetry_enabled = false
+	game_root.progress_directory = "user://test_progress"
 	game_root.bear_seconds_per_step = 0.0
 	game_root.rule_seconds_per_step = 0.05
 	add_child_autofree(game_root)
@@ -273,6 +301,7 @@ func test_the_strip_lights_the_bears_first_step_while_it_walks():
 	var game_root: Node2D = scene.instantiate()
 	game_root.level_data = load("res://src/data/levels/demo_level.tres")
 	game_root.telemetry_enabled = false
+	game_root.progress_directory = "user://test_progress"
 	game_root.bear_seconds_per_step = 0.3
 	game_root.rule_seconds_per_step = 0.0
 	add_child_autofree(game_root)
@@ -563,6 +592,7 @@ func test_enter_on_the_win_screen_goes_to_the_next_campaign_maze():
 	var scene: PackedScene = load("res://src/views/game_root.tscn")
 	var game_root: Node2D = scene.instantiate()
 	game_root.telemetry_enabled = false
+	game_root.progress_directory = "user://test_progress"
 	game_root.bear_seconds_per_step = 0.0
 	game_root._ready()
 	assert_eq(game_root._level_index, 0, "the campaign starts on its first maze")
@@ -588,6 +618,7 @@ func test_arrow_keys_reach_the_focused_map_list():
 	var game_root: Node2D = scene.instantiate()
 	game_root.level_data = load("res://src/data/levels/demo_level.tres")
 	game_root.telemetry_enabled = false
+	game_root.progress_directory = "user://test_progress"
 	game_root.bear_seconds_per_step = 0.0
 	add_child_autofree(game_root)
 	_win_demo_level(game_root)
@@ -779,6 +810,7 @@ func _ring_root(step_seconds: float, config: ProgramConfig = null) -> Node2D:
 	game_root.level_data = _ring_level()
 	game_root.program_config = config
 	game_root.telemetry_enabled = false
+	game_root.progress_directory = "user://test_progress"
 	game_root.bear_seconds_per_step = 0.0
 	game_root.rule_seconds_per_step = step_seconds
 	add_child_autofree(game_root)
@@ -850,6 +882,7 @@ func test_stepping_down_a_long_map_list_keeps_the_line_in_view():
 	var game_root: Node2D = scene.instantiate()
 	game_root.level_data = load("res://src/data/levels/demo_level.tres")
 	game_root.telemetry_enabled = false
+	game_root.progress_directory = "user://test_progress"
 	game_root.bear_seconds_per_step = 0.0
 	add_child_autofree(game_root)
 	# About 90 lines at 27 px: taller than the list in any window this test runs in.
@@ -899,6 +932,7 @@ func test_a_go_cell_with_rules_on_marks_only_a_go_that_changed_nothing():
 	var chalker: Node2D = scene.instantiate()
 	chalker.level_data = _corridor_level()
 	chalker.telemetry_enabled = false
+	chalker.progress_directory = "user://test_progress"
 	chalker.bear_seconds_per_step = 0.0
 	chalker.rule_seconds_per_step = 0.0
 	chalker._ready()
@@ -949,6 +983,7 @@ func test_shift_click_stretches_from_the_line_the_keys_chose():
 	var game_root: Node2D = scene.instantiate()
 	game_root.level_data = load("res://src/data/levels/demo_level.tres")
 	game_root.telemetry_enabled = false
+	game_root.progress_directory = "user://test_progress"
 	game_root.bear_seconds_per_step = 0.0
 	add_child_autofree(game_root)
 	_win_demo_level(game_root)

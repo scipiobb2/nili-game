@@ -1,0 +1,73 @@
+{
+  "author": "claude",
+  "automatic_memory": false,
+  "caller_session_id": "9f8e27e5-6124-4dd8-a5a2-4c94fdbea232",
+  "caller_session_ledger": "/home/boris/claude_projects/Nili game/_meta/audits/governance-revisit-2026-12-08/session-ledger.json",
+  "cwd": "/home/boris/claude_projects/Nili game",
+  "desktop": {
+    "cwd": "/home/boris/claude_projects/Nili game",
+    "delivery_mode": "open",
+    "delivery_status": "open-requested",
+    "error": null,
+    "session_id": "01a2589c-c720-7ef1-b9eb-7df875da9f32",
+    "target": "codex",
+    "uri": "codex://threads/01a2589c-c720-7ef1-b9eb-7df875da9f32",
+    "visibility": "not-verified"
+  },
+  "effort_verification": "Native startup header",
+  "elapsed_seconds": 126.73,
+  "executable": "/usr/lib/chatgpt/resources/codex",
+  "exit_code": 0,
+  "files": [
+    {
+      "path": "/home/boris/claude_projects/Nili game/_meta/decisions/ADR-0033-scoring-cuts-cost-and-honey.md",
+      "sha256": "62ae8bda3666cc3c573d5d4c5b0497c9e3417bf6816f6079749e7d80f57f6abc"
+    },
+    {
+      "path": "/home/boris/claude_projects/Nili game/design/concept.md",
+      "sha256": "60b9786f0a7ec3c6072330c9681a7b1d654f064526fd7255119cc7baf9d85db3"
+    },
+    {
+      "path": "/home/boris/claude_projects/Agent compatibility/_meta/evidence/codex-judge-nili-game-2026-12-02/approval.json",
+      "sha256": "758d9e21887092bbd14d615f3ec84a0a68ce01ac7558499495f4fd330b739784"
+    }
+  ],
+  "files_read": [
+    "/home/boris/claude_projects/Nili game/_meta/decisions/ADR-0033-scoring-cuts-cost-and-honey.md",
+    "/home/boris/claude_projects/Nili game/design/concept.md"
+  ],
+  "files_required": [
+    "/home/boris/claude_projects/Nili game/_meta/decisions/ADR-0033-scoring-cuts-cost-and-honey.md",
+    "/home/boris/claude_projects/Nili game/design/concept.md"
+  ],
+  "finished_at": "2026-12-09T02:25:26.015448+00:00",
+  "judge_policy": {
+    "approval": {
+      "path": "/home/boris/claude_projects/Agent compatibility/_meta/evidence/codex-judge-nili-game-2026-12-02/approval.json",
+      "sha256": "758d9e21887092bbd14d615f3ec84a0a68ce01ac7558499495f4fd330b739784"
+    },
+    "mode": "guarded_read_only",
+    "project_root": "/home/boris/claude_projects/Nili game",
+    "strict_tool_exclusion_verified": false
+  },
+  "kind": "acceptance",
+  "launch": 2,
+  "level": null,
+  "native_session_persistence": true,
+  "replacements": [],
+  "reported_effort": "high",
+  "reported_model": "gpt-6.2-astra",
+  "requested_effort": "high",
+  "requested_max_turns": null,
+  "requested_model": "gpt-6.2-astra",
+  "review_eligible": true,
+  "session_grant": null,
+  "session_id": "01a2589c-c720-7ef1-b9eb-7df875da9f32",
+  "session_launch": 5,
+  "session_launch_ceiling": 25,
+  "started_at": "2026-12-09T02:23:19.283132+00:00",
+  "status": "completed",
+  "target": "codex",
+  "timeout_seconds": 900,
+  "version": "codex-cli 0.171.0-alpha.13.2"
+}

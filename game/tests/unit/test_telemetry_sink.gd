@@ -271,3 +271,24 @@ func test_a_log_cell_outside_the_fixed_lists_is_dropped():
 func test_the_log_cell_lists_match_the_strip():
 	assert_eq(TelemetrySink.LOG_CELL_KINDS, LogStrip.KINDS)
 	assert_eq(TelemetrySink.LOG_CELL_CAUSES, LogStrip.CAUSES)
+
+
+# Block 4.1o (`ADR-0033`): the bear's scored walk, numbers and IDs only.
+func test_a_scored_walk_records_stars_cuts_and_cost():
+	var sink := _sink()
+	sink.record(_play().take_new_events())
+	sink.record_bear_scored(2, 1, 4, 3)
+	var records := _read(sink)
+	var record: Dictionary = records[records.size() - 1]
+	assert_eq(record["event_name"], "bear_scored")
+	assert_eq(
+		[
+			int(record["stars"]),
+			int(record["cuts"]),
+			int(record["bear_cost"]),
+			int(record["best_steps"])
+		],
+		[2, 1, 4, 3]
+	)
+	assert_eq(record.get("level_id"), "level-1")
+	assert_true(record.has("attempt_id"))

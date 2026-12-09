@@ -17,7 +17,7 @@ and 4.1u.
 | **Edit mode** ("Edit rules", `ADR-0023`) | Tray: three "When" pieces and three "Do" pieces (drag onto a rule, or tap, then tap a rule). Per rule: checkbox "N", an edit card (drop target, drag source), "otherwise" (every rule but the first), Up, Down, Delete. "+ Repeat" and "+ Until stuck", or the loop line's "-", "+" (Repeat ×N only) and "Remove". "+ Add rule", "Done" | Help line above the tray; a chosen piece has a heavy frame and the others fade, with a note; Python text under the rules |
 | **Map editor** (hero on the goal) | Route lines (select a stretch by click and shift-click, or Down, Up and Shift with them; the list has the keys when it opens), "Cut", "Undo", "Give the map to the bear" | Route drawn on the maze, status line; rule panel and strip hidden |
 | **Bear walking** | Speed buttons and keys | Bear on the maze; the strip shows its route and lights the current step |
-| **Win overlay** | "Play again (R)", "Next maze (Enter)"; neither takes focus, so Space does nothing | Stars, presses, bear's walk |
+| **Win overlay** | "Play again (R)", "Next maze (Enter)"; neither takes focus, so Space does nothing | Stars, presses, the bear's cost line by line (moves, bumps, Cuts) against the best, and honey jars: this walk and the saved total (`ADR-0033`) |
 
 ## Duplicated labels (findings)
 

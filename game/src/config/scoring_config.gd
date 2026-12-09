@@ -7,3 +7,5 @@ class_name ScoringConfig
 @export var two_star_ratio: float = 1.5
 ## What one bump costs the bear, in moves (the owner's choice, 2026-12-03).
 @export var bump_cost: int = 2
+## What one Cut in the map editor costs the bear, in moves (`ADR-0033`).
+@export var cut_cost: int = 1

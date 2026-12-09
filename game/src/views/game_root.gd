@@ -39,6 +39,9 @@ const FALLBACK_VIEWPORT := Vector2(1152, 648)
 @export var level_data: LevelData
 ## Off in tests, so scene tests write no telemetry files.
 @export var telemetry_enabled := true
+## Where the honey jars' total is saved (`ADR-0033`); tests point it elsewhere so they never
+## add jars to the player's real total.
+@export var progress_directory := ProgressStore.DIRECTORY
 ## How long the bear takes per action at 1x; 0 finishes the walk at once (tests). Below 0
 ## means "from config/controls.tres".
 @export var bear_seconds_per_step := -1.0
@@ -61,6 +64,8 @@ var _route_history: Array[Route] = []
 var _level_index := 0
 var _has_won := false
 var _telemetry: TelemetrySink
+## The honey jars' saved total, opened at the first scored walk (`ADR-0033`).
+var _progress: ProgressStore
 var _bear_view: BearView
 var _bear_route: Route
 var _controls: ControlsConfig
@@ -475,29 +480,53 @@ func _on_bear_step_started(index: int) -> void:
 func _on_bear_finished() -> void:
 	var shortest := PathFinder.new().shortest_steps(_world, _world.start, _world.goal)
 	var config: ScoringConfig = load(SCORING_PATH)
+	# Each Cut still applied costs `cut_cost` (`ADR-0033`); Undo has already taken its own back.
+	var cuts := _route_history.size()
 	var score := HandOverScore.score(
-		_bear_route, shortest, config.two_star_ratio, config.bump_cost, _walked_route.press_count()
+		_bear_route,
+		shortest,
+		config.two_star_ratio,
+		config.bump_cost,
+		_walked_route.press_count(),
+		cuts,
+		config.cut_cost
 	)
+	if _progress == null:
+		_progress = ProgressStore.new(progress_directory)
+	var total := _progress.add_honey(score.stars)
+	if _telemetry != null:
+		_telemetry.record_bear_scored(score.stars, cuts, score.bear_cost, score.best_steps)
 	var titles := {
 		3: "The bear is delighted!", 2: "The bear is happy.", 1: "The bear is home, but tired."
 	}
 	_win_overlay.set_result(
 		"%s  (%d of 3 stars)" % [titles[score.stars], score.stars],
-		(
-			(
-				"Your key presses: %d (+%d automatic)\n"
-				+ "Bear's walk: %d (%d bumps count double)   Best possible: %d"
-			)
-			% [
-				score.presses,
-				_walked_route.automatic_count(),
-				score.bear_cost,
-				score.bumps,
-				score.best_steps
-			]
-		)
+		_score_lines(score, config, total)
 	)
 	_win_overlay.show_overlay()
+
+
+## The win screen's lines (`ADR-0033`): the cost piece by piece against the best, then the
+## honey jars.
+func _score_lines(score: HandOverScore, config: ScoringConfig, total: int) -> String:
+	var moves := score.bear_actions - score.bumps
+	var lines: Array[String] = [
+		"Your key presses: %d (+%d automatic)" % [score.presses, _walked_route.automatic_count()],
+		(
+			"Bear's walk: %d moves + %d bumps x %d + %d cuts x %d = %d   Best possible: %d"
+			% [
+				moves,
+				score.bumps,
+				config.bump_cost,
+				score.cuts,
+				config.cut_cost,
+				score.bear_cost,
+				score.best_steps
+			]
+		),
+		"Honey: +%d jars   (%d in total)" % [score.stars, total],
+	]
+	return "\n".join(lines)
 
 
 func _sync_hero_to_state() -> void:

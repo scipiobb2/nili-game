@@ -24,6 +24,7 @@ const ALLOWED_PROPERTIES := {
 	"session_end": ["reason"],
 	"rules_changed": ["rules", "otherwise", "loop", "repeat_count"],
 	"log_cell_opened": ["kind", "cause"],
+	"bear_scored": ["level_id", "attempt_id", "stars", "cuts", "bear_cost", "best_steps"],
 	"level_start": ["level_id", "attempt_id", "entry", "maze_seed"],
 	"level_win": ["level_id", "attempt_id", "steps_taken", "attempt_elapsed_ms"],
 	"level_fail": ["level_id", "attempt_id", "attempt_elapsed_ms", "reason"],
@@ -162,6 +163,22 @@ func record_log_cell(kind: String, cause: String) -> void:
 		print_debug("Telemetry: dropped log_cell_opened, a name is not on the fixed lists")
 		return
 	_emit("log_cell_opened", {"kind": kind, "cause": cause})
+
+
+## Records `bear_scored` (`ADR-0033`): the bear's walk ended and the route was scored.
+##
+## Args:
+##     stars: 1 to 3.
+##     cuts: Cuts made in the map editor.
+##     bear_cost: The scored cost of the walk.
+##     best_steps: The best possible route.
+func record_bear_scored(stars: int, cuts: int, bear_cost: int, best_steps: int) -> void:
+	_emit(
+		"bear_scored",
+		_attempt_fields(
+			{"stars": stars, "cuts": cuts, "bear_cost": bear_cost, "best_steps": best_steps}
+		)
+	)
 
 
 ## Records `session_end`, best effort.

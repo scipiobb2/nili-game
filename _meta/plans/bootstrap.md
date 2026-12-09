@@ -164,9 +164,13 @@ with a use-case class and a DTO (a plain copy of state passed between layers).
   Done 2026-12-08 (`ADR-0032`): the Code view marks the line being read with `# <- now` and
   scrolls to it; a first Workshop layout widens the program to half the window and puts
   the edit tray beside the rules, which fixes the finding above. Mini moved to block 4.5.
-- [ ] 4.1o `/design` scoring and rewards: paying to edit the route, earning from the bear's
+- [x] 4.1o `/design` scoring and rewards: paying to edit the route, earning from the bear's
   walk, losing for bumps and extra steps (`design/concept.md`, the owner's play of
   2026-12-04, point 5).
+  Done 2026-12-08 (`ADR-0033`, design-batch review dispositioned): each Cut costs 1; stars
+  stay the grade, so only a clean walk earns 3; each scored walk adds its stars as honey
+  jars to a total saved on the device; the win screen shows the cost line by line and the
+  jars; telemetry `bear_scored`. Built and tested the same day.
 - [x] 4.1p The log strip, browsable (the owner's notes, 2026-12-04, asked again 2026-12-08;
   shape decided by `ADR-0027`):
   the "+N" cell opens the earlier cells, and tapping a cell shows its details: what it
@@ -348,6 +352,8 @@ weighed; the owner reviews them together and may reverse any.
   Code-view pages, and a Python check that runs the shown program text (block 4.1m).
 - `ADR-0032`: the Code view's `# <- now` pointer; a first Workshop layout with the tray beside
   the rules; Mini postponed to block 4.5 (block 4.1n).
+- `ADR-0033`: a Cut costs 1, stars stay the grade, honey jars add up on the device, also on
+  retries (block 4.1o).
 
 ## Exit criteria
 

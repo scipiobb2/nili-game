@@ -33,6 +33,7 @@ func _run() -> void:
 	_game = load("res://src/views/game_root.tscn").instantiate()
 	_game.level_data = rules_driver._check_level()
 	_game.telemetry_enabled = false
+	_game.progress_directory = "user://test_progress"
 	root.add_child(_game)
 	await _settle(1.2)
 	var fps := Engine.get_frames_per_second()

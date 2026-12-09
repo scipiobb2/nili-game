@@ -6,3 +6,4 @@
 script = ExtResource("1_cfg")
 two_star_ratio = 1.5
 bump_cost = 2
+cut_cost = 1

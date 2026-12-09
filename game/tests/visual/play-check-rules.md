@@ -12,7 +12,7 @@ From the repository root. A game window opens for about 20 seconds.
 ~/.local/bin/godot --path game --resolution 1600x900 --script res://tests/visual/play_check_driver.gd -- /tmp/nili-play-check
 ```
 
-The driver prints `CODE PAGE full`, `LAYOUT workshop SIDE ...`, `WAY BACK (3, 1)`, `WALKER AT 5,2`, the two `STRIP` lines named below, and ends with `PLAY CHECK DONE at 8,4`. Any other
+The driver prints `CODE PAGE full`, `LAYOUT workshop SIDE ...`, `WAY BACK (3, 1)`, `WALKER AT 5,2`, the two `STRIP` lines named below, `WIN SHOWN true`, and ends with `PLAY CHECK DONE at 8,4`. Any other
 position is a fail before looking at the shots.
 
 ## Look at, and what counts as a pass
@@ -40,6 +40,7 @@ position is a fail before looking at the shots.
 | `13-goal-map-editor` | The map editor fills the column under the speed row; rule lines say `(rule)`; the hint under the maze does not reach the column |
 | `14-bear-walking-strip-lit` | The strip shows the bear's route without badges; one cell has a heavy frame |
 | `15-strip-in-code-view` | Code cells; the lit cell stays in view, between "◀ N more" and "N more ▶" buttons when hidden cells lie on both sides |
+| `16-win-score` | After the bear's walk: the stars line, then the key presses, then "Bear's walk: N moves + B bumps x 2 + C cuts x 1 = cost   Best possible: n", then "Honey: +S jars (T in total)". The driver prints `WIN SHOWN true` |
 | every shot | The speed row is at the top of the right column. No badge covers a card's picture, symbol or action icon; every state reads without colour |
 
 ## Records

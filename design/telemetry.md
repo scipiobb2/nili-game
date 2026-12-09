@@ -80,6 +80,7 @@ Optional, for debugging: `build_sha` (short commit), `content_version` (level pa
 |---|---|---|
 | `level_start` | A level begins or restarts | `level_id`, `attempt_id`, `entry`: `select`, `restart`, `next` |
 | `level_win` | The hero reaches the goal | `level_id`, `attempt_id`, `steps_taken`, `attempt_elapsed_ms` |
+| `bear_scored` | The bear's walk ends and the route is scored (`ADR-0033`) | `level_id`, `attempt_id`, `stars` (1 to 3), `cuts`, `bear_cost`, `best_steps`; numbers and IDs only |
 | `level_fail` | An attempt ends without a win | `level_id`, `attempt_id`, `attempt_elapsed_ms`, `reason`: `restart`, `quit`, `blocked_cap`, `other` |
 
 ### Manual moves (high volume)
