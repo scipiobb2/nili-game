@@ -3,7 +3,7 @@ title: Vector protocol, present-and-confirm on entry
 type: note
 status: active
 date_added: 2026-12-02
-source: the KB archetype's portable vector protocol (`~/.claude/skills/new-project`), adapted vectors only
+source: the owner's household KB project (its portable vector protocol), adapted vectors only
 ---
 
 # Vector protocol, present-and-confirm on entry
