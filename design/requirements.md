@@ -39,7 +39,7 @@ Each requirement has the check that proves it.
 | id | Requirement | Check |
 |---|---|---|
 | R1 | **Manual mode:** arrow keys move the hero at once, to teach rules and command names | A new player moves, bumps and reaches the goal on level 1 without the recorder |
-| R2 | **Recorder:** inputs go into a visible queue; Go runs it | She builds a queue of 5 or more steps and runs it to the end |
+| R2 | **Recorder:** inputs go into a visible queue; Go runs it | She builds a queue of 5 or more steps and runs it to the end. Parked 2026-12-08 (`ADR-0029`) |
 | R3 | **One command, one tile** | Each step gives exactly one tile move or one named failure |
 | R4 | **Deterministic** | The same level and program give the same event stream (core-rule 9) |
 | R5 | **Highlight** the running step | Exactly one step is active and marked at any time |
@@ -73,12 +73,12 @@ builds a requirement uses these as its tests.
   a key repeats the move at a steady pace (`config/controls.tres`; the owner's E1 feedback
   reversed the old no-repeat rule); a blocked move gives playful feedback, and the log still shows
   the attempted command. (Built: the golden test pins it.)
-- **R2 Recorder:** a visible switch between manual and recorder; in recorder mode the hero
+- **R2 Recorder** (parked 2026-12-08, `ADR-0029`)**:** a visible switch between manual and recorder; in recorder mode the hero
   does not move on arrow keys; steps show as icons with text labels; a step can be
   removed and the queue can be cleared, and the queue stays readable.
 - **R3 and R4:** walking into a wall leaves the hero on the same tile with a "blocked"
   result that reaches the screen, never a silent failure.
-- **R6 Log:** replaced by the log strip (`ADR-0019`, `game/src/views/ui/log_strip.gd`): the newest cells always show, earlier ones are counted as "+N". The old text panel (`ActionLog`) was removed in block 4.1l.
+- **R6 Log:** replaced by the log strip (`ADR-0019`, `game/src/views/ui/log_strip.gd`): while she plays, the newest cells show; after she scrolls back, older ones may; while the bear walks, its lit step stays in view (`ADR-0027`). Earlier cells are counted as "+N". The old text panel (`ActionLog`) was removed in block 4.1l.
 - **R7 Stop on failure, and Stop:** a Stop button halts a run and leaves the world
   consistent; a run past the step limit stops with a friendly message.
 - **R10 Win:** the win screen offers "Play again (R)" and "Next maze (Enter)" and stays

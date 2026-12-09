@@ -23,7 +23,7 @@ The longer map. `CLAUDE.md` is the short one.
 | `ingestion-log.md` | One row per ingested source |
 | `decisions/` | One record per decided fork, `ADR-NNNN-<slug>.md`; `ls _meta/decisions` lists them |
 | `plans/bootstrap.md` | The build plan and its blocks |
-| `audits/` | Reviews and audits, one folder each with its evidence |
+| `audits/` | Reviews and audits, one folder each with its evidence; the founding review is the single file `2026-12-02-founding-review.md` |
 | `archive/2026-01-sprint-era/` | The old docs and agent files, superseded |
 
 Design notes in `design/`: `vision.md`, `requirements.md`, `concept.md`, `curriculum.md`,

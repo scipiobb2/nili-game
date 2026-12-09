@@ -1,0 +1,21 @@
+You are the second reviewer for the Nili game, a small deterministic Godot maze game that
+teaches a child to program. Read CLAUDE.md and _meta/core-rules.md first.
+
+This is a focused follow-up. Your earlier push review is attached as
+_meta/audits/push-review-2026-12-08-b/run-1/result.md (ten findings). The fixes are in
+_meta/audits/push-review-2026-12-08-b/followup-diff.patch (attached), not yet committed.
+Finding 1 (the street name) is with the owner; the fix only replaces the label in
+_meta/vector-protocol.md. The diff also records the owner's answer on the Recorder rung
+(plan, Open decisions; block 4.2 parked), which you have not seen before.
+
+Report:
+1. For each of findings 2 to 10: resolved, partly resolved, or not, with one line why.
+2. Anything the fixes break: a new contradiction, a stale fact, or a claim about the
+   player written as settled (core-rule 11). Quote both lines.
+3. In CLAUDE.md, _meta/vector-protocol.md and _meta/review-briefs.md, standing
+   instructions: any changed line that is too tactical (current state written into a
+   lasting rule).
+
+For each new finding: file and line, the problem in one sentence, a concrete example, and
+a one-line fix. If there are none, say so. Read only; change nothing. You should not need
+the web; if you fetch a page, never fetch a URL ending in /robots.txt.

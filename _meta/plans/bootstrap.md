@@ -240,6 +240,7 @@ with a use-case class and a DTO (a plain copy of state passed between layers).
 - [ ] 4.1j The five-minute icon test with the player (`design/visual-language.md`, The
   method): show each picture and symbol alone, ask what it means.
 - [ ] 4.2 Recorder: queue moves, press Go, watch them run with the current step highlighted.
+  Parked 2026-12-08 by the owner (`ADR-0029`).
 - [ ] 4.3 Levels as data, with a simple level select.
 - [ ] 4.4 Bonk, win and step effects; first sounds. The world is drawn with rectangles
   (`WorldView._draw`); tile art and a `TileMapLayer` replace them here or when levels get
@@ -298,8 +299,11 @@ both once there is evidence:
 - Is the Recorder rung now the bear's replay? `CLAUDE.md` glosses Recorder as "queue moves
   and press Go", and block 4.2 still plans that. `design/concept.md` (point 8) maps
   Recorder to the bear repeating the logged route, built in E1 (4.1a). If the concept
-  wins, 4.2 closes as covered and the router's gloss changes. Raised by the governance
-  revisit, 2026-12-08; it shapes what the player meets, so it waits for the owner.
+  wins, a decision record says the replay replaces requirement R2 (`design/requirements.md`:
+  in recorder mode the hero does not move on arrow keys), then 4.2 closes and the router's
+  gloss changes. Raised by the governance revisit, 2026-12-08. **Answered by the owner,
+  2026-12-08 (`ADR-0029`):** neither yet. Queuing plain moves in advance is a mechanism
+  for later, not a core stage. Block 4.2 and requirement R2 are parked.
 - A standing push permission after each finished block with green tests: a change to
   core-rule 7, offered to the owner on 2026-12-03, unanswered.
 - From the requirements (`design/requirements.md`):
@@ -319,7 +323,7 @@ weighed; the owner reviews them together and may reverse any.
 - Governance revisit, 2026-12-08 (Phase 6; what was weighed is in its report): the
   owner's play written down as settling controls and build order, not teaching claims;
   the working modes moved into `vector-protocol.md`; no `system-backlog.md` until this
-  plan closes, with new Phase 4 blocks numbered from 4.5.
+  plan closes, with new Phase 4 blocks numbered from 4.5 (`ADR-0028`).
 
 ## Exit criteria
 

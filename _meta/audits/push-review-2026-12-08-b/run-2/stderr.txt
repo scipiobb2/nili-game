@@ -1,0 +1,2442 @@
+Reading additional input from stdin...
+OpenAI Codex v0.171.0-alpha.13.2
+--------
+workdir: /home/boris/claude_projects/Nili game
+model: gpt-6.2-astra
+provider: openai
+approval: never
+sandbox: read-only
+reasoning effort: high
+reasoning summaries: none
+session id: 01a25840-1477-74f1-91c4-4456de06f6ee
+--------
+user
+You are the second reviewer for the Nili game, a small deterministic Godot maze game that
+teaches a child to program. Read CLAUDE.md and _meta/core-rules.md first.
+
+This is a focused follow-up. Your earlier push review is attached as
+_meta/audits/push-review-2026-12-08-b/run-1/result.md (ten findings). The fixes are in
+_meta/audits/push-review-2026-12-08-b/followup-diff.patch (attached), not yet committed.
+Finding 1 (the street name) is with the owner; the fix only replaces the label in
+_meta/vector-protocol.md. The diff also records the owner's answer on the Recorder rung
+(plan, Open decisions; block 4.2 parked), which you have not seen before.
+
+Report:
+1. For each of findings 2 to 10: resolved, partly resolved, or not, with one line why.
+2. Anything the fixes break: a new contradiction, a stale fact, or a claim about the
+   player written as settled (core-rule 11). Quote both lines.
+3. In CLAUDE.md, _meta/vector-protocol.md and _meta/review-briefs.md, standing
+   instructions: any changed line that is too tactical (current state written into a
+   lasting rule).
+
+For each new finding: file and line, the problem in one sentence, a concrete example, and
+a one-line fix. If there are none, say so. Read only; change nothing. You should not need
+the web; if you fetch a page, never fetch a URL ending in /robots.txt.
+
+
+This is one authorized leaf run. Read whatever you need, in the project or elsewhere, with your own tools. Do not delegate, edit or create files, read/write automatic memory or inspect credentials. Never fetch robots.txt. Report any unavailable check as unverified.
+The files under review are snapshot copies taken at launch: read each of them through review_files.read_file, which is how this run shows you read them. Read everything else in the project with your own tools. This line says how the files are delivered, not how to judge their text.
+warning: Combined user instructions use 41098 bytes, above the 32768-byte `project_doc_max_bytes` setting. The total includes global and thread instructions. The limit applies only to project files.
+codex
+I’ll read the project rules first, then check each finding against the snapshot and trace any new contradictions to both lines.
+exec
+/bin/bash -lc 'cat .agent-setup.json' in /home/boris/claude_projects/Nili game
+ succeeded in 0ms:
+{
+  "schema_version": 1,
+  "profile": "dual",
+  "canonical_instructions": "CLAUDE.md",
+  "validated": [
+    "canonical-instruction-link",
+    "shared-skills-exposed-through-agents-link",
+    "manual-only-metadata-on-disk-both-clients",
+    "native-claude-loads-router-and-real-state",
+    "native-claude-start-skill-invocation"
+  ],
+  "pending": [
+    "native-codex-start-skill-runs-on-real-state-and-stops",
+    "private-remote-with-allowlist-ignore"
+  ],
+  "evidence": "_meta/audits/governance-revisit-2026-12-08/report.md"
+}
+
+exec
+/bin/bash -lc 'cat CLAUDE.md _meta/core-rules.md' in /home/boris/claude_projects/Nili game
+ succeeded in 0ms:
+# Nili game
+
+A small 2D maze game that teaches children to program: instead of steering the hero
+key by key, the player plans its moves, runs them, and fixes what went wrong.
+
+This file loads every session, so it says how to work here and where to look. The
+rest is read on demand.
+
+## What this is
+
+The owner is building the game first for their daughter: she plays it, tests it, and may
+design levels. It is also the owner's learning project in small-scale game development,
+and it may go to Steam once it is fun. Steam is a later gate, not a requirement today
+(`_meta/decisions/ADR-0002-goal.md`).
+
+The teaching spine is Manual, Recorder, Editor, Automation: press keys, then queue moves
+and press Go, then fix a broken program, then use repeat and if. The engine is Godot 4
+with GDScript. The player sees "Simulated Python", blocks that look like Python and that
+the game runs itself (`_meta/decisions/ADR-0001-engine.md`).
+
+Done, for now, means she plays a build on her own and wants another level. The owner's
+words and the coverage checklist are in `_meta/brief.md`.
+
+## How this differs from Insurance data service
+
+Both ship software under the same governance. This one is a game: its claims are tested
+by a child playing, not by a frozen numeric test, so `/playtest` takes the place of
+`/experiment`. Machinery and product share one `/build` verb until the work shows they
+need two.
+
+## The rules that override everything
+
+1. **Raw material and recordings never reach a remote.** `.gitignore` is an allowlist.
+   Her name and age may appear where they help explain the game; photos, video, voice
+   and her school never go into a tracked file (core-rule 5).
+2. **Nothing is pushed while the repo is public,** unless the owner says so for that push
+   (core-rule 7).
+3. **The simulation is deterministic.** Same level and same program give the same run.
+   Replay, tests and telemetry all depend on it.
+4. **Telemetry serves learning and carries no personal data:** random IDs, no names, no
+   free text, internal use only, and it never changes the game (`ADR-0003`).
+5. **Played beats planned.** A design question is not settled until a build was played and
+   `/playtest` recorded it.
+
+The project's other rules are in `_meta/core-rules.md`.
+
+## The verbs
+
+Claude Code uses `/name`. Codex uses `$name`. Both read the same skill files.
+
+| Verb | Starts from | Answers |
+|---|---|---|
+| **`/start`** | nothing | Where are we, and what are the next blocks? Read only |
+| **`/build [block]`** | an approved block | Does the game, or its machinery, do this, with tests? |
+| **`/design [topic]`** | a level, mechanic or concept | What does this teach, and how will the player meet it? |
+| **`/playtest`** | a build and one question | What did the player do, and what do we change? |
+| **`/ingest [source]`** | a source file or archived doc | What is in it, what still holds, and where does it live now? |
+| **`/handoff`** | the end of a session | Can a cold session pick up from the files alone? |
+
+Add a verb only when the same kind of work has repeated. Every verb obeys
+`_meta/vector-protocol.md`: load, present the choices, stop.
+
+**Decisions are interviewed, in every verb.** The mechanic is `~/.claude/CLAUDE.md`
+§ Decisions. In backlog mode, reversible ones are taken on recommendation instead
+(`_meta/vector-protocol.md`). Claude and Codex review each other's governance changes under the same file's
+§ Independent governance reviews, and each design batch and push under core-rule 12.
+
+## Opening and closing a session
+
+Run `/start`, or `$start` in Codex. `_meta/session-state.md` is the resume pointer. When it
+disagrees with the disk, the disk is right. `/handoff` closes the session.
+
+## Map
+
+- `~/.claude/CLAUDE.md` — the portable rules, and the authority for them
+- `_meta/brief.md` — the owner's words and the coverage checklist
+- `_meta/core-rules.md` — this project's own rules
+- `_meta/vector-protocol.md` — how a verb enters and presents work
+- `_meta/architecture.md` — the deterministic core, the Godot views, the event log
+- `_meta/engineering-standard.md` — Godot version, GDScript habits, tests
+- `_meta/playtest-standard.md` — how one playtest runs and is recorded
+- `_meta/planning-method.md`, `_meta/ingestion-standard.md` — plans; sources into records
+- `_meta/ingestion-queue.md` — sources waiting for `/ingest`
+- `_meta/decisions/` — decision records
+- `_meta/plans/bootstrap.md` — the build plan and the current blocks
+- `_meta/audits/` — reviews, with their evidence
+- `_meta/archive/` — superseded documents, kept as sources
+- `INDEX.md` — the longer map
+- `game/` — the Godot project. `.github/workflows/` — CI and web deploy
+- `design/` — the game's knowledge: vision, curriculum, levels, telemetry events
+- `Raw/`, `Input/` — originals and the intake queue, gitignored
+
+## Conventions
+
+- Dates are `YYYY-MM-DD`.
+- Tests: `./game/run_tests.sh` from the repository root. Godot is `~/.local/bin/godot`.
+- Commit named paths only (`~/.claude/CLAUDE.md` § Project governance).
+- In chat, expand every id on first use: what it is, plus one example.
+---
+title: Core rules, this project's own rules
+type: note
+status: active
+date_added: 2026-12-02
+---
+
+# Core rules
+
+The rules every write in this project obeys, in any verb. The universal rules (absolute
+dates, flag don't normalize, archive never delete, point at the authority, commit named
+paths) live in `~/.claude/CLAUDE.md` § Project governance and are not restated here.
+Engineering rules live in `~/.claude/CLAUDE.md` § Code and `engineering-standard.md`.
+
+## Sources and records
+
+1. **Originals stay untouched.** `Raw/` holds them as they arrived. A record summarizes
+   and points back to its original; it never replaces it.
+2. **Old documents are sources, never live rules.** Anything in `_meta/archive/` or `Raw/`
+   becomes live only by `/ingest`: read, judged, and recreated in this project's own
+   shape. Nothing is copied across as it was.
+3. **Game knowledge lives in `design/`.** Vision, curriculum, levels and the telemetry
+   event list. A rule about how we work lives in `_meta/`. One home per fact.
+4. **A decided fork is a decision record** in `_meta/decisions/`, numbered `ADR-NNNN`.
+   Plans close; decisions stay.
+
+## Privacy and publication
+
+5. **Name and age yes; recordings and location no** (`ADR-0006`). Records may name the
+   player and give her age where it helps explain the game. No tracked file holds a photo,
+   video or voice recording of a child, a school, or anything that locates her. Other
+   children are "player 2", "player 3".
+6. **Raw material never reaches a remote.** `.gitignore` is an allowlist, so a new
+   top-level folder stays local until named there.
+7. **No push while the repo is public,** unless the owner says so for that push. Bootstrap
+   Phase 1 settles visibility and hosting. **Commits need no ask** (the owner, 2026-12-07):
+   a finished unit of work with a green suite is committed by named paths in the session
+   that made it. Only the push waits for the owner.
+8. **Other children play only with their parent's agreement,** and their sessions follow
+   the same telemetry rules (`ADR-0003`).
+
+## The game
+
+9. **Deterministic simulation.** Same level and same program give the same run. No frame
+   time, wall clock or unseeded randomness inside the core (`architecture.md`).
+10. **Telemetry never changes the game** and never blocks it. A failed send is a debug
+    line, not an error the player sees.
+11. **Played beats planned.** A design or teaching claim is settled only by a recorded
+    playtest (`playtest-standard.md`). Until then it is a hypothesis, and records say so.
+    The owner's play of a prototype settles controls and build order, never a teaching
+    claim (`playtest-standard.md`, Owner play).
+
+## Second opinion
+
+12. **The other model reviews each design batch and each push** (`ADR-0020`): at the close
+    of a `/design` session, and before any push, the model that did not write the work
+    reviews it with a brief from `review-briefs.md`. Findings are dispositioned first; a
+    push request carries them. Governance changes keep their own review
+    (`~/.claude/CLAUDE.md` § Independent governance reviews).
+
+mcp: review_files/read_file started
+mcp: review_files/read_file started
+mcp: review_files/read_file (completed)
+mcp: review_files/read_file (completed)
+exec
+/bin/bash -lc 'nl -ba _meta/decisions/ADR-0027-log-strip-scrolls-and-opens.md && nl -ba _meta/decisions/ADR-0019-log-strip-follows-the-view.md && nl -ba _meta/decisions/ADR-0028-backlog-stays-in-the-plan.md' in /home/boris/claude_projects/Nili game
+ succeeded in 0ms:
+     1	---
+     2	title: ADR-0027 The log strip scrolls; tapping a cell opens a card with its cause
+     3	type: decision
+     4	status: accepted, taken on recommendation (owner to review)
+     5	date_added: 2026-12-08
+     6	---
+     7	
+     8	# ADR-0027: The log strip scrolls; tapping a cell opens a card with its cause
+     9	
+    10	**Decision.** For block 4.1p (the browsable log):
+    11	
+    12	- The strip under the maze scrolls. The "+N" cell becomes a "◀ N more" button, and the
+    13	  mouse wheel or a drag also scrolls it. While she has not scrolled back, the strip
+    14	  follows the run and the newest cells show (requirement R6); scrolling back stops that
+    15	  until she returns to the end or a new cell arrives.
+    16	- The view switch still decides how cells read (`ADR-0019`): icons in Pictures and
+    17	  Symbols, words in Words, code in Code. Scrolling changes none of that.
+    18	- Tapping a cell opens a small card above the strip: what happened, in words and code, and
+    19	  its cause. A rule shows as its own picture card, as it was when it fired; a key press
+    20	  shows as a key cap. A cell with no cause (a Go cell, the goal, a step of the bear's
+    21	  walk) shows what happened and no cause badge.
+    22	- A full text list of the log is not built now; it can follow if long runs need it.
+    23	
+    24	**Why.** The log stays where it already sits, under the maze (`design/visual-language.md`),
+    25	and the detail card reuses the rule cards, which ties each move to the rule that made it.
+    26	Both are hypotheses (core-rule 11). The playtest question: does she tap a move and name
+    27	the rule that caused it without being prompted?
+    28	
+    29	*Amended 2026-12-08 after the push review (`_meta/audits/push-review-2026-12-08-b/`):
+    30	kept the view switch and R6's newest cells, said what a cell without a cause shows, and
+    31	turned two claims about her into a playtest question.*
+    32	
+    33	**Alternatives weighed.**
+    34	- "+N" opens a full list in the right column: everything at once, but a text list, and it
+    35	  covers the rules while open.
+    36	- Both: two ways to show one thing.
+    37	
+    38	**Forecloses.** Nothing.
+    39	
+    40	**Reversible?** Yes.
+    41	
+    42	**Source.** Recommended on 2026-12-08 (option 1 of 3). Taken under the owner's working
+    43	rule of the same day: work through the backlog on recommendations and record the
+    44	decisions for review (`_meta/plans/bootstrap.md`, Working mode).
+     1	---
+     2	title: ADR-0019 The log is a strip of icons that follows the view switch
+     3	type: decision
+     4	status: accepted
+     5	date_added: 2026-12-04
+     6	---
+     7	
+     8	# ADR-0019: The log is a strip of icons that follows the view switch
+     9	
+    10	**Decision.**
+    11	
+    12	- The player's log (`ADR-0017`) is drawn under the maze as a strip, one cell per effect:
+    13	  a move, a bump, a chalk mark, the goal.
+    14	- Each cell carries its cause as a badge: a key cap for a key press, a circle with the
+    15	  rule's number for a rule. Shape tells them apart, not colour.
+    16	- The program's view switch (`ADR-0012`) governs the strip too: Pictures and Symbols draw
+    17	  icons (an arrow, an arrow with a stop bar, a chalk cross, a flag); Words writes "up",
+    18	  "bonk", "chalk"; Code writes `move_up()`, `chalk_here()`.
+    19	- While the bear walks, the strip shows its route and lights up each cell in turn.
+    20	
+    21	**Why.** The owner's choice of 2026-12-04, answering the open question "the log: icons,
+    22	words, or both" in `design/visual-language.md`. One switch for cards and log keeps the
+    23	fading from pictures to code in one place, and the Code view keeps showing her moves as
+    24	code lines, as the old text log did.
+    25	
+    26	**Alternatives weighed.**
+    27	- Icons only: simplest, but the log stops showing moves as code.
+    28	- Icons plus a toggle back to the text log: two logs to keep in step.
+    29	
+    30	**Forecloses.** Nothing.
+    31	
+    32	**Reversible?** Yes; it is one view.
+    33	
+    34	**Source.** The owner's answer "1" before block 4.1l, 2026-12-04.
+     1	---
+     2	title: ADR-0028 The backlog stays in the bootstrap plan until the plan closes
+     3	type: decision
+     4	status: accepted, taken on recommendation (owner to review)
+     5	date_added: 2026-12-08
+     6	---
+     7	
+     8	# ADR-0028: The backlog stays in the bootstrap plan until the plan closes
+     9	
+    10	**Decision.** No `_meta/system-backlog.md` yet. The open Phase 4 blocks of
+    11	`_meta/plans/bootstrap.md` stay the backlog. New Phase 4 blocks are numbered 4.5 onward,
+    12	since the 4.1 letters ran out at 4.1z. When the plan closes, its open blocks move to
+    13	`_meta/system-backlog.md` (an archetype file that appears only once the work needs it).
+    14	
+    15	**Why.** Creating it now means changing where `/build`, `/start` and
+    16	`_meta/vector-protocol.md` look for open work, in the middle of Phase 4, for six open
+    17	blocks. When the plan closes, the move is needed anyway.
+    18	
+    19	**Alternatives weighed.**
+    20	- Create `system-backlog.md` now and move the open blocks: one home for owner notes and
+    21	  bugs from today, at the cost of rewiring three files mid-phase.
+    22	- Keep lettering past z (4.1aa): no rewiring, but ids get hard to read and say aloud.
+    23	
+    24	**Forecloses.** Nothing.
+    25	
+    26	**Reversible?** Yes.
+    27	
+    28	**Source.** The governance revisit, 2026-12-08 (Phase 6,
+    29	`_meta/audits/governance-revisit-2026-12-08/report.md`). Taken in backlog mode
+    30	(`_meta/vector-protocol.md`).
+
+exec
+/bin/bash -lc 'nl -ba _meta/plans/bootstrap.md' in /home/boris/claude_projects/Nili game
+ succeeded in 0ms:
+     1	---
+     2	title: Bootstrap plan, from scaffold to the first playtest
+     3	type: plan
+     4	status: active
+     5	date_added: 2026-12-02
+     6	---
+     7	
+     8	# Bootstrap plan
+     9	
+    10	## You are here
+    11	
+    12	| | |
+    13	|---|---|
+    14	| Phase | 0–3 done (3.4 parked, `ADR-0009`). Phase 4: experiments E1–E3 and rule cards built on 2026-12-03; execution model designed 2026-12-04 (`ADR-0013` to `ADR-0018`); 4.1k and 4.1l built 2026-12-04; outer-loop `/design` closed 2026-12-07 (`ADR-0021`, `ADR-0022`, review dispositioned); 4.1r, 4.1s, 4.1t, 4.1h and 4.1u built 2026-12-07; pushed up to `26a9ed9` 2026-12-08; 4.1v and 4.1w built 2026-12-07; next: 4.1x, the teaching-ladder `/design`, after the owner plays 4.1u to 4.1w |
+    15	| Working mode | Plan-wide `auto-start` since 2026-12-02 and backlog mode since 2026-12-08, both the owner's; what each allows and where each still stops is `vector-protocol.md`, Two shortcuts. Decisions taken on recommendation are listed below |
+    16	| Where to work | `~/claude_projects/Nili game/`. Open sessions here and run `/start` |
+    17	| Old folder | `~/PycharmProjects/nili-game` is the pre-scaffold clone. Not used any more; the owner may delete it once this folder is confirmed |
+    18	| Pushed | The repo stays public (`ADR-0005`), so each push needs the owner's yes (core-rule 7) |
+    19	| Godot | 4.7.2 installed (4.5.1 kept in `~/.local/opt/godot/`); suite: `./game/run_tests.sh` |
+    20	
+    21	## The problem
+    22	
+    23	The game had one month of work behind it: manual movement on one fixed level, CI and a
+    24	live web build, under a sprint pipeline that produced three lines of docs per line of
+    25	code. The teaching mechanics, levels, telemetry and playtests have not started, and the
+    26	old documents still mix live and dead decisions.
+    27	
+    28	## The target
+    29	
+    30	A build the player plays on her own: Manual and Recorder modes, five levels designed
+    31	for what each teaches, bonk and win effects, an event log feeding replay and telemetry,
+    32	and a recorded first playtest.
+    33	
+    34	## Phases and blocks
+    35	
+    36	### Phase 0 — Scaffold (done 2026-12-02)
+    37	
+    38	- [x] 0.1 Founding review and the owner's answers (`_meta/audits/2026-12-02-founding-review.md`)
+    39	- [x] 0.2 Godot 4.5.1 installed; old suite green
+    40	- [x] 0.3 Fresh clone, old meta to `_meta/archive/`, Drive sources to `Raw/`
+    41	- [x] 0.4 Router, `_meta/`, decisions ADR-0001 to ADR-0004, six verbs, dual links
+    42	- [x] 0.5 Codex scope review of the governance layer: 13 findings, all applied (`_meta/audits/scaffold-review-2026-12-02/review.md`)
+    43	- [x] 0.6 Local commit; registered in `~/claude_projects/PROJECTS.md`
+    44	
+    45	### Phase 1 — Foundation
+    46	
+    47	- [x] 1.1 (done 2026-12-02, `ADR-0005`: stays public, itch.io later) **Decide repo visibility and test-build hosting.** Facts checked 2026-12-02:
+    48	  GitHub Free publishes Pages only from public repos; the Team plan ($4 a month) allows
+    49	  private ones, and the site stays public either way. itch.io hosts web games free, with
+    50	  draft, restricted and password-protected pages. Then push.
+    51	- [x] 1.2 `/ingest` the old documents, in the order in `_meta/ingestion-queue.md`.
+    52	  Vision and telemetry schema first, since Phase 3 and 4 depend on them. Done 2026-12-02:
+    53	  every queued source logged in `_meta/ingestion-log.md`; new `design/` files for vision,
+    54	  requirements, telemetry and research notes; ADR-0008; the release standard. Only
+    55	  `game/src/README.md` remains, replaced in block 2.2.
+    56	- [x] 1.3 Decide the Godot upgrade while the code is small. Done 2026-12-02: upgraded
+    57	  4.5.1 to 4.7.2 (owner's choice); suite green with no code changes. CI runs on the next push.
+    58	- [x] 1.4 Decide the test framework (GUT or gdUnit4) and a formatter; replace the
+    59	  hand-written runner if chosen. Test half done 2026-12-02: GUT 9.7.1 (`ADR-0007`), old
+    60	  runner removed, the leak check fixed for Godot 4.7's wording. Formatter done 2026-12-03:
+    61	  gdtoolkit 4.5.0's `gdformat`, owner-approved; all our code formatted, CI checks it.
+    62	- [x] 1.5 Remove the committed git-plugin binaries from `game/addons/`; fix the leak
+    63	  warning at test exit. Done 2026-12-02: plugin, its settings and the two CI workarounds
+    64	  removed; the input-adapter tests now free their nodes, and `run_tests.sh` fails on any
+    65	  leak at exit. The web export change is unchecked until the next deploy.
+    66	
+    67	### Phase 2 — Reshape the code
+    68	
+    69	Baseline on 2026-12-02: about 550 lines in `game/src/domain/`, `app/` and `adapters/`,
+    70	with a use-case class and a DTO (a plain copy of state passed between layers).
+    71	
+    72	- [x] 2.1 Pin current behaviour with characterization tests on a fixed level. Done
+    73	  2026-12-02: `tests/regression/test_manual_play_golden.gd` plays 14 steps on a fixed 4x3
+    74	  level through the entry scene and compares core position, view position, win screen and
+    75	  log text with `golden/manual_play.txt`.
+    76	- [x] 2.2 Move to the game-named packages in `_meta/architecture.md`, one package per
+    77	  commit, suite green each time. Drop the use-case and DTO layer, and replace
+    78	  `game/src/README.md`. Done 2026-12-02: `entities/`, `logic/` (`ManualPlay` replaces the use
+    79	  case and DTO), `data/`, `views/`, four commits, golden test green at each. `config/` and
+    80	  `utils/` wait until something needs them.
+    81	- [x] 2.3 Name the example module in `_meta/engineering-standard.md`. Done 2026-12-02:
+    82	  `game/src/logic/manual_play.gd`.
+    83	- [x] 2.4 A CI check that core packages never use `Node`, `SceneTree`, `Input` or a clock
+    84	  (`_meta/architecture.md`), seen failing on a planted use. From the old sprint plans. Done
+    85	  2026-12-02: `tools/check_core_boundary.sh`, run first by `run_tests.sh`, so CI runs it;
+    86	  each of its six patterns seen failing.
+    87	
+    88	### Phase 3 — The event log
+    89	
+    90	- [x] 3.1 Core produces one event stream per run (`ADR-0003`). Done 2026-12-02: `RunEvent`
+    91	  (`run_started`, `move`, `goal_reached`), recorded by `ManualPlay`; a restart opens a new run.
+    92	- [x] 3.2 Local sink: save each run's events to a file. Done 2026-12-02: `TelemetrySink` maps
+    93	  core events to `design/telemetry.md`, one JSON line each in
+    94	  `user://telemetry/session-<id>.jsonl`; checked against a real run.
+    95	- [x] 3.3 Golden regression test on a stored run. Done 2026-12-02:
+    96	  `golden/manual_play_events.jsonl`, the event stream of the 14-step golden script.
+    97	- [ ] 3.4 Web sink, after 1.1 settles hosting. Parked 2026-12-03 (`ADR-0009`): telemetry stays
+    98	  on the device until after the first playtest.
+    99	
+   100	### Phase 4 — Recorder, levels, juice
+   101	
+   102	- [ ] 4.1 `/design` the first five levels: what each teaches, and how she meets it. Reopened
+   103	  2026-12-03 by the owner's concept brainstorm (`design/concept.md`): the loop comes first,
+   104	  then the levels. A first five-level sketch (manual, recorder, fix-it) was set aside.
+   105	- [x] 4.1a Build experiment E1, the hand-over (`design/concept.md`): a hard visible maze solved
+   106	  by hand, the bear replays the route, two scores (key presses, bear's steps). Done
+   107	  2026-12-03: three generated mazes (best routes 48 and 152 steps, then larger), the bear
+   108	  walks the route while the log replays its commands, then presses, steps and 1-3 stars.
+   109	  Play it from the dock shortcut.
+   110	- [ ] 4.1b `/playtest` E1 with her: is the hard manual maze fun, and does she link the log
+   111	  to the bear's walk? Postponed 2026-12-03: the owner played and approved E1, and wants the
+   112	  game more mature before she plays.
+   113	- [x] 4.1c Build experiment E2, the corridor reflex (`design/concept.md`): a reflex she can
+   114	  switch on that keeps the hero walking down corridors and round single corners; automatic
+   115	  moves cost no key press. Done 2026-12-03, with random mazes (a new seed per maze).
+   116	- [x] 4.1d E3 A: chalk and the dead-end rule (`design/concept.md`). Done 2026-12-03: a rules
+   117	  engine (`Rule`, `RuleBook`, `RuleRunner`) runs "if condition: action" rules top to bottom;
+   118	  three starter rules (leads nowhere: chalk it; one way on: take it; dead end: turn back)
+   119	  seal dead branches with chalk; switches 1-3 and C.
+   120	- [x] 4.1e E3 B: cut detours from the route before the bear walks. Done 2026-12-03: at the
+   121	  exit a map editor lists the route; a stretch can be cut only if the hero ends it where it
+   122	  started (a detour, a bump); undo; the bear walks the cleaned route; presses stay real.
+   123	- [x] 4.1f E3 C: the rule builder (choose condition, action and order). Done 2026-12-03:
+   124	  "Edit rules" opens a builder in the right column: condition and action menus per rule,
+   125	  Up, Down, Delete, Add; Simulated Python updates live; telemetry records `rules_changed`.
+   126	- [x] 4.1g Rule cards (`ADR-0012`). Done 2026-12-03: `RuleCard` draws each rule with a
+   127	  WHEN half (3x3 situation picture plus symbol) and an arrow-shaped DO half; Pictures,
+   128	  Symbols, Words and Code views; click flips a card to words and Python.
+   129	- [x] 4.1k The execution model (`ADR-0013`, `ADR-0014`, `ADR-0015`, `ADR-0017`). Done
+   130	  2026-12-04: Go runs the switched-on rules once as plain `if`s; key presses run none; the
+   131	  core records `rule_checked` events and names the rule on each move and chalk mark;
+   132	  `Happening` builds the cause-and-effect log and `Route` reads moves from it; Go plays
+   133	  back step by step (pointer, yes/no badges, `rule 2: move_down()` in the log); the Code
+   134	  view reads `if hero.only_one_way_on():`; the C key is gone. ADR-0014's hand trace held;
+   135	  the starter rules stay as they are, since finding the sealing order is the puzzle.
+   136	- [x] 4.1l The Column layout (`ADR-0016`, `ADR-0019`). Done 2026-12-04: the program fills
+   137	  the right column under one speed row (Go playback and the bear); rules scroll and the
+   138	  pointer's rule stays in view; the old action log is replaced by `LogStrip` under the maze
+   139	  (icons, words or code by the view switch, key cap or rule-number badges, the bear's
+   140	  step lit). Go presses during a playback queue and show on the Go button ("Go (Space)
+   141	  +3"); a pass that changes nothing drops the queue with a note (the owner's request).
+   142	  Play check: `game/tests/visual/play-check-rules.md`.
+   143	- [ ] 4.1m The hero's library (`ADR-0018`): a `Hero` class in real Python at two levels,
+   144	  Child and Full, each one `.py` file shown in the Code view, and a CI test that runs every
+   145	  level against a mock maze and compares runs with the game. Settle first how the Child
+   146	  file runs although it shows lower methods without bodies (design-batch review,
+   147	  2026-12-04): most likely the Child class inherits them from a base class the Child view
+   148	  does not show.
+   149	- [x] 4.1h Picture cards in edit mode: build rules by choosing cards, not words. After 4.1l.
+   150	  Done 2026-12-07 (`ADR-0023`): edit mode keeps the picture cards; a tray holds the "when"
+   151	  and "do" pieces; drag a piece onto a rule, or tap it and then the rule (the other
+   152	  pieces fade while one is chosen); drag a rule onto another to move it; Up, Down and
+   153	  Delete stay. The word menus are gone.
+   154	- [x] 4.1i The action log as a strip of icons. Folded into 4.1l and done there, 2026-12-04.
+   155	- [ ] 4.1n The Workshop and Mini layouts (`ADR-0016`), when programs outgrow the column.
+   156	  Also the Code view's pointer (push review, 2026-12-04): mark the line being read, and
+   157	  scroll a long program to it, as the card views do (`ADR-0015`).
+   158	  Seen 2026-12-08 (editor play check): a two-line note under the header pushes the third
+   159	  rule below the scrolling list's edge; the column is already full with the edit tray.
+   160	- [ ] 4.1o `/design` scoring and rewards: paying to edit the route, earning from the bear's
+   161	  walk, losing for bumps and extra steps (`design/concept.md`, the owner's play of
+   162	  2026-12-04, point 5).
+   163	- [ ] 4.1p The log strip, browsable (the owner's notes, 2026-12-04, asked again 2026-12-08;
+   164	  shape decided by `ADR-0027`):
+   165	  the "+N" cell opens the earlier cells, and tapping a cell shows its details: what it
+   166	  was in words and code, and the rule that caused it, with that rule's condition and
+   167	  action as they were when it fired. More details will join as causes and effects grow
+   168	  (`ADR-0017`).
+   169	- [ ] 4.1q `/design` how a rule knows which way is "on" (the owner, 2026-12-07; backlog):
+   170	  mid-corridor, "one way on: take it" goes the way the last move went. As built, every
+   171	  move sets the hero's facing (`ADR-0010`), a bump into a wall included, and "the way
+   172	  back" is the opposite of facing (`game/src/logic/rule_runner.gd`, `ways_on`). So after
+   173	  Left the rule walks on left; after a bump Up in a left-right corridor both sides count
+   174	  and the rule says "no"; at the start, with no facing yet, every side counts. The hero is
+   175	  drawn as a plain circle, so facing is invisible. Open: is facing the right input, should
+   176	  a bump turn the hero, and how she sees which way the hero faces.
+   177	- [x] 4.1r Bug: the win screen vanishes and the same maze starts again (the owner,
+   178	  2026-12-07; backlog). Cause, checked in the real window the same day: the overlay gives
+   179	  "Play again" keyboard focus (`win_overlay.gd`, `show_overlay`), so the next Space, her
+   180	  Go key, presses it; the run resets on the same maze and "Next maze" is gone with the
+   181	  overlay. R does the same on purpose. Fix the flow, not only the key: what ends a win
+   182	  screen, and how she always reaches the next maze.
+   183	  Done 2026-12-07: the win screen stays until she chooses; its buttons never take focus,
+   184	  so Space does nothing there; R plays again, Enter goes to the next maze, and the
+   185	  buttons name their keys.
+   186	- [x] 4.1s Bug: the map editor's keys do not select lines (the owner, 2026-12-07;
+   187	  backlog). Checked in the real window the same day: in the list (`map_editor_panel.gd`,
+   188	  an `ItemList` in multi-select mode) Up and Down move only the outline, Enter does
+   189	  nothing, and Space selects the outlined line, a key nobody would guess. A detour needs a
+   190	  first and a last line, which today only click and shift-click give. The owner's
+   191	  expectation, 2026-12-07: Down steps the selection to the next move and Up back to the
+   192	  one before, to go through the moves; cutting stays a separate action. Open: how she
+   193	  marks a stretch from the keyboard (Shift with the arrows is the common way).
+   194	  Done 2026-12-07: the list takes the keys when it opens; Down and Up step the selection,
+   195	  Shift with them stretches it, and clicks keep working.
+   196	- [x] 4.1t The Go queue's handling (`ADR-0021`, the owner's notes of 2026-12-04): a
+   197	  larger counter beside Go; Esc drops the waiting Gos and lets the current pass finish;
+   198	  holding Space adds Gos at the arrow keys' repeat pace.
+   199	  Done 2026-12-07: "3 more Gos waiting (Esc stops)" in large type under the header; Esc
+   200	  drops them with a note; held Space and held arrows share one timer (`HoldRepeat`); the
+   201	  key hint names Esc.
+   202	- [x] 4.1u The "Repeat ×N" card (`ADR-0021`, `design/curriculum.md`): wraps the whole rule
+   203	  list, N set before Go, the count shown going down; the loop runs in the core and its
+   204	  passes are events. After 4.1h, so it is built as a picture card.
+   205	  Done 2026-12-07 as an owner prototype: "+ Repeat" in edit mode frames the rules with
+   206	  "Repeat ×N" (−, +, Remove; N from 2 to 20); one Go plays every pass, the line counts
+   207	  down ("left: 2"), as does a comment on the Code view's `for` line; the core runs pass by pass with a `pass_started` event; Esc ends the
+   208	  loop after the current pass; the Code view shows `for _ in range(N):`. Not yet a card
+   209	  she earns, and it has no picture of its own yet.
+   210	- [x] 4.1v The "repeat until nothing changes" card (`while`, `ADR-0022`): the queue's drop
+   211	  rule as code she chose. After 4.1u. Needs a step limit enforced in the core first
+   212	  (`design/vision.md`: a step limit stops endless loops; `design/requirements.md`, R7):
+   213	  settle what it counts, how the stop shows, and its Python form. Two rules that move
+   214	  the hero left and right each pass would otherwise run forever (design-batch review,
+   215	  2026-12-07).
+   216	  Done 2026-12-07 as an owner prototype (`ADR-0024`): "+ Until stuck" frames the rules
+   217	  with "Repeat until stuck", read `while not hero.stuck():`; a round that moves nothing
+   218	  and chalks nothing ends it; the line counts rounds; a hidden limit of 30 rounds
+   219	  (`config/program.tres`) stops an endless loop with a note and a `loop_limit_reached`
+   220	  event; Esc and the goal end it too.
+   221	- [x] 4.1w The "otherwise" card (`elif`, first match wins, `ADR-0022`): only one rule acts
+   222	  per chain (`ADR-0025`; "per pass" was the first wording, superseded by per-rule chains). After 4.1v. "End turn" waits for the first function (a later phase).
+   223	  Done 2026-12-07 as an owner prototype (`ADR-0025`): an "otherwise" switch on every rule
+   224	  but the first (edit mode); a chained rule reads `elif` and carries an "otherwise" tag;
+   225	  once a rule in a chain holds, the rest show a dash and "skipped", recorded as
+   226	  `rule_skipped`. The visual check passed on 2026-12-08 (`game/tests/visual/records/2026-12-07-editor.md`).
+   227	- [ ] 4.1x `/design` the teaching ladder (`ADR-0022`): where she meets each structure and
+   228	  what problem makes it wanted, after the owner has played 4.1u to 4.1w. "End turn" joins
+   229	  when functions are built (`ADR-0022`).
+   230	- [x] 4.1y A Go always shows that it ran (the owner's play, 2026-12-08). Today a Go that
+   231	  changes nothing shows only a small "no" badge, and with no rule on it shows nothing at
+   232	  all, so pressing Space seems to do nothing. Proposed: every Go adds a "Go" cell to the
+   233	  log strip, a pass that changes nothing marks it "nothing happened", and a Go with no
+   234	  rule on leaves a note naming the way to switch one on.
+   235	  Done 2026-12-08 as proposed (`ADR-0026`, the owner's "those recommended").
+   236	- [ ] 4.1z Pictures for the loop and "otherwise" cards. The Repeat ×N, Repeat until stuck
+   237	  and "otherwise" controls were built as plain text and buttons to try the mechanics
+   238	  first (`ADR-0022`); they get a look of their own in the visual language
+   239	  (`design/visual-language.md`, the method) after the teaching ladder (4.1x).
+   240	- [ ] 4.1j The five-minute icon test with the player (`design/visual-language.md`, The
+   241	  method): show each picture and symbol alone, ask what it means.
+   242	- [ ] 4.2 Recorder: queue moves, press Go, watch them run with the current step highlighted.
+   243	  Parked 2026-12-08 by the owner: a mechanism to weigh later, perhaps at a price, not a
+   244	  core rung (Open decisions, the Recorder rung).
+   245	- [ ] 4.3 Levels as data, with a simple level select.
+   246	- [ ] 4.4 Bonk, win and step effects; first sounds. The world is drawn with rectangles
+   247	  (`WorldView._draw`); tile art and a `TileMapLayer` replace them here or when levels get
+   248	  art.
+   249	
+   250	### Phase 5 — First playtest
+   251	
+   252	- [ ] 5.1 `/playtest` with one frozen question, on a tagged web build.
+   253	- [ ] 5.2 Decide the next milestone from what she did.
+   254	
+   255	### Phase 6 — Revisit the governance (opens at session 5 or on 2027-01-15, whichever comes first)
+   256	
+   257	The verb set and `_meta/` were chosen at scaffold time, before any work here. Re-open
+   258	both once there is evidence:
+   259	
+   260	- [x] Does each verb still describe something actually done? Cut the ones that don't.
+   261	  Done 2026-12-08: all six kept; `/design`'s close no longer promises a level file per
+   262	  design, since mazes are generated. `/playtest` has not run yet but is Phase 5.
+   263	- [x] Did a rule get discovered that isn't written down? Add it where it belongs. Done
+   264	  2026-12-08: the owner's play (`playtest-standard.md`, core-rule 11), the working modes
+   265	  (`vector-protocol.md`), the review time limit (`review-briefs.md`).
+   266	- [x] Has a Tier-3 file earned its existence yet? Create the ones that have. Done
+   267	  2026-12-08: none created. A `system-backlog.md` is near: the open Phase 4 blocks act as
+   268	  the backlog and the letters ran out at 4.1z. New Phase 4 blocks take 4.5 onward; open
+   269	  blocks move to `_meta/system-backlog.md` when this plan closes.
+   270	- [x] Does anything here duplicate an archetype convention? Point at it instead. Done
+   271	  2026-12-08: nothing beyond `vector-protocol.md`, which the archetype copies on purpose.
+   272	- [x] Run `/audit-docs`. The first run is the baseline. Done 2026-12-08:
+   273	  `_meta/audits/governance-revisit-2026-12-08/report.md`.
+   274	
+   275	## Open decisions
+   276	
+   277	- Age band beyond the first player, signs in the first campaign, session length, art and
+   278	  sound sources: listed in the old "High level goals" and never answered. `/ingest`
+   279	  surfaces them; `/design` settles them.
+   280	- From the vision (`design/vision.md`), for `/design`:
+   281	  - Repeat before `if`, or the other way? The source says both: its roadmap and concept
+   282	    order put loops first, its stage list puts `if` first. Answered for the rules track
+   283	    on 2026-12-04: `if` first, repeat as its own later card (`ADR-0013`).
+   284	  - The ladder of structures: answered 2026-12-07 as a build order only (`ADR-0022`):
+   285	    `while`, then "otherwise", then "end turn" with the first function. The teaching
+   286	    order is block 4.1x, once all of them can be played.
+   287	  - The queue of Gos as the outer loop: answered 2026-12-07 (`ADR-0021`). The queue
+   288	    stays a control; her first loop is a "Repeat ×N" card around the rules, then
+   289	    `while`. Every pass plays back (settled 2026-12-07). The queue's handling is block
+   290	    4.1t.
+   291	  - Hand-made levels the player designs, next to the random generated mazes.
+   292	  - The game's name. The source calls it "Code Crawler / Maze Coder".
+   293	- The hero's name. The first hello-world scene in the setup notes said "Hello Momo!";
+   294	  the reports use "Momo" and "doggy" as examples.
+   295	- Story and characters: a mascot, who introduces each idea, worlds. None exists yet.
+   296	- The visual language's open questions (`design/visual-language.md`): how cards are
+   297	  assembled (drag or tap), the log as icons, when code view appears. Corrected
+   298	  2026-12-08: drag or tap is answered by `ADR-0023`, the log as icons by block 4.1l; when
+   299	  the code view appears is still open.
+   300	- Is the Recorder rung now the bear's replay? `CLAUDE.md` glosses Recorder as "queue moves
+   301	  and press Go", and block 4.2 still plans that. `design/concept.md` (point 8) maps
+   302	  Recorder to the bear repeating the logged route, built in E1 (4.1a). If the concept
+   303	  wins, a decision record says the replay replaces requirement R2 (`design/requirements.md`:
+   304	  in recorder mode the hero does not move on arrow keys), then 4.2 closes and the router's
+   305	  gloss changes. Raised by the governance revisit, 2026-12-08. **Answered by the owner,
+   306	  2026-12-08:** neither yet. Pre-planning moves is "a mechanism that we might want or
+   307	  not", not a core principle, and it does not contradict the game: she can always move by
+   308	  hand, but may not want to, because it wastes time and maybe points. Queuing plain moves
+   309	  in advance could come later, perhaps at a price. Block 4.2 and requirement R2 are
+   310	  parked; the router's spine and `design/vision.md` stage 2 stay as the source's plan
+   311	  until the teaching ladder (4.1x) sets the order.
+   312	- A standing push permission after each finished block with green tests: a change to
+   313	  core-rule 7, offered to the owner on 2026-12-03, unanswered.
+   314	- From the requirements (`design/requirements.md`):
+   315	  - Which device she plays on: laptop browser, Chromebook, or a tablet with touch. Touch
+   316	    changes how drag-and-drop works. A gamepad matters only at the Steam gate.
+   317	  - How many levels the full tutorial has: the old spec says 8–12; block 4.1 designs 5.
+   318	  - Whether sign-reading content generation by a local model belongs in the toolchain
+   319	    now or later.
+   320	
+   321	## Taken on recommendation (owner to review)
+   322	
+   323	Decisions made under the working rule of 2026-12-08, newest last. Each record says what was
+   324	weighed; the owner reviews them together and may reverse any.
+   325	
+   326	- `ADR-0027`: the log strip scrolls; tapping a cell opens a card with its cause (block
+   327	  4.1p).
+   328	- Governance revisit, 2026-12-08 (Phase 6; what was weighed is in its report): the
+   329	  owner's play written down as settling controls and build order, not teaching claims;
+   330	  the working modes moved into `vector-protocol.md`; no `system-backlog.md` until this
+   331	  plan closes, with new Phase 4 blocks numbered from 4.5 (`ADR-0028`).
+   332	
+   333	## Exit criteria
+   334	
+   335	- She played a tagged build and a playtest record exists (check: `playtests/` holds one record).
+   336	- The suite is green on the pinned Godot version (check: `./game/run_tests.sh` prints `All tests passed`).
+   337	- `_meta/ingestion-queue.md` is empty: every source is ingested or marked dropped (check: `_meta/ingestion-log.md`).
+   338	- Phase 6 has run.
+   339	
+   340	## What is deliberately not in this plan
+   341	
+   342	- The drag-and-drop Editor, signs. Reopens after the first playtest. (Rules with `if` and
+   343	  the loop cards are in: blocks 4.1d to 4.1g and 4.1u to 4.1w.)
+   344	- Procedural mazes. Reopens once the hand-made campaign teaches well.
+   345	- Steam: store page, a desktop export preset (none exists yet), Steamworks. Reopens at the
+   346	  Steam gate (`ADR-0002`).
+   347	- Real Python in the game (`ADR-0001`).
+   348	- A separate `/infra` verb. Reopens if machinery work keeps crowding `/build`.
+   349	- A developer overlay (frame rate, grid coordinates) behind a flag. Reopens when a bug
+   350	  needs it.
+   351	- The design ideas in `design/research-notes.md` (story, hints, sandbox, solver and
+   352	  more). Each reopens through `/design`.
+   353	
+   354	Corrections, 2026-12-08 (governance revisit): two items above were overtaken by the work.
+   355	Drag-and-drop editing of rule cards was built in block 4.1h (`ADR-0023`); signs are still
+   356	out. Procedural mazes are in: mazes have been random since 2026-12-03 (`design/concept.md`,
+   357	Random mazes). Hand-made levels are the open item now (Open decisions).
+
+exec
+/bin/bash -lc 'nl -ba design/requirements.md' in /home/boris/claude_projects/Nili game
+exec
+/bin/bash -lc 'nl -ba _meta/session-state.md && nl -ba _meta/vector-protocol.md && nl -ba _meta/review-briefs.md' in /home/boris/claude_projects/Nili game
+ succeeded in 0ms:
+     1	---
+     2	title: Requirements, what the game must do and how we know it does
+     3	type: design
+     4	status: active
+     5	date_added: 2026-12-02
+     6	source: _meta/archive/2026-01-sprint-era/docs/product/vision.md (ingested 2026-12-02)
+     7	---
+     8	
+     9	# Requirements
+    10	
+    11	The checkable version of `design/vision.md`: who uses the game, what it must do, the
+    12	success check for each requirement, and what it must not become. The plan decides when
+    13	each lands (`_meta/plans/bootstrap.md`). Targets are hypotheses until a playtest or
+    14	telemetry confirms them (core-rule 11).
+    15	
+    16	## Who it serves
+    17	
+    18	| Who | Wants | Status |
+    19	|---|---|---|
+    20	| **The player** (Nili, about 8 in December 2026; the band is 6 to 10) | Move a cute hero, solve puzzles, feel smart. "Fix my plan without feeling stupid." "Earn new powers because I want them." | Primary |
+    21	| **The parent** (the owner) | A game that is fun, safe, works on our device, and shows she is learning, without having to teach | Primary |
+    22	| **The builder** (the owner again) | Add and tune levels and hints fast, trust replays, ship web builds reliably | Primary |
+    23	| **An educator** | A predictable lesson arc in 20–30 minute sessions; reset levels for shared devices; sound off by default in classrooms | Later (`ADR-0002`) |
+    24	
+    25	## Goals and their measures
+    26	
+    27	| Goal | Measure (from telemetry, `design/telemetry.md`) | Target |
+    28	|---|---|---|
+    29	| A quick first success | Median time to first win on level 1 | Under 5 minutes |
+    30	| Debugging is a normal habit | Share of attempts in levels 1–5 that use replay or step | At least 50% |
+    31	| The tutorial holds her | Completion rate across the tutorial levels | Not set; watch it |
+    32	| New levels without new code | A level is added as data alone | Every level |
+    33	| Runs smoothly | Frame rate on simple scenes | 60 FPS; 30 minimum on low-end devices |
+    34	
+    35	## Must do: first milestone
+    36	
+    37	Each requirement has the check that proves it.
+    38	
+    39	| id | Requirement | Check |
+    40	|---|---|---|
+    41	| R1 | **Manual mode:** arrow keys move the hero at once, to teach rules and command names | A new player moves, bumps and reaches the goal on level 1 without the recorder |
+    42	| R2 | **Recorder:** inputs go into a visible queue; Go runs it | She builds a queue of 5 or more steps and runs it to the end |
+    43	| R3 | **One command, one tile** | Each step gives exactly one tile move or one named failure |
+    44	| R4 | **Deterministic** | The same level and program give the same event stream (core-rule 9) |
+    45	| R5 | **Highlight** the running step | Exactly one step is active and marked at any time |
+    46	| R6 | **Log** each step in words and as a command name (`move_left()`) | Every executed step adds one readable log line. Replaced 2026-12-04 by `ADR-0019`: one strip cell per step, read as icons, words or code by the view switch |
+    47	| R7 | **Stop on failure** with a pointer and a friendly hint | On a bump, the run stops within one step and points at that step. For the recorder (block 4.2); a rule's move cannot bump (`ADR-0014`) |
+    48	| R8 | **Step-through** | She can advance one step at a time, with no timing involved |
+    49	| R9 | **A small command set** | About 5 commands; every first-milestone level is solvable with them |
+    50	| R10 | **Win with celebration** | Reaching the goal shows a distinct win screen with sound and effects |
+    51	| R11 | **Restart** | One key or click returns the level to its start |
+    52	| R12 | **Level select and progress** | Completed levels are marked; the next one is clearly unlocked |
+    53	| R13 | **Saved progress** | Progress survives a reload on the same device and browser |
+    54	| R14 | **A staged tutorial** | Levels 1–3 need no reading-heavy instructions |
+    55	
+    56	## Must do: later
+    57	
+    58	| id | Requirement | Check |
+    59	|---|---|---|
+    60	| R15 | **Replay** the last run | She rewatches it without re-entering the program |
+    61	| R16 | **Fix-the-program levels:** a prefilled program to repair | At least 2 such levels ship |
+    62	| R17 | **Edit** the program: reorder, delete, insert | Reordering steps changes the outcome she sees |
+    63	| R18 | **Repeat** | At least one level needs Repeat to meet a step limit |
+    64	| R19 | **Signs and Read** | At least one level has a sign with a readable message |
+    65	| R20 | **A simple `if`** ("if the sign says X") | A program behaves differently depending on the sign |
+    66	
+    67	## Acceptance details
+    68	
+    69	Extra checks for the requirements above, from the old backlog's stories. A block that
+    70	builds a requirement uses these as its tests.
+    71	
+    72	- **R1 Manual:** arrow keys and WASD both move; one press is one move attempt, and holding
+    73	  a key repeats the move at a steady pace (`config/controls.tres`; the owner's E1 feedback
+    74	  reversed the old no-repeat rule); a blocked move gives playful feedback, and the log still shows
+    75	  the attempted command. (Built: the golden test pins it.)
+    76	- **R2 Recorder:** a visible switch between manual and recorder; in recorder mode the hero
+    77	  does not move on arrow keys; steps show as icons with text labels; a step can be
+    78	  removed and the queue can be cleared, and the queue stays readable.
+    79	- **R3 and R4:** walking into a wall leaves the hero on the same tile with a "blocked"
+    80	  result that reaches the screen, never a silent failure.
+    81	- **R6 Log:** replaced by the log strip (`ADR-0019`, `game/src/views/ui/log_strip.gd`): the newest cells always show, earlier ones are counted as "+N". The old text panel (`ActionLog`) was removed in block 4.1l.
+    82	- **R7 Stop on failure, and Stop:** a Stop button halts a run and leaves the world
+    83	  consistent; a run past the step limit stops with a friendly message.
+    84	- **R10 Win:** the win screen offers "Play again (R)" and "Next maze (Enter)" and stays
+    85	  until she chooses. Neither button takes keyboard focus, so Space, her Go key, does
+    86	  nothing there (block 4.1r, 2026-12-07). "Play again" is not R15's rewatch.
+    87	- **R11 Restart:** the R key or the button resets to the exact start state, every time,
+    88	  and clears the log.
+    89	- **R12 Level select:** levels unlock in order; clicking a locked level explains what
+    90	  unlocks it.
+    91	- **R13 Saved progress:** settings (mute, reduced motion) survive a relaunch too; the save
+    92	  format has a version number; a corrupt save falls back to defaults.
+    93	- **R14 Tutorial:** each of levels 1–3 adds exactly one new mechanic and takes a
+    94	  first-time player under 3 minutes; tutorial text is short and supported by icons.
+    95	- **Levels as data:** a level's size, start, goal and walls match its file; a malformed
+    96	  level file gives a developer error, not a crash; at least 3 levels load from data.
+    97	- **R15 Replay:** a replay is clearly labelled as a replay, not a live run, and matches the
+    98	  original run exactly.
+    99	- **R17 Edit:** big drag targets and simple gestures; reordering can fix a broken level.
+   100	- **R18 Repeat:** a Repeat block with a count N runs its steps N times; the count is shown
+   101	  counting down as it runs; 0 and 1 repetitions behave as expected; Repeat holds nested
+   102	  steps; a Repeat that would pass the step limit stops with a friendly message.
+   103	- **R19 Read:** Read on a sign shows its message and records it in the log and the event
+   104	  stream; Read with no sign gives a friendly "nothing to read".
+   105	- **R20 `if`:** the condition is "the last sign read says X"; the log says, in friendly
+   106	  words, whether it was true.
+   107	- **Generated mazes (later):** a seed always gives the same maze; every generated maze is
+   108	  solvable, checked across many seeds; the imperfection setting adds loops without
+   109	  breaking solvability; a level is marked as generated or hand-made.
+   110	- **Juice and settings:** footsteps and animation on each move, unless muted or reduced;
+   111	  the bonk is never scary.
+   112	
+   113	## Milestones and why in this order
+   114	
+   115	The old spec's order, kept as reasoning for the plan:
+   116	
+   117	1. **Toy, recorder and debugging basics:** manual mode, recorder, the deterministic run,
+   118	   highlight, log, stop on failure, step-through and replay, the tutorial, saves, web
+   119	   builds.
+   120	2. **Editing is programming:** reorder, delete, insert; more fix-the-program levels.
+   121	3. **Loops as a power-up:** Repeat, with levels whose tedium makes it welcome.
+   122	4. **Automation:** signs, Read, a simple `if`; sensors if needed.
+   123	
+   124	Why: manual play and a deterministic grid come first because the recorder, replay and
+   125	debugging all rest on them. The recorder comes before the editor because "plan, then run"
+   126	is the key leap and shows what is special about the game. Debugging comes early because
+   127	it is the curriculum, not polish. Juice comes early because "educational but not fun" is
+   128	the usual way such games fail. Editing, loops and conditions wait until the core loop is
+   129	proven fun.
+   130	
+   131	A demo that proves the recorder works: record 6 moves, press Go, watch the steps light
+   132	up, bump and stop, edit or clear, retry, win; progress is still there after a reload.
+   133	
+   134	**Rule for content:** every new mechanic gets at least two levels before the next one is
+   135	added. It keeps the command set from outgrowing the levels.
+   136	
+   137	## Quality needs
+   138	
+   139	- **Responsive:** see the frame-rate goal.
+   140	- **Reliable:** no crashes; a corrupted save is detected and recovered, not fatal.
+   141	- **Web-ready:** runs in a desktop browser with nothing to install and no heavy runtime.
+   142	- **Private:** the rules in `design/telemetry.md` and `ADR-0003`; telemetry can be turned
+   143	  off and reset.
+   144	- **Accessible:** a mute switch, music with its own volume, a reduced-motion switch, a clear
+   145	  sans-serif font, and success and failure shown visually, never by sound alone.
+   146	- **For early readers:** symbols and short words, no long instructions.
+   147	- **Observable:** structured events for level start, program run, fail, replay and win.
+   148	- **Maintainable:** game rules and command execution are pure, tested logic
+   149	  (`_meta/architecture.md`).
+   150	- **Extensible:** levels are data, so new levels need no core changes.
+   151	- **Resettable:** an in-game "reset progress" clears local data.
+   152	
+   153	## Needed as the game grows
+   154	
+   155	- **A scrolling camera** once a maze is larger than the screen.
+   156	- **Hints that grow** after repeated failed attempts (`design/research-notes.md`).
+   157	- **Web focus:** the canvas takes keyboard focus on start (`html/focus_canvas_on_start`);
+   158	  a hint appears if it loses focus.
+   159	- **Input devices:** mouse to build programs; touch and gamepad are open (plan).
+   160	
+   161	## Must not become
+   162	
+   163	- A general programming editor, or a full Python interpreter in the game.
+   164	- Reflex combat. Any combat comes late and runs on rules.
+   165	- Multiplayer, chat, or sharing levels between players: moderation and privacy risk for
+   166	  children.
+   167	- RPG systems such as gear stats or an inventory economy. Dungeon juice stays light.
+   168	- Inheritance and polymorphism mechanics before the late stages.
+   169	
+   170	## The first session, as it should go
+   171	
+   172	1. The game loads quickly. She sees the hero and one goal: reach the exit.
+   173	2. Arrow keys move the hero; walls stop it. The log shows `move_left()`.
+   174	3. The recorder appears: arrows now add blocks to a queue.
+   175	4. She presses Go. The hero runs the steps; the active step lights up.
+   176	5. The hero bumps a wall: the run stops and points at the step that caused it.
+   177	6. She deletes, reorders or re-records, runs again, and wins. Celebration.
+   178	
+   179	**Moments that matter:** the first recorder moment ("plan first, then run"), the first
+   180	failure that feels fixable, and a win that feels like a party.
+   181	
+   182	**Where it can go wrong:** a long queue loses her (group steps, highlight, read aloud);
+   183	later, an endless loop (a step limit and a friendly stop message).
+   184	
+   185	**For the parent:** opens a link and it loads; no account, no chat, little text; settings
+   186	for sound and reduced motion; a progress screen; a clear way to turn off and reset
+   187	telemetry.
+   188	
+   189	## What a level holds
+   190	
+   191	Beyond `design/vision.md`, What the game stores: tutorial text, an optional prefilled
+   192	program for fix-the-program levels, and constraints such as a step limit.
+   193	
+   194	## Disagreements recorded
+   195	
+   196	- **First milestone size.** This source: a tutorial of 8–12 levels. The plan: design the
+   197	  first five (block 4.1). The plan stands for the first playtest; the full tutorial size
+   198	  is open.
+   199	- **Chromebooks.** This source makes Chromium on Chromebooks a priority, with a
+   200	  compatibility mode. `ADR-0002` dropped Chromebook support as a requirement. Which
+   201	  device she plays on is open.
+   202	- **Command set.** This source: move, turn, wait, read. The vision: Move, Turn, Wait,
+   203	  Attack, Read. Both cap it near five. Settled for movement: four absolute moves, no Turn,
+   204	  and a facing (`ADR-0010`); the rest of the set is open.
+   205	
+   206	Open questions from this source are in the plan's Open decisions.
+
+ succeeded in 0ms:
+     1	# Session state
+     2	
+     3	Resume pointer. When it disagrees with the disk, the disk is right.
+     4	
+     5	- **Date:** 2026-12-08
+     6	- **Session:** 4 closed (ran 2026-12-07 to 2026-12-08). Next is session 5, which opens the
+     7	  plan's Phase 6, the governance revisit.
+     8	- **Working mode:** backlog mode since 2026-12-08 (`_meta/vector-protocol.md`, Two
+     9	  shortcuts). Pushes, money and anything hard to undo still stop for the owner.
+    10	
+    11	## What is live
+    12	
+    13	- Built this session, as owner prototypes: picture-card editing by drag or tap (4.1h),
+    14	  Repeat ×N (4.1u), Repeat until stuck with a round limit (4.1v), "otherwise" chains
+    15	  (4.1w), Go cells in the log strip (4.1y), the queue counter, Esc and held Space (4.1t),
+    16	  and the end-of-maze key fixes (4.1r, 4.1s). Decisions `ADR-0021` to `ADR-0027`.
+    17	- Commits are made without asking (core-rule 7, 2026-12-07); pushes still need the yes.
+    18	- Tests: `./game/run_tests.sh`, 161 passing. Play checks: `game/tests/visual/`, two
+    19	  drivers; the editor check refuses below 20 fps, so keep its window visible.
+    20	- Pushed up to `26a9ed9` on 2026-12-08, after Codex push reviews; later commits are local.
+    21	- Codex reviews: model and time limit are in `review.py`'s config; how to brief one is
+    22	  `_meta/review-briefs.md`.
+    23	
+    24	## Waiting on the owner
+    25	
+    26	- Play the loop and chain prototypes (4.1u–4.1w): the teaching ladder `/design` (4.1x)
+    27	  waits for that play.
+    28	- Review the decisions listed under Taken on recommendation in the plan (`ADR-0027`, and
+    29	  the governance revisit's three).
+    30	- The session "Define second-opinion points in existing projects": answers on eight
+    31	  projects; its Commerce branch is unmerged.
+    32	- The player's first playtest (4.1b): postponed until the game is more mature.
+    33	
+    34	## Recommended next
+    35	
+    36	Phase 6 (governance revisit) is done (2026-12-08). Next, the backlog in backlog mode:
+    37	4.1p (the browsable log, `ADR-0027`), then 4.1q, 4.1m, 4.1n and 4.1o. 4.1x waits for the
+    38	owner's play; 4.1z comes after 4.1x.
+     1	---
+     2	title: Vector protocol, present-and-confirm on entry
+     3	type: note
+     4	status: active
+     5	date_added: 2026-12-02
+     6	source: the KB archetype's portable vector protocol (`~/.claude/skills/new-project`), adapted vectors only
+     7	---
+     8	
+     9	# Vector protocol, present-and-confirm on entry
+    10	
+    11	The rule **every work verb's entry obeys**: a verb **loads its context, presents the
+    12	choices, and stops.** It never picks work off a queue and just runs.
+    13	
+    14	- Written once here, so each `SKILL.md` points at it instead of re-deriving it.
+    15	- It governs **entry**. `core-rules.md` governs **writes**.
+    16	
+    17	## The rule
+    18	
+    19	On entering a work verb (`/build`, `/design`, `/playtest`, `/ingest`):
+    20	
+    21	1. **Load** that verb's context: its `SKILL.md` "Load" step.
+    22	2. **Present** its candidates: up to **10** items from its queue, **one line of status
+    23	   each** (what it is, and the next obvious action), with one recommended and why.
+    24	   The queue per verb:
+    25	   - `/build` -> the open blocks in `plans/bootstrap.md` (or the active plan it names)
+    26	   - `/design` -> open design questions in `design/` and the design blocks in the plan
+    27	   - `/playtest` -> playtests planned in the plan, and the last recorded one's follow-ups
+    28	   - `/ingest` -> files in `Input/` (**re-list it first**, it is the live truth), then the
+    29	     sources in `ingestion-queue.md`, in order
+    30	3. **Stop** for the owner's choice. Do not frame and build until they pick. This mirrors
+    31	   the global "don't auto-start unspecified work" rule.
+    32	
+    33	## Two shortcuts past the stop
+    34	
+    35	- **Named item.** The owner already chose, so skip the menu and do it: `/build 1.2`,
+    36	  `/design level-3`, `/ingest event_schema`.
+    37	  - Free text after the target is part of the instruction: `/build 2.1 keep the old tests`.
+    38	    Fold it in; never reduce the request to the bare id.
+    39	- **`auto-start`** (opt-in, default off). As an argument (`/build auto-start`) it means
+    40	  "take the top item without asking". **Report which item it took**, so a pick is never silent.
+    41	  - **Plan-wide**, the owner can switch it on for a whole plan; the plan's `You are here`
+    42	    says so and since when. Then go from block to block and record each decision as it is
+    43	    made.
+    44	  - **Backlog mode** (the owner, 2026-12-08), on top of plan-wide auto-start: at each
+    45	    design fork, take the recommended option without asking. Record it as a decision
+    46	    marked "taken on recommendation (owner to review)" and list it under the plan's
+    47	    `Taken on recommendation`, so the owner reviews them together. A fork with no
+    48	    confident recommendation still stops: it becomes an open decision for the owner.
+    49	  - Plan-wide auto-start still stops for a choice about what the player meets; backlog
+    50	    mode takes those on recommendation too. Neither passes a stop for money, anything
+    51	    hard to undo, or a push (core-rule 7).
+    52	
+    53	## Present the design before building
+    54	
+    55	Present-and-confirm covers *how* as well as *which*. Before a non-trivial change, lay out
+    56	the work, its shape and the real choices, then stop. Scale it: a line for a small fix,
+    57	the full shape for a multi-file change.
+    58	
+    59	- **Two stops, in order.** The entry menu (*which* item) first. The design fork (*how*)
+    60	  only after the owner picks. A single open item still gets presented as a one-line item
+    61	  first; never jump straight to a design question.
+    62	- **Real choice** (rival designs, a new dependency, format or surface, breaking a
+    63	  standard, hard to reverse) -> present it and stop. In backlog mode a reversible one is
+    64	  taken on recommendation instead (Two shortcuts).
+    65	- **Reversible detail** (naming, internal layout) -> just do it, and report it.
+    66	- **Two documents conflict** -> say which wins and why, and fix the other's wording.
+    67	
+    68	## Boundaries
+    69	
+    70	- **`/start`** is the switchboard one level up: it reports state and next blocks, starts no
+    71	  work, and does not re-reference this file.
+    72	- Present-and-stop governs **what to work on**. It relaxes no core rule and does not replace
+    73	  a verb's own mid-work pauses (`/ingest` pauses after each source; `/playtest` stops between
+    74	  preparing a session and recording it).
+    75	- **No hollow menus.** Presenting means loading the actual rows with real status, not
+    76	  "go look at the plan".
+     1	---
+     2	title: Review briefs, the questions a second-opinion review asks
+     3	type: note
+     4	status: active
+     5	date_added: 2026-12-04
+     6	---
+     7	
+     8	# Review briefs
+     9	
+    10	The briefs for the second-opinion reviews of core-rule 12 (`ADR-0020`). Copy a brief,
+    11	fill its `<placeholders>`, save it as the run's prompt file, and run `review.py` with
+    12	`--kind acceptance --prompt-file <file>`, targeting the model that did not write the work.
+    13	The reviewer reads anything in the project with its own tools. Attach the files under
+    14	review with `--file` as well: they arrive as snapshots taken at launch, and the run proves
+    15	the reviewer read each of them whole, the safeguard against a review that read nothing.
+    16	A run stops at `timeout_seconds` in `~/.claude/tools/agent_interop/config.json`, so attach
+    17	what the brief names as under review, keep that set small (for a push: the log and the
+    18	diff parts), and point the reviewer at the few records it must check. The configured model is
+    19	in the same file; `review.py` checks it and the record names it.
+    20	Keep the evidence in `_meta/audits/<name>-<date>/`, with a `review.md` that records the
+    21	run and the disposition of each finding.
+    22	
+    23	## Design batch (close of a `/design` session)
+    24	
+    25	```text
+    26	You are the second reviewer for the Nili game, a small deterministic Godot maze game that
+    27	teaches a child to program. Read CLAUDE.md and _meta/core-rules.md first.
+    28	
+    29	The batch under review, written in one design session: <FILES>.
+    30	Check it against every file in _meta/decisions/ and design/. The batch is attached as
+    31	snapshots; read everything else with your own tools.
+    32	
+    33	Report:
+    34	1. Contradictions, inside the batch or with earlier records. Quote both lines.
+    35	2. Gaps: what a builder would have to guess.
+    36	3. Claims written as settled that only a playtest can settle (core-rule 11).
+    37	4. Anything that breaks a core rule.
+    38	
+    39	For each finding: file and line, the problem in one sentence, one concrete example, and a
+    40	one-line fix. Rank by severity. If there are none, say so. Read only; change nothing. You
+    41	should not need the web; if you fetch a page, never fetch a URL ending in /robots.txt.
+    42	```
+    43	
+    44	## Push (before the commits leave the machine)
+    45	
+    46	Save the log and the diff in the review's audit folder first (`review.py` creates the run
+    47	folder itself and refuses one that exists): `git log --stat <last pushed>..HEAD` into
+    48	`log.txt`, and `git diff <last pushed>..HEAD -- <area>` into one `diff-<area>.patch` per
+    49	area, each under 65,536 bytes so the reviewer reads it whole. Leave `_meta/audits/` out of
+    50	the diff: it is machine-written evidence. Attach the log and the diff parts only; the
+    51	reviewer reads changed files with its own tools.
+    52	
+    53	```text
+    54	You are the second reviewer for the Nili game, a small deterministic Godot maze game that
+    55	teaches a child to program. Read CLAUDE.md, _meta/core-rules.md and
+    56	_meta/engineering-standard.md first.
+    57	
+    58	The commits under review are in <AUDIT FOLDER>/log.txt, and their diff is split by area
+    59	into <AUDIT FOLDER>/diff-<area>.patch: <LIST OF PARTS>. These are attached. Read the
+    60	changed files in full where the diff is not enough, and anything else you need, with your
+    61	own tools. Review evidence under _meta/audits/ is left out of the diff; check it only for
+    62	the privacy rule.
+    63	
+    64	Report:
+    65	1. Correctness bugs: inputs or states that give a wrong result or a crash.
+    66	2. Tests that assert too little: they would still pass with the code broken.
+    67	3. Drift from _meta/engineering-standard.md and the code rules it cites.
+    68	4. Anything that breaks a core rule, above all determinism (9) and the player's privacy (5).
+    69	
+    70	For each finding: file and line, the problem in one sentence, a concrete failing example,
+    71	and a one-line fix. Rank by severity. If there are none, say so. Read only; change nothing.
+    72	You should not need the web; if you fetch a page, never fetch a URL ending in /robots.txt.
+    73	```
+
+exec
+/bin/bash -lc 'nl -ba design/vision.md && nl -ba design/concept.md && nl -ba CLAUDE.md' in /home/boris/claude_projects/Nili game
+exec
+/bin/bash -lc 'ls -la _meta/audits && nl -ba _meta/audits/governance-revisit-2026-12-08/report.md' in /home/boris/claude_projects/Nili game
+ succeeded in 0ms:
+     1	---
+     2	title: Vision, what the game is and how it teaches
+     3	type: design
+     4	status: active
+     5	date_added: 2026-12-02
+     6	source: Raw/drive-2026-12-02/Nili game/Vision/Nili game vision.docx (ingested 2026-12-02)
+     7	---
+     8	
+     9	# Vision
+    10	
+    11	What the game is, how it teaches, and what it will and will not grow into. Every teaching
+    12	claim here is a hypothesis until a playtest settles it (core-rule 11). The source called
+    13	the game "Code Crawler / Maze Coder"; its name is open (plan, Open decisions).
+    14	
+    15	## The game in one paragraph
+    16	
+    17	A maze game where the hero reaches the exit because the player programs it. A cute animal
+    18	starts in a small maze, steered key by key. Mazes grow until steering by hand gets tedious,
+    19	so the player learns to plan moves, run them, fix them, and finally write rules. The player
+    20	sees Simulated Python (`ADR-0001`).
+    21	
+    22	## Who it is for
+    23	
+    24	Nili first: she was about 8 in December 2026. She plays, tests, and may design levels
+    25	(`ADR-0002`). The source aims at ages 6 to 10, with its examples pitched at 7; whether the
+    26	game serves that whole band is open (plan, Open decisions).
+    27	
+    28	What her age means for the design: every idea is tied to something she can see, one new
+    29	idea arrives at a time, and reading stays short.
+    30	
+    31	## Where it sits among other games
+    32	
+    33	- **Already exists:** block puzzles that move an agent through a maze (sequences, simple
+    34	  loops and conditions); adventure games where you type real code; logic-first
+    35	  programming puzzles with little charm.
+    36	- **What we copy:** build with blocks and run at once; highlight the block that is
+    37	  running; failure is a bonk into a wall, never a syntax error; celebrate success.
+    38	- **What is ours:** a Python-like block language with a code view; debugging and replay
+    39	  as part of the fun; dungeon-crawler juice (sound, particles, a hero with feelings,
+    40	  things to collect); automation rules that arrive slowly, not an auto-battler on day one.
+    41	
+    42	The strongest version is a bridge between block coding (no typing, concrete) and coding
+    43	adventures (story, rewards, progression), not a full RPG.
+    44	
+    45	## The teaching spine
+    46	
+    47	Four stages. Each one adds one idea and keeps everything before it.
+    48	
+    49	| Stage | What the player does | The idea it teaches |
+    50	|---|---|---|
+    51	| 1. Manual ("remote control") | Presses an arrow; the hero moves at once. The log shows `move_left()` | Every action is a command with a name; the grid's rules |
+    52	| 2. Recorder | Presses arrows to add moves to a queue, then presses Go | Plan first, run later. The key leap |
+    53	| 3. Editor | Gets a broken queue, or sees why a run failed, and fixes it: reorder, insert, delete | Debugging is programming, with no new language yet |
+    54	| 4. Automation | Uses blocks that repeat and blocks that decide (`if`), tied to things she can see, such as signs and monsters | Abstraction and rules |
+    55	
+    56	**Tedium is the motivation.** A new idea arrives when the old way gets annoying: a long
+    57	corridor makes "repeat" welcome. The player earns a new block because she wants it, like a
+    58	power-up, not because a tutorial names it.
+    59	
+    60	**Order of ideas:** sequences, loops (from tedium), conditions (from signs and sensors),
+    61	procedures ("a trick I can reuse"), state (a backpack, keys, counts, "move X steps"),
+    62	and, optionally, inheritance: a cursed dog whose moves are reversed overrides the normal
+    63	hero's movement. Where repeat and `if` fall relative to each other is open: the source
+    64	says both.
+    65	
+    66	## Concepts as things she can see
+    67	
+    68	| Concept | In the game | Why it works |
+    69	|---|---|---|
+    70	| A sequence of steps | A visible queue of action cards | The program counter becomes something she can watch |
+    71	| An algorithm | A saved path, a plan to reuse | A plan, not maths |
+    72	| Debugging | A ghost of the hero replaying the run into the wall | Failure is physical and visible |
+    73	| A function | A trick or spell in a spellbook | Learning a new ability |
+    74	| A loop | A "repeat" box wrapping blocks | Shows both scope and repetition |
+    75	| A variable | A backpack slot | Data is something she can hold |
+    76	
+    77	## Debugging is the curriculum
+    78	
+    79	Failure must be visible and fixable.
+    80	
+    81	- The block that is running is highlighted, and so is the hero's tile.
+    82	- A failed run stops on the failing block, with a bonk and a hint.
+    83	- Replay: the whole run, step by step, and back a few steps along a timeline.
+    84	- Shown on the map: the path taken (a ghost trail), bumps, signs read, which way each `if`
+    85	  went (true or false in the log; for rules, replaced 2026-12-04: the yes or no shows on
+    86	  each card as the pointer passes, `ADR-0015`, and the log keeps only what happened,
+    87	  `ADR-0017`).
+    88	- A read-aloud button that speaks the program ("First, I move left..."), so she spots her
+    89	  own bug without being told the answer.
+    90	
+    91	## What the game must do
+    92	
+    93	- **Simulated Python.** Blocks stacked as lines, indentation for nesting, colons on control
+    94	  blocks. A read-only code view shows the same program as Python-like text.
+    95	- **One command, one tile.** Grid movement; the same level and program always give the
+    96	  same run (core-rule 9).
+    97	- **Two modes.** Manual mode (arrow keys) teaches the commands; program mode builds and
+    98	  runs a program.
+    99	- **A log.** Each step shows a friendly line and the command name.
+   100	- **Signs.** The hero reads them, and `if` reacts to them.
+   101	- **Mazes that grow.** Larger mazes make hand-steering tedious on purpose.
+   102	- **A small first command set,** about five. The source listed Move, Turn, Wait, Attack,
+   103	  Read. Movement is absolute (`move_up`, `move_down`, `move_left`, `move_right`), with no
+   104	  Turn; the hero faces the way it last tried to move, for later interactions with the tile
+   105	  in front (`ADR-0010`).
+   106	
+   107	## How the player builds programs
+   108	
+   109	- **Chosen: our own line-based block editor in Godot.** A vertical list of lines, each line
+   110	  one block, indentation shown as space before the block. She drags blocks from a toolbox;
+   111	  a placeholder shows where the block will land; she can reorder, insert and delete.
+   112	  Nesting inside repeat and `if` comes later. This fits the Python look and the game's art.
+   113	- **Rejected for the game: Blockly.** A mature block editor, but it is web technology, and
+   114	  embedding it in Godot complicates both desktop and web builds. It could still serve a
+   115	  separate web version or a level-authoring tool.
+   116	- **Rejected: Godot block-coding plugins.** They save time, but need adapting to sit inside
+   117	  the game, and add a maintenance risk.
+   118	- **Rejected: a separate web editor feeding the game.** Fastest to iterate on the editor,
+   119	  but the two halves can drift apart in behaviour, and offline packaging gets harder.
+   120	
+   121	## How programs run
+   122	
+   123	- A program is never arbitrary text. The editor produces a structured program, and our own
+   124	  interpreter runs it one command at a time (`_meta/architecture.md`).
+   125	- Each command remembers which line it came from, so the editor can highlight it.
+   126	- The interpreter can pause between commands for animation and teaching.
+   127	- A step limit stops endless loops.
+   128	
+   129	## What the game stores
+   130	
+   131	- **A level:** grid size, seed, difficulty settings, signs and their messages, start, goal,
+   132	  and later monster rules. Levels are data (`_meta/architecture.md`).
+   133	- **Progress:** levels unlocked, blocks earned (repeat unlocked, `if` unlocked).
+   134	- **A replay:** the program, the seed and the starting state, so a replay stays valid.
+   135	
+   136	## Other needs
+   137	
+   138	- **Runs in a desktop browser** with nothing to install, and stays light: no heavy runtime
+   139	  inside the web build.
+   140	- **Fast to change and try:** quick exports, easy playtests.
+   141	- **Juice that feels finished:** particles, bounce and squash, a hero that reacts; sound
+   142	  for footsteps, bonks and success.
+   143	- **Easy to maintain:** a deterministic core, levels in config, a save and replay format
+   144	  that stays stable.
+   145	
+   146	## Feel
+   147	
+   148	It has to be fun before it teaches; edtech that feels like homework fails. Juice comes
+   149	early: squash and stretch, footsteps, the bonk, confetti on success. Failure is playful.
+   150	Sound matters as much as art: footsteps, bonks and success stingers. Placeholder and free
+   151	tile art first, consistent art later.
+   152	
+   153	## Growth path
+   154	
+   155	The source's order of building, for reference; the plan owns the actual blocks
+   156	(`_meta/plans/bootstrap.md`).
+   157	
+   158	1. **The toy.** Fun with no code: grid, arrow keys, a maze with an exit and a win screen,
+   159	   the action log, juice.
+   160	2. **The recorder.** A side panel with the queue, Go, replay and line highlighting.
+   161	3. **The editor.** Reorder, insert, delete; broken programs to fix; repeat as the first big
+   162	   abstraction.
+   163	4. **The automation.** Signs, read, `if`; the log shows true or false; sensors if needed.
+   164	5. **The dungeon.** Generated mazes at scale, then enemies and loot, which lead to state
+   165	   and variables.
+   166	
+   167	## Later, and only when the earlier stages are fun
+   168	
+   169	- Sensors: `look_ahead()`, `at_junction()`, `can_move(direction)`.
+   170	- Markers: `drop_marker()`, `is_marker_here()`, to teach state and memory.
+   171	- Generated mazes: a recursive backtracker (always solvable), then 10–15% of the
+   172	  remaining walls removed to make loops. When these arrive next to hand-made levels is
+   173	  open.
+   174	- Monsters with combat as rules, not reflexes: `if hp < 3: use_potion() else: attack()`.
+   175	- Several heroes that share moves but differ in one: a scout jumps, a knight attacks, the
+   176	  cursed hero moves backwards.
+   177	- Sign text and other flavour written on the dev machine by a small local model (for
+   178	  example through Ollama), saved as data the game loads. No model runs inside the game.
+   179	- Python for the developer's tools: level generation, content, build scripts.
+   180	- A desktop-only expert mode with real Python, as a later decision (`ADR-0001`).
+   181	
+   182	## Risks
+   183	
+   184	| Risk | Impact | What we do |
+   185	|---|---|---|
+   186	| Building a programming editor instead of a game | Medium–high | About five commands early; small playable steps |
+   187	| Too much too soon for her | High | One idea per stage; hints; step-through; read-aloud |
+   188	| Educational but not fun | High | Juice and story early; collectibles; celebrate success; playful failure |
+   189	| Python in the web build | High | Not done: Simulated Python only (`ADR-0001`) |
+   190	| Older browsers (old Chromebooks, WebGL2 quirks) | High in the source | 2D only, light web build. `ADR-0002` dropped Chromebook support as a requirement |
+   191	| A difficulty curve that is off | High | Watch for drop-off at levels 2–3; playtest and instrument completion; change levels fast |
+   192	| Replays that differ from the run | High | Deterministic steps, fixed seeds, determinism tests (core-rule 9) |
+   193	| Drag and drop too fiddly | Medium | Big targets, simple gestures, maybe a tap-to-move editing mode |
+   194	| Signs too wordy for early readers | Medium | Icons and short words; read-aloud later |
+   195	| Generated mazes boring or too hard | Medium | Start hand-made; add the generator later, with limits |
+   196	| Web builds breaking often | Medium | Pinned versions, CI checks, smoke tests |
+   197	| Assets slowing the repo | Low | Placeholders first, Git LFS, size budgets for sound and images |
+   198	
+   199	## Concept in progress
+   200	
+   201	The owner's brainstorm of 2026-12-03 reshapes the core loop: hard mazes by hand, a route
+   202	handed to a character who walks it back, rules that save key presses. It is in
+   203	`design/concept.md`, undecided.
+   204	
+   205	## How it looks
+   206	
+   207	The visual language (pictures first, rules as assembled cards, conditions drawn as the
+   208	situation) is in `design/visual-language.md`, draft.
+   209	
+   210	## Research behind it
+   211	
+   212	The games to learn from, the teaching theory, and design ideas not yet adopted are in
+   213	`design/research-notes.md`.
+   214	
+   215	## Requirements
+   216	
+   217	The checkable list, with a success check per requirement, is `design/requirements.md`.
+   218	
+   219	## Open
+   220	
+   221	The forks this source leaves open are in the plan's Open decisions
+   222	(`_meta/plans/bootstrap.md`). `/design` takes them up, and playtests settle them.
+     1	---
+     2	title: Concept, the game loop the programming grows out of
+     3	type: design
+     4	status: draft
+     5	date_added: 2026-12-03
+     6	---
+     7	
+     8	# Concept
+     9	
+    10	Working notes from the owner's brainstorm of 2026-12-03 and the proposals that answered
+    11	it. Nothing here is decided; each idea is a hypothesis until an experiment or playtest
+    12	settles it (core-rule 11). Decisions move to `design/vision.md` or a decision record.
+    13	
+    14	## The owner's brief, 2026-12-03
+    15	
+    16	- **Fun first.** Not a pure educational game: fun, challenging and interesting on its own.
+    17	  Programming must come out of the game's needs.
+    18	- **Reference: Soda Dungeon** (an idle dungeon crawler): combat runs by itself, you can take
+    19	  control, and you can set a few rules. It has no maze and allows few rules; a reference
+    20	  only.
+    21	- **Early levels are real, hard mazes,** like those in maze books, solved by hand. Each
+    22	  one a little harder.
+    23	- **Scoring** by steps, or by time, or both; undecided.
+    24	- **Hand the map over.** At the exit you give the route you walked to a character (for
+    25	  example a bear going home to its honey), who walks it back. The fewer steps it needs, the
+    26	  happier it is. This ties the log to the game: every move is an action the bear repeats.
+    27	- **Manual and automatic moves cost differently.** A key press is a full action; an
+    28	  automatic move is a lighter one. Rules that save key presses earn points. First example:
+    29	  at a corner with one way on, the hero turns by itself ("if right and ahead are blocked,
+    30	  go left").
+    31	- **The hard part:** a branch whose dead end is far down the line. Automating that needs
+    32	  memory: knowing a tile was visited, and marking it as a dead branch.
+    33	- **Later:** traps, doors, buttons, enemies; loops, control flow, memory and data
+    34	  structures; inheritance (a barbarian that extends a warrior and overrides a behaviour).
+    35	- **Two presentations:** visual for younger players (blocks like Lego, memory as visible
+    36	  cubes in an array), a console for older ones.
+    37	- **A world that scales,** interesting for adult players too, where better programs, not
+    38	  more `if`s, are what the game rewards.
+    39	- **Step by step, with experiments.**
+    40	
+    41	## Proposals in answer (untested)
+    42	
+    43	1. **The player sees the whole maze; the hero sees only its neighbours.** Decided
+    44	   2026-12-03 (`ADR-0011`). Solving by eye
+    45	   is the maze-book fun. Programming is teaching a short-sighted hero what you can see
+    46	   from above. This is also why rules need memory: the hero cannot see that a branch dead-
+    47	   ends five tiles on.
+    48	2. **Two scores, two skills.** *Effort:* how many keys you pressed (rules lower it).
+    49	   *Route:* how many steps the bear walks (a clean route raises it). No timer at first: a
+    50	   clock rewards rushing, the opposite of planning.
+    51	3. **The bear's walk is the first program.** Your log is the route. Detours into dead ends
+    52	   show in the log as moves there and back. Removing them before handing over the map is
+    53	   the first editing and debugging, with no new concepts.
+    54	4. **Rules are reflexes.** When you press nothing, the hero follows its rules; when no rule
+    55	   fits, it stops and waits for you. First reflex: keep walking down a corridor. Second:
+    56	   turn round at a dead end. Each rule means fewer stops and fewer presses.
+    57	5. **Memory as chalk, then thread.** The hero marks tiles with chalk; rules can read marks
+    58	   ("never enter a tile with two marks"). This is Trémaux's maze-solving method, and it
+    59	   solves the far dead end with something she can see. Later, Ariadne's thread: laid while
+    60	   walking forward and wound up when going back, which is a stack. Later still, a notebook
+    61	   map (a dictionary).
+    62	6. **The rules run in a loop.** Every step the hero checks its rules in order: that is the
+    63	   body of a `while` loop, made explicit when loops arrive.
+    64	7. **One program, two views.** Blocks for younger players and Simulated Python text for
+    65	   older ones edit the same stored program (`ADR-0001`). Blocks first.
+    66	8. **It fits the existing spine:** manual (pressing keys), recorder (the bear repeats the
+    67	   log), editor (cleaning the route), automation (reflexes, then memory).
+    68	
+    69	## Open
+    70	
+    71	- Score by presses and route, or include time?
+    72	- Who receives the map, and the story around it (story stays open in the plan).
+    73	- How big the first maze is, and whether it fits on one screen.
+    74	
+    75	## Experiments
+    76	
+    77	- **E1, the hand-over** (approved and built 2026-12-03; playtest is plan block 4.1b): a hard, fully visible maze solved by hand; at the exit the bear
+    78	  replays the logged route; two scores shown. Question: is a hard manual maze fun for her,
+    79	  and does she connect the log with the bear's walk?
+    80	- **E2, the corridor reflex** (built 2026-12-03; see below): the same mazes with one built-in reflex she can switch on.
+    81	  Question: does saving key presses make her want more rules?
+    82	
+    83	## E1, the owner's first play, 2026-12-03
+    84	
+    85	The owner played maze 1 (52 key presses; the bear's 48 steps equalled the best route) and
+    86	asked for:
+    87	
+    88	1. **The bear repeats exactly what you did,** bumps included. It skipped bumps, so it looked
+    89	   as if it took the best route rather than yours.
+    90	2. **A much bigger maze and window** on a large screen.
+    91	3. **Holding a key keeps moving,** one move after another.
+    92	4. **A much bigger action log.**
+    93	5. **Speed control for the bear's replay.**
+    94	6. **The bear's bump is much bigger** than the hero's: a real crash.
+    95	
+    96	All six were built the same day. Point 3 reverses the old rule "holding a key does not
+    97	repeat" (`design/requirements.md`, R1).
+    98	
+    99	**Follow-up, 2026-12-03.** A bump costs the bear two moves (`config/scoring.tres`,
+   100	`bump_cost`). The owner reviewed E1 and approved it; the playtest with the player waits
+   101	until the game is more mature. Next: E2.
+   102	
+   103	## Random mazes, 2026-12-03
+   104	
+   105	Mazes are random (the owner's request): each new maze draws a fresh seed, kept with it.
+   106	"Play again" and restart replay the same maze, so a score can be beaten; "Next maze" draws
+   107	a new one. The seed goes into telemetry (`level_start`), so any maze can be rebuilt. The
+   108	generator is our own recursive backtracker (`game/src/logic/maze_generator.gd`): Godot has
+   109	no maintained maze library, and the algorithm is about 40 lines.
+   110	
+   111	## E2, built 2026-12-03
+   112	
+   113	The corridor walker: a switch (button or C) that keeps the hero walking while there is
+   114	exactly one way on, not counting the way back, so corridors and single corners take no key
+   115	presses. The rule shows in the side panel as Simulated Python. Reflex moves are logged as
+   116	`auto:`, animated, free of key presses, and repeated by the bear. Off by default, so E1
+   117	plays as before. Question for its playtest: does saving key presses make her want more
+   118	rules?
+   119	
+   120	## E3, the owner chose all three, 2026-12-03
+   121	
+   122	Built in order A, B, C, one experiment per step. A is built: a small rules engine where
+   123	each rule is "if condition: action", run top to bottom each step, a move ending the step.
+   124	The starter rules are "leads nowhere: chalk it", "one way on: take it", "dead end: turn
+   125	back". Together they seal a dead branch: the hero chalks the dead end, turns back, chalks
+   126	each branch tile on the way out, and stops at the junction. Order matters (turning back
+   127	first leaves no chalk), which C lets her discover. All rules start off, so a new game
+   128	plays by hand.
+   129	
+   130	B is built: at the exit, a map editor lists the route with each line's end tile and
+   131	draws it on the maze. A stretch can be cut only when the hero ends it on the tile where it
+   132	started, so a cut never breaks the route: a detour into a dead end and back, or a single
+   133	bump (which costs the bear two). Undo, then "Give the map to the bear". The score keeps
+   134	the real key presses.
+   135	
+   136	C is built: "Edit rules" turns the rule panel into a builder filling the right-hand column.
+   137	Each rule has a condition menu and an action menu (any pairing allowed, so odd rules can
+   138	be tried), with Up, Down and Delete; "+ Add rule" adds one. The Simulated Python updates
+   139	as she edits. Play mode keeps the compact switches, so the log stays big while playing.
+   140	
+   141	## E3 and the rule cards, the owner's play, 2026-12-04
+   142	
+   143	The owner played the build with rule cards and raised six points. The code facts beside
+   144	each were checked in `game/src/` the same day.
+   145	
+   146	1. **The X marks confuse.** With rule 1 ("leads nowhere: chalk it") off, Up onto a chalked
+   147	   tile bounced back down. Cause: the rules run after every hand move
+   148	   (`logic/manual_play.gd`, `try_move`), and rule 3 ("dead end: turn back") treats chalk as
+   149	   a wall. Switching rule 1 off stops new marks; old marks stay and other rules read them.
+   150	2. **The Code view is not real Python.** `if only_one_way_on(): take_that_way()` hides two
+   151	   things: Go repeats the rules until none moves the hero (up to 500 steps), and a move
+   152	   ends the pass. The owner wants it to be actual Python, with proper definitions.
+   153	3. **The C key** switches rule 2, the same as key 2. A leftover from E2's single walker.
+   154	4. **Go and loops.** The owner's view: one Go is one step in the control flow, "if this,
+   155	   then this". Repeating automatically is a separate thing, a loop, to be introduced on
+   156	   purpose with its own picture or symbol. Rule 2 should become a loop rather than an if.
+   157	5. **Scoring.** Editing the route before the hand-over is free, which is unfair. Ideas:
+   158	   pay points to edit; earn points when the bear walks; lose them for bumps and for steps
+   159	   over the best route. Games need winning and rewards, perhaps accumulated.
+   160	6. **Rule order is invisible.** A fourth rule "one way on: turn back" never fires, because
+   161	   rule 2 has the same condition and its move ends the pass. The game should show which
+   162	   rule fires on each Go. The action log lists moves, not rules; whether rules belong in it
+   163	   is open (they do not matter to the bear today, maybe later).
+   164	
+   165	Points 1, 2, 4 and 6 are one question, the execution model: when rules run, how often, and
+   166	what the screen shows. `/design` takes it first; point 5 is a later `/design`; point 3 is a
+   167	small build.
+   168	
+   169	Decided the same day: Go runs the rules once and hand moves run none (`ADR-0013`); by
+   170	default every rule runs in order as a plain `if` (`ADR-0014`). The owner on the second:
+   171	all three ways of combining rules (plain `if`s, end turn, first match) are valid code, to
+   172	be earned stage by stage, and capabilities arrive step by step; the default is the most
+   173	natural one for a layman.
+   174	
+   175	Later the same day the owner asked that Space presses queue ("press space 10 times, it
+   176	performs 10 steps"), that the queue be visible, and that it be cancelled once a pass
+   177	fires nothing, "so you're back to manual". Built in block 4.1l, cancelling when a pass
+   178	changes nothing. The owner then named the queue a global `for` loop, with a global
+   179	`while` to come, special because it controls the switch between automatic and manual.
+   180	Recorded as an open design question (`_meta/plans/bootstrap.md`, Open decisions).
+     1	# Nili game
+     2	
+     3	A small 2D maze game that teaches children to program: instead of steering the hero
+     4	key by key, the player plans its moves, runs them, and fixes what went wrong.
+     5	
+     6	This file loads every session, so it says how to work here and where to look. The
+     7	rest is read on demand.
+     8	
+     9	## What this is
+    10	
+    11	The owner is building the game first for their daughter: she plays it, tests it, and may
+    12	design levels. It is also the owner's learning project in small-scale game development,
+    13	and it may go to Steam once it is fun. Steam is a later gate, not a requirement today
+    14	(`_meta/decisions/ADR-0002-goal.md`).
+    15	
+    16	The teaching spine is Manual, Recorder, Editor, Automation: press keys, then queue moves
+    17	and press Go, then fix a broken program, then use repeat and if. The engine is Godot 4
+    18	with GDScript. The player sees "Simulated Python", blocks that look like Python and that
+    19	the game runs itself (`_meta/decisions/ADR-0001-engine.md`).
+    20	
+    21	Done, for now, means she plays a build on her own and wants another level. The owner's
+    22	words and the coverage checklist are in `_meta/brief.md`.
+    23	
+    24	## How this differs from Insurance data service
+    25	
+    26	Both ship software under the same governance. This one is a game: its claims are tested
+    27	by a child playing, not by a frozen numeric test, so `/playtest` takes the place of
+    28	`/experiment`. Machinery and product share one `/build` verb until the work shows they
+    29	need two.
+    30	
+    31	## The rules that override everything
+    32	
+    33	1. **Raw material and recordings never reach a remote.** `.gitignore` is an allowlist.
+    34	   Her name and age may appear where they help explain the game; photos, video, voice
+    35	   and her school never go into a tracked file (core-rule 5).
+    36	2. **Nothing is pushed while the repo is public,** unless the owner says so for that push
+    37	   (core-rule 7).
+    38	3. **The simulation is deterministic.** Same level and same program give the same run.
+    39	   Replay, tests and telemetry all depend on it.
+    40	4. **Telemetry serves learning and carries no personal data:** random IDs, no names, no
+    41	   free text, internal use only, and it never changes the game (`ADR-0003`).
+    42	5. **Played beats planned.** A design question is not settled until a build was played and
+    43	   `/playtest` recorded it.
+    44	
+    45	The project's other rules are in `_meta/core-rules.md`.
+    46	
+    47	## The verbs
+    48	
+    49	Claude Code uses `/name`. Codex uses `$name`. Both read the same skill files.
+    50	
+    51	| Verb | Starts from | Answers |
+    52	|---|---|---|
+    53	| **`/start`** | nothing | Where are we, and what are the next blocks? Read only |
+    54	| **`/build [block]`** | an approved block | Does the game, or its machinery, do this, with tests? |
+    55	| **`/design [topic]`** | a level, mechanic or concept | What does this teach, and how will the player meet it? |
+    56	| **`/playtest`** | a build and one question | What did the player do, and what do we change? |
+    57	| **`/ingest [source]`** | a source file or archived doc | What is in it, what still holds, and where does it live now? |
+    58	| **`/handoff`** | the end of a session | Can a cold session pick up from the files alone? |
+    59	
+    60	Add a verb only when the same kind of work has repeated. Every verb obeys
+    61	`_meta/vector-protocol.md`: load, present the choices, stop.
+    62	
+    63	**Decisions are interviewed, in every verb.** The mechanic is `~/.claude/CLAUDE.md`
+    64	§ Decisions. In backlog mode, reversible ones are taken on recommendation instead
+    65	(`_meta/vector-protocol.md`). Claude and Codex review each other's governance changes under the same file's
+    66	§ Independent governance reviews, and each design batch and push under core-rule 12.
+    67	
+    68	## Opening and closing a session
+    69	
+    70	Run `/start`, or `$start` in Codex. `_meta/session-state.md` is the resume pointer. When it
+    71	disagrees with the disk, the disk is right. `/handoff` closes the session.
+    72	
+    73	## Map
+    74	
+    75	- `~/.claude/CLAUDE.md` — the portable rules, and the authority for them
+    76	- `_meta/brief.md` — the owner's words and the coverage checklist
+    77	- `_meta/core-rules.md` — this project's own rules
+    78	- `_meta/vector-protocol.md` — how a verb enters and presents work
+    79	- `_meta/architecture.md` — the deterministic core, the Godot views, the event log
+    80	- `_meta/engineering-standard.md` — Godot version, GDScript habits, tests
+    81	- `_meta/playtest-standard.md` — how one playtest runs and is recorded
+    82	- `_meta/planning-method.md`, `_meta/ingestion-standard.md` — plans; sources into records
+    83	- `_meta/ingestion-queue.md` — sources waiting for `/ingest`
+    84	- `_meta/decisions/` — decision records
+    85	- `_meta/plans/bootstrap.md` — the build plan and the current blocks
+    86	- `_meta/audits/` — reviews, with their evidence
+    87	- `_meta/archive/` — superseded documents, kept as sources
+    88	- `INDEX.md` — the longer map
+    89	- `game/` — the Godot project. `.github/workflows/` — CI and web deploy
+    90	- `design/` — the game's knowledge: vision, curriculum, levels, telemetry events
+    91	- `Raw/`, `Input/` — originals and the intake queue, gitignored
+    92	
+    93	## Conventions
+    94	
+    95	- Dates are `YYYY-MM-DD`.
+    96	- Tests: `./game/run_tests.sh` from the repository root. Godot is `~/.local/bin/godot`.
+    97	- Commit named paths only (`~/.claude/CLAUDE.md` § Project governance).
+    98	- In chat, expand every id on first use: what it is, plus one example.
+
+ succeeded in 0ms:
+total 76
+drwxrwxr-x 16 boris boris  4096 Dec  8 19:37 .
+drwxrwxr-x  6 boris boris  4096 Dec  8 19:41 ..
+-rw-rw-r--  1 boris boris 11136 Dec  2 20:41 2026-12-02-founding-review.md
+drwxrwxr-x  3 boris boris  4096 Dec  7 18:51 commit-rule-review-2026-12-07
+drwxrwxr-x  4 boris boris  4096 Dec  4 21:56 design-batch-review-2026-12-04
+drwxrwxr-x  4 boris boris  4096 Dec  7 20:33 design-batch-review-2026-12-07
+drwxrwxr-x  3 boris boris  4096 Dec  8 19:28 governance-revisit-2026-12-08
+drwxrwxr-x  3 boris boris  4096 Dec  4 21:37 new-project-review-points-2026-12-04
+drwxrwxr-x  3 boris boris  4096 Dec  4 21:29 play-check-review-2026-12-04
+drwxrwxr-x  4 boris boris  4096 Dec  4 22:35 push-review-2026-12-04
+drwxrwxr-x  4 boris boris  4096 Dec  7 21:40 push-review-2026-12-07
+drwxrwxr-x  4 boris boris  4096 Dec  8 18:24 push-review-2026-12-08
+drwxrwxr-x  4 boris boris  4096 Dec  8 19:42 push-review-2026-12-08-b
+drwxrwxr-x  3 boris boris  4096 Dec  4 21:48 review-tool-live-read-2026-12-04
+drwxrwxr-x  6 boris boris  4096 Dec  3 00:46 rules-review-2026-12-02
+drwxrwxr-x  4 boris boris  4096 Dec  2 21:02 scaffold-review-2026-12-02
+drwxrwxr-x  5 boris boris  4096 Dec  4 22:05 second-opinion-review-2026-12-04
+     1	# Governance revisit and doc-audit baseline, 2026-12-08
+     2	
+     3	Phase 6 of `_meta/plans/bootstrap.md`, run at the start of session 5. It answers the
+     4	phase's four questions and is the first `/audit-docs` run, so later runs compare with it.
+     5	Author: Claude (Opus 5.5). Review: Codex, recorded under Review below.
+     6	
+     7	## Verdict
+     8	
+     9	The governance layer mostly matches the work. Three practices that had been repeated
+    10	were written down nowhere, or only in the plan and the resume pointer: the owner's play,
+    11	the working modes, and the review time limit. The other findings were stale lines (paths,
+    12	lists, a skill's close) and copied values. One finding changes what the player meets, so
+    13	it went to the owner, not into a fix: the Recorder rung (O-9).
+    14	
+    15	## Scope and mechanical pre-pass
+    16	
+    17	- Manifest: `_meta/doc-audit.md`.
+    18	- Audited: `CLAUDE.md`, `INDEX.md`, the 17 files in `_meta/*.md`, the six `SKILL.md`
+    19	  files, in full. `_meta/decisions/` and `design/` were checked by targeted searches
+    20	  against the state signals, not read line by line. Plans are outside the manifest's
+    21	  scope; the Phase 6 questions reached them anyway (marked "plan").
+    22	- Mechanical checker: none configured. The light structural check found frontmatter on
+    23	  every `_meta/*.md`.
+    24	
+    25	## The four Phase 6 questions
+    26	
+    27	1. **Verbs.** Evidence from `git log` (191 commits): `/start`, `/build` and `/handoff`
+    28	   run every session; `/design` ran on 2026-12-04 and 2026-12-07; `/ingest` cleared its
+    29	   queue on 2026-12-02; `/playtest` has never run, because the owner postponed her
+    30	   first playtest (block 4.1b). All six are kept. `/playtest` is Phase 5 and an exit
+    31	   criterion; `/ingest` costs nothing while idle. `/design`'s close is fixed (O-7). No
+    32	   verb is added: push reviews repeated three times, but `review-briefs.md` and
+    33	   `/handoff` step 7 already hold the procedure.
+    34	2. **Unwritten rules.** G-1, G-2, G-3 below. All three are written down now.
+    35	3. **Tier-3 files** (files the archetype says appear only once the work needs them).
+    36	   `session-state.md` and `ingestion-log.md` exist. `decisions.md` is not needed: the
+    37	   ADR folder does that job. `system-history.md` is not needed: `git log` and the closed
+    38	   blocks do that job. `system-backlog.md` is close to earning its place: the owner calls
+    39	   the open Phase 4 blocks "the backlog", and block ids ran out of letters at 4.1z.
+    40	   Taken on recommendation: no new file yet. New Phase 4 blocks are numbered 4.5 onward,
+    41	   and open blocks move to `system-backlog.md` when the bootstrap plan closes.
+    42	   Weighed: creating it now means rewiring `/build`, `vector-protocol.md` and `/start`
+    43	   in the middle of Phase 4, for six open blocks.
+    44	4. **Archetype duplication.** `vector-protocol.md` is the archetype's Tier-1 copy (a
+    45	   file copied from the template on purpose); its project-specific parts are only the
+    46	   verbs and queues. The router follows the skeleton, including the second-opinion line.
+    47	   Nothing to change.
+    48	
+    49	## Findings
+    50	
+    51	### Gaps
+    52	
+    53	- [G-1] High·High `_meta/core-rules.md` rule 11, `_meta/playtest-standard.md`. The
+    54	  owner's play of prototypes (2026-12-03, 2026-12-04, 2026-12-08) drives decisions
+    55	  (`ADR-0013` and `ADR-0026` cite it), but the rules said only a recorded playtest settles
+    56	  anything. Fixed: an "Owner play" section says what it settles (controls, build order),
+    57	  what it never settles (teaching claims), and how its notes are recorded. Rule 11 points
+    58	  there. Taken on recommendation.
+    59	- [G-2] Medium·High `_meta/plans/bootstrap.md` You are here, `_meta/session-state.md`.
+    60	  The working modes (plan-wide auto-start, 2026-12-02; backlog mode, 2026-12-08) lived
+    61	  only in a plan and the resume pointer, but "a plan is not a rule". Fixed: defined in
+    62	  `vector-protocol.md` under auto-start; the plan row and the resume pointer point there.
+    63	- [G-3] Medium·High `_meta/session-state.md`. "A review is capped at 900 s: attach the
+    64	  files" lived only in the resume pointer, which `/handoff` rewrites. Fixed: in
+    65	  `review-briefs.md`, pointing at `timeout_seconds` in the review tool's config rather
+    66	  than copying 900.
+    67	
+    68	### ROT, outdated
+    69	
+    70	- [O-1] Medium·High `INDEX.md` Game table: `src/adapters/scenes/game_root.tscn` and
+    71	  `src/adapters/resources/demo_level.tres` do not exist. Now `src/views/game_root.tscn`
+    72	  and `src/data/levels/`. Fixed.
+    73	- [O-2] Medium·High `INDEX.md`: `audits/` said "the founding review and the scaffold
+    74	  review"; there are 13 folders plus the founding review. Fixed: described, not listed.
+    75	- [O-3] Low·High `INDEX.md`: "created later" named `session-state.md`, `ingestion-log.md`
+    76	  and `design/` files, all existing. Fixed: only `playtests/` and `design/levels/` are
+    77	  still to come; the two existing files got rows.
+    78	- [O-4] Medium·High plan, deliberately not: "the drag-and-drop Editor ... reopens after
+    79	  the first playtest", but block 4.1h built drag-and-drop (`ADR-0023`). Correction
+    80	  added below the list (the plan is not rewritten).
+    81	- [O-5] Medium·High plan, deliberately not: "Procedural mazes. Reopens once the hand-made
+    82	  campaign teaches well", but mazes have been random since 2026-12-03
+    83	  (`game/src/logic/maze_generator.gd`). Correction added.
+    84	- [O-6] Low·High plan, open decisions: the visual-language item listed "drag or tap" and
+    85	  "the log as icons" as open; `ADR-0023` and block 4.1l answered them. Annotated.
+    86	- [O-7] Medium·High `.claude/skills/design/SKILL.md` close: "write
+    87	  `design/levels/<nn>-<slug>.md` ... the first `/design` creates these files". Two
+    88	  design sessions ran and none was written, because mazes are generated; the real output
+    89	  was curriculum entries and decision records. Fixed.
+    90	- [O-8] Low·High `.agent-setup.json`, `_meta/brief.md` B3: two native Claude checks were
+    91	  listed pending. Session 5 opened with `/start` in Claude Code, which loaded the router
+    92	  and read real state (date, git, the resume pointer, the plan, `Input/`). Moved to
+    93	  validated, with this report as evidence; the earlier three still rest on
+    94	  `_meta/audits/scaffold-review-2026-12-02/review.md`. The Codex `$start` check stays
+    95	  pending.
+    96	- [O-9] High·Medium `CLAUDE.md` "The teaching spine" and plan block 4.2. The router
+    97	  glosses Recorder as "queue moves and press Go", and 4.2 plans that. But
+    98	  `design/concept.md` point 8 maps Recorder to the bear repeating the logged route,
+    99	  built in E1. Not fixed: which one holds changes what she meets. Added to the plan's
+   100	  open decisions for the owner.
+   101	
+   102	### ROT, redundant
+   103	
+   104	- [R-1] Medium·High `_meta/brief.md` B2 ("`ADR-0001` to `ADR-0027`") and `INDEX.md`
+   105	  (a roster of all 27 ADR titles). Both are copies of what the folder already says, and
+   106	  each new ADR made them stale. Fixed: both point at `_meta/decisions/`. Durability: the
+   107	  index row now says `ls _meta/decisions` lists them, so there is no list left to update.
+   108	- [R-2] Low·High `_meta/session-state.md`: the Codex model name was copied from the
+   109	  review tool's config. Fixed: points at the config.
+   110	
+   111	### Passes with no findings
+   112	
+   113	Purpose fitness, cross-reference integrity, structure and location, consistency: no
+   114	findings beyond the ones above. One self-check: the first draft of the new
+   115	`vector-protocol.md` text said backlog mode still stops for choices about what the
+   116	player meets. That contradicts the owner's wording of 2026-12-08 and `ADR-0027`. Fixed
+   117	before review.
+   118	
+   119	## Trajectory review
+   120	
+   121	> Trajectory: the game is moving from mechanics prototypes the owner plays toward the
+   122	> teaching ladder (4.1x) and her first playtest (Phase 5). Work arrives as the owner's
+   123	> play notes, handled in backlog mode.
+   124	
+   125	- [TR-1] "Web is the playtest channel" (`_meta/architecture.md`, Platforms) and the
+   126	  release smoke test (`_meta/release-standard.md`). The last tag is `v0.0.7`, made
+   127	  2026-01-10, before the scaffold. The owner plays the desktop build from the dock
+   128	  shortcut, and the smoke test has not grown with the rule cards, loops or Go. Which
+   129	  device she plays on is still open. Disposition: revisit on trigger, when block 5.1
+   130	  tags the build for her playtest.
+   131	- [TR-2] The bootstrap plan as the backlog's home. Its target text ("Manual and Recorder
+   132	  modes, five levels") came before the rule model, and Phase 4 holds 26 lettered
+   133	  blocks. Disposition: revisit on trigger, when the plan closes (Tier-3 answer above).
+   134	- [TR-3] Each push needs the owner's yes and a Codex review (core-rules 7 and 12): three
+   135	  push reviews in five days. Disposition: keep. The standing push permission is already
+   136	  an open decision for the owner.
+   137	- [TR-4] `/ingest` idle since 2026-12-02. Disposition: keep; `Input/` stays the way in
+   138	  for references.
+   139	
+   140	## Next actions
+   141	
+   142	1. The owner answers O-9, the Recorder rung (plan, Open decisions).
+   143	2. The owner reviews the decisions in the plan's Taken on recommendation list.
+   144	3. No waivers recorded: every finding was fixed or sent to the owner.
+   145	
+   146	## Review
+   147	
+   148	See `review.md` in this folder.
+
+exec
+/bin/bash -lc "nl -ba _meta/plans/bootstrap.md | sed -n '85,176p'" in /home/boris/claude_projects/Nili game
+ succeeded in 0ms:
+    85	  2026-12-02: `tools/check_core_boundary.sh`, run first by `run_tests.sh`, so CI runs it;
+    86	  each of its six patterns seen failing.
+    87	
+    88	### Phase 3 — The event log
+    89	
+    90	- [x] 3.1 Core produces one event stream per run (`ADR-0003`). Done 2026-12-02: `RunEvent`
+    91	  (`run_started`, `move`, `goal_reached`), recorded by `ManualPlay`; a restart opens a new run.
+    92	- [x] 3.2 Local sink: save each run's events to a file. Done 2026-12-02: `TelemetrySink` maps
+    93	  core events to `design/telemetry.md`, one JSON line each in
+    94	  `user://telemetry/session-<id>.jsonl`; checked against a real run.
+    95	- [x] 3.3 Golden regression test on a stored run. Done 2026-12-02:
+    96	  `golden/manual_play_events.jsonl`, the event stream of the 14-step golden script.
+    97	- [ ] 3.4 Web sink, after 1.1 settles hosting. Parked 2026-12-03 (`ADR-0009`): telemetry stays
+    98	  on the device until after the first playtest.
+    99	
+   100	### Phase 4 — Recorder, levels, juice
+   101	
+   102	- [ ] 4.1 `/design` the first five levels: what each teaches, and how she meets it. Reopened
+   103	  2026-12-03 by the owner's concept brainstorm (`design/concept.md`): the loop comes first,
+   104	  then the levels. A first five-level sketch (manual, recorder, fix-it) was set aside.
+   105	- [x] 4.1a Build experiment E1, the hand-over (`design/concept.md`): a hard visible maze solved
+   106	  by hand, the bear replays the route, two scores (key presses, bear's steps). Done
+   107	  2026-12-03: three generated mazes (best routes 48 and 152 steps, then larger), the bear
+   108	  walks the route while the log replays its commands, then presses, steps and 1-3 stars.
+   109	  Play it from the dock shortcut.
+   110	- [ ] 4.1b `/playtest` E1 with her: is the hard manual maze fun, and does she link the log
+   111	  to the bear's walk? Postponed 2026-12-03: the owner played and approved E1, and wants the
+   112	  game more mature before she plays.
+   113	- [x] 4.1c Build experiment E2, the corridor reflex (`design/concept.md`): a reflex she can
+   114	  switch on that keeps the hero walking down corridors and round single corners; automatic
+   115	  moves cost no key press. Done 2026-12-03, with random mazes (a new seed per maze).
+   116	- [x] 4.1d E3 A: chalk and the dead-end rule (`design/concept.md`). Done 2026-12-03: a rules
+   117	  engine (`Rule`, `RuleBook`, `RuleRunner`) runs "if condition: action" rules top to bottom;
+   118	  three starter rules (leads nowhere: chalk it; one way on: take it; dead end: turn back)
+   119	  seal dead branches with chalk; switches 1-3 and C.
+   120	- [x] 4.1e E3 B: cut detours from the route before the bear walks. Done 2026-12-03: at the
+   121	  exit a map editor lists the route; a stretch can be cut only if the hero ends it where it
+   122	  started (a detour, a bump); undo; the bear walks the cleaned route; presses stay real.
+   123	- [x] 4.1f E3 C: the rule builder (choose condition, action and order). Done 2026-12-03:
+   124	  "Edit rules" opens a builder in the right column: condition and action menus per rule,
+   125	  Up, Down, Delete, Add; Simulated Python updates live; telemetry records `rules_changed`.
+   126	- [x] 4.1g Rule cards (`ADR-0012`). Done 2026-12-03: `RuleCard` draws each rule with a
+   127	  WHEN half (3x3 situation picture plus symbol) and an arrow-shaped DO half; Pictures,
+   128	  Symbols, Words and Code views; click flips a card to words and Python.
+   129	- [x] 4.1k The execution model (`ADR-0013`, `ADR-0014`, `ADR-0015`, `ADR-0017`). Done
+   130	  2026-12-04: Go runs the switched-on rules once as plain `if`s; key presses run none; the
+   131	  core records `rule_checked` events and names the rule on each move and chalk mark;
+   132	  `Happening` builds the cause-and-effect log and `Route` reads moves from it; Go plays
+   133	  back step by step (pointer, yes/no badges, `rule 2: move_down()` in the log); the Code
+   134	  view reads `if hero.only_one_way_on():`; the C key is gone. ADR-0014's hand trace held;
+   135	  the starter rules stay as they are, since finding the sealing order is the puzzle.
+   136	- [x] 4.1l The Column layout (`ADR-0016`, `ADR-0019`). Done 2026-12-04: the program fills
+   137	  the right column under one speed row (Go playback and the bear); rules scroll and the
+   138	  pointer's rule stays in view; the old action log is replaced by `LogStrip` under the maze
+   139	  (icons, words or code by the view switch, key cap or rule-number badges, the bear's
+   140	  step lit). Go presses during a playback queue and show on the Go button ("Go (Space)
+   141	  +3"); a pass that changes nothing drops the queue with a note (the owner's request).
+   142	  Play check: `game/tests/visual/play-check-rules.md`.
+   143	- [ ] 4.1m The hero's library (`ADR-0018`): a `Hero` class in real Python at two levels,
+   144	  Child and Full, each one `.py` file shown in the Code view, and a CI test that runs every
+   145	  level against a mock maze and compares runs with the game. Settle first how the Child
+   146	  file runs although it shows lower methods without bodies (design-batch review,
+   147	  2026-12-04): most likely the Child class inherits them from a base class the Child view
+   148	  does not show.
+   149	- [x] 4.1h Picture cards in edit mode: build rules by choosing cards, not words. After 4.1l.
+   150	  Done 2026-12-07 (`ADR-0023`): edit mode keeps the picture cards; a tray holds the "when"
+   151	  and "do" pieces; drag a piece onto a rule, or tap it and then the rule (the other
+   152	  pieces fade while one is chosen); drag a rule onto another to move it; Up, Down and
+   153	  Delete stay. The word menus are gone.
+   154	- [x] 4.1i The action log as a strip of icons. Folded into 4.1l and done there, 2026-12-04.
+   155	- [ ] 4.1n The Workshop and Mini layouts (`ADR-0016`), when programs outgrow the column.
+   156	  Also the Code view's pointer (push review, 2026-12-04): mark the line being read, and
+   157	  scroll a long program to it, as the card views do (`ADR-0015`).
+   158	  Seen 2026-12-08 (editor play check): a two-line note under the header pushes the third
+   159	  rule below the scrolling list's edge; the column is already full with the edit tray.
+   160	- [ ] 4.1o `/design` scoring and rewards: paying to edit the route, earning from the bear's
+   161	  walk, losing for bumps and extra steps (`design/concept.md`, the owner's play of
+   162	  2026-12-04, point 5).
+   163	- [ ] 4.1p The log strip, browsable (the owner's notes, 2026-12-04, asked again 2026-12-08;
+   164	  shape decided by `ADR-0027`):
+   165	  the "+N" cell opens the earlier cells, and tapping a cell shows its details: what it
+   166	  was in words and code, and the rule that caused it, with that rule's condition and
+   167	  action as they were when it fired. More details will join as causes and effects grow
+   168	  (`ADR-0017`).
+   169	- [ ] 4.1q `/design` how a rule knows which way is "on" (the owner, 2026-12-07; backlog):
+   170	  mid-corridor, "one way on: take it" goes the way the last move went. As built, every
+   171	  move sets the hero's facing (`ADR-0010`), a bump into a wall included, and "the way
+   172	  back" is the opposite of facing (`game/src/logic/rule_runner.gd`, `ways_on`). So after
+   173	  Left the rule walks on left; after a bump Up in a left-right corridor both sides count
+   174	  and the rule says "no"; at the start, with no facing yet, every side counts. The hero is
+   175	  drawn as a plain circle, so facing is invisible. Open: is facing the right input, should
+   176	  a bump turn the hero, and how she sees which way the hero faces.
+
+exec
+/bin/bash -lc "rg -n -i 'queue|recorder|pre-plann' _meta/decisions/ADR-*.md | rg -i 'Recorder|pre-plann'" in /home/boris/claude_projects/Nili game
+ exited 127 in 0ms:
+/bin/bash: line 1: rg: command not found
+/bin/bash: line 1: rg: command not found
+
+exec
+/bin/bash -lc "awk '/"'^### Phase 4/{s=1} /''^### Phase 5/{s=0} s && /''^- '"\\[ \\]/{print NR,"'$0; n++} END{print n,"unchecked blocks"}'"' _meta/plans/bootstrap.md" in /home/boris/claude_projects/Nili game
+ succeeded in 0ms:
+102 - [ ] 4.1 `/design` the first five levels: what each teaches, and how she meets it. Reopened
+110 - [ ] 4.1b `/playtest` E1 with her: is the hard manual maze fun, and does she link the log
+143 - [ ] 4.1m The hero's library (`ADR-0018`): a `Hero` class in real Python at two levels,
+155 - [ ] 4.1n The Workshop and Mini layouts (`ADR-0016`), when programs outgrow the column.
+160 - [ ] 4.1o `/design` scoring and rewards: paying to edit the route, earning from the bear's
+163 - [ ] 4.1p The log strip, browsable (the owner's notes, 2026-12-04, asked again 2026-12-08;
+169 - [ ] 4.1q `/design` how a rule knows which way is "on" (the owner, 2026-12-07; backlog):
+227 - [ ] 4.1x `/design` the teaching ladder (`ADR-0022`): where she meets each structure and
+236 - [ ] 4.1z Pictures for the loop and "otherwise" cards. The Repeat ×N, Repeat until stuck
+240 - [ ] 4.1j The five-minute icon test with the player (`design/visual-language.md`, The
+242 - [ ] 4.2 Recorder: queue moves, press Go, watch them run with the current step highlighted.
+245 - [ ] 4.3 Levels as data, with a simple level select.
+246 - [ ] 4.4 Bonk, win and step effects; first sounds. The world is drawn with rectangles
+13 unchecked blocks
+
+exec
+/bin/bash -lc "nl -ba _meta/session-state.md && nl -ba _meta/core-rules.md | sed -n '20,56p'" in /home/boris/claude_projects/Nili game
+ succeeded in 0ms:
+     1	# Session state
+     2	
+     3	Resume pointer. When it disagrees with the disk, the disk is right.
+     4	
+     5	- **Date:** 2026-12-08
+     6	- **Session:** 4 closed (ran 2026-12-07 to 2026-12-08). Next is session 5, which opens the
+     7	  plan's Phase 6, the governance revisit.
+     8	- **Working mode:** backlog mode since 2026-12-08 (`_meta/vector-protocol.md`, Two
+     9	  shortcuts). Pushes, money and anything hard to undo still stop for the owner.
+    10	
+    11	## What is live
+    12	
+    13	- Built this session, as owner prototypes: picture-card editing by drag or tap (4.1h),
+    14	  Repeat ×N (4.1u), Repeat until stuck with a round limit (4.1v), "otherwise" chains
+    15	  (4.1w), Go cells in the log strip (4.1y), the queue counter, Esc and held Space (4.1t),
+    16	  and the end-of-maze key fixes (4.1r, 4.1s). Decisions `ADR-0021` to `ADR-0027`.
+    17	- Commits are made without asking (core-rule 7, 2026-12-07); pushes still need the yes.
+    18	- Tests: `./game/run_tests.sh`, 161 passing. Play checks: `game/tests/visual/`, two
+    19	  drivers; the editor check refuses below 20 fps, so keep its window visible.
+    20	- Pushed up to `26a9ed9` on 2026-12-08, after Codex push reviews; later commits are local.
+    21	- Codex reviews: model and time limit are in `review.py`'s config; how to brief one is
+    22	  `_meta/review-briefs.md`.
+    23	
+    24	## Waiting on the owner
+    25	
+    26	- Play the loop and chain prototypes (4.1u–4.1w): the teaching ladder `/design` (4.1x)
+    27	  waits for that play.
+    28	- Review the decisions listed under Taken on recommendation in the plan (`ADR-0027`, and
+    29	  the governance revisit's three).
+    30	- The session "Define second-opinion points in existing projects": answers on eight
+    31	  projects; its Commerce branch is unmerged.
+    32	- The player's first playtest (4.1b): postponed until the game is more mature.
+    33	
+    34	## Recommended next
+    35	
+    36	Phase 6 (governance revisit) is done (2026-12-08). Next, the backlog in backlog mode:
+    37	4.1p (the browsable log, `ADR-0027`), then 4.1q, 4.1m, 4.1n and 4.1o. 4.1x waits for the
+    38	owner's play; 4.1z comes after 4.1x.
+    20	   becomes live only by `/ingest`: read, judged, and recreated in this project's own
+    21	   shape. Nothing is copied across as it was.
+    22	3. **Game knowledge lives in `design/`.** Vision, curriculum, levels and the telemetry
+    23	   event list. A rule about how we work lives in `_meta/`. One home per fact.
+    24	4. **A decided fork is a decision record** in `_meta/decisions/`, numbered `ADR-NNNN`.
+    25	   Plans close; decisions stay.
+    26	
+    27	## Privacy and publication
+    28	
+    29	5. **Name and age yes; recordings and location no** (`ADR-0006`). Records may name the
+    30	   player and give her age where it helps explain the game. No tracked file holds a photo,
+    31	   video or voice recording of a child, a school, or anything that locates her. Other
+    32	   children are "player 2", "player 3".
+    33	6. **Raw material never reaches a remote.** `.gitignore` is an allowlist, so a new
+    34	   top-level folder stays local until named there.
+    35	7. **No push while the repo is public,** unless the owner says so for that push. Bootstrap
+    36	   Phase 1 settles visibility and hosting. **Commits need no ask** (the owner, 2026-12-07):
+    37	   a finished unit of work with a green suite is committed by named paths in the session
+    38	   that made it. Only the push waits for the owner.
+    39	8. **Other children play only with their parent's agreement,** and their sessions follow
+    40	   the same telemetry rules (`ADR-0003`).
+    41	
+    42	## The game
+    43	
+    44	9. **Deterministic simulation.** Same level and same program give the same run. No frame
+    45	   time, wall clock or unseeded randomness inside the core (`architecture.md`).
+    46	10. **Telemetry never changes the game** and never blocks it. A failed send is a debug
+    47	    line, not an error the player sees.
+    48	11. **Played beats planned.** A design or teaching claim is settled only by a recorded
+    49	    playtest (`playtest-standard.md`). Until then it is a hypothesis, and records say so.
+    50	    The owner's play of a prototype settles controls and build order, never a teaching
+    51	    claim (`playtest-standard.md`, Owner play).
+    52	
+    53	## Second opinion
+    54	
+    55	12. **The other model reviews each design batch and each push** (`ADR-0020`): at the close
+    56	    of a `/design` session, and before any push, the model that did not write the work
+
+exec
+/bin/bash -lc "rg --files --hidden --follow /home/boris/.claude/skills/new-project | rg 'vector|archetype'" in /home/boris/claude_projects/Nili game
+ exited 127 in 0ms:
+/bin/bash: line 1: rg: command not found
+/bin/bash: line 1: rg: command not found
+
+exec
+/bin/bash -lc "rg -n 'score|points|time|manual' design/concept.md game/config/scoring.tres && rg -n 'NO_CAUSE|KIND_(GO|GOAL)|record_|source' game/src/views/ui/log_strip.gd" in /home/boris/claude_projects/Nili game
+ exited 127 in 0ms:
+/bin/bash: line 1: rg: command not found
+
+exec
+/bin/bash -lc "set -o pipefail
+grep -nE 'NO_CAUSE|KIND_(GO|GOAL)|func ' game/src/views/ui/log_strip.gd | head -70" in /home/boris/claude_projects/Nili game
+ succeeded in 0ms:
+12:const NO_CAUSE := -1
+17:const KIND_GOAL := "goal"
+18:const KIND_GO := "go"
+42:	## 0 for a key press, the rule's number from 1, or `NO_CAUSE`.
+47:	func _init(entry_kind: String, entry_direction: Vector2i, entry_cause: int):
+58:func _init() -> void:
+63:## A move or a bump. `cause`: 0 for a key press, a rule's number, or `NO_CAUSE`.
+64:func add_move(direction: Vector2i, moved: bool, cause: int) -> void:
+68:func add_chalk(rule_number: int) -> void:
+72:func add_goal() -> void:
+73:	_add(Entry.new(KIND_GOAL, Vector2i.ZERO, NO_CAUSE))
+77:func add_go() -> void:
+78:	_add(Entry.new(KIND_GO, Vector2i.ZERO, NO_CAUSE))
+82:func mark_last_go_empty() -> void:
+84:		if _entries[index].kind == KIND_GO:
+90:func clear() -> void:
+96:func entry_count() -> int:
+100:func set_view(view: String) -> void:
+105:func get_view() -> String:
+110:func set_highlight(index: int) -> void:
+115:func get_highlight() -> int:
+120:func entry_text(index: int, view: String) -> String:
+131:			KIND_GOAL:
+133:			KIND_GO:
+143:			KIND_GOAL:
+145:			KIND_GO:
+152:func describe() -> String:
+167:func _add(entry: Entry) -> void:
+172:func _draw() -> void:
+191:func visible_range(slots: int) -> Vector2i:
+203:func _draw_cell(index: int, rect: Rect2) -> void:
+223:func _draw_icon(entry: Entry, rect: Rect2) -> void:
+243:		KIND_GO:
+263:		KIND_GOAL:
+276:func _draw_key_cap(rect: Rect2) -> void:
+287:func _draw_rule_badge(number: int, centre: Vector2) -> void:
+293:func _arrow(from: Vector2, to: Vector2, color: Color, width: float) -> void:
+300:func _text(text: String, rect: Rect2, font_size: int, color: Color) -> void:
+
+exec
+/bin/bash -lc "set -o pipefail
+nl -ba design/concept.md | sed -n '37,73p' && nl -ba _meta/planning-method.md | head -110 && nl -ba _meta/brief.md | head -85" in /home/boris/claude_projects/Nili game
+ succeeded in 0ms:
+    37	- **A world that scales,** interesting for adult players too, where better programs, not
+    38	  more `if`s, are what the game rewards.
+    39	- **Step by step, with experiments.**
+    40	
+    41	## Proposals in answer (untested)
+    42	
+    43	1. **The player sees the whole maze; the hero sees only its neighbours.** Decided
+    44	   2026-12-03 (`ADR-0011`). Solving by eye
+    45	   is the maze-book fun. Programming is teaching a short-sighted hero what you can see
+    46	   from above. This is also why rules need memory: the hero cannot see that a branch dead-
+    47	   ends five tiles on.
+    48	2. **Two scores, two skills.** *Effort:* how many keys you pressed (rules lower it).
+    49	   *Route:* how many steps the bear walks (a clean route raises it). No timer at first: a
+    50	   clock rewards rushing, the opposite of planning.
+    51	3. **The bear's walk is the first program.** Your log is the route. Detours into dead ends
+    52	   show in the log as moves there and back. Removing them before handing over the map is
+    53	   the first editing and debugging, with no new concepts.
+    54	4. **Rules are reflexes.** When you press nothing, the hero follows its rules; when no rule
+    55	   fits, it stops and waits for you. First reflex: keep walking down a corridor. Second:
+    56	   turn round at a dead end. Each rule means fewer stops and fewer presses.
+    57	5. **Memory as chalk, then thread.** The hero marks tiles with chalk; rules can read marks
+    58	   ("never enter a tile with two marks"). This is Trémaux's maze-solving method, and it
+    59	   solves the far dead end with something she can see. Later, Ariadne's thread: laid while
+    60	   walking forward and wound up when going back, which is a stack. Later still, a notebook
+    61	   map (a dictionary).
+    62	6. **The rules run in a loop.** Every step the hero checks its rules in order: that is the
+    63	   body of a `while` loop, made explicit when loops arrive.
+    64	7. **One program, two views.** Blocks for younger players and Simulated Python text for
+    65	   older ones edit the same stored program (`ADR-0001`). Blocks first.
+    66	8. **It fits the existing spine:** manual (pressing keys), recorder (the bear repeats the
+    67	   log), editor (cleaning the route), automation (reflexes, then memory).
+    68	
+    69	## Open
+    70	
+    71	- Score by presses and route, or include time?
+    72	- Who receives the map, and the story around it (story stays open in the plan).
+    73	- How big the first maze is, and whether it fits on one screen.
+     1	---
+     2	title: Planning method, how work is planned here
+     3	type: note
+     4	status: active
+     5	date_added: 2026-12-02
+     6	---
+     7	
+     8	# Planning method
+     9	
+    10	Two sizes: a **block** and a **plan**. `vector-protocol.md` governs how a verb presents them.
+    11	
+    12	## When a plan is needed
+    13	
+    14	- A **block** for any piece of work a later session will pick up: one deliverable, one sitting.
+    15	- A **plan** for work across several sessions, or anything that restructures the game or the
+    16	  repository. Below a block, just do it: a plan for a one-line fix trains people to skip plans.
+    17	- A **spike** when a block depends on an unknown, such as whether a drag-and-drop editor
+    18	  feels right on a tablet: one question, a timebox set before starting (for example two
+    19	  hours), throwaway code in scratch space, and the answer recorded in the block. The code is
+    20	  not kept.
+    21	
+    22	## A plan
+    23	
+    24	Lives at `_meta/plans/<slug>.md`, with `status:` in its frontmatter. It carries:
+    25	
+    26	1. **`## You are here`**, a short table of where it stands.
+    27	2. **The problem, as what breaks today,** with a real instance.
+    28	3. **The blocks,** ordered by what unblocks the most, each with a state:
+    29	   `open`, `ready`, `doing`, `done`, `parked`.
+    30	4. **Exit criteria,** written before the work, each naming the check that proves it.
+    31	5. **What is deliberately not in the plan,** and what would reopen each item.
+    32	
+    33	## A block
+    34	
+    35	One line in its plan, plus these when it is opened:
+    36	
+    37	| Field | Says |
+    38	|---|---|
+    39	| Goal | what it delivers, and why now |
+    40	| Outputs | exact files or behaviour. A deliverable, never an activity |
+    41	| Tests | what shows it worked, and a planted break that shows the test can fail |
+    42	| Play check | for anything the player sees: what to look at in a build |
+    43	| Out of scope | what it must not change |
+    44	
+    45	## Rules
+    46	
+    47	- **A decided fork is a decision record.** Plans close; decisions stay.
+    48	- **A plan is not a rule.** Guidance that outlives the work moves to a standard.
+    49	- **The plan is not rewritten to match the outcome.** Corrections are appended.
+    50	- **A closed block keeps one or two lines** on what it changed.
+    51	- **The resume pointer lives in `session-state.md`,** never in a plan.
+    52	- **A closed plan moves to `_meta/plans/archive/`** with what it taught written first.
+     1	---
+     2	title: Brief, the owner's words and the coverage checklist
+     3	type: note
+     4	status: active
+     5	date_added: 2026-12-02
+     6	---
+     7	
+     8	# Brief
+     9	
+    10	What the owner asked for, in their words where short, and where each ask is covered.
+    11	`/handoff` updates the Status column.
+    12	
+    13	## The founding request, 2026-12-02
+    14	
+    15	Continue developing the Nili game, starting with a deep review of every assumption:
+    16	technology, structure, strategy, requirements, and whether it all connects and is clear.
+    17	Two goals: the owner's daughter learns some programming, and the owner may enjoy it and
+    18	maybe publish on Steam, as an example of small-scale indie game development. Set it up
+    19	as a standard project, coding-led but open to ingesting references. Plan it, and say when
+    20	to switch to the new folder.
+    21	
+    22	## The original brief, 2025
+    23	
+    24	From `Raw/drive-2026-12-02/Nili game/Initial planning/Initial planning prompt.docx`,
+    25	summarized: a game between a dungeon crawler and an auto-battler where you advance by
+    26	coding the hero's logic. Start with a cute animal in a maze, steered by arrow keys, with
+    27	each action shown as a method call. Mazes grow until steering by hand is tedious, so the
+    28	player learns to send the hero off with a list of instructions, read signs, and use if.
+    29	Later: monsters, breadcrumbs, curses that teach inheritance, and Python. "Principle first
+    30	and later Python." Ready for production from the start, in small iterations that children
+    31	can try.
+    32	
+    33	## Coverage checklist
+    34	
+    35	| id | Ask | Covered by | Status |
+    36	|---|---|---|---|
+    37	| B1 | Deep review of technology, structure, strategy, requirements, clarity | `_meta/audits/2026-12-02-founding-review.md` | done |
+    38	| B2 | Decide what to keep and change | Review answers; the records in `_meta/decisions/` | done |
+    39	| B3 | A standard dual project (Claude Code and Codex) | This scaffold; `.agent-setup.json`; Codex scope review closed; native Claude `/start` proven 2026-12-08 | done; native Codex `$start` check pending |
+    40	| B4 | Old meta layer re-evaluated and recreated, not copied | `_meta/ingestion-log.md` (every source logged); `design/` | done |
+    41	| B5 | Room to ingest references | `/ingest`, `Input/`, `Raw/` | done |
+    42	| B6 | Install Godot | Godot 4.7.2 at `~/.local/bin/godot` (`ADR-0001`, Version) | done |
+    43	| B7 | Repo visibility and hosting, a few dollars acceptable | `_meta/decisions/ADR-0005` | done |
+    44	| B8 | The daughter learns programming by playing | `design/concept.md`, `design/curriculum.md`; experiments E1–E3, the rule model (4.1k, 4.1l), picture-card editing (4.1h) and prototypes of Repeat ×N, Repeat until stuck and "otherwise" (4.1u–4.1w) built; plan Phase 4–5 | in progress; the owner plays the loop prototypes before the ladder (4.1x); her first playtest waits (4.1b) |
+    45	| B9 | Telemetry to learn how the game is played | `ADR-0003`, `ADR-0009`; `design/telemetry.md`; local sink | in progress: local only |
+    46	| B10 | Maybe Steam, as an indie example | `ADR-0002`: a later gate | parked |
+    47	| B11 | Say when to switch to the new folder | `_meta/plans/bootstrap.md`, You are here | done |
+    48	| B12 | A second opinion from the other model beyond governance (2026-12-04) | `ADR-0020`, core-rule 12, `_meta/review-briefs.md`; design-batch and push reviews in `_meta/audits/` (2026-12-04, 2026-12-07, 2026-12-08) | done |
+
+exec
+/bin/bash -lc "set -o pipefail
+grep -inE 'Recorder|pre-plann' _meta/decisions/*.md" in /home/boris/claude_projects/Nili game
+exec
+/bin/bash -lc 'set -o pipefail
+find -L /home/boris/.claude/skills/new-project -maxdepth 3 -type f | sort' in /home/boris/claude_projects/Nili game
+ succeeded in 0ms:
+_meta/decisions/ADR-0010-moves-and-facing.md:17:match one to one, and the recorder stage adds one idea, not two. The owner wants a world
+_meta/decisions/ADR-0014-rules-as-plain-ifs.md:34:  tile; stop-on-bump (`design/requirements.md`, R7) belongs to the recorder. Added after
+
+ succeeded in 0ms:
+/home/boris/.claude/skills/new-project/SKILL.md
+/home/boris/.claude/skills/new-project/drift-log.md
+/home/boris/.claude/skills/new-project/references/archetypes.md
+/home/boris/.claude/skills/new-project/references/dual-use.md
+/home/boris/.claude/skills/new-project/references/router-skeleton.md
+/home/boris/.claude/skills/new-project/references/scaffold-contents.md
+/home/boris/.claude/skills/new-project/scripts/__pycache__/survey.cpython-312.pyc
+/home/boris/.claude/skills/new-project/scripts/survey.py
+
+exec
+/bin/bash -lc "set -o pipefail
+grep -nE 'newest|earlier|\\+N|strip|highlighted' game/tests/{unit,regression}/*log_strip*" in /home/boris/claude_projects/Nili game
+ exited 2 in 0ms:
+game/tests/unit/test_log_strip.gd:2:## The log strip under the maze (`ADR-0019`): one cell per effect, its cause as a badge,
+game/tests/unit/test_log_strip.gd:6:func _strip() -> LogStrip:
+game/tests/unit/test_log_strip.gd:7:	var strip := LogStrip.new()
+game/tests/unit/test_log_strip.gd:8:	strip.add_move(Vector2i.UP, true, 0)
+game/tests/unit/test_log_strip.gd:9:	strip.add_move(Vector2i.RIGHT, false, 2)
+game/tests/unit/test_log_strip.gd:10:	strip.add_chalk(1)
+game/tests/unit/test_log_strip.gd:11:	strip.add_goal()
+game/tests/unit/test_log_strip.gd:12:	return strip
+game/tests/unit/test_log_strip.gd:15:func _texts(strip: LogStrip, view: String) -> Array:
+game/tests/unit/test_log_strip.gd:17:	for index in strip.entry_count():
+game/tests/unit/test_log_strip.gd:18:		texts.append(strip.entry_text(index, view))
+game/tests/unit/test_log_strip.gd:23:	var strip := _strip()
+game/tests/unit/test_log_strip.gd:25:		_texts(strip, "code"),
+game/tests/unit/test_log_strip.gd:29:	assert_eq(_texts(strip, RuleCard.VIEW_WORDS), ["up", "bonk", "chalk", "goal"])
+game/tests/unit/test_log_strip.gd:30:	assert_eq(_texts(strip, RuleCard.VIEW_PICTURES), ["", "", "", ""], "pictures draw, no words")
+game/tests/unit/test_log_strip.gd:31:	strip.free()
+game/tests/unit/test_log_strip.gd:35:	var strip := _strip()
+game/tests/unit/test_log_strip.gd:37:		strip.describe(),
+game/tests/unit/test_log_strip.gd:43:	strip.set_highlight(1)
+game/tests/unit/test_log_strip.gd:44:	assert_true(strip.describe().contains("> rule 2: hero.move_right()"), "the lit cell is marked")
+game/tests/unit/test_log_strip.gd:45:	strip.free()
+game/tests/unit/test_log_strip.gd:50:	var strip := LogStrip.new()
+game/tests/unit/test_log_strip.gd:51:	strip.add_move(Vector2i.DOWN, true, LogStrip.NO_CAUSE)
+game/tests/unit/test_log_strip.gd:52:	assert_eq(strip.describe(), "hero.move_down()")
+game/tests/unit/test_log_strip.gd:53:	strip.free()
+game/tests/unit/test_log_strip.gd:57:	var strip := _strip()
+game/tests/unit/test_log_strip.gd:58:	strip.set_highlight(2)
+game/tests/unit/test_log_strip.gd:59:	strip.clear()
+game/tests/unit/test_log_strip.gd:60:	assert_eq(strip.entry_count(), 0)
+game/tests/unit/test_log_strip.gd:61:	assert_eq(strip.get_highlight(), -1)
+game/tests/unit/test_log_strip.gd:62:	strip.free()
+game/tests/unit/test_log_strip.gd:66:	var strip := _strip()
+game/tests/unit/test_log_strip.gd:67:	assert_eq(strip.get_view(), RuleCard.VIEW_PICTURES, "pictures first, like the cards")
+game/tests/unit/test_log_strip.gd:68:	strip.set_view("code")
+game/tests/unit/test_log_strip.gd:69:	assert_eq(strip.get_view(), "code")
+game/tests/unit/test_log_strip.gd:70:	strip.free()
+game/tests/unit/test_log_strip.gd:73:func test_the_newest_cell_always_shows_when_the_strip_overflows():
+game/tests/unit/test_log_strip.gd:74:	var strip := LogStrip.new()
+game/tests/unit/test_log_strip.gd:76:		strip.add_move(Vector2i.RIGHT, true, 0)
+game/tests/unit/test_log_strip.gd:77:	assert_eq(strip.visible_range(10), Vector2i(0, 6), "all fit")
+game/tests/unit/test_log_strip.gd:78:	assert_eq(strip.visible_range(5), Vector2i(2, 4), "+2, then the last four, newest included")
+game/tests/unit/test_log_strip.gd:79:	strip.set_highlight(0)
+game/tests/unit/test_log_strip.gd:80:	assert_eq(strip.visible_range(5), Vector2i(0, 4), "the bear's lit step stays in view")
+game/tests/unit/test_log_strip.gd:81:	strip.free()
+game/tests/unit/test_log_strip.gd:86:	var strip := LogStrip.new()
+game/tests/unit/test_log_strip.gd:87:	strip.add_go()
+game/tests/unit/test_log_strip.gd:88:	strip.add_move(Vector2i.RIGHT, true, 2)
+game/tests/unit/test_log_strip.gd:89:	strip.add_go()
+game/tests/unit/test_log_strip.gd:90:	assert_eq(strip.entry_text(0, "code"), "# Go")
+game/tests/unit/test_log_strip.gd:91:	assert_eq(strip.entry_text(0, RuleCard.VIEW_WORDS), "Go")
+game/tests/unit/test_log_strip.gd:92:	strip.mark_last_go_empty()
+game/tests/unit/test_log_strip.gd:93:	assert_eq(strip.entry_text(0, "code"), "# Go", "only the last Go is marked")
+game/tests/unit/test_log_strip.gd:94:	assert_eq(strip.entry_text(2, "code"), "# Go: nothing happened")
+game/tests/unit/test_log_strip.gd:95:	assert_eq(strip.entry_text(2, RuleCard.VIEW_WORDS), "nothing")
+game/tests/unit/test_log_strip.gd:96:	assert_eq(strip.entry_text(2, RuleCard.VIEW_PICTURES), "", "pictures draw an icon instead")
+game/tests/unit/test_log_strip.gd:97:	strip.free()
+grep: game/tests/regression/*log_strip*: No such file or directory
+
+exec
+/bin/bash -lc "set -o pipefail
+grep -n -i 'vector-protocol' /home/boris/.claude/skills/new-project/references/{archetypes,scaffold-contents}.md" in /home/boris/claude_projects/Nili game
+ succeeded in 0ms:
+/home/boris/.claude/skills/new-project/references/archetypes.md:40:        - vector-protocol.md
+/home/boris/.claude/skills/new-project/references/archetypes.md:51:        - vector-protocol.md
+/home/boris/.claude/skills/new-project/references/archetypes.md:77:      "_meta/vector-protocol.md": 1785716011
+/home/boris/.claude/skills/new-project/references/archetypes.md:103:      # vector-protocol.md, so this archetype currently inherits no file
+/home/boris/.claude/skills/new-project/references/archetypes.md:240:near-verbatim. Today that tier holds `vector-protocol.md` and the universal subset
+/home/boris/.claude/skills/new-project/references/scaffold-contents.md:29:- `_meta/vector-protocol.md` — from the KB exemplar. Almost entirely portable;
+
+exec
+/bin/bash -lc "set -o pipefail
+grep -R -n 'LogStrip.NO_CAUSE' game/src" in /home/boris/claude_projects/Nili game
+exec
+/bin/bash -lc "set -o pipefail
+nl -ba INDEX.md | sed -n '22,29p' && ls -1 _meta/decisions | tail -6" in /home/boris/claude_projects/Nili game
+ succeeded in 0ms:
+game/src/views/game_root.gd:414:		_log_strip.add_move(action.direction, action.moved, LogStrip.NO_CAUSE)
+
+ succeeded in 0ms:
+    22	| `session-state.md` | The resume pointer, written by `/handoff` |
+    23	| `ingestion-log.md` | One row per ingested source |
+    24	| `decisions/` | One record per decided fork, `ADR-NNNN-<slug>.md`; `ls _meta/decisions` lists them |
+    25	| `plans/bootstrap.md` | The build plan and its blocks |
+    26	| `audits/` | Reviews and audits, one folder each with its evidence; the founding review is the single file `2026-12-02-founding-review.md` |
+    27	| `archive/2026-01-sprint-era/` | The old docs and agent files, superseded |
+    28	
+    29	Design notes in `design/`: `vision.md`, `requirements.md`, `concept.md`, `curriculum.md`,
+ADR-0023-cards-drag-or-tap.md
+ADR-0024-repeat-until-stuck.md
+ADR-0025-otherwise-per-rule.md
+ADR-0026-go-shows-it-ran.md
+ADR-0027-log-strip-scrolls-and-opens.md
+ADR-0028-backlog-stays-in-the-plan.md
+
+exec
+/bin/bash -lc "set -o pipefail
+nl -ba _meta/decisions/ADR-0026-go-shows-it-ran.md | sed -n '1,32p'" in /home/boris/claude_projects/Nili game
+ succeeded in 0ms:
+     1	---
+     2	title: ADR-0026 Every Go leaves a cell in the log strip; a Go that changes nothing says so
+     3	type: decision
+     4	status: accepted
+     5	date_added: 2026-12-08
+     6	---
+     7	
+     8	# ADR-0026: Every Go leaves a cell in the log strip; a Go that changes nothing says so
+     9	
+    10	**Decision.**
+    11	
+    12	- Every Go that runs adds a "Go" cell to the log strip before its effects: a play
+    13	  triangle in the picture views, "Go" in Words, `# Go` in Code. One cell per Go, also for
+    14	  a Repeat or "until stuck" run.
+    15	- When the whole Go changed nothing (no move, no chalk mark), its cell turns into
+    16	  "nothing happened": an outlined triangle with a dash, "nothing" in Words,
+    17	  `# Go: nothing happened` in Code.
+    18	- A Go with no rule switched on also leaves a note: "No rule is switched on. Press 1-9 or
+    19	  Edit rules to switch one on."
+    20	- The bear's walk rebuilds the strip from the route, so Go cells never reach it.
+    21	
+    22	**Why.** The owner's play, 2026-12-08: pressing Space with rules that said no showed only
+    23	a small badge, and with no rule on showed nothing at all, so a Go looked like nothing had
+    24	happened. The strip is where she already looks for what happened. Whether this is enough
+    25	is untested until a playtest (core-rule 11).
+    26	
+    27	**Alternatives weighed.**
+    28	- A thought bubble over the hero: keeps her eyes on the maze, but leaves no history.
+    29	- A flash of the rule panel: visible, but says nothing about the result.
+    30	
+    31	**Forecloses.** Nothing.
+    32	
+
+exec
+/bin/bash -lc "nl -ba game/src/views/ui/log_strip.gd | sed -n '170,203p'
+nl -ba game/src/views/game_root.gd | sed -n '399,432p'
+nl -ba game/tests/unit/test_log_strip.gd | sed -n '73,81p'
+nl -ba _meta/decisions/ADR-0009-local-telemetry.md | head -20" in /home/boris/claude_projects/Nili game
+ succeeded in 0ms:
+   170	
+   171	
+   172	func _draw() -> void:
+   173		var panel := StyleBoxFlat.new()
+   174		panel.bg_color = Color(0.2, 0.2, 0.2)
+   175		panel.set_corner_radius_all(6)
+   176		draw_style_box(panel, Rect2(Vector2.ZERO, get_rect().size))
+   177		var width: float = CELL_WIDTHS.get(_view, 56.0)
+   178		var height := get_rect().size.y - 2 * PAD
+   179		var shown := visible_range(int((get_rect().size.x - PAD) / (width + GAP)))
+   180		var x := PAD
+   181		if shown.x > 0:
+   182			_text("+%d" % shown.x, Rect2(x, PAD, width, height), 15, RuleCard.PAPER)
+   183			x += width + GAP
+   184		for index in range(shown.x, shown.x + shown.y):
+   185			_draw_cell(index, Rect2(x, PAD, width, height))
+   186			x += width + GAP
+   187	
+   188	
+   189	## Which cells show when `slots` cells fit: (first index, count). The newest cells show;
+   190	## when earlier ones are hidden, one slot counts them ("+N"). A lit cell stays in view.
+   191	func visible_range(slots: int) -> Vector2i:
+   192		slots = maxi(slots, 2)
+   193		var count := _entries.size()
+   194		if count <= slots:
+   195			return Vector2i(0, count)
+   196		var room := slots - 1
+   197		var first := count - room
+   198		if _highlight >= 0 and _highlight < first:
+   199			first = _highlight
+   200		return Vector2i(first, mini(room, count - first))
+   201	
+   202	
+   203	func _draw_cell(index: int, rect: Rect2) -> void:
+   399	
+   400	func _on_undo_requested() -> void:
+   401		if _route_history.is_empty():
+   402			return
+   403		_bear_route = _route_history.pop_back()
+   404		_show_route_for_editing()
+   405	
+   406	
+   407	## The bear walks the cleaned route; the strip shows that route and lights each step as the
+   408	## bear takes it (`ADR-0019`).
+   409	func _give_map_to_bear() -> void:
+   410		_map_editor.visible = false
+   411		_log_strip.visible = true
+   412		_log_strip.clear()
+   413		for action in _bear_route.get_actions():
+   414			_log_strip.add_move(action.direction, action.moved, LogStrip.NO_CAUSE)
+   415		_bear_view.walk(_bear_route.get_start(), _bear_route.get_actions(), bear_seconds_per_step)
+   416	
+   417	
+   418	## The bear starts a step: its cell in the strip lights now, for the whole step.
+   419	func _on_bear_step_started(index: int) -> void:
+   420		_log_strip.set_highlight(index)
+   421	
+   422	
+   423	func _on_bear_finished() -> void:
+   424		var shortest := PathFinder.new().shortest_steps(_world, _world.start, _world.goal)
+   425		var config: ScoringConfig = load(SCORING_PATH)
+   426		var score := HandOverScore.score(
+   427			_bear_route, shortest, config.two_star_ratio, config.bump_cost, _walked_route.press_count()
+   428		)
+   429		var titles := {
+   430			3: "The bear is delighted!", 2: "The bear is happy.", 1: "The bear is home, but tired."
+   431		}
+   432		_win_overlay.set_result(
+    73	func test_the_newest_cell_always_shows_when_the_strip_overflows():
+    74		var strip := LogStrip.new()
+    75		for step in 6:
+    76			strip.add_move(Vector2i.RIGHT, true, 0)
+    77		assert_eq(strip.visible_range(10), Vector2i(0, 6), "all fit")
+    78		assert_eq(strip.visible_range(5), Vector2i(2, 4), "+2, then the last four, newest included")
+    79		strip.set_highlight(0)
+    80		assert_eq(strip.visible_range(5), Vector2i(0, 4), "the bear's lit step stays in view")
+    81		strip.free()
+nl: _meta/decisions/ADR-0009-local-telemetry.md: No such file or directory
+
+codex
+**I recommend correcting findings 3, 4 and 5 before accepting the follow-up.** Six of findings 2–10 are resolved. Finding 1 remains with the owner. Whether the street label identifies the player is unverified.
+
+| Prior finding | Verdict | Why |
+|---|---|---|
+| 2. When backlog mode stops | Resolved | The protocol now says to take a reversible recommendation and stop when there is no confident pick. The stops for money, pushes and hard-to-undo choices remain explicit. |
+| 3. Session handoff | Partly resolved | The work order, artwork dependency and owner review list are fixed. The opening still directs the next session to reopen completed work. |
+| 4. Recorder and bear replay | Partly resolved | The plan no longer counts replay as delivery of queued moves. The owner parked the queue, but the live requirements still demand it. |
+| 5. Log display and scrolling | Partly resolved | All four display modes are preserved. The acceptance check still requires the newest cells to show while browsing older ones. |
+| 6. Cells without a cause | Resolved | The detail-card decision explicitly gives Go, goal and bear steps event details without a cause badge. |
+| 7. Claims about the child | Resolved | The two claims are gone. Naming the rule without prompting is now a playtest question. |
+| 8. Backlog decision record | Resolved | The choice to keep the backlog in the plan has a numbered decision record, and the plan links to it. |
+| 9. Review attachments | Resolved | The brief distinguishes attached review material from supporting records the reviewer reads from disk. |
+| 10. Founding review location | Resolved | The index names the standalone founding-review file. I confirmed it exists at that path. |
+
+**Remaining conflicts and new findings**
+
+1. **Recorder is still a first-milestone requirement in the files a builder reads.** The plan says “Block 4.2 and requirement R2 are parked.” The requirement still checks that “She builds a queue of 5 or more steps,” and the router says “The teaching spine is Manual, Recorder, Editor, Automation.” A builder could treat a missing five-step queue as a release failure. Record the owner’s deferral in a numbered decision, mark the requirement and its acceptance check as parked, and label the queue-first spine as the original proposal where it appears. The eventual teaching order stays open. [Plan, line 309](</home/boris/claude_projects/Nili game/_meta/plans/bootstrap.md:309>) · [Requirement, line 42](</home/boris/claude_projects/Nili game/design/requirements.md:42>) · [Acceptance check, line 76](</home/boris/claude_projects/Nili game/design/requirements.md:76>) · [Router, line 16](</home/boris/claude_projects/Nili game/CLAUDE.md:16>) · [Vision, line 52](</home/boris/claude_projects/Nili game/design/vision.md:52>)
+
+2. **The handoff gives two different starting points.** Its opening says “Next is session 5, which opens the plan’s Phase 6.” Its recommendation says “Phase 6 (governance revisit) is done (2026-12-08).” Reading the opening alone sends the next reviewer back through a finished audit. Update the opening to record completion and leave the browsable log as the next block. [Handoff opening, line 6](</home/boris/claude_projects/Nili game/_meta/session-state.md:6>) · [Recommendation, line 36](</home/boris/claude_projects/Nili game/_meta/session-state.md:36>)
+
+3. **The log acceptance check needs separate expectations for live play, browsing and bear replay.** The requirement says “the newest cells always show.” The new decision says “scrolling back stops that,” while the existing test requires “the bear’s lit step stays in view.” Its six-step example shows the first four cells when the bear starts, even though the last two are newer. Update the requirement and decision together. Live play follows new cells, browsing permits older cells, and replay follows the highlighted step by default. [Requirement, line 81](</home/boris/claude_projects/Nili game/design/requirements.md:81>) · [Decision, line 14](</home/boris/claude_projects/Nili game/_meta/decisions/ADR-0027-log-strip-scrolls-and-opens.md:14>) · [Replay test, line 80](</home/boris/claude_projects/Nili game/game/tests/unit/test_log_strip.gd:80>)
+
+4. **The proposed playtest can ask for a rule where no rule fired.** The decision says “a key press shows as a key cap,” then asks whether she can “tap a move and name the rule that caused it.” Tapping a manual Left move makes that question impossible to answer correctly with a rule name. Ask whether she can identify *what caused the move*, or ask the rule question only for a rule-driven move. [Key-press behavior, line 19](</home/boris/claude_projects/Nili game/_meta/decisions/ADR-0027-log-strip-scrolls-and-opens.md:19>) · [Playtest question, line 26](</home/boris/claude_projects/Nili game/_meta/decisions/ADR-0027-log-strip-scrolls-and-opens.md:26>)
+
+5. **The Recorder answer states one part of the owner’s rationale too strongly.** “She … may not want to” marks her preference as uncertain, but “because it wastes time” reads as settled. The playtest rule says “Until then it is a hypothesis, and records say so.” For example, choosing the arrow keys tells us nothing by itself about whether she finds them tedious. Keep the deferral as the owner’s decision and label the possible time or points incentive as the owner’s hypothesis. [Recorder answer, line 307](</home/boris/claude_projects/Nili game/_meta/plans/bootstrap.md:307>) · [Playtest rule, line 48](</home/boris/claude_projects/Nili game/_meta/core-rules.md:48>)
+
+6. **The new backlog record gives an unexplained count.** It defines the backlog as “The open Phase 4 blocks” and justifies the decision with “six open blocks.” I counted 13 unchecked Phase 4 rows, including the parked Recorder. Even the handoff names seven distinct unfinished blocks when the teaching ladder and its artwork are included. Remove the count and point to Phase 4, or name the six-item subset if that distinction affected the decision. [Backlog definition, line 10](</home/boris/claude_projects/Nili game/_meta/decisions/ADR-0028-backlog-stays-in-the-plan.md:10>) · [Count, line 16](</home/boris/claude_projects/Nili game/_meta/decisions/ADR-0028-backlog-stays-in-the-plan.md:16>) · [Phase 4, line 100](</home/boris/claude_projects/Nili game/_meta/plans/bootstrap.md:100>) · [Handoff queue, line 37](</home/boris/claude_projects/Nili game/_meta/session-state.md:37>)
+
+**Standing instructions:** No changed line in `CLAUDE.md`, `_meta/vector-protocol.md` or `_meta/review-briefs.md` puts current task state into a lasting rule. The stale Recorder wording in the router predates the patch. I read both requested snapshots and changed no files.
+tokens used
+53,465

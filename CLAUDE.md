@@ -13,8 +13,9 @@ design levels. It is also the owner's learning project in small-scale game devel
 and it may go to Steam once it is fun. Steam is a later gate, not a requirement today
 (`_meta/decisions/ADR-0002-goal.md`).
 
-The teaching spine is Manual, Recorder, Editor, Automation: press keys, then queue moves
-and press Go, then fix a broken program, then use repeat and if. The engine is Godot 4
+The teaching spine first planned was Manual, Recorder, Editor, Automation: press keys,
+then queue moves and press Go, then fix a broken program, then use repeat and if. The
+Recorder stage is parked (`ADR-0029`); the teaching order is set in `design/curriculum.md`. The engine is Godot 4
 with GDScript. The player sees "Simulated Python", blocks that look like Python and that
 the game runs itself (`_meta/decisions/ADR-0001-engine.md`).
 
@@ -61,7 +62,8 @@ Add a verb only when the same kind of work has repeated. Every verb obeys
 `_meta/vector-protocol.md`: load, present the choices, stop.
 
 **Decisions are interviewed, in every verb.** The mechanic is `~/.claude/CLAUDE.md`
-§ Decisions. Claude and Codex review each other's governance changes under the same file's
+§ Decisions. In backlog mode, reversible ones are taken on recommendation instead
+(`_meta/vector-protocol.md`). Claude and Codex review each other's governance changes under the same file's
 § Independent governance reviews, and each design batch and push under core-rule 12.
 
 ## Opening and closing a session

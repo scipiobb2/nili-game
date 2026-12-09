@@ -3,7 +3,7 @@ title: Vector protocol, present-and-confirm on entry
 type: note
 status: active
 date_added: 2026-12-02
-source: Parkside Ct house/_meta/vector-protocol.md (portable tier), adapted vectors only
+source: the KB archetype's portable vector protocol (`~/.claude/skills/new-project`), adapted vectors only
 ---
 
 # Vector protocol, present-and-confirm on entry
@@ -44,7 +44,8 @@ On entering a work verb (`/build`, `/design`, `/playtest`, `/ingest`):
   - **Backlog mode** (the owner, 2026-12-08), on top of plan-wide auto-start: at each
     design fork, take the recommended option without asking. Record it as a decision
     marked "taken on recommendation (owner to review)" and list it under the plan's
-    `Taken on recommendation`, so the owner reviews them together.
+    `Taken on recommendation`, so the owner reviews them together. A fork with no
+    confident recommendation still stops: it becomes an open decision for the owner.
   - Plan-wide auto-start still stops for a choice about what the player meets; backlog
     mode takes those on recommendation too. Neither passes a stop for money, anything
     hard to undo, or a push (core-rule 7).
@@ -59,7 +60,8 @@ the full shape for a multi-file change.
   only after the owner picks. A single open item still gets presented as a one-line item
   first; never jump straight to a design question.
 - **Real choice** (rival designs, a new dependency, format or surface, breaking a
-  standard, hard to reverse) -> present it and stop.
+  standard, hard to reverse) -> present it and stop. In backlog mode a reversible one is
+  taken on recommendation instead (Two shortcuts).
 - **Reversible detail** (naming, internal layout) -> just do it, and report it.
 - **Two documents conflict** -> say which wins and why, and fix the other's wording.
 

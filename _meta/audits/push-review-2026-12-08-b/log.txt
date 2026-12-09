@@ -1,0 +1,88 @@
+commit 57945dc28efdebfa99ed391054df17722aa4fe02
+Author: boris <scipiobb2@gmail.com>
+Date:   Tue Dec 8 19:28:56 2026 -0500
+
+    Run the governance revisit (Phase 6) and the first doc-audit baseline
+    
+    Write down the owner's play, the working modes and the review time limit;
+    fix stale index paths and lists, /design's close, and the plan's
+    deliberately-not list (corrections appended). Codex scope review: four
+    files clean, two findings fixed, one deferred. The Recorder rung goes
+    to the owner as an open decision.
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+ .agent-setup.json                                  |   8 +-
+ .claude/skills/design/SKILL.md                     |   5 +-
+ INDEX.md                                           |  15 +-
+ .../governance-revisit-2026-12-08/console.log      |   3 +
+ .../audits/governance-revisit-2026-12-08/report.md | 148 ++++++++++++++++++
+ .../audits/governance-revisit-2026-12-08/review.md |  24 +++
+ .../root-request.jsonl                             |   4 +
+ .../run-1/reads.jsonl                              |   6 +
+ .../run-1/request.txt                              | 108 +++++++++++++
+ .../governance-revisit-2026-12-08/run-1/result.md  |  33 ++++
+ .../governance-revisit-2026-12-08/run-1/run.json   |  97 ++++++++++++
+ .../run-1/snapshots.json                           |  37 +++++
+ .../governance-revisit-2026-12-08/run-1/stderr.txt | 172 +++++++++++++++++++++
+ .../governance-revisit-2026-12-08/run-1/stdout.txt |  33 ++++
+ .../session-ledger.json                            |   4 +
+ _meta/brief.md                                     |   4 +-
+ _meta/core-rules.md                                |   2 +
+ _meta/doc-audit.md                                 |   2 +-
+ _meta/plans/bootstrap.md                           |  39 ++++-
+ _meta/playtest-standard.md                         |  14 ++
+ _meta/review-briefs.md                             |   3 +
+ _meta/session-state.md                             |  10 +-
+ _meta/vector-protocol.md                           |  10 ++
+ 23 files changed, 752 insertions(+), 29 deletions(-)
+
+commit c275debc645589b4d73db6a1e879761abc17872a
+Author: boris <scipiobb2@gmail.com>
+Date:   Tue Dec 8 19:15:50 2026 -0500
+
+    Hand off session 4: resume pointer, brief status, layout finding
+    
+    Session 4 (2026-12-07 to 2026-12-08) built 4.1h, 4.1r-4.1w and 4.1y as owner
+    prototypes, decided ADR-0021 to ADR-0027, and pushed to 26a9ed9 after Codex
+    reviews. The pointer names the new backlog working mode, what waits on the
+    owner, and that session 5 opens the governance revisit. The plan records
+    that a two-line note pushes rule cards out of the column (4.1n).
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+ _meta/brief.md           |  6 +++---
+ _meta/plans/bootstrap.md |  2 ++
+ _meta/session-state.md   | 52 ++++++++++++++++++++++++------------------------
+ 3 files changed, 31 insertions(+), 29 deletions(-)
+
+commit 6914023bd5d0cc97c47d65510b0a39117fb3761d
+Author: boris <scipiobb2@gmail.com>
+Date:   Tue Dec 8 19:13:37 2026 -0500
+
+    Record the backlog working rule and the log-browsing decision (ADR-0027)
+    
+    The owner, 2026-12-08: work through the whole backlog at once, take the
+    recommended option at each fork, record each as "taken on recommendation
+    (owner to review)" and list it in the plan for one review. Pushes, money
+    and anything hard to undo still stop. First entry: ADR-0027, the log strip
+    scrolls and a tapped cell opens a card with its cause (block 4.1p).
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+ INDEX.md                                           |  2 +-
+ .../ADR-0027-log-strip-scrolls-and-opens.md        | 34 ++++++++++++++++++++++
+ _meta/plans/bootstrap.md                           | 13 +++++++--
+ 3 files changed, 46 insertions(+), 3 deletions(-)
+
+commit 587be3cdaa32158c7bbb427a3cdfaed520b27ce8
+Author: boris <scipiobb2@gmail.com>
+Date:   Tue Dec 8 18:42:09 2026 -0500
+
+    Close the push review: pushed to 26a9ed9 with the owner's yes
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+ _meta/audits/push-review-2026-12-08/review.md | 4 ++--
+ _meta/plans/bootstrap.md                      | 2 +-
+ 2 files changed, 3 insertions(+), 3 deletions(-)

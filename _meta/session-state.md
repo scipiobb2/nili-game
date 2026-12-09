@@ -3,8 +3,8 @@
 Resume pointer. When it disagrees with the disk, the disk is right.
 
 - **Date:** 2026-12-08
-- **Session:** 4 closed (ran 2026-12-07 to 2026-12-08). Next is session 5, which opens the
-  plan's Phase 6, the governance revisit.
+- **Session:** 5 in progress (2026-12-08). Phase 6, the governance revisit, is done; the
+  next block is 4.1p.
 - **Working mode:** backlog mode since 2026-12-08 (`_meta/vector-protocol.md`, Two
   shortcuts). Pushes, money and anything hard to undo still stop for the owner.
 
@@ -25,13 +25,14 @@ Resume pointer. When it disagrees with the disk, the disk is right.
 
 - Play the loop and chain prototypes (4.1u–4.1w): the teaching ladder `/design` (4.1x)
   waits for that play.
-- Review the decisions listed under Taken on recommendation in the plan (`ADR-0027` so far).
+- Review the decisions listed under Taken on recommendation in the plan (`ADR-0027`, and
+  the governance revisit's three).
 - The session "Define second-opinion points in existing projects": answers on eight
   projects; its Commerce branch is unmerged.
 - The player's first playtest (4.1b): postponed until the game is more mature.
 
 ## Recommended next
 
-Session 5 opens Phase 6 (governance revisit) first, since its trigger is the session count.
-Then the backlog under the new working mode, starting with 4.1p (the browsable log,
-`ADR-0027`), then 4.1q, 4.1m, 4.1n, 4.1o and 4.1z. 4.1x stays blocked on the owner's play.
+Phase 6 (governance revisit) is done (2026-12-08). Next, the backlog in backlog mode:
+4.1p (the browsable log, `ADR-0027`), then 4.1q, 4.1m, 4.1n and 4.1o. 4.1x waits for the
+owner's play; 4.1z comes after 4.1x.
