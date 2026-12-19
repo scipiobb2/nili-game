@@ -38,12 +38,16 @@ const CHECK_UNFINISHED := "not finished"
 const UNFINISHED_MARK := "?"
 
 ## The situation each condition stands for, as a 3x3 picture with the hero in the middle,
-## facing up. "#" wall, "." open, "^" the one way on, "b" the way back (dashed), "x" chalk.
+## facing up. "#" wall, "." open, "^" "<" ">" a way on (an arrow that way), "b" the way back
+## (dashed), "x" chalk.
 const PICTURES := {
 	Rule.CONDITION_ONE_WAY_ON: ["#^#", "#H#", "#b#"],
 	Rule.CONDITION_DEAD_END: ["###", "#H#", "#b#"],
 	Rule.CONDITION_LEADS_NOWHERE: ["#x#", "xHx", "#b#"],
+	Rule.CONDITION_AT_CROSSROADS: ["#^#", "<H>", "#b#"],
 }
+## The arrow each way-on mark draws, from the tile's centre.
+const PICTURE_ARROWS := {"^": Vector2.UP, "<": Vector2.LEFT, ">": Vector2.RIGHT}
 
 const PAPER := Color(0.95, 0.93, 0.87)
 const INK := Color(0.16, 0.16, 0.22)
@@ -393,10 +397,11 @@ func _draw_picture(condition: String, rect: Rect2, alpha: float) -> void:
 				"H":
 					draw_circle(centre, cell * 0.38, Color(INK, alpha))
 					draw_circle(centre, cell * 0.3, Color(HERO, alpha))
-				"^":
+				"^", "<", ">":
+					var way: Vector2 = PICTURE_ARROWS[mark]
 					_arrow(
-						centre + Vector2(0, cell * 0.3),
-						centre - Vector2(0, cell * 0.3),
+						centre - way * cell * 0.3,
+						centre + way * cell * 0.3,
 						Color(ARROW, alpha),
 						3.0
 					)
@@ -436,6 +441,12 @@ func _draw_symbol(condition: String, rect: Rect2, alpha: float) -> void:
 			)
 		Rule.CONDITION_LEADS_NOWHERE:
 			_cross(Rect2(centre - Vector2(r, r) * 0.5, Vector2(r, r)), Color(CHALK, alpha))
+		Rule.CONDITION_AT_CROSSROADS:
+			# A fork: one stem, two ways on.
+			var fork := centre + Vector2(0, r * 0.05)
+			draw_line(centre + Vector2(0, r * 0.6), fork, Color(INK, alpha), 2.5)
+			_arrow(fork, centre + Vector2(-r * 0.5, -r * 0.5), Color(ARROW, alpha), 2.5)
+			_arrow(fork, centre + Vector2(r * 0.5, -r * 0.5), Color(ARROW, alpha), 2.5)
 
 
 func _draw_action(action: String, rect: Rect2, alpha: float) -> void:
@@ -461,6 +472,17 @@ func _draw_action(action: String, rect: Rect2, alpha: float) -> void:
 			)
 		Rule.ACTION_CHALK_HERE:
 			_cross(Rect2(centre - Vector2(h, h) * 0.7, Vector2(h, h) * 1.4), Color(CHALK, alpha))
+		Rule.ACTION_PICK_A_WAY:
+			# A spinner: three equal slices and a pointer.
+			draw_arc(centre, h, 0, TAU, 32, Color(INK, alpha), 3.0)
+			for slice in 3:
+				var angle := -PI * 0.5 + slice * TAU / 3.0
+				draw_line(
+					centre, centre + Vector2(cos(angle), sin(angle)) * h, Color(INK, alpha), 2.0
+				)
+			_arrow(
+				centre, centre + Vector2(cos(-0.2), sin(-0.2)) * h * 0.85, Color(ARROW, alpha), 4.0
+			)
 
 
 func _draw_back(when_rect: Rect2, do_rect: Rect2, alpha: float) -> void:

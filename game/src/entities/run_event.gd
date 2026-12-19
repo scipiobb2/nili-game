@@ -24,6 +24,8 @@ const KIND_RULE_MISSED := "rule_missed"
 const KIND_PASS_STARTED := "pass_started"
 ## A "repeat until stuck" run hit the round limit while still changing things (`ADR-0024`).
 const KIND_LOOP_LIMIT_REACHED := "loop_limit_reached"
+## "Pick a way" rolled the dice among two or more ways on (block 4.22).
+const KIND_WAY_PICKED := "way_picked"
 
 const SOURCE_MANUAL := "manual"
 const SOURCE_AUTO := "auto"
@@ -126,6 +128,24 @@ static func rule_missed(rule_number: int) -> RunEvent:
 
 
 ## A "repeat until stuck" run stopped at the round limit after `rounds` rounds (`ADR-0024`).
+## Builds the event of a roll for "pick a way".
+##
+## Args:
+##     rule_number: The rule that rolled, from 1.
+##     ways: The ways on it rolled among, in `RuleRunner.WAY_ORDER`.
+##     roll: The outcome, an index into `ways`.
+## Returns:
+##     A `way_picked` event with the ways by name and the picked one.
+static func way_picked(rule_number: int, ways: Array[Vector2i], roll: int) -> RunEvent:
+	var names := []
+	for way in ways:
+		names.append(direction_name(way))
+	return RunEvent.new(
+		KIND_WAY_PICKED,
+		{"rule": rule_number, "ways": names, "roll": roll, "direction": names[roll]}
+	)
+
+
 static func loop_limit_reached(rounds: int) -> RunEvent:
 	return RunEvent.new(KIND_LOOP_LIMIT_REACHED, {"rounds": rounds})
 

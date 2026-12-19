@@ -164,7 +164,7 @@ func test_the_card_box_opens_one_drawer_at_a_time_in_catalogue_order():
 	var keys := []
 	for piece in panel.get_pieces():
 		keys.append(piece.key)
-	assert_eq(keys, [Rule.ACTION_TAKE_THAT_WAY, Rule.ACTION_TURN_BACK, Rule.ACTION_CHALK_HERE])
+	assert_eq(keys, Rule.ACTIONS, "the Do cards in catalogue order")
 	box.get_tab(Card.ROLE_DO).pressed.emit()
 	assert_false(box.is_drawer_open(), "a second tap on its tab closes it")
 	panel.free()
@@ -436,4 +436,22 @@ func test_a_new_card_marks_its_tab_until_the_drawer_opens_then_counts_as_seen():
 	box.close()
 	box.open(Card.ROLE_DO)
 	assert_false(box.shows_new(Rule.ACTION_CHALK_HERE), "and loses it the next time")
+	panel.free()
+
+
+# U7 for the drawer (play check, 2026-12-19): in the Code view no card cuts off its code.
+func test_in_the_code_view_every_drawer_card_fits_its_code_line():
+	var panel := _panel(RuleBook.starter())
+	panel.set_view("code")
+	for role in [Card.ROLE_WHEN, Card.ROLE_DO]:
+		panel.get_card_box().open(role)
+		for piece in panel.get_pieces():
+			var line := "%s()" % piece.key
+			var width := (
+				ThemeDB
+				. fallback_font
+				. get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, RulePiece.CODE_FONT_SIZE)
+				. x
+			)
+			assert_gt(piece.get_combined_minimum_size().x, width, line)
 	panel.free()

@@ -12,6 +12,7 @@ const STRUCTURE_OTHERWISE := "otherwise"
 const SECTION_AROUND_ME := "around_me"
 const SECTION_MOVE := "move"
 const SECTION_MARKS := "marks"
+const SECTION_CHANCE := "chance"
 const SECTION_LOOPS := "loops"
 const SECTION_JOINS := "joins"
 ## Each section's heading, in her words.
@@ -19,6 +20,7 @@ const SECTION_WORDS := {
 	SECTION_AROUND_ME: "Around me",
 	SECTION_MOVE: "Move",
 	SECTION_MARKS: "Marks",
+	SECTION_CHANCE: "Chance",
 	SECTION_LOOPS: "Loops",
 	SECTION_JOINS: "Joins",
 }
@@ -34,9 +36,11 @@ const CARDS := [
 	[Rule.CONDITION_ONE_WAY_ON, Card.ROLE_WHEN, SECTION_AROUND_ME, "one way on"],
 	[Rule.CONDITION_DEAD_END, Card.ROLE_WHEN, SECTION_AROUND_ME, "dead end"],
 	[Rule.CONDITION_LEADS_NOWHERE, Card.ROLE_WHEN, SECTION_AROUND_ME, "leads nowhere"],
+	[Rule.CONDITION_AT_CROSSROADS, Card.ROLE_WHEN, SECTION_AROUND_ME, "crossroads"],
 	[Rule.ACTION_TAKE_THAT_WAY, Card.ROLE_DO, SECTION_MOVE, "take it"],
 	[Rule.ACTION_TURN_BACK, Card.ROLE_DO, SECTION_MOVE, "turn back"],
 	[Rule.ACTION_CHALK_HERE, Card.ROLE_DO, SECTION_MARKS, "chalk it"],
+	[Rule.ACTION_PICK_A_WAY, Card.ROLE_DO, SECTION_CHANCE, "pick a way"],
 	[STRUCTURE_REPEAT, Card.ROLE_STRUCTURE, SECTION_LOOPS, "repeat"],
 	[STRUCTURE_UNTIL_STUCK, Card.ROLE_STRUCTURE, SECTION_LOOPS, "until stuck"],
 	[STRUCTURE_OTHERWISE, Card.ROLE_STRUCTURE, SECTION_JOINS, "otherwise"],

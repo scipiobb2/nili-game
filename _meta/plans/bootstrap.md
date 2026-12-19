@@ -396,7 +396,7 @@ in brackets.
   the device; locked cards in a kept program ("locked", a locked loop's code as a
   comment, the note naming the rule); her own "new" list, cleared when she places a card.
   Waits for the teaching ladder (4.1x): no level limits its cards before then.
-- [ ] 4.22 Random choice at a crossroads (W4, D13, R3): "a crossroads" condition and "pick
+- [x] 4.22 Random choice at a crossroads (W4, D13, R3): "a crossroads" condition and "pick
   a way at random", a coin for two ways and an equal spinner for three or more. First, one
   way order shared by the game and both Python libraries, and seeded draws both reproduce,
   restarted on "Play again", each roll kept in the run's events; a test runs one program
@@ -404,6 +404,13 @@ in brackets.
   2026-12-19): the random state starts from the maze's seed alone, the same on every
   attempt, so "Play again" gives the same rolls (core-rule 9); a roll is drawn only when
   "pick a way" acts with two or more ways, so one way or none uses no roll.
+  Done 2026-12-19: `Dice` (xorshift32, the same lines in `hero_body.py`), `at_crossroads()`
+  and `pick_a_way()` in the game and both library levels, the shared way order up, right,
+  down, left (`RuleRunner.WAY_ORDER`; Python changed to it), a `way_picked` event per roll,
+  the coin and spinner above the hero (`ChanceView`). 297 tests; three new stored Python
+  cases; play check `play-check-random.md`, record `records/2026-12-19-random.md`.
+  Telemetry records the rolls nowhere yet: the run events keep them; whether a playtest
+  needs them is for `design/telemetry.md` later.
 - [ ] 4.23 Breadcrumbs (K1, W8): every tile walked gets a crumb, kept in the core and drawn
   on the board; "I was here before" reads visits before this arrival.
 - [ ] 4.24 The exit next to me (W10, D14): sense it, step onto it.

@@ -21,6 +21,7 @@ LIBRARY = HERE.parent.parent / "hero_library"
 GOLDEN = HERE / "golden" / "hero_library_runs.json"
 LEVELS = ("child", "full")
 WAYS = {"up": (0, -1), "down": (0, 1), "left": (-1, 0), "right": (1, 0)}
+EXPECTED_ROLLS_OF_SEED_7 = [1, 1, 3]
 
 sys.path.insert(0, str(LIBRARY))
 hero_body = importlib.import_module("hero_body")
@@ -40,7 +41,7 @@ class LibraryRun:
     def effects(self) -> list[str]:
         """Plays the hand moves, then each Go's program text, and returns the effects."""
         maze, start = hero_body.Maze.from_rows(self.run["maze"])
-        hero = self.hero_class(maze, start, self.run["round_limit"])
+        hero = self.hero_class(maze, start, self.run["round_limit"], self.run.get("seed", 0))
         for key in self.run["keys"]:
             hero.move(WAYS[key])
         for _ in range(self.run["gos"]):
@@ -83,6 +84,16 @@ class HeroLibraryTest(unittest.TestCase):
                 exec(line + "  # bonk\n# goal reached", {"hero": hero})
                 with self.subTest(level=level, line=line):
                     self.assertEqual(hero.effects, [effect])
+
+    def test_the_dice_match_the_game_and_the_way_order_is_shared(self) -> None:
+        # The first rolls of seed 7 on 2, 3 and 4 sides, as the game's `Dice` gives them
+        # (`test_rule_editor.gd` has the same numbers), and the game's way order.
+        dice = hero_body.Dice(7)
+        self.assertEqual([dice.roll(2), dice.roll(3), dice.roll(4)], EXPECTED_ROLLS_OF_SEED_7)
+        self.assertEqual(
+            hero_body.HeroBody.DIRECTIONS,
+            (hero_body.UP, hero_body.RIGHT, hero_body.DOWN, hero_body.LEFT),
+        )
 
     def test_an_ambiguous_maze_is_refused(self) -> None:
         for rows in (["SSG"], ["S.", "G"], ["S?G"], ["S.."]):

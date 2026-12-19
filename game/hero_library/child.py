@@ -5,6 +5,8 @@
 #   not chalked
 # - count_open(): open tiles, not chalked
 # - one_way_on(): the one way on
+# - any_way_on(): one way on, by the
+#   dice when there are more
 # - back(): the way it came from
 # - move(way) and chalk()
 from child_givens import Givens
@@ -27,6 +29,11 @@ class Hero(Givens):
             return False
         return self.count_open() <= 1
 
+    def at_crossroads(self):
+        if self.at_goal():
+            return False
+        return self.count_ways_on() >= 2
+
     def take_that_way(self):
         if self.count_ways_on() == 1:
             self.move(self.one_way_on())
@@ -37,3 +44,8 @@ class Hero(Givens):
 
     def chalk_here(self):
         self.chalk()
+
+    def pick_a_way(self):
+        way = self.any_way_on()
+        if way is not None:
+            self.move(way)

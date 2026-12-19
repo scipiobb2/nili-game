@@ -47,6 +47,21 @@ func test_an_ambiguous_maze_is_refused():
 	assert_eq(_maze_problem(["S.G"]), "")
 
 
+## Block 4.22: the two random-walk cases must walk differently, or the seed is not reaching
+## the dice and the check proves nothing about them.
+func test_the_two_seeds_walk_differently():
+	var cases: Array = JSON.parse_string(FileAccess.get_file_as_string(CASES_PATH))["cases"]
+	var walks := []
+	for case in cases:
+		if (
+			str(case["name"]).begins_with("random walk")
+			or str(case["name"]).begins_with("the same walk")
+		):
+			walks.append(_run(case, 30)["effects"])
+	assert_eq(walks.size(), 2, "both random-walk cases are there")
+	assert_ne(walks[0], walks[1], "and they differ")
+
+
 func test_every_case_has_effects():
 	var cases: Array = JSON.parse_string(FileAccess.get_file_as_string(CASES_PATH))["cases"]
 	for case in cases:
@@ -59,6 +74,9 @@ func _run(case: Dictionary, round_limit: int) -> Dictionary:
 	var parsed := _world_from_rows(case["maze"])
 	var play := ManualPlay.new(parsed["world"], MovementService.new())
 	play.set_round_limit(round_limit)
+	# The dice's seed (block 4.22); 0 when the case names none.
+	var seed := int(case.get("seed", 0))
+	play.set_random_seed(seed)
 	var book := RuleBook.new()
 	for spec in case["rules"]:
 		var rule := Rule.new(spec[0], spec[1])
@@ -78,6 +96,7 @@ func _run(case: Dictionary, round_limit: int) -> Dictionary:
 	return {
 		"name": case["name"],
 		"maze": case["maze"],
+		"seed": seed,
 		"keys": case["keys"],
 		"gos": int(case["gos"]),
 		"round_limit": round_limit,

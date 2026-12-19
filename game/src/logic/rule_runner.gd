@@ -5,7 +5,12 @@ class_name RuleRunner
 ## hero. `ManualPlay` runs the pass itself: every switched-on rule, top to bottom, once per
 ## Go (`ADR-0013`), each checked where the previous rule left the hero.
 ##
-## "Ways on" are the open neighbours except the way back and chalked tiles.
+## "Ways on" are the open neighbours except the way back and chalked tiles, always in
+## `WAY_ORDER`, the order the hero libraries use too, so a roll picks the same way in each.
+
+## The ways in the one order the game and the hero libraries share (`ADR-0040`): up, right,
+## down, left. A roll's number means the same way everywhere.
+const WAY_ORDER: Array[Vector2i] = [Vector2i.UP, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT]
 
 
 ## Whether `rule`'s condition holds where the hero stands. Never on the goal.
@@ -30,9 +35,11 @@ func holds(
 			return ways_on(world, chalk, tile, way_back).size() == 1
 		Rule.CONDITION_DEAD_END:
 			return ways_on(world, chalk, tile, way_back).is_empty()
+		Rule.CONDITION_AT_CROSSROADS:
+			return ways_on(world, chalk, tile, way_back).size() >= 2
 		Rule.CONDITION_LEADS_NOWHERE:
 			var unchalked := 0
-			for direction in MazeGenerator.DIRECTIONS:
+			for direction in WAY_ORDER:
 				var next := tile + direction
 				if world.is_walkable(next) and not chalk.is_marked(next):
 					unchalked += 1
@@ -41,7 +48,8 @@ func holds(
 
 
 ## The way `rule`'s action moves the hero, or `Vector2i.ZERO` for no move: a chalk action,
-## "take it" with no single way on, or "turn back" with no way back.
+## "take it" with no single way on, or "turn back" with no way back. "Pick a way" with one
+## way on takes it; with two or more it needs the dice, so `ManualPlay` rolls for it.
 func move_for(
 	rule: Rule, world: GridWorld, chalk: Chalk, position: GridPos, way_back: Vector2i
 ) -> Vector2i:
@@ -54,6 +62,10 @@ func move_for(
 		Rule.ACTION_TURN_BACK:
 			if way_back != Vector2i.ZERO and world.is_walkable(tile + way_back):
 				return way_back
+		Rule.ACTION_PICK_A_WAY:
+			var ways := ways_on(world, chalk, tile, way_back)
+			if ways.size() == 1:
+				return ways[0]
 	return Vector2i.ZERO
 
 
@@ -70,7 +82,7 @@ func chalks(rule: Rule, world: GridWorld, chalk: Chalk, position: GridPos) -> bo
 ## The open neighbours except the way back and chalked tiles.
 func ways_on(world: GridWorld, chalk: Chalk, tile: Vector2i, way_back: Vector2i) -> Array[Vector2i]:
 	var ways: Array[Vector2i] = []
-	for direction in MazeGenerator.DIRECTIONS:
+	for direction in WAY_ORDER:
 		var next := tile + direction
 		if direction != way_back and world.is_walkable(next) and not chalk.is_marked(next):
 			ways.append(direction)

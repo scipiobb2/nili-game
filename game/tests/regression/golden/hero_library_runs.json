@@ -21,7 +21,8 @@
 			],
 			"name": "walker after a bump",
 			"program": "# Go runs these once, top to bottom.\nif hero.only_one_way_on():\n    hero.take_that_way()",
-			"round_limit": 30
+			"round_limit": 30,
+			"seed": 0
 		},
 		{
 			"effects": [
@@ -39,7 +40,8 @@
 			],
 			"name": "turn back with no way back",
 			"program": "# Go runs these once, top to bottom.\nif hero.only_one_way_on():\n    hero.turn_back()",
-			"round_limit": 30
+			"round_limit": 30,
+			"seed": 0
 		},
 		{
 			"effects": [
@@ -69,7 +71,8 @@
 			],
 			"name": "otherwise chain at a dead end",
 			"program": "# Go runs these once, top to bottom.\nif hero.only_one_way_on():\n    hero.take_that_way()\nelif hero.dead_end():\n    hero.turn_back()",
-			"round_limit": 30
+			"round_limit": 30,
+			"seed": 0
 		},
 		{
 			"effects": [
@@ -99,7 +102,8 @@
 			],
 			"name": "sealing a branch with chalk",
 			"program": "# Go runs these once, top to bottom.\nif hero.leads_nowhere():\n    hero.chalk_here()\nif hero.only_one_way_on():\n    hero.take_that_way()\nif hero.leads_nowhere():\n    hero.chalk_here()\nif hero.dead_end():\n    hero.turn_back()",
-			"round_limit": 30
+			"round_limit": 30,
+			"seed": 0
 		},
 		{
 			"effects": [
@@ -127,7 +131,8 @@
 			],
 			"name": "take that way at a dead end does nothing",
 			"program": "# Go runs these once, top to bottom.\nif hero.dead_end():\n    hero.take_that_way()",
-			"round_limit": 30
+			"round_limit": 30,
+			"seed": 0
 		},
 		{
 			"effects": [
@@ -155,7 +160,8 @@
 			],
 			"name": "chalking a marked tile again does nothing",
 			"program": "# Go runs these once, top to bottom.\nif hero.leads_nowhere():\n    hero.chalk_here()\nif hero.leads_nowhere():\n    hero.chalk_here()",
-			"round_limit": 30
+			"round_limit": 30,
+			"seed": 0
 		},
 		{
 			"effects": [
@@ -186,7 +192,8 @@
 			],
 			"name": "repeat six walks the corridor to the goal",
 			"program": "# Go runs this loop once.\nfor _ in range(6):\n    if hero.only_one_way_on():\n        hero.take_that_way()",
-			"round_limit": 30
+			"round_limit": 30,
+			"seed": 0
 		},
 		{
 			"effects": [
@@ -216,7 +223,8 @@
 			],
 			"name": "repeat four out of the dead end",
 			"program": "# Go runs this loop once.\nfor _ in range(4):\n    if hero.leads_nowhere():\n        hero.chalk_here()\n    if hero.dead_end():\n        hero.turn_back()\n    if hero.only_one_way_on():\n        hero.take_that_way()",
-			"round_limit": 30
+			"round_limit": 30,
+			"seed": 0
 		},
 		{
 			"effects": [
@@ -237,7 +245,8 @@
 			],
 			"name": "until stuck stops at a junction",
 			"program": "# Go runs this loop once.\nwhile not hero.stuck():\n    if hero.only_one_way_on():\n        hero.take_that_way()",
-			"round_limit": 30
+			"round_limit": 30,
+			"seed": 0
 		},
 		{
 			"effects": [
@@ -284,7 +293,8 @@
 			],
 			"name": "until stuck on a ring stops at the round limit",
 			"program": "# Go runs this loop once.\nwhile not hero.stuck():\n    if hero.only_one_way_on():\n        hero.take_that_way()",
-			"round_limit": 30
+			"round_limit": 30,
+			"seed": 0
 		},
 		{
 			"effects": [
@@ -299,7 +309,8 @@
 			],
 			"name": "an unfinished first rule leaves the otherwise below it a plain if",
 			"program": "# Go runs this loop once.\nfor _ in range(3):\n    # rule 1: not finished\n    if hero.only_one_way_on():\n        hero.take_that_way()\n    # rule 3: not finished",
-			"round_limit": 30
+			"round_limit": 30,
+			"seed": 0
 		},
 		{
 			"effects": [
@@ -314,7 +325,78 @@
 			],
 			"name": "a loop round only unfinished rules has pass as its body",
 			"program": "# Go runs this loop once.\n# (no rules on: the hero waits for you)\nfor _ in range(2):\n    # rule 1: not finished\n    pass",
-			"round_limit": 30
+			"round_limit": 30,
+			"seed": 0
+		},
+		{
+			"effects": [
+				"move down (0, 1)",
+				"move down (0, 2)",
+				"move down (0, 3)",
+				"move down (0, 4)",
+				"move right (1, 4)",
+				"move right (2, 4)",
+				"move right (3, 4)",
+				"move right (4, 4)"
+			],
+			"gos": 1,
+			"keys": [],
+			"maze": [
+				"S....",
+				".#.#.",
+				".....",
+				".#.#.",
+				"....G"
+			],
+			"name": "random walk with seed 7 picks at each crossroads",
+			"program": "# Go runs this loop once.\nwhile not hero.stuck():\n    if hero.at_crossroads():\n        hero.pick_a_way()\n    if hero.only_one_way_on():\n        hero.take_that_way()\n    if hero.dead_end():\n        hero.turn_back()",
+			"round_limit": 30,
+			"seed": 7
+		},
+		{
+			"effects": [
+				"move right (1, 0)",
+				"move right (2, 0)",
+				"move right (3, 0)",
+				"move right (4, 0)",
+				"move down (4, 1)",
+				"move down (4, 2)",
+				"move left (3, 2)",
+				"move left (2, 2)",
+				"move down (2, 3)",
+				"move down (2, 4)",
+				"move right (3, 4)",
+				"move right (4, 4)"
+			],
+			"gos": 1,
+			"keys": [],
+			"maze": [
+				"S....",
+				".#.#.",
+				".....",
+				".#.#.",
+				"....G"
+			],
+			"name": "the same walk with seed 8 picks other ways",
+			"program": "# Go runs this loop once.\nwhile not hero.stuck():\n    if hero.at_crossroads():\n        hero.pick_a_way()\n    if hero.only_one_way_on():\n        hero.take_that_way()\n    if hero.dead_end():\n        hero.turn_back()",
+			"round_limit": 30,
+			"seed": 8
+		},
+		{
+			"effects": [
+				"move right (1, 0)",
+				"move right (2, 0)",
+				"move right (3, 0)"
+			],
+			"gos": 1,
+			"keys": [],
+			"maze": [
+				"S..G"
+			],
+			"name": "pick a way with one way on takes it without a roll",
+			"program": "# Go runs this loop once.\nfor _ in range(3):\n    if hero.only_one_way_on():\n        hero.pick_a_way()",
+			"round_limit": 30,
+			"seed": 7
 		}
 	]
 }

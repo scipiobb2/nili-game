@@ -16,6 +16,32 @@ WAY_NAMES = {UP: "up", DOWN: "down", LEFT: "left", RIGHT: "right"}
 Tile = tuple[int, int]
 Way = tuple[int, int]
 
+ZERO_SEED_STATE = 2463534242
+WORD_MASK = 0xFFFFFFFF
+
+
+class Dice:
+    """The hero's dice for "pick a way": seeded xorshift32, line for line as the game's
+    `Dice` (`game/src/entities/dice.gd`), so both make the same picks from one seed.
+    """
+
+    def __init__(self, seed: int = 0) -> None:
+        """Args:
+        seed: The maze's seed; 0 starts from a fixed word, as xorshift32 needs one.
+        """
+        self._state = seed & WORD_MASK or ZERO_SEED_STATE
+
+    def roll(self, sides: int) -> int:
+        """One roll: a whole number from 0 to `sides` - 1."""
+        if sides < 2:
+            raise ValueError("a roll needs at least two sides")
+        x = self._state
+        x ^= (x << 13) & WORD_MASK
+        x ^= x >> 17
+        x ^= (x << 5) & WORD_MASK
+        self._state = x
+        return x % sides
+
 
 class Maze:
     """A grid of open tiles and walls, with one goal. Outside the grid is a wall."""
@@ -77,15 +103,18 @@ class HeroBody:
     DOWN = DOWN
     LEFT = LEFT
     RIGHT = RIGHT
-    DIRECTIONS = (UP, DOWN, LEFT, RIGHT)
+    # The game's order (`RuleRunner.WAY_ORDER`): a roll's number means the same way in both.
+    DIRECTIONS = (UP, RIGHT, DOWN, LEFT)
 
-    def __init__(self, maze: Maze, start: Tile, round_limit: int) -> None:
+    def __init__(self, maze: Maze, start: Tile, round_limit: int, seed: int = 0) -> None:
         """Args:
         maze: The maze the hero walks.
         start: Where the hero starts.
         round_limit: The most rounds a "repeat until stuck" loop runs (`ADR-0024`).
+        seed: The maze's seed, which starts the dice (block 4.22).
         """
         self.maze = maze
+        self._dice = Dice(seed)
         self.position = start
         self.round_limit = round_limit
         self.effects: list[str] = []
@@ -128,6 +157,10 @@ class HeroBody:
             return
         self._marks.add(self.position)
         self.effects.append(f"chalk ({self.position[0]}, {self.position[1]})")
+
+    def roll(self, sides: int) -> int:
+        """Rolls the dice: a whole number from 0 to `sides` - 1."""
+        return self._dice.roll(sides)
 
     def stuck(self) -> bool:
         """Whether the last round changed nothing, asked before each round of a loop.

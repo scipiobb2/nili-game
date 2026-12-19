@@ -13,10 +13,20 @@ class_name HeroView
 ## so the lamp's memory never depends on how fast the walk is drawn (`ADR-0038`).
 signal tiles_entered(tiles: Array[Vector2i])
 
+## The coin or spinner of a "pick a way" roll, drawn above the hero (block 4.22).
+var chance_view := ChanceView.new()
 var _grid_position := GridPos.new(0, 0)
 var _base_position := Vector2.ZERO
 var _bonk_tween: Tween
 var _walk_tween: Tween
+
+
+## The coin view is a child from the start, so it is freed with the hero even when the hero
+## never enters the scene (a leak otherwise, 2026-12-19).
+func _init() -> void:
+	chance_view.visible = false
+	chance_view.z_index = 1
+	add_child(chance_view)
 
 
 func set_grid_position(_position: GridPos) -> void:

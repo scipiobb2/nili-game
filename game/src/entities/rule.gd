@@ -7,20 +7,26 @@ class_name Rule
 const CONDITION_ONE_WAY_ON := "only_one_way_on"
 const CONDITION_DEAD_END := "dead_end"
 const CONDITION_LEADS_NOWHERE := "leads_nowhere"
+## Two or more ways on (catalogue W4, block 4.22).
+const CONDITION_AT_CROSSROADS := "at_crossroads"
 const CONDITIONS: Array[String] = [
-	CONDITION_ONE_WAY_ON, CONDITION_DEAD_END, CONDITION_LEADS_NOWHERE
+	CONDITION_ONE_WAY_ON, CONDITION_DEAD_END, CONDITION_LEADS_NOWHERE, CONDITION_AT_CROSSROADS
 ]
 
 const ACTION_TAKE_THAT_WAY := "take_that_way"
 const ACTION_TURN_BACK := "turn_back"
 const ACTION_CHALK_HERE := "chalk_here"
-const ACTIONS: Array[String] = [ACTION_TAKE_THAT_WAY, ACTION_TURN_BACK, ACTION_CHALK_HERE]
+## One of the ways on, by the dice (catalogue D13, block 4.22).
+const ACTION_PICK_A_WAY := "pick_a_way"
+const ACTIONS: Array[String] = [
+	ACTION_TAKE_THAT_WAY, ACTION_TURN_BACK, ACTION_CHALK_HERE, ACTION_PICK_A_WAY
+]
 ## An empty half: a rule started from one card, the other half still to choose
 ## (`ADR-0041`). It is drawn as a dashed "?" and never runs.
 const EMPTY := ""
 
 ## Actions that move the hero; a move ends the step.
-const MOVING_ACTIONS: Array[String] = [ACTION_TAKE_THAT_WAY, ACTION_TURN_BACK]
+const MOVING_ACTIONS: Array[String] = [ACTION_TAKE_THAT_WAY, ACTION_TURN_BACK, ACTION_PICK_A_WAY]
 
 var condition: String
 var action: String

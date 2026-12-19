@@ -1,5 +1,5 @@
 {
-	"about": "Cases for the hero-library check (ADR-0031). Maze rows: # wall, . open, S start, G goal. keys: hand moves before the Gos. rules: [condition, action, otherwise]; an empty name is an unfinished half (ADR-0041). loop: none, repeat or until_stuck.",
+	"about": "Cases for the hero-library check (ADR-0031). Maze rows: # wall, . open, S start, G goal. keys: hand moves before the Gos. rules: [condition, action, otherwise]; an empty name is an unfinished half (ADR-0041). seed: the dice's seed, 0 when left out (block 4.22). loop: none, repeat or until_stuck.",
 	"cases": [
 		{
 			"name": "walker after a bump",
@@ -116,6 +116,36 @@
 			"rules": [["", "turn_back", false]],
 			"loop": "repeat",
 			"repeat": 2,
+			"gos": 1
+		},
+		{
+			"name": "random walk with seed 7 picks at each crossroads",
+			"maze": ["S....", ".#.#.", ".....", ".#.#.", "....G"],
+			"seed": 7,
+			"keys": [],
+			"rules": [["at_crossroads", "pick_a_way", false], ["only_one_way_on", "take_that_way", false], ["dead_end", "turn_back", false]],
+			"loop": "until_stuck",
+			"repeat": 0,
+			"gos": 1
+		},
+		{
+			"name": "the same walk with seed 8 picks other ways",
+			"maze": ["S....", ".#.#.", ".....", ".#.#.", "....G"],
+			"seed": 8,
+			"keys": [],
+			"rules": [["at_crossroads", "pick_a_way", false], ["only_one_way_on", "take_that_way", false], ["dead_end", "turn_back", false]],
+			"loop": "until_stuck",
+			"repeat": 0,
+			"gos": 1
+		},
+		{
+			"name": "pick a way with one way on takes it without a roll",
+			"maze": ["S..G"],
+			"seed": 7,
+			"keys": [],
+			"rules": [["only_one_way_on", "pick_a_way", false]],
+			"loop": "repeat",
+			"repeat": 3,
 			"gos": 1
 		}
 	]

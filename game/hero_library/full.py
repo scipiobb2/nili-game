@@ -2,7 +2,8 @@
 # Every rule card's code is defined here,
 # down to the hero's body:
 # is_open, is_chalked, back, move,
-# chalk, at_goal and stuck.
+# chalk, at_goal, stuck and roll
+# (the dice: 0 up to sides - 1).
 from hero_body import HeroBody
 
 
@@ -40,6 +41,11 @@ class Hero(HeroBody):
             return False
         return len(self.open_ways()) <= 1
 
+    def at_crossroads(self):
+        if self.at_goal():
+            return False
+        return len(self.ways_on()) >= 2
+
     def take_that_way(self):
         ways = self.ways_on()
         if len(ways) == 1:
@@ -51,6 +57,13 @@ class Hero(HeroBody):
 
     def chalk_here(self):
         self.chalk()
+
+    def pick_a_way(self):
+        ways = self.ways_on()
+        if len(ways) == 1:
+            self.move(ways[0])
+        elif len(ways) >= 2:
+            self.move(ways[self.roll(len(ways))])
 
     # Your arrow keys, as in the log.
     def move_up(self):

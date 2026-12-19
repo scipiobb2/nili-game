@@ -38,6 +38,10 @@ var _last_changed := false
 var _ran_pass := false
 ## The most rounds a "repeat until stuck" run may take (`config/program.tres`).
 var _round_limit := 0
+## The dice for "pick a way", started from the maze's seed alone, again on every restart,
+## so "Play again" makes the same picks (core-rule 9, block 4.22).
+var _random_seed := 0
+var _dice := Dice.new(0)
 
 
 func _init(world: GridWorld, movement_service: MovementService):
@@ -173,6 +177,8 @@ func _run_pass() -> int:
 			_events.append(RunEvent.chalk_marked(tile, number))
 			marks += 1
 		var direction := _runner.move_for(rule, _world, _chalk, _current_position, _way_back)
+		if rule.action == Rule.ACTION_PICK_A_WAY:
+			direction = _pick_a_way(number)
 		if direction != Vector2i.ZERO:
 			_apply_move(direction, number)
 			moves += 1
@@ -182,6 +188,26 @@ func _run_pass() -> int:
 	_last_changed = moves + marks > 0
 	_ran_pass = true
 	return moves
+
+
+## "Pick a way": the one way on when there is one; among two or more, a roll of the dice,
+## kept in the events. No way on, no roll and no move.
+func _pick_a_way(rule_number: int) -> Vector2i:
+	var tile := Vector2i(_current_position.x, _current_position.y)
+	var ways := _runner.ways_on(_world, _chalk, tile, _way_back)
+	if ways.is_empty():
+		return Vector2i.ZERO
+	if ways.size() == 1:
+		return ways[0]
+	var roll := _dice.roll(ways.size())
+	_events.append(RunEvent.way_picked(rule_number, ways, roll))
+	return ways[roll]
+
+
+## Starts the dice from `seed`: the maze's seed (block 4.22).
+func set_random_seed(seed: int) -> void:
+	_random_seed = seed
+	_dice = Dice.new(seed)
 
 
 ## After a move: each rule that said no earlier in this pass and would say yes here now was
@@ -232,6 +258,7 @@ func reset() -> void:
 	_way_back = Vector2i.ZERO
 	_end_loop()
 	_chalk.clear()
+	_dice = Dice.new(_random_seed)
 	_start_run(RunEvent.ENTRY_RESTART)
 
 

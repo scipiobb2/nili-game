@@ -1,0 +1,44 @@
+# Play check: random choice at a crossroads
+
+The visual half of block 4.22 (`ADR-0040`): the "crossroads" and "pick a way" cards in the
+drawers in every view, and the dice on the board, a spinner for three ways and a coin for
+two. The automated tests (`test_random_choice.gd`, the hero library check) prove the
+picks; this check proves the screen shows them. It also covers the UX checklist's "look"
+checks for the two cards (`design/rule-editor.md`, UX checklist).
+
+## Run
+
+From the repository root, with the game window visible (below 20 fps the driver prints
+`PLAY CHECK REFUSED`).
+
+```bash
+~/.local/bin/godot --path game --resolution 1600x900 --script res://tests/visual/play_check_random_driver.gd -- /tmp/nili-play-check-random
+```
+
+The driver prints these lines; any other is a fail before looking at the shots. The
+picks follow from seed 0, the seed of a hand-made level:
+
+```text
+SPINNER spinner picked right
+COIN coin picked right
+RANDOM CHECK DONE
+```
+
+## Look at, and what counts as a pass
+
+| Shot | Pass when |
+|---|---|
+| `01-when-pictures` | "Around me" holds four cards; the fourth shows the hero, the way back dashed and arrows up, left and right |
+| `01-when-symbols` | The fourth card is a circle with a fork: one stem, two arrows |
+| `01-when-words` | The fourth card reads "crossroads" |
+| `01-when-code` | Each card shows its whole call, `at_crossroads()` included; none is cut off |
+| `01-do-pictures` | A "Chance" section under "Marks" holds a spinner card: a circle in three slices and an arrow |
+| `01-do-words`, `01-do-code` | "pick a way"; `pick_a_way()` whole |
+| `03-spinner` | Above the hero on the junction, a round spinner with three slices, each with its way's arrow (up, right, down); the right slice has a heavy rim and the pointer; rule 1 shows "yes" |
+| `04-code-view` | `if hero.at_crossroads():` and `hero.pick_a_way()` in the program |
+| `05-coin` | On the rules check's T junction, a coin above the hero: a double rim and one arrow, pointing right |
+| every shot | Nothing cut off at the column's or drawer's edge; the picked way reads without colour (rim and pointer, or the coin's single arrow) |
+
+## Records
+
+One dated file per run in `records/`.

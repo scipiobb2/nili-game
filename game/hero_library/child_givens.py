@@ -25,3 +25,12 @@ class Givens(FullHero):
         """The way on when there is exactly one; else None."""
         ways = self.ways_on()
         return ways[0] if len(ways) == 1 else None
+
+    def any_way_on(self) -> Way | None:
+        """One of the ways on: the only one, or one by the dice; None when there is none."""
+        ways = self.ways_on()
+        if len(ways) == 0:
+            return None
+        if len(ways) == 1:
+            return ways[0]
+        return ways[self.roll(len(ways))]

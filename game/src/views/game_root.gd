@@ -168,6 +168,7 @@ func _initialize_world(seed_mode: int = SEED_NEW_LEVEL) -> void:
 	)
 	_world = _level_config.world_for(spec) if spec != null else _level_config.create_world()
 	_manual_play = ManualPlay.new(_world, MovementService.new())
+	_manual_play.set_random_seed(_maze_seed)
 	_manual_play.set_rules(_rule_book)
 	if program_config == null:
 		program_config = load(PROGRAM_PATH)
@@ -225,6 +226,7 @@ func _fit_to_screen() -> void:
 	_world_view.tile_size = tile
 	_world_view.queue_redraw()
 	_hero_view.tile_size = tile
+	_hero_view.chance_view.tile_size = tile
 	_bear_view.tile_size = tile
 	_bear_view.queue_redraw()
 	if _is_playing_pass:
@@ -344,7 +346,16 @@ func _play_pass(events: Array[RunEvent]) -> void:
 	_rule_panel.clear_checks()
 	for event in events:
 		var fields := event.get_fields()
+		if event.kind != RunEvent.KIND_WAY_PICKED and _hero_view.chance_view.is_showing():
+			# The roll stays up for its step and the move it picked, then goes.
+			if event.kind != RunEvent.KIND_MOVE:
+				_hero_view.chance_view.hide_roll()
 		match event.kind:
+			RunEvent.KIND_WAY_PICKED:
+				var ways: Array[Vector2i] = []
+				for name in fields["ways"]:
+					ways.append(RunEvent.direction_vector(name))
+				_hero_view.chance_view.show_roll(ways, fields["roll"])
 			RunEvent.KIND_LOOP_LIMIT_REACHED:
 				_go_hit_limit = true
 				(
@@ -403,6 +414,7 @@ func _play_pass(events: Array[RunEvent]) -> void:
 			if generation != _pass_generation:
 				return
 	_go_changes += changes
+	_hero_view.chance_view.hide_roll()
 	_sync_hero_to_state()
 	# A Repeat run plays its passes one after another; the core runs each when it is due,
 	# so Esc can end the loop between them (`ADR-0021`).
