@@ -361,7 +361,9 @@ in brackets.
   is uncomfortable, the owner, 2026-12-19; a separate window with pictures was talked
   about); how a card takes a value (a number, a direction, a colour and shape); how a new
   card appears when it is unlocked; and what every view (Pictures, Symbols, Words, Code)
-  shows for it. Ends in a UX checklist the later blocks use. Inputs: `ADR-0016`,
+  shows for it. Ends in a UX checklist the later blocks use. Its design-batch review
+  (core-rule 12) also covers `ADR-0040`, written at the end of session 6 and not yet
+  reviewed. Inputs: `ADR-0016`,
   `ADR-0023`, `ADR-0032`, `design/visual-language.md`, the edit-mode screens
   (`game/tests/visual/play-check-editor.md`).
 - [ ] 4.22 Random choice at a crossroads (W4, D13, R3): "a crossroads" condition and "pick
