@@ -58,6 +58,8 @@ const HERO := Color(0.98, 0.78, 0.15)
 const ARROW := Color(0.09, 0.37, 0.65)
 const CHALK := Color(0.35, 0.33, 0.4)
 const CRUMB := Color(0.55, 0.42, 0.25)
+## A crumb's radius in a card picture, as a share of a picture tile: big enough to read.
+const CARD_CRUMB_SHARE := 0.2
 
 var rule: Rule
 var view := VIEW_PICTURES
@@ -411,11 +413,15 @@ func _draw_picture(condition: String, rect: Rect2, alpha: float) -> void:
 					_cross(tile.grow(-cell * 0.25), Color(CHALK, alpha))
 				"c":
 					draw_circle(
-						tile.position + Vector2(0.25, 0.75) * cell, cell * 0.12, Color(CRUMB, alpha)
+						tile.position + Vector2(0.22, 0.78) * cell,
+						cell * CARD_CRUMB_SHARE,
+						Color(CRUMB, alpha)
 					)
 				"K":
 					draw_circle(
-						tile.position + Vector2(0.25, 0.75) * cell, cell * 0.12, Color(CRUMB, alpha)
+						tile.position + Vector2(0.22, 0.78) * cell,
+						cell * CARD_CRUMB_SHARE,
+						Color(CRUMB, alpha)
 					)
 					draw_circle(centre, cell * 0.32, Color(INK, alpha))
 					draw_circle(centre, cell * 0.25, Color(HERO, alpha))
