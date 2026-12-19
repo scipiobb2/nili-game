@@ -6,6 +6,8 @@ class_name RuleBook
 ## The first line of the program as Python.
 const PYTHON_HEADER := "# Go runs these once, top to bottom."
 const PYTHON_REPEAT_HEADER := "# Go runs this loop once."
+## A switched-on rule with an empty half, in the program's code (`ADR-0041`).
+const UNFINISHED_NOTE := "# rule %d: not finished"
 
 ## The smallest and largest count the Repeat card offers (`ADR-0021`).
 const REPEAT_MIN := 2
@@ -39,16 +41,34 @@ func get_rules() -> Array[Rule]:
 	return _rules.duplicate()
 
 
+## The rules a Go runs: switched on and finished (`ADR-0041`).
 func get_enabled_rules() -> Array[Rule]:
 	var enabled: Array[Rule] = []
 	for rule in _rules:
-		if rule.enabled:
+		if rule.runs():
 			enabled.append(rule)
 	return enabled
 
 
 func has_enabled_rules() -> bool:
 	return not get_enabled_rules().is_empty()
+
+
+## Whether any rule's switch is on, whether or not it can run.
+func has_switched_on_rules() -> bool:
+	for rule in _rules:
+		if rule.enabled:
+			return true
+	return false
+
+
+## The number (from 1) of the first switched-on rule that cannot run because a half is
+## empty, or 0 for none (`ADR-0041`).
+func first_unfinished() -> int:
+	for index in _rules.size():
+		if _rules[index].enabled and not _rules[index].is_finished():
+			return index + 1
+	return 0
 
 
 func add(rule: Rule) -> void:
@@ -114,10 +134,10 @@ func passes_per_go() -> int:
 func continues_chain(index: int) -> bool:
 	if index <= 0 or index >= _rules.size():
 		return false
-	if not _rules[index].otherwise or not _rules[index].enabled:
+	if not _rules[index].otherwise or not _rules[index].runs():
 		return false
 	for earlier in index:
-		if _rules[earlier].enabled:
+		if _rules[earlier].runs():
 			return true
 	return false
 
@@ -126,7 +146,44 @@ func size() -> int:
 	return _rules.size()
 
 
-## The switched-on rules as Python, the way Go runs them.
+## A copy that shares nothing with this book, for the editor's undo (`ADR-0041`).
+func copy() -> RuleBook:
+	var book := RuleBook.new()
+	book.restore(self)
+	return book
+
+
+## Makes this book the same as `other`, in place: the game, the panel and the hero all hold
+## this one book, so undo must change it rather than replace it.
+func restore(other: RuleBook) -> void:
+	_rules.clear()
+	for rule in other._rules:
+		_rules.append(rule.duplicate_rule())
+	_repeat = other._repeat
+	_until_stuck = other._until_stuck
+
+
+## Whether this book holds the same program as `other`: rules, switches, chains and loop.
+func same_as(other: RuleBook) -> bool:
+	if _rules.size() != other._rules.size():
+		return false
+	if _repeat != other._repeat or _until_stuck != other._until_stuck:
+		return false
+	for index in _rules.size():
+		var mine := _rules[index]
+		var theirs := other._rules[index]
+		if (
+			mine.condition != theirs.condition
+			or mine.action != theirs.action
+			or mine.enabled != theirs.enabled
+			or mine.otherwise != theirs.otherwise
+		):
+			return false
+	return true
+
+
+## The switched-on rules as Python, the way Go runs them. A switched-on rule with an empty
+## half is a comment, `# rule 3: not finished` (`ADR-0041`).
 ##
 ## Args:
 ##     notes: Optional comments to end a rule's `if` line with, by rule number from 1,
@@ -147,6 +204,9 @@ func to_python(notes: Dictionary = {}, loop_note: String = "") -> String:
 	for index in _rules.size():
 		var rule := _rules[index]
 		if not rule.enabled:
+			continue
+		if not rule.is_finished():
+			lines.append(indent + UNFINISHED_NOTE % (index + 1))
 			continue
 		var parts := rule.to_python(continues_chain(index)).split("\n")
 		if notes.has(index + 1):

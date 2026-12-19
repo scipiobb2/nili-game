@@ -1,5 +1,5 @@
 {
-	"about": "Cases for the hero-library check (ADR-0031). Maze rows: # wall, . open, S start, G goal. keys: hand moves before the Gos. rules: [condition, action, otherwise]. loop: none, repeat or until_stuck.",
+	"about": "Cases for the hero-library check (ADR-0031). Maze rows: # wall, . open, S start, G goal. keys: hand moves before the Gos. rules: [condition, action, otherwise]; an empty name is an unfinished half (ADR-0041). loop: none, repeat or until_stuck.",
 	"cases": [
 		{
 			"name": "walker after a bump",
@@ -98,6 +98,24 @@
 			"rules": [["only_one_way_on", "take_that_way", false]],
 			"loop": "until_stuck",
 			"repeat": 0,
+			"gos": 1
+		},
+		{
+			"name": "an unfinished first rule leaves the otherwise below it a plain if",
+			"maze": ["S...G"],
+			"keys": [],
+			"rules": [["", "take_that_way", false], ["only_one_way_on", "take_that_way", true], ["dead_end", "", false]],
+			"loop": "repeat",
+			"repeat": 3,
+			"gos": 1
+		},
+		{
+			"name": "a loop round only unfinished rules has pass as its body",
+			"maze": ["S..G"],
+			"keys": ["right"],
+			"rules": [["", "turn_back", false]],
+			"loop": "repeat",
+			"repeat": 2,
 			"gos": 1
 		}
 	]

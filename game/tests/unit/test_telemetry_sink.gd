@@ -256,6 +256,17 @@ func test_rule_changes_record_the_switched_on_rules_by_name():
 	assert_eq(record["rules"], ["only_one_way_on->take_that_way"])
 
 
+# ADR-0041: an unfinished rule never runs, so it is not part of the recorded program.
+func test_rule_changes_leave_out_an_unfinished_rule():
+	var sink := _sink()
+	var book := RuleBook.new()
+	book.add(Rule.new(Rule.EMPTY, Rule.ACTION_TURN_BACK))
+	book.add(Rule.new(Rule.CONDITION_DEAD_END, Rule.ACTION_TURN_BACK))
+	sink.record_rules(book)
+	var record: Dictionary = _read(sink)[1]
+	assert_eq(record["rules"], ["dead_end->turn_back"], "only the rule that runs")
+
+
 # Push review, 2026-12-08: an "otherwise" switch or a loop card changes the record too, with
 # fixed-list fields only.
 func test_rule_changes_record_chains_and_the_loop_card():

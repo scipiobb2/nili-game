@@ -20,6 +20,8 @@ const SEED_NEW_LEVEL := 0
 const SEED_KEEP := 1
 const SEED_NEW_LAB := 2
 const NO_RULES_NOTE := "No rule is switched on. Press 1-9 or Edit rules to switch one on."
+## Some rules are switched on but none can run: the first one is unfinished (`ADR-0041`).
+const UNFINISHED_RULE_NOTE := "Rule %d is not finished: fill its ?"
 ## Screen space kept free for the program column on the right (`ADR-0016`), and the margin
 ## round the maze.
 const SIDE_PANEL_WIDTH := 376.0
@@ -290,9 +292,18 @@ func _on_go_requested() -> void:
 	_go_hit_limit = false
 	_log_strip.add_go()
 	if not _rule_book.has_enabled_rules():
-		_rule_panel.set_note(NO_RULES_NOTE)
+		_rule_panel.set_note(_no_rules_note())
 	_manual_play.run_rules()
 	_play_pass(_forward_events())
+
+
+## Why a Go found nothing to run (`design/rule-editor.md`, section 2): no switch on, or the
+## first switched-on rule that is unfinished.
+func _no_rules_note() -> String:
+	var unfinished := _rule_book.first_unfinished()
+	if _rule_book.has_switched_on_rules() and unfinished > 0:
+		return UNFINISHED_RULE_NOTE % unfinished
+	return NO_RULES_NOTE
 
 
 ## The rule numbered `number` (from 1), for the log's details card (`ADR-0027`). The panel
@@ -419,7 +430,7 @@ func _play_pass(events: Array[RunEvent]) -> void:
 			)
 			# Keep the way out when the cause is that no rule is on (push review follow-up).
 			if not _rule_book.has_enabled_rules():
-				note += " " + NO_RULES_NOTE
+				note += " " + _no_rules_note()
 			_rule_panel.set_note(note)
 		_set_queued(0)
 	elif _queued_gos > 0:
@@ -706,8 +717,12 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			return
 	elif event.keycode == KEY_ESCAPE:
 		# Before the edit-mode check: the Go button still runs and queues while editing, so
-		# Esc must reach that run too (push review follow-up, 2026-12-07).
-		_drop_waiting_gos()
+		# Esc must reach that run too (push review follow-up, 2026-12-07). A playing Go comes
+		# first; only when nothing plays does Esc put back a card or close the drawer
+		# (`ADR-0041`).
+		var looping := _manual_play != null and _manual_play.has_passes_left()
+		if _is_playing_pass or _queued_gos > 0 or looping or not _rule_panel.handle_escape():
+			_drop_waiting_gos()
 		return
 	elif _rule_panel.is_editing():
 		pass
@@ -784,6 +799,8 @@ func _build_rule_panel() -> void:
 	_rule_panel.offset_top = SPEED_ROW_BOTTOM + 8
 	_rule_panel.offset_bottom = -MARGIN
 	_rule_panel.set_book(_rule_book)
+	if program_config != null:
+		_rule_panel.set_undo_limit(program_config.undo_limit)
 	_rule_panel.rules_changed.connect(_on_rules_changed)
 	_rule_panel.go_requested.connect(_on_go_requested)
 	_rule_panel.layout_changed.connect(func(_layout: String): _apply_layout())
@@ -813,7 +830,11 @@ func _on_log_cell_opened(kind: String, cause: String) -> void:
 
 func _on_rules_changed() -> void:
 	# The no-rules hint is wrong once a rule is on (push review follow-up, 2026-12-08).
-	if _rule_book.has_enabled_rules() and _rule_panel.get_note().contains(NO_RULES_NOTE):
+	var note := _rule_panel.get_note()
+	var no_run_note := (
+		note.contains(NO_RULES_NOTE) or note.contains(UNFINISHED_RULE_NOTE.split("%d")[1])
+	)
+	if _rule_book.has_enabled_rules() and no_run_note:
 		_rule_panel.set_note("")
 	if _telemetry != null:
 		_telemetry.record_rules(_rule_book)

@@ -18,6 +18,8 @@ const HALF_DO := "do"
 const VIEW_PICTURES := "pictures"
 const VIEW_SYMBOLS := "symbols"
 const VIEW_WORDS := "words"
+## The whole program as text; a piece in the drawer shows its code line (`ADR-0041`).
+const VIEW_CODE := "code"
 
 ## What the last Go said about this rule (`ADR-0015`): not reached, held, or did not hold.
 ## Shown as a tick or cross with a word, never by colour alone.
@@ -30,6 +32,10 @@ const CHECK_SKIPPED := "skipped"
 ## Said no in its turn, but would say yes where the hero stands now: checked too early
 ## (`ADR-0035`). A hollow tick and the words.
 const CHECK_MISSED := "too late"
+## An unfinished rule during a Go: skipped, with these words (`ADR-0041`).
+const CHECK_UNFINISHED := "not finished"
+## What an empty half shows.
+const UNFINISHED_MARK := "?"
 
 ## The situation each condition stands for, as a 3x3 picture with the hero in the middle,
 ## facing up. "#" wall, "." open, "^" the one way on, "b" the way back (dashed), "x" chalk.
@@ -65,6 +71,12 @@ var in_chain := false:
 	set(value):
 		in_chain = value
 		custom_minimum_size.y = CHAINED_HEIGHT if value else HEIGHT
+		queue_redraw()
+## The half a chosen or dragged card would fill, outlined heavy and dashed: "when", "do",
+## "both", or "" for none (`ADR-0041`).
+var hint_half := "":
+	set(value):
+		hint_half = value
 		queue_redraw()
 ## Play-mode cards flip on a click; edit-mode cards and pieces report a tap instead.
 var flips_on_click := true
@@ -148,11 +160,13 @@ func _draw() -> void:
 	var do_rect := Rect2(size.x * 0.58, 0, size.x * 0.42, size.y)
 	_draw_when_box(when_rect, alpha)
 	_draw_do_arrow(do_rect, alpha)
-	if _is_flipped:
+	if not rule.is_finished():
+		_draw_unfinished(when_rect, do_rect, alpha)
+	elif _is_flipped:
 		_draw_back(when_rect, do_rect, alpha)
 	elif view == VIEW_WORDS:
-		_text(Rule.CONDITION_WORDS[rule.condition], when_rect, 16, alpha)
-		_text(Rule.ACTION_WORDS[rule.action], _do_inner(do_rect), 16, alpha)
+		_text(_words(rule.condition), when_rect, 16, alpha)
+		_text(_words(rule.action), _do_inner(do_rect), 16, alpha)
 	else:
 		if view == VIEW_PICTURES and PICTURES.has(rule.condition):
 			_draw_picture(
@@ -174,8 +188,19 @@ func _draw() -> void:
 		_draw_chain_tag(when_rect)
 	if _check != CHECK_NONE:
 		# Across the gap between the halves: empty in every view, so it hides no picture.
-		var width := 84.0 if _check in [CHECK_SKIPPED, CHECK_MISSED] else 58.0
+		var width := 58.0
+		if _check in [CHECK_SKIPPED, CHECK_MISSED]:
+			width = 84.0
+		elif _check == CHECK_UNFINISHED:
+			width = 112.0
 		_draw_check_badge(Rect2(Vector2(size.x * 0.57 - width * 0.5, 2), Vector2(width, 24)))
+	if hint_half != "":
+		var target := Rect2(Vector2.ZERO, size)
+		if hint_half == HALF_WHEN:
+			target = when_rect
+		elif hint_half == HALF_DO:
+			target = do_rect
+		_hint_outline(target.grow(3))
 	if _is_pointed:
 		var frame := StyleBoxFlat.new()
 		frame.draw_center = false
@@ -185,13 +210,57 @@ func _draw() -> void:
 		draw_style_box(frame, Rect2(Vector2.ZERO, size).grow(-1))
 
 
+## The heavy dashed outline of a place a card may go: shape and weight, not colour.
+func _hint_outline(rect: Rect2) -> void:
+	var corners := [
+		rect.position,
+		Vector2(rect.end.x, rect.position.y),
+		rect.end,
+		Vector2(rect.position.x, rect.end.y)
+	]
+	for i in 4:
+		draw_dashed_line(corners[i], corners[(i + 1) % 4], PAPER, 4.0, 8.0)
+		draw_dashed_line(corners[i], corners[(i + 1) % 4], INK, 2.0, 8.0)
+
+
+## A rule with an empty half (`ADR-0041`): the chosen half as usual, the empty one a dashed
+## "?", the same in every view; a flipped card shows the words.
+func _draw_unfinished(when_rect: Rect2, do_rect: Rect2, alpha: float) -> void:
+	if rule.condition == Rule.EMPTY:
+		_draw_question(when_rect.grow(-6), alpha)
+	elif view == VIEW_WORDS or _is_flipped:
+		_text(_words(rule.condition), when_rect, 16, alpha)
+	elif view == VIEW_PICTURES and PICTURES.has(rule.condition):
+		_draw_picture(
+			rule.condition, Rect2(when_rect.position + Vector2(8, 6), Vector2(64, 64)), alpha
+		)
+	else:
+		_draw_symbol(
+			rule.condition, Rect2(when_rect.get_center() - Vector2(28, 28), Vector2(56, 56)), alpha
+		)
+	if rule.action == Rule.EMPTY:
+		_draw_question(_do_inner(do_rect), alpha)
+	elif view == VIEW_WORDS or _is_flipped:
+		_text(_words(rule.action), _do_inner(do_rect), 16, alpha)
+	else:
+		_draw_action(rule.action, _do_inner(do_rect), alpha)
+
+
+## An empty half: a dashed outline with a large "?".
+func _draw_question(rect: Rect2, alpha: float) -> void:
+	_dashed_outline(rect, alpha)
+	_text(UNFINISHED_MARK, rect, 30, alpha)
+
+
 ## One half filling the whole card: a tray piece, in the current view.
 func _draw_half(alpha: float) -> void:
 	var rect := Rect2(Vector2.ZERO, size)
 	if half == HALF_WHEN:
 		_draw_when_box(rect, alpha)
-		if view == VIEW_WORDS:
-			_text(Rule.CONDITION_WORDS[rule.condition], rect, 15, alpha)
+		if view == VIEW_CODE:
+			_text("%s()" % rule.condition, rect, 11, alpha)
+		elif view == VIEW_WORDS:
+			_text(_words(rule.condition), rect, 15, alpha)
 		elif view == VIEW_PICTURES and PICTURES.has(rule.condition):
 			var side := minf(rect.size.y - 12, rect.size.x - 12)
 			_draw_picture(
@@ -205,8 +274,10 @@ func _draw_half(alpha: float) -> void:
 			)
 	else:
 		_draw_do_arrow(rect, alpha)
-		if view == VIEW_WORDS:
-			_text(Rule.ACTION_WORDS[rule.action], _do_inner(rect), 15, alpha)
+		if view == VIEW_CODE:
+			_text("%s()" % rule.action, _do_inner(rect), 11, alpha)
+		elif view == VIEW_WORDS:
+			_text(_words(rule.action), _do_inner(rect), 15, alpha)
 		else:
 			_draw_action(rule.action, _do_inner(rect), alpha)
 	if _is_pointed:
@@ -227,7 +298,7 @@ func _draw_check_badge(rect: Rect2) -> void:
 	badge.border_color = INK
 	draw_style_box(badge, rect)
 	var mark := Rect2(rect.position + Vector2(5, 5), Vector2(14, 14))
-	if _check == CHECK_SKIPPED:
+	if _check in [CHECK_SKIPPED, CHECK_UNFINISHED]:
 		draw_line(
 			mark.position + Vector2(0, mark.size.y * 0.5),
 			mark.position + Vector2(mark.size.x, mark.size.y * 0.5),
@@ -405,17 +476,13 @@ func back_layout(when_rect: Rect2, do_rect: Rect2) -> Array:
 	var code := back_code()
 	var inner := _do_inner(do_rect)
 	return [
-		[
-			Rule.CONDITION_WORDS[rule.condition],
-			Rect2(when_rect.position, Vector2(when_rect.size.x, top)),
-			15
-		],
+		[_words(rule.condition), Rect2(when_rect.position, Vector2(when_rect.size.x, top)), 15],
 		[
 			code[0],
 			Rect2(when_rect.position + Vector2(0, top), Vector2(when_rect.size.x, size.y - top)),
 			12
 		],
-		[Rule.ACTION_WORDS[rule.action], Rect2(inner.position, Vector2(inner.size.x, top - 6)), 15],
+		[_words(rule.action), Rect2(inner.position, Vector2(inner.size.x, top - 6)), 15],
 		[
 			code[1],
 			Rect2(
@@ -431,6 +498,15 @@ func back_layout(when_rect: Rect2, do_rect: Rect2) -> Array:
 func back_code() -> PackedStringArray:
 	var lines := rule.to_python(in_chain).split("\n")
 	return PackedStringArray([lines[0].strip_edges(), lines[1].strip_edges()])
+
+
+## Her words for card `key`, read from the card list's data (`CardCatalogue.CARDS`); "?"
+## for an empty half.
+func _words(key: String) -> String:
+	for spec in CardCatalogue.CARDS:
+		if spec[0] == key:
+			return spec[3]
+	return UNFINISHED_MARK
 
 
 func _text(text: String, rect: Rect2, font_size: int, alpha: float) -> void:

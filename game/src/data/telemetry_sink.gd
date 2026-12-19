@@ -144,14 +144,16 @@ func record_rules(book: RuleBook) -> void:
 	var all_rules := book.get_rules()
 	for index in all_rules.size():
 		var rule := all_rules[index]
+		# An unfinished rule never runs, so it is not part of the program (`ADR-0041`).
+		if not rule.runs():
+			continue
 		# Only names from the fixed lists ever leave (`design/telemetry.md`): a rule edited
 		# to anything else drops the whole event (push review follow-up, 2026-12-08).
 		if not (Rule.CONDITIONS.has(rule.condition) and Rule.ACTIONS.has(rule.action)):
 			print_debug("Telemetry: dropped rules_changed, a rule name is not on the fixed lists")
 			return
-		if rule.enabled:
-			rules.append("%s->%s" % [rule.condition, rule.action])
-			otherwise.append(book.continues_chain(index))
+		rules.append("%s->%s" % [rule.condition, rule.action])
+		otherwise.append(book.continues_chain(index))
 	var loop := "none"
 	if book.get_repeat() > 0:
 		loop = "repeat"

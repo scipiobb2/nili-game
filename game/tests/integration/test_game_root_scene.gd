@@ -596,43 +596,82 @@ func test_switching_layout_during_a_go_keeps_the_hero_where_the_playback_shows_i
 
 
 # The editor play check of 2026-12-08: in Column a two-line note pushed the third rule out
-# of view while editing. In Workshop the tray sits beside the rules and all three fit.
+# of view while editing. In Workshop the card box sits beside the rules, its drawer open
+# (`ADR-0041`), and all three fit.
 func test_in_workshop_editing_three_rules_and_a_note_fit():
 	var game_root := _timed_game_root()
 	var panel: RulePanel = game_root._rule_panel
+	var box := panel.get_card_box()
 	panel.set_editing(true)
 	panel.set_note("A note that runs over two lines, as the no-rules hint and the round limit do.")
 	await wait_process_frames(3)
-	# In Column the tray stands above the rules, so the first rule starts below it.
+	# In Column the tabs stand above the rules, so the first rule starts below them.
 	var column_top: float = panel._rows.get_global_rect().position.y
-	var tray_height: float = panel._tray.size.y
+	var tabs_height: float = panel._top_tray.size.y
+	assert_true(box.is_floating(), "in Column the drawer floats beside the panel")
 	panel.set_layout(RulePanel.LAYOUT_WORKSHOP)
 	await wait_process_frames(3)
 	var workshop_top: float = panel._rows.get_global_rect().position.y
-	assert_lt(workshop_top, column_top - tray_height * 0.8, "the rules move up by the tray")
+	assert_lt(workshop_top, column_top - tabs_height * 0.8, "the rules move up by the tabs")
 	var visible_area := panel._scroll.get_global_rect()
 	for row in panel._rows.get_children():
 		assert_lte(row.get_global_rect().end.y, visible_area.end.y, "each rule shows")
-	assert_false(panel._tray.get_parent() == panel._program, "the tray is beside the rules")
+	assert_true(box.get_parent() == panel._side_tray, "the card box is beside the rules")
+	assert_false(box.is_floating(), "with its drawer in place")
+	assert_true(box.is_drawer_open(), "and open")
 	panel.set_layout(RulePanel.LAYOUT_COLUMN)
-	assert_true(panel._tray.get_parent() == panel._top_tray, "and pinned above them in Column")
+	assert_true(box.get_parent() == panel._top_tray, "and above them in Column")
 
 
-# The owner's play, 2026-12-08: the tray must stay put while the rules scroll, or a piece
-# cannot be dragged onto a rule further down.
-func test_while_editing_in_column_the_tray_stays_above_the_scrolling_rules():
+# U7 (`design/rule-editor.md`): in Workshop the card box, its open drawer and the rules
+# fit the program's width, so nothing is cut off at the right edge (play check, 2026-12-19).
+func test_in_workshop_editing_the_panel_fits_its_width_and_the_drawer_shows_cards():
 	var game_root := _timed_game_root()
 	var panel: RulePanel = game_root._rule_panel
+	panel.set_layout(RulePanel.LAYOUT_WORKSHOP)
+	panel.set_editing(true)
+	await wait_process_frames(3)
+	var width := panel.offset_right - panel.offset_left
+	assert_lte(panel.get_combined_minimum_size().x, width, "the panel fits its width")
+	assert_gt(panel.get_card_box().get_drawer().size.y, RuleCard.HEIGHT, "the drawer has room")
+	assert_eq(panel.get_pieces().size(), Rule.CONDITIONS.size(), "and holds the When cards")
+
+
+# U6 (`design/rule-editor.md`): in Column edit mode at least five rules show without
+# scrolling, now that a rule is one card high and the tray is a row of tabs.
+func test_in_column_edit_mode_five_rules_show_without_scrolling():
+	var game_root := _timed_game_root()
+	var panel: RulePanel = game_root._rule_panel
+	panel.add_rule()
+	panel.add_rule()
+	panel.set_editing(true)
+	await wait_process_frames(3)
+	assert_eq(panel._rows.get_child_count(), 5)
+	var visible_area := panel._scroll.get_global_rect()
+	for row in panel._rows.get_children():
+		assert_lte(row.get_global_rect().end.y, visible_area.end.y, "each of the five shows")
+	assert_eq(panel._scroll.scroll_vertical, 0, "with no scrolling")
+
+
+# The owner's play, 2026-12-08: the pieces must stay put while the rules scroll, or a piece
+# cannot be dragged onto a rule further down. The drawer floats, so it never scrolls.
+func test_while_editing_in_column_the_card_box_stays_above_the_scrolling_rules():
+	var game_root := _timed_game_root()
+	var panel: RulePanel = game_root._rule_panel
+	var box := panel.get_card_box()
 	for count in 6:
 		panel.add_rule()
 	panel.set_editing(true)
+	box.open(Card.ROLE_WHEN)
 	await wait_process_frames(3)
-	assert_false(panel._scroll.is_ancestor_of(panel._tray), "the tray is outside the scroll")
-	var tray_top: float = panel._tray.get_global_rect().position.y
+	assert_false(panel._scroll.is_ancestor_of(box), "the card box is outside the scroll")
+	var tabs_top: float = box.get_global_rect().position.y
+	var drawer_top: float = box.get_drawer().get_global_rect().position.y
 	panel._scroll.scroll_vertical = 400
 	await wait_process_frames(2)
 	assert_gt(panel._scroll.scroll_vertical, 0, "the rules scrolled")
-	assert_eq(panel._tray.get_global_rect().position.y, tray_top, "the tray did not move")
+	assert_eq(box.get_global_rect().position.y, tabs_top, "the tabs did not move")
+	assert_eq(box.get_drawer().get_global_rect().position.y, drawer_top, "nor did the drawer")
 
 
 # The owner's play, 2026-12-08: the Code tab in edit mode showed no code. Each rule card

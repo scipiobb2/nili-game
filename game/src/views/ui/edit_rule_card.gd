@@ -6,6 +6,8 @@ class_name EditRuleCard
 
 signal piece_dropped(index: int, piece_kind: String, key: String)
 signal rule_dropped(from_index: int, to_index: int)
+## A Repeat & join card was dropped on this rule (`ADR-0041`).
+signal structure_dropped(index: int, key: String)
 
 ## The rule's place in the program, from 0.
 var index: int
@@ -37,11 +39,35 @@ func _can_drop_data(_at_position: Vector2, data: Variant) -> bool:
 		return false
 	if data.has("piece_kind"):
 		return true
+	if data.has("structure"):
+		# "Otherwise" joins a rule to the one above, so never the first (`ADR-0041`).
+		return data["structure"] != CardCatalogue.STRUCTURE_OTHERWISE or index > 0
 	return data.has("rule_index") and data["rule_index"] != index
 
 
 func _drop_data(_at_position: Vector2, data: Variant) -> void:
 	if data.has("piece_kind"):
 		piece_dropped.emit(index, data["piece_kind"], data["key"])
+	elif data.has("structure"):
+		structure_dropped.emit(index, data["structure"])
 	else:
 		rule_dropped.emit(data["rule_index"], index)
+
+
+## While a card is dragged, the half it would fill gets the hint outline.
+## GDScript calls `RuleCard._notification` too, so a tap after a drag is still not a tap.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_DRAG_BEGIN and is_inside_tree():
+		var data: Variant = get_viewport().gui_get_drag_data()
+		hint_half = hint_for(data) if _can_drop_data(Vector2.ZERO, data) else ""
+	elif what == NOTIFICATION_DRAG_END:
+		hint_half = ""
+
+
+## Which half a card carrying `data` fills: the piece's "half", or "both" for a rule or a
+## structure (the whole card). It reads the half from the data rather than naming
+## `RulePiece`: that reference made Godot leak every loaded script at exit (2026-12-19).
+static func hint_for(data: Variant) -> String:
+	if not data is Dictionary:
+		return ""
+	return data.get("half", HALF_BOTH)

@@ -29,9 +29,9 @@ func _init(
 	custom_minimum_size = Vector2(84, 76) if piece_kind == KIND_CONDITION else Vector2(76, 76)
 
 
-## What a drop target receives: the piece's kind and key.
+## What a drop target receives: the piece's kind and key, and the half it fills.
 func drag_data() -> Dictionary:
-	return {"piece_kind": kind, "key": key}
+	return {"piece_kind": kind, "key": key, "half": half}
 
 
 func _get_drag_data(_at_position: Vector2) -> Variant:

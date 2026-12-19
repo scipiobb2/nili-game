@@ -15,20 +15,12 @@ const ACTION_TAKE_THAT_WAY := "take_that_way"
 const ACTION_TURN_BACK := "turn_back"
 const ACTION_CHALK_HERE := "chalk_here"
 const ACTIONS: Array[String] = [ACTION_TAKE_THAT_WAY, ACTION_TURN_BACK, ACTION_CHALK_HERE]
+## An empty half: a rule started from one card, the other half still to choose
+## (`ADR-0041`). It is drawn as a dashed "?" and never runs.
+const EMPTY := ""
+
 ## Actions that move the hero; a move ends the step.
 const MOVING_ACTIONS: Array[String] = [ACTION_TAKE_THAT_WAY, ACTION_TURN_BACK]
-
-## What each condition means, in words the player reads beside the code.
-const CONDITION_WORDS := {
-	CONDITION_ONE_WAY_ON: "one way on",
-	CONDITION_DEAD_END: "dead end",
-	CONDITION_LEADS_NOWHERE: "leads nowhere",
-}
-const ACTION_WORDS := {
-	ACTION_TAKE_THAT_WAY: "take it",
-	ACTION_TURN_BACK: "turn back",
-	ACTION_CHALK_HERE: "chalk it",
-}
 
 var condition: String
 var action: String
@@ -38,11 +30,24 @@ var otherwise := false
 
 
 func _init(rule_condition: String, rule_action: String, is_enabled: bool = true):
-	assert(CONDITIONS.has(rule_condition), "Unknown condition %s" % rule_condition)
-	assert(ACTIONS.has(rule_action), "Unknown action %s" % rule_action)
+	assert(
+		rule_condition == EMPTY or CONDITIONS.has(rule_condition),
+		"Unknown condition %s" % rule_condition
+	)
+	assert(rule_action == EMPTY or ACTIONS.has(rule_action), "Unknown action %s" % rule_action)
 	condition = rule_condition
 	action = rule_action
 	enabled = is_enabled
+
+
+## Whether both halves are chosen. An unfinished rule is skipped by Go (`ADR-0041`).
+func is_finished() -> bool:
+	return condition != EMPTY and action != EMPTY
+
+
+## Whether a Go runs this rule: switched on and finished.
+func runs() -> bool:
+	return enabled and is_finished()
 
 
 func moves() -> bool:
@@ -51,8 +56,10 @@ func moves() -> bool:
 
 ## The rule as Python, two lines: the hero is an object (`ADR-0018`). `chained` gives the
 ## `elif` of a rule in an "otherwise" chain (`ADR-0025`); the card back and the Code view
-## both call this, so they cannot disagree.
+## both call this, so they cannot disagree. Only a finished rule has code; an unfinished
+## one is a comment in the program (`RuleBook.to_python`).
 func to_python(chained: bool = false) -> String:
+	assert(is_finished(), "An unfinished rule has no code")
 	return "%s hero.%s():\n    hero.%s()" % ["elif" if chained else "if", condition, action]
 
 

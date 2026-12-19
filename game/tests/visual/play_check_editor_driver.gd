@@ -1,7 +1,8 @@
 extends SceneTree
 ## Drives the real game window through the editor play check
-## (`game/tests/visual/play-check-editor.md`): picture-card editing by drag and by tap
-## (`ADR-0023`), the Repeat card (`ADR-0021`), the Go queue and Esc (block 4.1t), the map
+## (`game/tests/visual/play-check-editor.md`): the card box and picture-card editing by
+## drag and by tap (`ADR-0023`, `ADR-0041`), the selected rule, a new rule and undo, the
+## loop and "otherwise" cards (`ADR-0021`), the Go queue and Esc (block 4.1t), the map
 ## editor's arrow keys (4.1s) and the win screen's keys (4.1r). Mouse and keys go through
 ## Godot's input pipeline, as a player's would; it saves a screenshot at each step and
 ## prints the program after each edit.
@@ -53,21 +54,37 @@ func _run() -> void:
 	# drags cannot reach it; clear it so they start from the layout they were written for.
 	panel.set_note("")
 
-	panel.set_editing(true)
+	await _click(panel._edit_button)
 	await _settle(0.2)
 	_print_rules("START")
-	await _shot("01-edit-tray")
+	await _open(Card.ROLE_DO)
+	await _shot("01-edit-card-box")
 	await _drag(_piece(Rule.ACTION_TURN_BACK), _edit_cards()[1])
 	_print_rules("PIECE DRAGGED")
 	await _shot("02-piece-dragged")
 	await _drag(_edit_cards()[2], _edit_cards()[0])
 	_print_rules("RULE DRAGGED")
 	await _shot("03-rule-dragged")
+	await _open(Card.ROLE_WHEN)
 	await _click(_piece(Rule.CONDITION_DEAD_END))
 	await _shot("04-piece-chosen")
 	await _click(_edit_cards()[1])
 	_print_rules("PIECE TAPPED")
 	await _shot("05-piece-placed")
+
+	# The selected rule's icon buttons, then a new rule from the slot, then undo (`ADR-0041`).
+	await _click(_edit_cards()[0])
+	print("SELECTED %d icons %s" % [panel.get_selected(), _icons()])
+	await _shot("05b-rule-selected")
+	await _click(_edit_cards()[0])
+	await _click(_piece(Rule.CONDITION_LEADS_NOWHERE))
+	await _click(panel.get_new_rule_slot())
+	_print_rules("NEW RULE")
+	await _shot("05c-new-rule-unfinished")
+	await _click(panel.get_undo_button())
+	_print_rules("UNDONE")
+	await _key(KEY_ESCAPE)
+	print("ESC CLOSES DRAWER open=%s" % panel.get_card_box().is_drawer_open())
 
 	# A known program for the rest: rule 3 is the walker, the only rule on.
 	_game._on_restart_requested()
@@ -75,10 +92,12 @@ func _run() -> void:
 	panel.put_piece(2, RulePiece.KIND_ACTION, Rule.ACTION_TAKE_THAT_WAY)
 	panel.toggle_rule(2)
 	await _settle(0.1)
-	# The real buttons: "+ Repeat" gives ×2, then "+" twice.
-	await _click(panel._add_repeat_button)
-	await _click(panel._repeat_edit.get_child(1))
-	await _click(panel._repeat_edit.get_child(1))
+	# The real cards and buttons: the Repeat card tapped, then rule 1: ×2; then "+" twice.
+	await _open(Card.ROLE_STRUCTURE)
+	await _click(_piece(CardCatalogue.STRUCTURE_REPEAT))
+	await _click(_edit_cards()[0])
+	await _click(panel.get_loop_button(IconButton.ICON_PLUS))
+	await _click(panel.get_loop_button(IconButton.ICON_PLUS))
 	await _settle(0.2)
 	await _shot("06-repeat-edit")
 	panel.set_editing(false)
@@ -95,11 +114,14 @@ func _run() -> void:
 	await _shot("08-repeat-code")
 	panel.set_view(RuleCard.VIEW_PICTURES)
 
-	# Repeat until stuck, added with its button: the walker runs to the junction and stops.
+	# Repeat until stuck, with the real bin and card: the walker runs to the junction and
+	# stops.
 	panel.set_editing(true)
 	await _settle(0.1)
-	await _click(panel._repeat_edit.get_child(2))
-	await _click(panel._add_until_button)
+	await _click(panel.get_loop_button(IconButton.ICON_BIN))
+	await _open(Card.ROLE_STRUCTURE)
+	await _click(_piece(CardCatalogue.STRUCTURE_UNTIL_STUCK))
+	await _click(panel.get_new_rule_slot())
 	panel.set_editing(false)
 	_game._on_restart_requested()
 	await _settle(0.1)
@@ -112,12 +134,14 @@ func _run() -> void:
 	panel.set_until_stuck(false)
 
 	# An "otherwise" chain: the walker first, then "dead end: turn back" switched on and
-	# joined to it with its real "otherwise" box. The walker holds, so rule 2 is skipped.
+	# joined to it with the real "otherwise" card. The walker holds, so rule 2 is skipped.
 	panel.move_rule_to(2, 0)
 	panel.toggle_rule(1)
 	panel.set_editing(true)
 	await _settle(0.1)
-	await _click(_otherwise_box())
+	await _open(Card.ROLE_STRUCTURE)
+	await _click(_piece(CardCatalogue.STRUCTURE_OTHERWISE))
+	await _click(_edit_cards()[1])
 	panel.set_editing(false)
 	_game._on_restart_requested()
 	await _settle(0.1)
@@ -171,12 +195,20 @@ func _run() -> void:
 	quit()
 
 
-## The first rule's-row "otherwise" box in edit mode: the one on rule 2.
-func _otherwise_box() -> CheckBox:
-	for node in _game._rule_panel.find_children("*", "CheckBox", true, false):
-		if node.text == "otherwise":
-			return node
-	return null
+## Opens the card box's drawer for `role` with a real click on its tab, unless it is open.
+func _open(role: String) -> void:
+	var box: CardBox = _game._rule_panel.get_card_box()
+	if box.get_open_role() != role:
+		await _click(box.get_tab(role))
+	await _settle(0.1)
+
+
+## The icon buttons under the selected rule, by icon.
+func _icons() -> Array:
+	var icons := []
+	for button in _game._rule_panel._rows.find_children("*", "IconButton", true, false):
+		icons.append(button.icon_key)
+	return icons
 
 
 ## The rounds of the last loop run, from the core's events since the last restart.
@@ -205,7 +237,7 @@ func _edit_cards() -> Array[EditRuleCard]:
 	return cards
 
 
-func _piece(key: String) -> RulePiece:
+func _piece(key: String) -> Control:
 	for piece in _game._rule_panel.get_pieces():
 		if piece.key == key:
 			return piece

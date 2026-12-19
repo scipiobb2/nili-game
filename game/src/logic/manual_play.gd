@@ -153,7 +153,7 @@ func _run_pass() -> int:
 	var missed: Array[int] = []
 	for index in rules.size():
 		var rule := rules[index]
-		if not rule.enabled:
+		if not rule.runs():
 			continue
 		var number := index + 1
 		if not _rules.continues_chain(index):

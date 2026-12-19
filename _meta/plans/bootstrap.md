@@ -371,12 +371,17 @@ in brackets.
   Done 2026-12-19 (`ADR-0041`, taken on recommendation): `design/rule-editor.md`, three
   drawers by where a card goes, loops and "otherwise" as cards, values as chips, new cards
   marked, undo, and the UX checklist (`design/rule-editor.md`, UX checklist).
-- [ ] 4.21a `/build` the card box (`design/rule-editor.md`, sections 1, 2, 3 and 6): which
+- [x] 4.21a `/build` the card box (`design/rule-editor.md`, sections 1, 2, 3 and 6): which
   rules run; the When, Do and Repeat & join drawers; a rule one card high, selected to
   show its icon buttons; the bin while dragging; the "+ new rule" slot and the "?" half;
   the loop as a bracket (count still "−" and "+") and "otherwise" as a card, with
   prototype pictures and vocabulary rows; Esc's order of jobs; undo; one card list in the
   code. Closes with the editor play check updated and the UX checklist.
+  Done 2026-12-19: `CardCatalogue`, `CardBox`, `EditHistory` and the new pieces; every edit
+  goes through one undoable path; two stored Python cases with unfinished rules; 287 tests
+  green; both play checks rerun and recorded (`game/tests/visual/records/2026-12-19-editor.md`),
+  four screen faults found and fixed there. Not reached: U9 and U12 (block 4.21b); the
+  owner's play.
 - [ ] 4.21b `/build` values and new cards (sections 4 and 5): the chip and its picker, the
   Repeat count first; values kept in rules, undo, run events and telemetry; the maze's
   list of cards in `LevelData`; locked cards in a kept program; the two "new" lists and

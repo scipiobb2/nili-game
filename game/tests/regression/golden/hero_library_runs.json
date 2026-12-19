@@ -285,6 +285,36 @@
 			"name": "until stuck on a ring stops at the round limit",
 			"program": "# Go runs this loop once.\nwhile not hero.stuck():\n    if hero.only_one_way_on():\n        hero.take_that_way()",
 			"round_limit": 30
+		},
+		{
+			"effects": [
+				"move right (1, 0)",
+				"move right (2, 0)",
+				"move right (3, 0)"
+			],
+			"gos": 1,
+			"keys": [],
+			"maze": [
+				"S...G"
+			],
+			"name": "an unfinished first rule leaves the otherwise below it a plain if",
+			"program": "# Go runs this loop once.\nfor _ in range(3):\n    # rule 1: not finished\n    if hero.only_one_way_on():\n        hero.take_that_way()\n    # rule 3: not finished",
+			"round_limit": 30
+		},
+		{
+			"effects": [
+				"move right (1, 0)"
+			],
+			"gos": 1,
+			"keys": [
+				"right"
+			],
+			"maze": [
+				"S..G"
+			],
+			"name": "a loop round only unfinished rules has pass as its body",
+			"program": "# Go runs this loop once.\n# (no rules on: the hero waits for you)\nfor _ in range(2):\n    # rule 1: not finished\n    pass",
+			"round_limit": 30
 		}
 	]
 }
