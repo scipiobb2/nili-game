@@ -86,6 +86,28 @@ func _run() -> void:
 	await _settle(0.1)
 	print("SIGHT ", _game._world_view.get_sight().describe())
 	await _shot("m10-lamp-only-3")
+
+	# Block 4.14: back to the full map, two sizes bigger. This level fixes its seed so every
+	# run shows the same maze, so "New maze" must be greyed; the scene test
+	# `test_lab_new_maze_keeps_the_lab_size_and_difficulty` covers a random-seed level.
+	await _click(lab.get_open_button())
+	await _click(lab.get_sight_buttons()[0])
+	await _click(lab.get_bigger_button())
+	await _click(lab.get_bigger_button())
+	await _settle(0.3)
+	var size := lab.effective_size()
+	print("LAB SIZE %d x %d" % [size.x, size.y])
+	await _shot("m11-size-35x20")
+	var before: int = _game._maze_seed
+	await _click(lab.get_new_maze_button())
+	await _settle(0.3)
+	print(
+		"NEW MAZE GREYED ",
+		lab.get_new_maze_button().disabled,
+		" SEED KEPT ",
+		_game._maze_seed == before
+	)
+	await _shot("m12-new-maze-greyed")
 	var hero: GridPos = _game.get_current_grid_position()
 	print("PLAY CHECK DONE at %d,%d" % [hero.x, hero.y])
 	quit()

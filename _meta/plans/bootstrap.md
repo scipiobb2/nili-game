@@ -318,6 +318,14 @@ with a use-case class and a DTO (a plain copy of state passed between layers).
   look, sight and lamp size, the chosen one marked "▶"; the keys stay as shortcuts;
   `lab_button_visible` in `config/maze.tres` hides the button before she plays. Unit and
   scene tests, each seen to fail on a planted break; play-check shots m01 to m03 and m09.
+- [x] 4.14 New maze and maze size in the maze lab (the owner, 2026-12-19: "rerun the maze
+  easily" and "investigate different sizes"). Done 2026-12-19: "New maze" draws a fresh seed
+  at the lab's settings (greyed on a level that fixes its seed); "Smaller" and "Bigger" step
+  the same seed through six preset sizes from 6 x 4 to 35 x 20 (`lab_sizes` in
+  `config/maze.tres`). A `MazeSpec` value carries size, seed and difficulty to the builder
+  and to telemetry, which now records `maze_cols` and `maze_rows`. A 35 x 20 maze takes
+  about 330 ms on the desktop. Unit and scene tests, each seen to fail on a planted break;
+  play-check shots m11 and m12.
 - [ ] 4.12 Play the maze lab (the owner): harder mazes, the four looks and the lamp. Then
   tune `config/maze.tres`, nominate looks and sights to try further, or reverse any of
   `ADR-0036` to `ADR-0038`. Which level she meets them on is the teaching ladder's (4.1x).

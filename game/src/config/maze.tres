@@ -24,3 +24,4 @@ dead_end_weight = 1.0
 lab_button_visible = true
 lab_difficulty_step = 10
 lamp_radii = Array[int]([1, 2, 3, 5])
+lab_sizes = Array[Vector2i]([Vector2i(6, 4), Vector2i(10, 6), Vector2i(15, 9), Vector2i(21, 12), Vector2i(28, 16), Vector2i(35, 20)])

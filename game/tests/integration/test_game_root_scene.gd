@@ -1167,6 +1167,40 @@ func test_lab_keys_remake_the_maze_harder_from_the_same_seed():
 	assert_true(game_root._maze_lab.is_panel_open(), "the readout opens to show the new number")
 	var hero: GridPos = game_root.get_current_grid_position()
 	assert_eq(Vector2i(hero.x, hero.y), Vector2i(1, 1), "the hero starts again")
+	# Block 4.14: Bigger keeps the seed and the lab's 60.
+	game_root._maze_lab.get_bigger_button().pressed.emit()
+	assert_eq(game_root._world.width, 2 * 15 + 1, "15 cells across")
+	assert_eq(game_root._world.get_walls(), level.create_world(7, 60, Vector2i(15, 9)).get_walls())
+	assert_true(game_root._maze_lab.get_new_maze_button().disabled, "the level fixes its seed")
+	game_root.free()
+
+
+# Block 4.14: New maze draws a fresh seed and keeps the lab's size and difficulty.
+func test_lab_new_maze_keeps_the_lab_size_and_difficulty():
+	var scene: PackedScene = load("res://src/views/game_root.tscn")
+	var game_root: Node2D = scene.instantiate()
+	var level := LevelData.new()
+	level.maze_cols = 10
+	level.maze_rows = 6
+	level.difficulty = 50
+	level.tile_size = 0.0
+	game_root.level_data = level
+	game_root.telemetry_enabled = false
+	game_root.progress_directory = "user://test_progress"
+	game_root._ready()
+	var lab: MazeLab = game_root._maze_lab
+	lab.get_bigger_button().pressed.emit()
+	lab.get_harder_button().pressed.emit()
+	var first: int = game_root._maze_seed
+	lab.get_new_maze_button().pressed.emit()
+	var fresh: int = game_root._maze_seed
+	assert_ne(fresh, first, "a fresh seed")
+	assert_eq(lab.effective_size(), Vector2i(15, 9), "the lab's size stays")
+	assert_eq(lab.effective_difficulty(), 60, "the lab's difficulty stays")
+	assert_eq(
+		game_root._world.get_walls(), level.create_world(fresh, 60, Vector2i(15, 9)).get_walls()
+	)
+	assert_string_contains(lab.get_text(), "seed %d" % fresh)
 	game_root.free()
 
 
@@ -1198,9 +1232,9 @@ func test_lab_keys_change_the_look_and_the_sight():
 	assert_true(game_root._has_won, "the win state stays: ] waits for her choice")
 	assert_eq(game_root._maze_lab.effective_difficulty(), LevelData.LEGACY, "no change")
 	assert_eq(game_root._world.get_walls(), walls_before)
-	assert_true(game_root._maze_lab.get_harder_button().disabled, "Harder greys out meanwhile")
+	assert_false(game_root._maze_lab.can_remake(), "the lab waits meanwhile")
 	game_root._on_replay_requested()
-	assert_false(game_root._maze_lab.get_harder_button().disabled, "and comes back on replay")
+	assert_true(game_root._maze_lab.can_remake(), "and is free again on replay")
 	world_view._process(0.0)
 	assert_true(world_view.get_sight().is_hidden(goal), "a new run forgets it")
 	game_root.free()

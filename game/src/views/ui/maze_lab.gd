@@ -1,13 +1,17 @@
 extends VBoxContainer
 class_name MazeLab
-## The owner's maze lab (blocks 4.8 to 4.10, 4.13): a panel of buttons that change the
-## maze's difficulty, its look and what the player sees, and a readout of what the maze
+## The owner's maze lab (blocks 4.8 to 4.10, 4.13, 4.14): a panel of buttons that draw a new
+## maze and change its size, its difficulty, its look and what the player sees, and a readout of what the maze
 ## measures. A tool for trying the three dials (`ADR-0036` to `ADR-0038`), not part of her
 ## game. A "Maze lab" button opens it, so nothing has to be remembered; the keys `I`, `[`,
 ## `]`, `M`, `V` and `L` are shortcuts for the same buttons, listed in the panel. No button
 ## takes keyboard focus, so Space stays her Go key.
 
 signal difficulty_changed(difficulty: int)
+## The same seed at another size (block 4.14).
+signal size_changed(size: Vector2i)
+## A fresh seed, keeping the lab's size and difficulty (block 4.14).
+signal new_maze_requested
 signal style_changed(style: MazeStyle)
 signal sight_changed(sight: Sight)
 
@@ -40,6 +44,12 @@ var _config: MazeConfig
 var _analyzer: MazeAnalyzer
 var _level_difficulty := LevelData.LEGACY
 var _override := LevelData.LEVEL_DIFFICULTY
+var _is_maze := false
+## A level that fixes its seed keeps it, so "New maze" waits (`LevelData.maze_spec`).
+var _fixed_seed := false
+var _level_size := LevelData.LEVEL_SIZE
+var _size_override := LevelData.LEVEL_SIZE
+var _maze_seed := 0
 var _style_index := 0
 var _sight_index := 0
 var _lamp_index := 1
@@ -48,6 +58,12 @@ var _metrics: MazeMetrics
 
 var _panel: PanelContainer
 var _open_button: Button
+var _new_maze_button: Button
+var _seed_label: Label
+var _smaller_button: Button
+var _bigger_button: Button
+var _level_size_button: Button
+var _size_label: Label
 var _difficulty_label: Label
 var _easier_button: Button
 var _harder_button: Button
@@ -68,11 +84,25 @@ func _init(config: MazeConfig, analyzer: MazeAnalyzer):
 	_refresh()
 
 
-## A new level: its own difficulty again, and the lab's change forgotten.
-func use_level(level_difficulty: int) -> void:
-	_level_difficulty = level_difficulty
+## A new level: its own difficulty and size again, and the lab's changes forgotten.
+func use_level(level: LevelData) -> void:
+	_is_maze = level.is_maze()
+	_fixed_seed = _is_maze and not level.wants_random_seed()
+	_level_difficulty = level.difficulty
+	_level_size = level.get_size()
 	_override = LevelData.LEVEL_DIFFICULTY
+	_size_override = LevelData.LEVEL_SIZE
 	_refresh()
+
+
+## The size `LevelData.maze_spec` should use: the lab's, or `LEVEL_SIZE` for the level's.
+func get_size_override() -> Vector2i:
+	return _size_override
+
+
+## The size the maze is made at, in cells.
+func effective_size() -> Vector2i:
+	return _level_size if _size_override == LevelData.LEVEL_SIZE else _size_override
 
 
 ## The difficulty `LevelData.create_world` should use: the lab's, or the level's.
@@ -93,10 +123,56 @@ func set_can_remake(can_remake: bool) -> void:
 	_refresh()
 
 
-## Measures the maze shown now, for the readout.
-func show_maze(world: GridWorld) -> void:
+func can_remake() -> bool:
+	return _can_remake
+
+
+## Measures the maze shown now, for the readout, and shows its seed.
+func show_maze(world: GridWorld, maze_seed: int) -> void:
 	_metrics = _analyzer.measure(world)
+	_maze_seed = maze_seed
 	_refresh()
+
+
+## A fresh random maze at the lab's size and difficulty.
+func new_maze() -> void:
+	if not _can_remake or not _is_maze or _fixed_seed:
+		return
+	new_maze_requested.emit()
+
+
+## The same seed one preset size smaller (-1) or bigger (+1) (`MazeConfig.lab_sizes`);
+## nothing when no preset lies that way.
+func step_size(direction: int) -> void:
+	var next := _next_size(direction)
+	if not _can_remake or not _is_maze or next == LevelData.LEVEL_SIZE:
+		return
+	_size_override = next
+	_panel.visible = true
+	_refresh()
+	size_changed.emit(next)
+
+
+## Back to the level's own size, from the same seed.
+func use_level_size() -> void:
+	if not _can_remake or _size_override == LevelData.LEVEL_SIZE:
+		return
+	_size_override = LevelData.LEVEL_SIZE
+	_refresh()
+	size_changed.emit(_level_size)
+
+
+## The next preset by cell count that way from the size in use, or `LEVEL_SIZE` for none.
+func _next_size(direction: int) -> Vector2i:
+	var area := effective_size().x * effective_size().y
+	var sizes := _config.lab_sizes.duplicate()
+	if direction < 0:
+		sizes.reverse()
+	for size: Vector2i in sizes:
+		var other := size.x * size.y
+		if (direction > 0 and other > area) or (direction < 0 and other < area):
+			return size
+	return LevelData.LEVEL_SIZE
 
 
 ## What the player sees, as the lab is set.
@@ -126,7 +202,7 @@ func toggle_panel() -> void:
 
 ## Makes the maze 10 easier (-1) or harder (+1) from the same seed.
 func step_difficulty(direction: int) -> void:
-	if not _can_remake:
+	if not _can_remake or not _is_maze:
 		return
 	var base := maxi(effective_difficulty(), MazeMaker.EASIEST)
 	var step := _config.lab_difficulty_step * signi(direction)
@@ -189,9 +265,29 @@ func handle_key(keycode: int) -> bool:
 	return true
 
 
-## The panel's text: the difficulty line and the measures, for tests and the play check.
+## The panel's text: the maze, size and difficulty lines and the measures, for tests and
+## the play check.
 func get_text() -> String:
-	return "Difficulty %s\n%s" % [_difficulty_label.text, _measures.text]
+	return (
+		"Maze %s\nSize %s\nDifficulty %s\n%s"
+		% [_seed_label.text, _size_label.text, _difficulty_label.text, _measures.text]
+	)
+
+
+func get_new_maze_button() -> Button:
+	return _new_maze_button
+
+
+func get_smaller_button() -> Button:
+	return _smaller_button
+
+
+func get_bigger_button() -> Button:
+	return _bigger_button
+
+
+func get_level_size_button() -> Button:
+	return _level_size_button
 
 
 func get_open_button() -> Button:
@@ -232,6 +328,16 @@ func _build() -> void:
 	_panel.add_theme_stylebox_override("panel", background)
 	var rows := VBoxContainer.new()
 	_panel.add_child(rows)
+
+	_new_maze_button = _button("New maze", new_maze)
+	_seed_label = _label("")
+	rows.add_child(_row("Maze", [_new_maze_button, _seed_label]))
+
+	_size_label = _label("")
+	_smaller_button = _button("Smaller", step_size.bind(-1))
+	_bigger_button = _button("Bigger", step_size.bind(1))
+	_level_size_button = _button("Level's own", use_level_size)
+	rows.add_child(_row("Size", [_smaller_button, _size_label, _bigger_button, _level_size_button]))
 
 	_difficulty_label = _label("")
 	_easier_button = _button("Easier", step_difficulty.bind(-1))
@@ -298,9 +404,20 @@ func _refresh() -> void:
 	var shown := "none (old maze)" if difficulty == LevelData.LEGACY else str(difficulty)
 	var source := "level" if _override == LevelData.LEVEL_DIFFICULTY else "lab"
 	_difficulty_label.text = "%s, %s" % [shown, source]
-	_easier_button.disabled = not _can_remake
-	_harder_button.disabled = not _can_remake
-	_level_button.disabled = not _can_remake or _override == LevelData.LEVEL_DIFFICULTY
+	var can_change := _can_remake and _is_maze
+	_easier_button.disabled = not can_change
+	_harder_button.disabled = not can_change
+	_level_button.disabled = not can_change or _override == LevelData.LEVEL_DIFFICULTY
+	_new_maze_button.disabled = not can_change or _fixed_seed
+	_seed_label.text = "hand-made"
+	if _is_maze:
+		_seed_label.text = "seed %d%s" % [_maze_seed, ", fixed" if _fixed_seed else ""]
+	var size := effective_size()
+	var size_source := "level" if _size_override == LevelData.LEVEL_SIZE else "lab"
+	_size_label.text = "%d x %d, %s" % [size.x, size.y, size_source] if _is_maze else "fixed"
+	_smaller_button.disabled = not can_change or _next_size(-1) == LevelData.LEVEL_SIZE
+	_bigger_button.disabled = not can_change or _next_size(1) == LevelData.LEVEL_SIZE
+	_level_size_button.disabled = not can_change or _size_override == LevelData.LEVEL_SIZE
 	for index in _style_buttons.size():
 		var style: MazeStyle = load(STYLE_PATHS[index])
 		_mark(_style_buttons[index], style.display_name, index == _style_index)

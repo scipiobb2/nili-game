@@ -101,21 +101,21 @@ func test_wobble_is_fixed_by_position_and_bounded() -> void:
 func test_lab_steps_the_difficulty_from_the_level_and_clamps_it() -> void:
 	var lab := _lab()
 	watch_signals(lab)
-	lab.use_level(50)
+	lab.use_level(_maze_level(50))
 	assert_eq(lab.get_difficulty_override(), LevelData.LEVEL_DIFFICULTY)
 	assert_true(lab.handle_key(KEY_BRACKETRIGHT))
 	assert_eq(lab.effective_difficulty(), 60)
 	assert_signal_emitted_with_parameters(lab, "difficulty_changed", [60])
-	lab.use_level(0)
+	lab.use_level(_maze_level(0))
 	lab.handle_key(KEY_BRACKETLEFT)
 	assert_eq(lab.effective_difficulty(), 0, "never below 0")
-	lab.use_level(100)
+	lab.use_level(_maze_level(100))
 	lab.handle_key(KEY_BRACKETRIGHT)
 	assert_eq(lab.effective_difficulty(), 100, "never above 100")
-	lab.use_level(LevelData.LEGACY)
+	lab.use_level(_maze_level(LevelData.LEGACY))
 	lab.handle_key(KEY_BRACKETRIGHT)
 	assert_eq(lab.effective_difficulty(), 10, "an old maze starts the dial from 0")
-	lab.use_level(30)
+	lab.use_level(_maze_level(30))
 	assert_eq(lab.effective_difficulty(), 30, "a new level forgets the lab's change")
 	lab.free()
 
@@ -149,7 +149,7 @@ func test_lab_cycles_looks_and_sight() -> void:
 func test_lab_buttons_do_what_the_keys_do_and_show_the_choice() -> void:
 	var lab := _lab()
 	watch_signals(lab)
-	lab.use_level(50)
+	lab.use_level(_maze_level(50))
 	assert_true(lab.get_open_button().visible, "the Maze lab button shows")
 	assert_eq(lab.get_open_button().text, MazeLab.OPEN_TEXT)
 	lab.get_open_button().pressed.emit()
@@ -192,7 +192,7 @@ func test_no_lab_button_takes_keyboard_focus() -> void:
 func test_lab_cannot_remake_the_maze_while_she_must_choose() -> void:
 	var lab := _lab()
 	watch_signals(lab)
-	lab.use_level(50)
+	lab.use_level(_maze_level(50))
 	lab.set_can_remake(false)
 	assert_true(lab.get_harder_button().disabled)
 	assert_true(lab.get_easier_button().disabled)
@@ -207,16 +207,85 @@ func test_lab_cannot_remake_the_maze_while_she_must_choose() -> void:
 
 func test_lab_readout_shows_the_measures() -> void:
 	var lab := _lab()
-	lab.use_level(40)
-	lab.show_maze(world_from(BRANCH_ROWS))
+	lab.use_level(_maze_level(40))
+	lab.show_maze(world_from(BRANCH_ROWS), 77)
 	var text := lab.get_text()
 	assert_string_contains(text, "Difficulty 40, level")
 	assert_string_contains(text, "Score ")
 	assert_string_contains(text, "Route 6 steps")
 	assert_string_contains(text, "Deepest false path 4")
+	assert_string_contains(text, "Maze seed 77")
+	assert_string_contains(text, "Size 21 x 12, level")
+	lab.free()
+
+
+# Block 4.14: a new maze at the lab's settings, and sizes stepped through the presets.
+func test_lab_new_maze_and_sizes() -> void:
+	var lab := _lab()
+	watch_signals(lab)
+	lab.use_level(_maze_level(50, 21, 12))
+	lab.get_new_maze_button().pressed.emit()
+	assert_signal_emitted(lab, "new_maze_requested")
+	assert_true(lab.get_level_size_button().disabled, "already the level's own size")
+	lab.get_bigger_button().pressed.emit()
+	assert_eq(lab.effective_size(), Vector2i(28, 16))
+	assert_signal_emitted_with_parameters(lab, "size_changed", [Vector2i(28, 16)])
+	lab.get_bigger_button().pressed.emit()
+	assert_eq(lab.effective_size(), Vector2i(35, 20))
+	assert_true(lab.get_bigger_button().disabled, "no preset is bigger")
+	lab.get_bigger_button().pressed.emit()
+	assert_eq(lab.effective_size(), Vector2i(35, 20), "and Bigger does nothing")
+	assert_string_contains(lab.get_text(), "Size 35 x 20, lab")
+	lab.get_level_size_button().pressed.emit()
+	assert_eq(lab.get_size_override(), LevelData.LEVEL_SIZE)
+	assert_eq(lab.effective_size(), Vector2i(21, 12))
+	for step in 3:
+		lab.get_smaller_button().pressed.emit()
+	assert_eq(lab.effective_size(), Vector2i(6, 4))
+	assert_true(lab.get_smaller_button().disabled, "no preset is smaller")
+	lab.use_level(_maze_level(50, 21, 12))
+	assert_eq(lab.get_size_override(), LevelData.LEVEL_SIZE, "a new level forgets the change")
+	lab.free()
+
+
+func test_a_level_size_between_presets_steps_to_the_next_one() -> void:
+	var lab := _lab()
+	lab.use_level(_maze_level(50, 12, 7))
+	lab.step_size(1)
+	assert_eq(lab.effective_size(), Vector2i(15, 9))
+	lab.use_level(_maze_level(50, 12, 7))
+	lab.step_size(-1)
+	assert_eq(lab.effective_size(), Vector2i(10, 6))
+	lab.free()
+
+
+func test_lab_maze_buttons_wait_while_she_must_choose_and_on_hand_made_levels() -> void:
+	var lab := _lab()
+	watch_signals(lab)
+	lab.use_level(_maze_level(50))
+	lab.set_can_remake(false)
+	for button in [lab.get_new_maze_button(), lab.get_smaller_button(), lab.get_bigger_button()]:
+		assert_true(button.disabled, button.text)
+		button.pressed.emit()
+	assert_signal_not_emitted(lab, "new_maze_requested")
+	assert_signal_not_emitted(lab, "size_changed")
+	lab.set_can_remake(true)
+	lab.use_level(LevelData.new())
+	assert_true(lab.get_new_maze_button().disabled, "a hand-made level has no seed")
+	assert_true(lab.get_harder_button().disabled)
+	assert_string_contains(lab.get_text(), "Size fixed")
 	lab.free()
 
 
 func _lab() -> MazeLab:
 	var config: MazeConfig = load("res://src/config/maze.tres")
 	return MazeLab.new(config, MazeAnalyzer.new(config))
+
+
+## A generated level for the lab, 21 x 12 unless given.
+func _maze_level(difficulty: int, cols: int = 21, rows: int = 12) -> LevelData:
+	var level := LevelData.new()
+	level.maze_cols = cols
+	level.maze_rows = rows
+	level.difficulty = difficulty
+	return level

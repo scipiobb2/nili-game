@@ -1,6 +1,6 @@
 # Play check: the maze lab
 
-The visual half of the maze tests (blocks 4.8 to 4.10 and 4.13; `ADR-0036` to `ADR-0038`). The
+The visual half of the maze tests (blocks 4.8 to 4.10, 4.13 and 4.14; `ADR-0036` to `ADR-0038`). The
 automated tests prove what the generator, the lamp and the lab decide; this check proves
 the screen shows it. Controls are mapped in `game-screen-map.md`.
 
@@ -13,7 +13,8 @@ From the repository root. A game window opens for about 15 seconds.
 ```
 
 The driver prints `LAB DIFFICULTY 80`, `LAB DIFFICULTY 20`, `STYLE Sketch`,
-`SIGHT lamp only, 3`, and ends with `PLAY CHECK DONE at 1,3`. Any other value is a fail
+`SIGHT lamp only, 3`, `LAB SIZE 35 x 20`, `NEW MAZE GREYED true SEED KEPT true`, and ends with
+`PLAY CHECK DONE at 1,1`. Any other value is a fail
 before looking at the shots.
 
 ## Look at, and what counts as a pass
@@ -33,6 +34,8 @@ before looking at the shots.
 | `m08-lamp-remembered-2-grey` | The lit patch, the dimmed tiles and the black still read as three levels |
 | `m09-lamp-remembered-3-panel` | The panel is open: "▶ Blocks", "▶ Lamp, remembered", "▶ 3", lamp sizes not greyed; the lit patch reaches one step further along the corridor |
 | `m10-lamp-only-3` | Panel closed; only the lit patch shows; the start tiles are black again. The driver prints `SIGHT lamp only, 3` |
+| `m11-size-35x20` | A larger, finer maze filling the same area; the panel reads "35 x 20, lab" with Bigger greyed, "▶ Full map", and the measures of the new maze |
+| `m12-new-maze-greyed` | The same maze as `m11` (this level fixes seed 4242); "New maze" greyed beside "seed 4242, fixed" |
 | every shot | The speed row is at the top of the right column; the rule cards are as before |
 
 ## Records

@@ -20,9 +20,11 @@ class_name LevelData
 @export_range(-1, 100) var difficulty: int = LEGACY
 
 ## No difficulty: the maze as made before the dial.
-const LEGACY := -1
+const LEGACY := MazeSpec.LEGACY
 ## `create_world`'s default: use the level's own difficulty.
 const LEVEL_DIFFICULTY := -2
+## `create_world`'s default: use the level's own size.
+const LEVEL_SIZE := Vector2i.ZERO
 const MAZE_CONFIG_PATH := "res://src/config/maze.tres"
 
 
@@ -35,25 +37,51 @@ func wants_random_seed() -> bool:
 	return is_maze() and maze_seed == 0
 
 
-## Builds the level's world.
+func get_size() -> Vector2i:
+	return Vector2i(maze_cols, maze_rows)
+
+
+## The spec of the maze this level makes, with the maze lab's changes.
 ##
 ## Args:
-##     seed_override: The seed to use for a random maze; ignored when the level fixes one.
-##     difficulty_override: A difficulty to use instead of the level's (the maze lab's
-##         `[` and `]`); `LEVEL_DIFFICULTY` keeps the level's, `LEGACY` the old maze.
+##     seed_override: The seed for a random maze; a level that fixes its seed keeps it.
+##     difficulty_override: A difficulty instead of the level's; `LEVEL_DIFFICULTY` keeps
+##         the level's, `LEGACY` the old maze.
+##     size_override: Cells across and down instead of the level's; `LEVEL_SIZE` keeps them.
 ## Returns:
-##     The `GridWorld`.
-func create_world(seed_override: int = 0, difficulty_override: int = LEVEL_DIFFICULTY) -> GridWorld:
+##     The `MazeSpec`, or null for a hand-made level.
+func maze_spec(
+	seed_override: int = 0,
+	difficulty_override: int = LEVEL_DIFFICULTY,
+	size_override: Vector2i = LEVEL_SIZE
+) -> MazeSpec:
+	if not is_maze():
+		return null
+	var size := get_size() if size_override == LEVEL_SIZE else size_override
+	var chosen_seed := maze_seed if maze_seed != 0 else seed_override
+	var chosen := difficulty if difficulty_override == LEVEL_DIFFICULTY else difficulty_override
+	return MazeSpec.new(size.x, size.y, chosen_seed, chosen)
+
+
+## Builds the level's world; the arguments are `maze_spec`'s.
+func create_world(
+	seed_override: int = 0,
+	difficulty_override: int = LEVEL_DIFFICULTY,
+	size_override: Vector2i = LEVEL_SIZE
+) -> GridWorld:
 	if is_maze():
-		var chosen_seed := maze_seed if maze_seed != 0 else seed_override
-		var chosen := difficulty if difficulty_override == LEVEL_DIFFICULTY else difficulty_override
-		if chosen == LEGACY:
-			var rng := RandomNumberGenerator.new()
-			rng.seed = chosen_seed
-			return MazeGenerator.new(rng).generate(maze_cols, maze_rows)
-		var config: MazeConfig = load(MAZE_CONFIG_PATH)
-		var maker := MazeMaker.new(config, MazeAnalyzer.new(config))
-		return maker.make(maze_cols, maze_rows, chosen_seed, chosen)
+		return world_for(maze_spec(seed_override, difficulty_override, size_override))
 	var start_pos := GridPos.new(start.x, start.y)
 	var goal_pos := GridPos.new(goal.x, goal.y)
 	return GridWorld.new(width, height, start_pos, goal_pos, walls)
+
+
+## Builds the maze a spec describes.
+func world_for(spec: MazeSpec) -> GridWorld:
+	if spec.is_legacy():
+		var rng := RandomNumberGenerator.new()
+		rng.seed = spec.maze_seed
+		return MazeGenerator.new(rng).generate(spec.cols, spec.rows)
+	var config: MazeConfig = load(MAZE_CONFIG_PATH)
+	var maker := MazeMaker.new(config, MazeAnalyzer.new(config))
+	return maker.make(spec.cols, spec.rows, spec.maze_seed, spec.difficulty)

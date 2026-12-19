@@ -15,6 +15,10 @@ const SCORING_PATH := "res://src/config/scoring.tres"
 const CONTROLS_PATH := "res://src/config/controls.tres"
 const PROGRAM_PATH := "res://src/config/program.tres"
 const MAZE_CONFIG_PATH := "res://src/config/maze.tres"
+## How `_initialize_world` picks the maze's seed.
+const SEED_NEW_LEVEL := 0
+const SEED_KEEP := 1
+const SEED_NEW_LAB := 2
 const NO_RULES_NOTE := "No rule is switched on. Press 1-9 or Edit rules to switch one on."
 ## Screen space kept free for the program column on the right (`ADR-0016`), and the margin
 ## round the maze.
@@ -134,17 +138,24 @@ func _connect_input() -> void:
 		_win_overlay.next_pressed.connect(_on_next_requested)
 
 
-## Builds the level's maze. `keep_seed` rebuilds the same maze's seed at the lab's new
-## difficulty; otherwise a random maze draws a new seed and the lab returns to the level's
-## own difficulty.
-func _initialize_world(keep_seed: bool = false) -> void:
+## Builds the level's maze, in one of three ways:
+## - `SEED_KEEP`: the same seed again, at the maze lab's new difficulty or size.
+## - `SEED_NEW_LAB`: a fresh seed, keeping the lab's difficulty and size ("New maze").
+## - `SEED_NEW_LEVEL` (the default): the level's next maze, a new seed when it is random,
+##   and the lab back to the level's own settings.
+func _initialize_world(seed_mode: int = SEED_NEW_LEVEL) -> void:
 	_level_config = _load_level_data()
-	if not keep_seed:
+	if seed_mode == SEED_NEW_LAB and _level_config.wants_random_seed():
+		_maze_seed = _new_seed()
+	elif seed_mode == SEED_NEW_LEVEL:
 		# The seed the maze is built from, also when the level fixes it, so telemetry can
 		# rebuild it (design review, 2026-12-19); 0 for a hand-made level.
 		_maze_seed = (_new_seed() if _level_config.wants_random_seed() else _level_config.maze_seed)
-		_maze_lab.use_level(_level_config.difficulty)
-	_world = _level_config.create_world(_maze_seed, _maze_lab.get_difficulty_override())
+		_maze_lab.use_level(_level_config)
+	var spec := _level_config.maze_spec(
+		_maze_seed, _maze_lab.get_difficulty_override(), _maze_lab.get_size_override()
+	)
+	_world = _level_config.world_for(spec) if spec != null else _level_config.create_world()
 	_manual_play = ManualPlay.new(_world, MovementService.new())
 	_manual_play.set_rules(_rule_book)
 	if program_config == null:
@@ -153,15 +164,12 @@ func _initialize_world(keep_seed: bool = false) -> void:
 	if telemetry_enabled:
 		if _telemetry == null:
 			_telemetry = TelemetrySink.for_this_build(_level_id())
-		var difficulty := (
-			_maze_lab.effective_difficulty() if _level_config.is_maze() else LevelData.LEGACY
-		)
-		_telemetry.change_level(_level_id(), _maze_seed, difficulty)
+		_telemetry.change_level(_level_id(), spec)
 	_forward_events()
 
 	_world_view.set_world(_world)
-	if _level_config.is_maze():
-		_maze_lab.show_maze(_world)
+	if spec != null:
+		_maze_lab.show_maze(_world, spec.maze_seed)
 	_stop_pass()
 	_fit_to_screen()
 	_bear_view.hide_bear()
@@ -440,10 +448,19 @@ func _reset_run() -> void:
 
 
 ## The maze lab changed the difficulty: the same seed, made again at the new difficulty.
-func _rebuild_maze(_difficulty: int) -> void:
+func _rebuild_maze() -> void:
+	_remake_maze(SEED_KEEP)
+
+
+## The maze lab's "New maze": a fresh seed at the lab's size and difficulty (block 4.14).
+func _new_lab_maze() -> void:
+	_remake_maze(SEED_NEW_LAB)
+
+
+func _remake_maze(seed_mode: int) -> void:
 	_hide_win_overlay()
 	_close_map_editor()
-	_initialize_world(true)
+	_initialize_world(seed_mode)
 	_sync_hero_to_state()
 
 
@@ -810,7 +827,9 @@ func _build_maze_lab() -> void:
 	_maze_lab.offset_bottom = STRIP_TOP - 8.0
 	_maze_lab.offset_top = STRIP_TOP - 8.0
 	_maze_lab.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	_maze_lab.difficulty_changed.connect(_rebuild_maze)
+	_maze_lab.difficulty_changed.connect(_rebuild_maze.unbind(1))
+	_maze_lab.size_changed.connect(_rebuild_maze.unbind(1))
+	_maze_lab.new_maze_requested.connect(_new_lab_maze)
 	_maze_lab.style_changed.connect(_world_view.set_style)
 	_maze_lab.sight_changed.connect(_world_view.set_sight)
 	$HUD.add_child(_maze_lab)

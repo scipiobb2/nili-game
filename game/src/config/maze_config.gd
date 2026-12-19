@@ -43,3 +43,14 @@ class_name MazeConfig
 @export var lab_difficulty_step: int = 10
 ## The lamp sizes `L` steps through, in steps of walking distance (`ADR-0038`).
 @export var lamp_radii: Array[int] = [1, 2, 3, 5]
+## The maze sizes "Smaller" and "Bigger" step through, in cells across and down, from
+## smallest to largest. Each keeps roughly the window's shape; the middle three are the E1
+## mazes' sizes.
+@export var lab_sizes: Array[Vector2i] = [
+	Vector2i(6, 4),
+	Vector2i(10, 6),
+	Vector2i(15, 9),
+	Vector2i(21, 12),
+	Vector2i(28, 16),
+	Vector2i(35, 20),
+]
