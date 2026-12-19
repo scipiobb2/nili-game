@@ -290,6 +290,76 @@ func _collect_focusable(node: Node, found: Array[String]) -> void:
 		_collect_focusable(child, found)
 
 
+# Push review, 2026-12-19 (X1, `ADR-0042`): in the playback a turn counts as a change, so
+# waiting Gos are kept, and a bump does not. (When the pass ends the board takes the core's
+# facing, so the nose is checked by the hand-bump test and the play check.)
+func test_the_playback_counts_a_turn_as_a_change_and_a_bump_as_none():
+	var game_root := _timed_game_root()
+	game_root.rule_seconds_per_step = 0.0
+	game_root._go_changes = 0
+	game_root._play_pass(
+		[RunEvent.turned(1, Rule.ACTION_TURN_LEFT, Vector2i.UP)] as Array[RunEvent]
+	)
+	assert_eq(game_root._go_changes, 1, "a turn")
+	game_root._go_changes = 0
+	var at := GridPos.new(0, 0)
+	var bump := RunEvent.move(
+		0, Vector2i.LEFT, MoveResult.blocked(at, MoveResult.BlockReason.WALL), 1
+	)
+	game_root._play_pass([bump] as Array[RunEvent])
+	assert_eq(game_root._go_changes, 0, "a bump changes nothing")
+
+
+# Push review, 2026-12-19: a bump by hand turns the drawn hero at once, as the core does.
+func test_a_hand_bump_turns_the_drawn_hero():
+	var game_root := _timed_game_root()
+	for way in [Vector2i.UP, Vector2i.LEFT, Vector2i.DOWN, Vector2i.RIGHT]:
+		game_root._on_move_attempted(way)
+		assert_eq(game_root._hero_view.get_facing(), game_root._manual_play.get_facing())
+
+
+# Push review, 2026-12-19: a restart hides a roll still showing.
+func test_a_restart_hides_the_roll():
+	var game_root := _timed_game_root()
+	game_root._hero_view.chance_view.show_roll([Vector2i.UP, Vector2i.RIGHT] as Array[Vector2i], 1)
+	game_root._on_restart_requested()
+	assert_false(game_root._hero_view.chance_view.is_showing())
+
+
+# Push review, 2026-12-19: the panel's undo keeps as many edits as the config says.
+func test_the_undo_limit_comes_from_the_program_config():
+	var scene: PackedScene = load("res://src/views/game_root.tscn")
+	var game_root: Node2D = scene.instantiate()
+	game_root.level_data = load("res://src/data/levels/demo_level.tres")
+	game_root.telemetry_enabled = false
+	game_root.progress_directory = "user://test_progress"
+	var config := ProgramConfig.new()
+	config.undo_limit = 3
+	game_root.program_config = config
+	add_child_autofree(game_root)
+	var panel: RulePanel = game_root._rule_panel
+	for count in [2, 3, 4, 5, 6]:
+		panel.set_repeat(count)
+	for step in 3:
+		panel.undo()
+	assert_false(panel.can_undo(), "three edits kept, no more")
+
+
+# Push review, 2026-12-19: the no-run hint follows the program: removing the unfinished
+# rule it names leaves the plain no-rules note.
+func test_the_no_run_hint_follows_edits():
+	var game_root := _timed_game_root()
+	var panel: RulePanel = game_root._rule_panel
+	var book := RuleBook.new()
+	book.add(Rule.new(Rule.CONDITION_DEAD_END, Rule.EMPTY))
+	game_root._rule_book.restore(book)
+	panel.set_book(game_root._rule_book)
+	game_root._on_go_requested()
+	assert_eq(panel.get_note(), game_root.UNFINISHED_RULE_NOTE % 1)
+	panel.remove_rule(0)
+	assert_eq(panel.get_note(), game_root.NO_RULES_NOTE)
+
+
 func test_a_pass_that_changes_nothing_drops_the_waiting_gos():
 	var game_root := _timed_game_root()
 	game_root._on_go_requested()

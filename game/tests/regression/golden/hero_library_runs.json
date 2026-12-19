@@ -324,7 +324,7 @@
 				"S..G"
 			],
 			"name": "a loop round only unfinished rules has pass as its body",
-			"program": "# Go runs this loop once.\n# (no rules on: the hero waits for you)\nfor _ in range(2):\n    # rule 1: not finished\n    pass",
+			"program": "# Go runs this loop once.\n# (no rule can run yet: the hero waits for you)\nfor _ in range(2):\n    # rule 1: not finished\n    pass",
 			"round_limit": 30,
 			"seed": 0
 		},
@@ -505,6 +505,136 @@
 			],
 			"name": "a step into a wall is a bump, and a bump is no progress",
 			"program": "# Go runs this loop once.\nwhile not hero.stuck():\n    if hero.wall_ahead():\n        hero.step()",
+			"round_limit": 30,
+			"seed": 0
+		},
+		{
+			"effects": [
+				"face up",
+				"bump up",
+				"face left",
+				"bump left",
+				"face down",
+				"bump down"
+			],
+			"gos": 1,
+			"keys": [],
+			"maze": [
+				"S..G"
+			],
+			"name": "turn left turns to the left of the facing each time",
+			"program": "# Go runs this loop once.\nfor _ in range(3):\n    if hero.wall_left():\n        hero.turn_left()\n    if hero.wall_ahead():\n        hero.step()",
+			"round_limit": 30,
+			"seed": 0
+		},
+		{
+			"effects": [
+				"move right (1, 0)",
+				"move right (2, 0)"
+			],
+			"gos": 1,
+			"keys": [],
+			"maze": [
+				"S..",
+				"##.",
+				"..G"
+			],
+			"name": "wall on my right steps along a wall below",
+			"program": "# Go runs this loop once.\nfor _ in range(3):\n    if hero.wall_right():\n        hero.step()",
+			"round_limit": 30,
+			"seed": 0
+		},
+		{
+			"effects": [
+				"chalk (0, 0)",
+				"move right (1, 0)",
+				"face down",
+				"face left",
+				"move left (0, 0)"
+			],
+			"gos": 1,
+			"keys": [],
+			"maze": [
+				"S..G"
+			],
+			"name": "step crosses chalk, though the senses call it a wall",
+			"program": "# Go runs these once, top to bottom.\nif hero.only_one_way_on():\n    hero.chalk_here()\nif hero.only_one_way_on():\n    hero.take_that_way()\nif hero.wall_left():\n    hero.turn_right()\nif hero.wall_ahead():\n    hero.turn_right()\nif hero.wall_left():\n    hero.step()",
+			"round_limit": 30,
+			"seed": 0
+		},
+		{
+			"effects": [
+				"bump up"
+			],
+			"gos": 1,
+			"keys": [
+				"up"
+			],
+			"maze": [
+				"S..G"
+			],
+			"name": "a bump on the start is no visit, so it has not been here",
+			"program": "# Go runs these once, top to bottom.\nif hero.been_here():\n    hero.chalk_here()",
+			"round_limit": 30,
+			"seed": 0
+		},
+		{
+			"effects": [
+				"move right (1, 0)"
+			],
+			"gos": 1,
+			"keys": [
+				"right"
+			],
+			"maze": [
+				"S...G"
+			],
+			"name": "the exit sensor says no two tiles away",
+			"program": "# Go runs these once, top to bottom.\nif hero.exit_next_to_me():\n    hero.chalk_here()",
+			"round_limit": 30,
+			"seed": 0
+		},
+		{
+			"effects": [
+				"move right (1, 0)",
+				"move right (2, 0)",
+				"move right (3, 0)",
+				"chalk (3, 0)"
+			],
+			"gos": 1,
+			"keys": [
+				"right",
+				"right",
+				"right"
+			],
+			"maze": [
+				"S...G"
+			],
+			"name": "the exit sensor says yes beside the exit",
+			"program": "# Go runs these once, top to bottom.\nif hero.exit_next_to_me():\n    hero.chalk_here()",
+			"round_limit": 30,
+			"seed": 0
+		},
+		{
+			"effects": [
+				"move right (1, 0)",
+				"move down (1, 1)",
+				"move down (1, 2)",
+				"move right (2, 2)",
+				"move right (3, 2)",
+				"move up (3, 1)",
+				"move right (4, 1)",
+				"move up (4, 0)"
+			],
+			"gos": 1,
+			"keys": [],
+			"maze": [
+				"S..#.",
+				"#.#..",
+				"#...G"
+			],
+			"name": "seed 0 walks a corridor without rolling, then rolls at each crossroads",
+			"program": "# Go runs this loop once.\nwhile not hero.stuck():\n    if hero.only_one_way_on():\n        hero.pick_a_way()\n    if hero.at_crossroads():\n        hero.pick_a_way()",
 			"round_limit": 30,
 			"seed": 0
 		}

@@ -1,0 +1,1572 @@
+diff --git a/game/hero_library/child.py b/game/hero_library/child.py
+index 93615ef..f59ef18 100644
+--- a/game/hero_library/child.py
++++ b/game/hero_library/child.py
+@@ -5,6 +5,13 @@
+ #   not chalked
+ # - count_open(): open tiles, not chalked
+ # - one_way_on(): the one way on
++# - any_way_on(): one way on, by the
++#   dice when there are more
++# - times_here(): visits to this tile
++# - exit_way(): the way to the exit
++#   next to me, or None
++# - ahead(), left(), right(): ways as
++#   I face; is_wall(way); face(way)
+ # - back(): the way it came from
+ # - move(way) and chalk()
+ from child_givens import Givens
+@@ -27,6 +34,36 @@ class Hero(Givens):
+             return False
+         return self.count_open() <= 1
+ 
++    def at_crossroads(self):
++        if self.at_goal():
++            return False
++        return self.count_ways_on() >= 2
++
++    def been_here(self):
++        if self.at_goal():
++            return False
++        return self.times_here() >= 2
++
++    def wall_ahead(self):
++        if self.at_goal():
++            return False
++        return self.is_wall(self.ahead())
++
++    def wall_left(self):
++        if self.at_goal():
++            return False
++        return self.is_wall(self.left())
++
++    def wall_right(self):
++        if self.at_goal():
++            return False
++        return self.is_wall(self.right())
++
++    def exit_next_to_me(self):
++        if self.at_goal():
++            return False
++        return self.exit_way() is not None
++
+     def take_that_way(self):
+         if self.count_ways_on() == 1:
+             self.move(self.one_way_on())
+@@ -37,3 +74,21 @@ class Hero(Givens):
+ 
+     def chalk_here(self):
+         self.chalk()
++
++    def step(self):
++        self.move(self.ahead())
++
++    def turn_left(self):
++        self.face(self.left())
++
++    def turn_right(self):
++        self.face(self.right())
++
++    def step_to_exit(self):
++        if self.exit_way() is not None:
++            self.move(self.exit_way())
++
++    def pick_a_way(self):
++        way = self.any_way_on()
++        if way is not None:
++            self.move(way)
+diff --git a/game/hero_library/child_givens.py b/game/hero_library/child_givens.py
+index 1ee903c..94211b9 100644
+--- a/game/hero_library/child_givens.py
++++ b/game/hero_library/child_givens.py
+@@ -25,3 +25,31 @@ class Givens(FullHero):
+         """The way on when there is exactly one; else None."""
+         ways = self.ways_on()
+         return ways[0] if len(ways) == 1 else None
++
++    def ahead(self) -> Way:
++        """The way the hero faces."""
++        return self.facing()
++
++    def left(self) -> Way:
++        """The way on the hero's left."""
++        return self.left_of(self.facing())
++
++    def right(self) -> Way:
++        """The way on the hero's right."""
++        return self.right_of(self.facing())
++
++    def exit_way(self) -> Way | None:
++        """The way to the exit when it is next to the hero; else None."""
++        for way in self.DIRECTIONS:
++            if self.is_exit(way):
++                return way
++        return None
++
++    def any_way_on(self) -> Way | None:
++        """One of the ways on: the only one, or one by the dice; None when there is none."""
++        ways = self.ways_on()
++        if len(ways) == 0:
++            return None
++        if len(ways) == 1:
++            return ways[0]
++        return ways[self.roll(len(ways))]
+diff --git a/game/hero_library/full.py b/game/hero_library/full.py
+index e9bc5e2..1b0a090 100644
+--- a/game/hero_library/full.py
++++ b/game/hero_library/full.py
+@@ -1,8 +1,11 @@
+ # The hero's library, full level.
+ # Every rule card's code is defined here,
+ # down to the hero's body:
+-# is_open, is_chalked, back, move,
+-# chalk, at_goal and stuck.
++# is_open, is_exit, is_chalked,
++# back, move, chalk, at_goal, stuck,
++# roll (the dice: 0 up to sides - 1),
++# times_here (the crumbs), facing
++# and face (turn to a way).
+ from hero_body import HeroBody
+ 
+ 
+@@ -40,6 +43,50 @@ class Hero(HeroBody):
+             return False
+         return len(self.open_ways()) <= 1
+ 
++    def at_crossroads(self):
++        if self.at_goal():
++            return False
++        return len(self.ways_on()) >= 2
++
++    # Left and right of a way, as the
++    # hero turns (y grows downward).
++    def left_of(self, way):
++        return (way[1], -way[0])
++
++    def right_of(self, way):
++        return (-way[1], way[0])
++
++    def is_wall(self, way):
++        # A wall, the edge, or chalk.
++        return (not self.is_open(way)
++                or self.is_chalked(way))
++
++    def wall_ahead(self):
++        if self.at_goal():
++            return False
++        return self.is_wall(self.facing())
++
++    def wall_left(self):
++        if self.at_goal():
++            return False
++        return self.is_wall(self.left_of(self.facing()))
++
++    def wall_right(self):
++        if self.at_goal():
++            return False
++        return self.is_wall(self.right_of(self.facing()))
++
++    def exit_next_to_me(self):
++        if self.at_goal():
++            return False
++        return any(self.is_exit(way) for way in self.DIRECTIONS)
++
++    def been_here(self):
++        # This visit is one; before makes two.
++        if self.at_goal():
++            return False
++        return self.times_here() >= 2
++
+     def take_that_way(self):
+         ways = self.ways_on()
+         if len(ways) == 1:
+@@ -52,6 +99,28 @@ class Hero(HeroBody):
+     def chalk_here(self):
+         self.chalk()
+ 
++    def step(self):
++        self.move(self.facing())
++
++    def turn_left(self):
++        self.face(self.left_of(self.facing()))
++
++    def turn_right(self):
++        self.face(self.right_of(self.facing()))
++
++    def step_to_exit(self):
++        for way in self.DIRECTIONS:
++            if self.is_exit(way):
++                self.move(way)
++                return
++
++    def pick_a_way(self):
++        ways = self.ways_on()
++        if len(ways) == 1:
++            self.move(ways[0])
++        elif len(ways) >= 2:
++            self.move(ways[self.roll(len(ways))])
++
+     # Your arrow keys, as in the log.
+     def move_up(self):
+         self.move(self.UP)
+diff --git a/game/hero_library/hero_body.py b/game/hero_library/hero_body.py
+index 6ea6bfd..81116c3 100644
+--- a/game/hero_library/hero_body.py
++++ b/game/hero_library/hero_body.py
+@@ -16,6 +16,32 @@ WAY_NAMES = {UP: "up", DOWN: "down", LEFT: "left", RIGHT: "right"}
+ Tile = tuple[int, int]
+ Way = tuple[int, int]
+ 
++ZERO_SEED_STATE = 2463534242
++WORD_MASK = 0xFFFFFFFF
++
++
++class Dice:
++    """The hero's dice for "pick a way": seeded xorshift32, line for line as the game's
++    `Dice` (`game/src/entities/dice.gd`), so both make the same picks from one seed.
++    """
++
++    def __init__(self, seed: int = 0) -> None:
++        """Args:
++        seed: The maze's seed; 0 starts from a fixed word, as xorshift32 needs one.
++        """
++        self._state = seed & WORD_MASK or ZERO_SEED_STATE
++
++    def roll(self, sides: int) -> int:
++        """One roll: a whole number from 0 to `sides` - 1."""
++        if sides < 2:
++            raise ValueError("a roll needs at least two sides")
++        x = self._state
++        x ^= (x << 13) & WORD_MASK
++        x ^= x >> 17
++        x ^= (x << 5) & WORD_MASK
++        self._state = x
++        return x % sides
++
+ 
+ class Maze:
+     """A grid of open tiles and walls, with one goal. Outside the grid is a wall."""
+@@ -77,22 +103,31 @@ class HeroBody:
+     DOWN = DOWN
+     LEFT = LEFT
+     RIGHT = RIGHT
+-    DIRECTIONS = (UP, DOWN, LEFT, RIGHT)
++    # The game's order (`RuleRunner.WAY_ORDER`): a roll's number means the same way in both.
++    DIRECTIONS = (UP, RIGHT, DOWN, LEFT)
+ 
+-    def __init__(self, maze: Maze, start: Tile, round_limit: int) -> None:
++    def __init__(self, maze: Maze, start: Tile, round_limit: int, seed: int = 0) -> None:
+         """Args:
+         maze: The maze the hero walks.
+         start: Where the hero starts.
+         round_limit: The most rounds a "repeat until stuck" loop runs (`ADR-0024`).
++        seed: The maze's seed, which starts the dice (block 4.22).
+         """
+         self.maze = maze
++        self._dice = Dice(seed)
+         self.position = start
+         self.round_limit = round_limit
+         self.effects: list[str] = []
+         self._way_back: Way | None = None
+         self._marks: set[Tile] = set()
++        # Breadcrumbs (block 4.23): arrivals per tile, the start counted.
++        self._visits: dict[Tile, int] = {start: 1}
++        # Facing (block 4.25, ADR-0042): the first open way from the start, in DIRECTIONS.
++        self._facing: Way = next((w for w in self.DIRECTIONS if self.is_open(w)), UP)
++        # What counts as progress for stuck(): moves made, chalk marks, turns; not bumps.
++        self._changes = 0
++        self._changes_at_round_start = 0
+         self._rounds = 0
+-        self._effects_at_round_start = 0
+ 
+     def _next(self, way: Way) -> Tile:
+         return (self.position[0] + way[0], self.position[1] + way[1])
+@@ -101,6 +136,10 @@ class HeroBody:
+         """Whether the tile that way is open."""
+         return self.maze.is_open(self._next(way))
+ 
++    def is_exit(self, way: Way) -> bool:
++        """Whether the tile that way is the exit."""
++        return self._next(way) == self.maze.goal
++
+     def is_chalked(self, way: Way) -> bool:
+         """Whether the tile that way carries a chalk mark."""
+         return self._next(way) in self._marks
+@@ -114,12 +153,16 @@ class HeroBody:
+         return self.position == self.maze.goal
+ 
+     def move(self, way: Way) -> None:
+-        """Steps one tile that way, or bumps when it is not open."""
++        """Steps one tile that way, or bumps when it is not open. Either way the hero then
++        faces that way (ADR-0010)."""
++        self._facing = way
+         if not self.is_open(way):
+             self.effects.append(f"bump {WAY_NAMES[way]}")
+             return
++        self._changes += 1
+         self.position = self._next(way)
+         self._way_back = (-way[0], -way[1])
++        self._visits[self.position] = self._visits.get(self.position, 0) + 1
+         self.effects.append(f"move {WAY_NAMES[way]} ({self.position[0]}, {self.position[1]})")
+ 
+     def chalk(self) -> None:
+@@ -127,23 +170,42 @@ class HeroBody:
+         if self.position in self._marks or self.at_goal():
+             return
+         self._marks.add(self.position)
++        self._changes += 1
+         self.effects.append(f"chalk ({self.position[0]}, {self.position[1]})")
+ 
++    def facing(self) -> Way:
++        """The way the hero faces."""
++        return self._facing
++
++    def face(self, way: Way) -> None:
++        """Turns the hero to face that way, without moving (block 4.25)."""
++        self._facing = way
++        self._changes += 1
++        self.effects.append(f"face {WAY_NAMES[way]}")
++
++    def times_here(self) -> int:
++        """How many times the hero has arrived on this tile, this time included."""
++        return self._visits.get(self.position, 0)
++
++    def roll(self, sides: int) -> int:
++        """Rolls the dice: a whole number from 0 to `sides` - 1."""
++        return self._dice.roll(sides)
++
+     def stuck(self) -> bool:
+         """Whether the last round changed nothing, asked before each round of a loop.
+ 
+         The game also stops the loop after `round_limit` rounds, so this says stuck then
+         too. Each call that answers no starts a new round.
+         """
+-        if self._rounds > 0 and len(self.effects) == self._effects_at_round_start:
++        if self._rounds > 0 and self._changes == self._changes_at_round_start:
+             return True
+         if self._rounds >= self.round_limit or self.at_goal():
+             return True
+         self._rounds += 1
+-        self._effects_at_round_start = len(self.effects)
++        self._changes_at_round_start = self._changes
+         return False
+ 
+     def new_go(self) -> None:
+         """Starts a new Go: a loop's rounds count from zero again."""
+         self._rounds = 0
+-        self._effects_at_round_start = len(self.effects)
++        self._changes_at_round_start = self._changes
+diff --git a/game/src/config/program.tres b/game/src/config/program.tres
+index 7bace60..25dc232 100644
+--- a/game/src/config/program.tres
++++ b/game/src/config/program.tres
+@@ -5,3 +5,4 @@
+ [resource]
+ script = ExtResource("1_prg")
+ round_limit = 30
++undo_limit = 20
+diff --git a/game/src/config/program_config.gd b/game/src/config/program_config.gd
+index 3808a5c..8078cb6 100644
+--- a/game/src/config/program_config.gd
++++ b/game/src/config/program_config.gd
+@@ -5,3 +5,6 @@ class_name ProgramConfig
+ ## The most rounds a "repeat until stuck" loop may run before the game stops it with a
+ ## note (`ADR-0024`).
+ @export var round_limit: int = 30
++
++## How many edits the rule editor's undo keeps (`ADR-0041`).
++@export var undo_limit: int = 20
+diff --git a/game/src/data/progress_store.gd b/game/src/data/progress_store.gd
+index 18e94af..e58bee8 100644
+--- a/game/src/data/progress_store.gd
++++ b/game/src/data/progress_store.gd
+@@ -1,23 +1,41 @@
+ extends RefCounted
+ class_name ProgressStore
+-## The player's saved progress on the device (requirement R13): today only the honey jars'
+-## total (`ADR-0033`). The file is versioned JSON. A missing or damaged file, a missing or
+-## wrong field, or another version counts as zero, so progress can never stop the game.
+-## A save goes to a temporary file first and then replaces the old one, so a crash mid-save
+-## keeps the earlier total.
++## The player's saved progress on the device (requirement R13): the honey jars' total
++## (`ADR-0033`), and since version 2 the cards the owner has seen in the card box, for the
++## "new" badges (`ADR-0041` section 5). The file is versioned JSON. A missing or damaged
++## file, a missing or wrong field, or an unknown version counts as zero honey, so progress
++## can never stop the game. Version 1 (honey only) is read and kept. When the file has no
++## list of seen cards (a first launch, or version 1), every card that exists now counts as
++## seen, so only cards added by a later build get the badge. A save goes to a temporary file
++## first and then replaces the old one, so a crash mid-save keeps the earlier total.
+ 
+ const DIRECTORY := "user://progress"
+ const FILE_NAME := "progress.json"
+ const TEMPORARY_SUFFIX := ".new"
+-const VERSION := 1
++const VERSION := 2
++## The version before the seen cards were kept: honey only, read and moved on.
++const VERSION_HONEY_ONLY := 1
+ 
+ var _path: String
+ var _honey := 0
++var _seen_cards: Array[String] = []
+ 
+ 
+-func _init(directory: String = DIRECTORY) -> void:
++## Args:
++##     directory: Where the file lives.
++##     known_cards: Every card key that exists in this build; they count as seen when the
++##         file has no list yet.
++func _init(directory: String = DIRECTORY, known_cards: Array[String] = []) -> void:
+ 	_path = directory.path_join(FILE_NAME)
+-	_honey = _read_honey()
++	var saved := _read()
++	_honey = _honey_of(saved)
++	if saved.has("seen_cards"):
++		_seen_cards = saved["seen_cards"]
++	else:
++		_seen_cards = known_cards.duplicate()
++		_seen_cards.sort()
++		if not known_cards.is_empty():
++			_write()
+ 
+ 
+ func get_honey() -> int:
+@@ -32,33 +50,71 @@ func get_honey() -> int:
+ ## Returns:
+ ##     The new total.
+ func add_honey(jars: int) -> int:
+-	_honey = _read_honey() + maxi(jars, 0)
++	var saved := _read()
++	_honey = _honey_of(saved) + maxi(jars, 0)
+ 	_write()
+ 	return _honey
+ 
+ 
+-## Clears the saved progress, for the in-game "reset progress" (requirements).
++## The cards of `keys` the owner has not seen yet, in their order (`ADR-0041` section 5).
++func unseen_cards(keys: Array[String]) -> Array[String]:
++	var unseen: Array[String] = []
++	for key in keys:
++		if not _seen_cards.has(key):
++			unseen.append(key)
++	return unseen
++
++
++## Records that the owner has seen `keys` and saves. It reads the file again first, so
++## another open game's honey is not overwritten.
++func mark_cards_seen(keys: Array[String]) -> void:
++	_honey = _honey_of(_read())
++	for key in keys:
++		if not _seen_cards.has(key):
++			_seen_cards.append(key)
++	_seen_cards.sort()
++	_write()
++
++
++## Clears the saved progress, for the in-game "reset progress" (requirements): the honey and
++## the seen cards.
+ func reset() -> void:
+ 	_honey = 0
++	_seen_cards.clear()
+ 	_write()
+ 
+ 
+-func _read_honey() -> int:
++## The saved file's fields: "version", "honey", and since version 2 "seen_cards" (a list of
++## names). Empty when the file is missing, damaged or of an unknown version.
++func _read() -> Dictionary:
+ 	if not FileAccess.file_exists(_path):
+-		return 0
++		return {}
+ 	# A JSON instance reports a parse error as a code; the static parser logs an engine error.
+ 	var json := JSON.new()
+ 	var parsed := json.parse(FileAccess.get_file_as_string(_path)) == OK
+ 	var saved = json.data if parsed else null
+-	if not (
+-		saved is Dictionary and _is_whole(saved.get("version")) and _is_whole(saved.get("honey"))
+-	):
+-		print_debug("Progress: %s is damaged or has no whole honey; counting 0" % _path)
++	if not (saved is Dictionary and _is_whole(saved.get("version"))):
++		print_debug("Progress: %s is damaged; counting 0" % _path)
++		return {}
++	var version := int(saved["version"])
++	if version not in [VERSION, VERSION_HONEY_ONLY]:
++		print_debug("Progress: %s has version %d, not %d; counting 0" % [_path, version, VERSION])
++		return {}
++	var fields := {"version": version, "honey": saved.get("honey")}
++	if version == VERSION and saved.get("seen_cards") is Array:
++		var seen: Array[String] = []
++		for key in saved["seen_cards"]:
++			if key is String:
++				seen.append(key)
++		fields["seen_cards"] = seen
++	return fields
++
++
++func _honey_of(saved: Dictionary) -> int:
++	if saved.is_empty():
+ 		return 0
+-	if int(saved["version"]) != VERSION:
+-		print_debug(
+-			"Progress: %s has version %s, not %d; counting 0" % [_path, saved["version"], VERSION]
+-		)
++	if not _is_whole(saved.get("honey")):
++		print_debug("Progress: %s has no whole honey; counting 0" % _path)
+ 		return 0
+ 	return int(saved["honey"])
+ 
+@@ -75,7 +131,8 @@ func _write() -> void:
+ 	if file == null:
+ 		push_error("Progress: cannot write %s" % temporary)
+ 		return
+-	file.store_string(JSON.stringify({"version": VERSION, "honey": _honey}, "", true) + "\n")
++	var fields := {"version": VERSION, "honey": _honey, "seen_cards": _seen_cards}
++	file.store_string(JSON.stringify(fields, "", true) + "\n")
+ 	file.close()
+ 	var error := DirAccess.rename_absolute(
+ 		ProjectSettings.globalize_path(temporary), ProjectSettings.globalize_path(_path)
+diff --git a/game/src/data/telemetry_sink.gd b/game/src/data/telemetry_sink.gd
+index 94eda05..588631a 100644
+--- a/game/src/data/telemetry_sink.gd
++++ b/game/src/data/telemetry_sink.gd
+@@ -15,7 +15,9 @@ const PLAYER_ID_FILE := "player_id.txt"
+ const ENTRY_NAMES := {RunEvent.ENTRY_START: "select", RunEvent.ENTRY_RESTART: "restart"}
+ ## The fixed lists for `log_cell_opened` (`design/telemetry.md`). They mirror the log
+ ## strip's cell kinds and causes; a test keeps the two in step.
+-const LOG_CELL_KINDS: Array[String] = ["move", "bump", "chalk", "goal", "go"]
++const LOG_CELL_KINDS: Array[String] = [
++	"move", "bump", "chalk", "goal", "go", "turn_left", "turn_right"
++]
+ const LOG_CELL_CAUSES: Array[String] = ["key", "rule", "none"]
+ 
+ ## The fields each event may carry beyond the envelope.
+@@ -144,14 +146,16 @@ func record_rules(book: RuleBook) -> void:
+ 	var all_rules := book.get_rules()
+ 	for index in all_rules.size():
+ 		var rule := all_rules[index]
++		# An unfinished rule never runs, so it is not part of the program (`ADR-0041`).
++		if not rule.runs():
++			continue
+ 		# Only names from the fixed lists ever leave (`design/telemetry.md`): a rule edited
+ 		# to anything else drops the whole event (push review follow-up, 2026-12-08).
+ 		if not (Rule.CONDITIONS.has(rule.condition) and Rule.ACTIONS.has(rule.action)):
+ 			print_debug("Telemetry: dropped rules_changed, a rule name is not on the fixed lists")
+ 			return
+-		if rule.enabled:
+-			rules.append("%s->%s" % [rule.condition, rule.action])
+-			otherwise.append(book.continues_chain(index))
++		rules.append("%s->%s" % [rule.condition, rule.action])
++		otherwise.append(book.continues_chain(index))
+ 	var loop := "none"
+ 	if book.get_repeat() > 0:
+ 		loop = "repeat"
+diff --git a/game/src/entities/card.gd b/game/src/entities/card.gd
+new file mode 100644
+index 0000000..104f95c
+--- /dev/null
++++ b/game/src/entities/card.gd
+@@ -0,0 +1,27 @@
++extends RefCounted
++class_name Card
++## One card of the editor's card box (`ADR-0041`): what it is called in code, which half of
++## a rule or which part of the program it goes in, the drawer section it sits in, and its
++## words. A value: set once in `_init`.
++
++## Where a card goes: a rule's WHEN half, its DO half, or round and between rules.
++const ROLE_WHEN := "when"
++const ROLE_DO := "do"
++const ROLE_STRUCTURE := "structure"
++const ROLES: Array[String] = [ROLE_WHEN, ROLE_DO, ROLE_STRUCTURE]
++
++## The card's name in code: a condition or action of `Rule`, or a structure key.
++var key: String
++var role: String
++## The drawer section it sits in (`CardCatalogue.SECTION_WORDS`).
++var section: String
++## Her words for it (`design/capabilities.md`, "In her words").
++var words: String
++
++
++func _init(card_key: String, card_role: String, card_section: String, card_words: String) -> void:
++	assert(ROLES.has(card_role), "Unknown card role %s" % card_role)
++	key = card_key
++	role = card_role
++	section = card_section
++	words = card_words
+diff --git a/game/src/entities/card.gd.uid b/game/src/entities/card.gd.uid
+new file mode 100644
+index 0000000..b803792
+--- /dev/null
++++ b/game/src/entities/card.gd.uid
+@@ -0,0 +1 @@
++uid://y7shuw15xx3n
+diff --git a/game/src/entities/card_catalogue.gd b/game/src/entities/card_catalogue.gd
+new file mode 100644
+index 0000000..06d603e
+--- /dev/null
++++ b/game/src/entities/card_catalogue.gd
+@@ -0,0 +1,107 @@
++extends RefCounted
++class_name CardCatalogue
++## Every card built, once (`ADR-0041`, `design/rule-editor.md` section 6). The card box,
++## the cards' Words view and the tests read this list, so a card cannot be named two ways.
++## The order inside a section is the catalogue's (`design/capabilities.md`) and never
++## changes when a card is added, so she finds a card where it was.
++
++const STRUCTURE_REPEAT := "repeat"
++const STRUCTURE_UNTIL_STUCK := "until_stuck"
++const STRUCTURE_OTHERWISE := "otherwise"
++
++const SECTION_AROUND_ME := "around_me"
++const SECTION_MEMORY := "memory"
++const SECTION_FACING := "facing"
++const SECTION_MOVE := "move"
++const SECTION_MARKS := "marks"
++const SECTION_CHANCE := "chance"
++const SECTION_LOOPS := "loops"
++const SECTION_JOINS := "joins"
++## Each section's heading, in her words.
++const SECTION_WORDS := {
++	SECTION_AROUND_ME: "Around me",
++	SECTION_FACING: "Facing",
++	SECTION_MEMORY: "Memory",
++	SECTION_MOVE: "Move",
++	SECTION_MARKS: "Marks",
++	SECTION_CHANCE: "Chance",
++	SECTION_LOOPS: "Loops",
++	SECTION_JOINS: "Joins",
++}
++## Each tab's word: the drawer for that role.
++const ROLE_WORDS := {
++	Card.ROLE_WHEN: "When",
++	Card.ROLE_DO: "Do",
++	Card.ROLE_STRUCTURE: "Repeat & join",
++}
++
++## Every card as [key, role, section, words], in drawer order.
++const CARDS := [
++	[Rule.CONDITION_ONE_WAY_ON, Card.ROLE_WHEN, SECTION_AROUND_ME, "one way on"],
++	[Rule.CONDITION_DEAD_END, Card.ROLE_WHEN, SECTION_AROUND_ME, "dead end"],
++	[Rule.CONDITION_LEADS_NOWHERE, Card.ROLE_WHEN, SECTION_AROUND_ME, "leads nowhere"],
++	[Rule.CONDITION_AT_CROSSROADS, Card.ROLE_WHEN, SECTION_AROUND_ME, "crossroads"],
++	[Rule.CONDITION_EXIT_NEXT_TO_ME, Card.ROLE_WHEN, SECTION_AROUND_ME, "exit next to me"],
++	[Rule.CONDITION_WALL_AHEAD, Card.ROLE_WHEN, SECTION_FACING, "wall ahead"],
++	[Rule.CONDITION_WALL_LEFT, Card.ROLE_WHEN, SECTION_FACING, "wall on my left"],
++	[Rule.CONDITION_WALL_RIGHT, Card.ROLE_WHEN, SECTION_FACING, "wall on my right"],
++	[Rule.CONDITION_BEEN_HERE, Card.ROLE_WHEN, SECTION_MEMORY, "been here"],
++	[Rule.ACTION_TAKE_THAT_WAY, Card.ROLE_DO, SECTION_MOVE, "take it"],
++	[Rule.ACTION_TURN_BACK, Card.ROLE_DO, SECTION_MOVE, "turn back"],
++	[Rule.ACTION_STEP, Card.ROLE_DO, SECTION_MOVE, "step"],
++	[Rule.ACTION_TURN_LEFT, Card.ROLE_DO, SECTION_MOVE, "turn left"],
++	[Rule.ACTION_TURN_RIGHT, Card.ROLE_DO, SECTION_MOVE, "turn right"],
++	[Rule.ACTION_STEP_TO_EXIT, Card.ROLE_DO, SECTION_MOVE, "step to the exit"],
++	[Rule.ACTION_CHALK_HERE, Card.ROLE_DO, SECTION_MARKS, "chalk it"],
++	[Rule.ACTION_PICK_A_WAY, Card.ROLE_DO, SECTION_CHANCE, "pick a way"],
++	[STRUCTURE_REPEAT, Card.ROLE_STRUCTURE, SECTION_LOOPS, "repeat"],
++	[STRUCTURE_UNTIL_STUCK, Card.ROLE_STRUCTURE, SECTION_LOOPS, "until stuck"],
++	[STRUCTURE_OTHERWISE, Card.ROLE_STRUCTURE, SECTION_JOINS, "otherwise"],
++]
++
++var _cards: Array[Card] = []
++var _by_key := {}
++
++
++func _init() -> void:
++	for spec in CARDS:
++		var card := Card.new(spec[0], spec[1], spec[2], spec[3])
++		assert(not _by_key.has(card.key), "Card %s is listed twice" % card.key)
++		_cards.append(card)
++		_by_key[card.key] = card
++
++
++## Every card, in drawer order.
++func all() -> Array[Card]:
++	return _cards.duplicate()
++
++
++## The cards of one drawer, in order.
++func for_role(role: String) -> Array[Card]:
++	var cards: Array[Card] = []
++	for card in _cards:
++		if card.role == role:
++			cards.append(card)
++	return cards
++
++
++## The sections of one drawer, in the order their first card comes.
++func sections_for(role: String) -> Array[String]:
++	var sections: Array[String] = []
++	for card in for_role(role):
++		if not sections.has(card.section):
++			sections.append(card.section)
++	return sections
++
++
++## The card called `key`. Asking for a card that does not exist is a programmer error.
++func card(key: String) -> Card:
++	assert(_by_key.has(key), "No card %s" % key)
++	return _by_key[key]
++
++
++## Her words for card `key`; "?" for an empty half (`Rule.EMPTY`).
++func words(key: String) -> String:
++	if key == Rule.EMPTY:
++		return "?"
++	return card(key).words
+diff --git a/game/src/entities/card_catalogue.gd.uid b/game/src/entities/card_catalogue.gd.uid
+new file mode 100644
+index 0000000..d4ba4cf
+--- /dev/null
++++ b/game/src/entities/card_catalogue.gd.uid
+@@ -0,0 +1 @@
++uid://c8pldgd6cdhyu
+diff --git a/game/src/entities/crumbs.gd b/game/src/entities/crumbs.gd
+new file mode 100644
+index 0000000..4ec9af5
+--- /dev/null
++++ b/game/src/entities/crumbs.gd
+@@ -0,0 +1,33 @@
++extends RefCounted
++class_name Crumbs
++## Breadcrumbs (catalogue K1, block 4.23): every tile the hero stands on gets a crumb, the
++## start included, by hand or by a rule. The game keeps how many times the hero has
++## arrived on each tile, so "I was here before" (W8) can ask about visits before this one.
++## Written for her, automatically; she reads it.
++
++var _visits := {}
++
++
++## The hero has arrived on `tile` (or starts on it).
++func drop(tile: Vector2i) -> void:
++	_visits[tile] = _visits.get(tile, 0) + 1
++
++
++## How many times the hero has arrived on `tile`; 0 for never.
++func visits(tile: Vector2i) -> int:
++	return _visits.get(tile, 0)
++
++
++## The tiles with a crumb, sorted so their order is the same on every run.
++func get_tiles() -> Array[Vector2i]:
++	var tiles: Array[Vector2i] = []
++	for tile in _visits:
++		tiles.append(tile)
++	tiles.sort_custom(
++		func(a: Vector2i, b: Vector2i): return a.y < b.y or (a.y == b.y and a.x < b.x)
++	)
++	return tiles
++
++
++func clear() -> void:
++	_visits.clear()
+diff --git a/game/src/entities/crumbs.gd.uid b/game/src/entities/crumbs.gd.uid
+new file mode 100644
+index 0000000..b3df416
+--- /dev/null
++++ b/game/src/entities/crumbs.gd.uid
+@@ -0,0 +1 @@
++uid://d16r040o0d0cr
+diff --git a/game/src/entities/dice.gd b/game/src/entities/dice.gd
+new file mode 100644
+index 0000000..e982354
+--- /dev/null
++++ b/game/src/entities/dice.gd
+@@ -0,0 +1,36 @@
++extends RefCounted
++class_name Dice
++## The hero's dice for "pick a way" (`ADR-0040`, block 4.22): a seeded xorshift32 generator.
++## The hero library's `hero_body.Dice` is the same generator in Python, line for line, so
++## the game and both libraries make the same picks from the same seed (core-rule 9).
++## Godot's own generator cannot be reproduced in Python, hence these few lines by hand.
++##
++## A value: a roll returns a new state in this object, but nothing outside it changes.
++
++## xorshift32 never leaves a zero state, so seed 0 starts from this fixed word instead.
++const ZERO_SEED_STATE := 2463534242
++const WORD_MASK := 0xFFFFFFFF
++
++var _state: int
++
++
++func _init(seed: int = 0) -> void:
++	_state = seed & WORD_MASK
++	if _state == 0:
++		_state = ZERO_SEED_STATE
++
++
++## One roll: a whole number from 0 to `sides` - 1.
++##
++## Args:
++##     sides: How many outcomes, at least 2.
++## Returns:
++##     The outcome.
++func roll(sides: int) -> int:
++	assert(sides >= 2, "A roll needs at least two sides")
++	var x := _state
++	x ^= (x << 13) & WORD_MASK
++	x ^= x >> 17
++	x ^= (x << 5) & WORD_MASK
++	_state = x
++	return _state % sides
+diff --git a/game/src/entities/dice.gd.uid b/game/src/entities/dice.gd.uid
+new file mode 100644
+index 0000000..8734036
+--- /dev/null
++++ b/game/src/entities/dice.gd.uid
+@@ -0,0 +1 @@
++uid://lnrux3tdnosl
+diff --git a/game/src/entities/edit_history.gd b/game/src/entities/edit_history.gd
+new file mode 100644
+index 0000000..cdb9c93
+--- /dev/null
++++ b/game/src/entities/edit_history.gd
+@@ -0,0 +1,47 @@
++extends RefCounted
++class_name EditHistory
++## The editor's undo (`ADR-0041`): copies of the program as it was before each edit, newest
++## last, at most `limit` of them. Undo hands back the newest copy; the panel restores the
++## book from it.
++
++var _limit: int
++var _before: Array[RuleBook] = []
++
++
++func _init(limit: int) -> void:
++	assert(limit > 0, "An undo history needs room for at least one edit")
++	_limit = limit
++
++
++## Keeps a copy of `book` as it is before an edit. The oldest copy goes when the history is
++## full.
++func remember(book: RuleBook) -> void:
++	_before.append(book.copy())
++	while _before.size() > _limit:
++		_before.pop_front()
++
++
++## Drops the newest copy: the edit it was kept for changed nothing.
++func forget_last() -> void:
++	if not _before.is_empty():
++		_before.pop_back()
++
++
++func can_undo() -> bool:
++	return not _before.is_empty()
++
++
++## The program as it was before the last edit, taken off the history; null when there is
++## nothing to undo.
++func undo() -> RuleBook:
++	if _before.is_empty():
++		return null
++	return _before.pop_back()
++
++
++func size() -> int:
++	return _before.size()
++
++
++func clear() -> void:
++	_before.clear()
+diff --git a/game/src/entities/edit_history.gd.uid b/game/src/entities/edit_history.gd.uid
+new file mode 100644
+index 0000000..b9dbd1d
+--- /dev/null
++++ b/game/src/entities/edit_history.gd.uid
+@@ -0,0 +1 @@
++uid://b6vibgio5i50a
+diff --git a/game/src/entities/rule.gd b/game/src/entities/rule.gd
+index 3c773b8..53a5888 100644
+--- a/game/src/entities/rule.gd
++++ b/game/src/entities/rule.gd
+@@ -7,28 +7,61 @@ class_name Rule
+ const CONDITION_ONE_WAY_ON := "only_one_way_on"
+ const CONDITION_DEAD_END := "dead_end"
+ const CONDITION_LEADS_NOWHERE := "leads_nowhere"
++## Two or more ways on (catalogue W4, block 4.22).
++const CONDITION_AT_CROSSROADS := "at_crossroads"
++## A crumb from an earlier visit is on this tile (catalogue W8, block 4.23).
++const CONDITION_BEEN_HERE := "been_here"
++## The exit is on a tile next to the hero (catalogue W10, block 4.24).
++const CONDITION_EXIT_NEXT_TO_ME := "exit_next_to_me"
++## A wall, the edge or chalk on the tile the hero faces, or on its left or right (catalogue
++## W5 and W6, block 4.25).
++const CONDITION_WALL_AHEAD := "wall_ahead"
++const CONDITION_WALL_LEFT := "wall_left"
++const CONDITION_WALL_RIGHT := "wall_right"
+ const CONDITIONS: Array[String] = [
+-	CONDITION_ONE_WAY_ON, CONDITION_DEAD_END, CONDITION_LEADS_NOWHERE
++	CONDITION_ONE_WAY_ON,
++	CONDITION_DEAD_END,
++	CONDITION_LEADS_NOWHERE,
++	CONDITION_AT_CROSSROADS,
++	CONDITION_BEEN_HERE,
++	CONDITION_EXIT_NEXT_TO_ME,
++	CONDITION_WALL_AHEAD,
++	CONDITION_WALL_LEFT,
++	CONDITION_WALL_RIGHT,
+ ]
+ 
+ const ACTION_TAKE_THAT_WAY := "take_that_way"
+ const ACTION_TURN_BACK := "turn_back"
+ const ACTION_CHALK_HERE := "chalk_here"
+-const ACTIONS: Array[String] = [ACTION_TAKE_THAT_WAY, ACTION_TURN_BACK, ACTION_CHALK_HERE]
++## One of the ways on, by the dice (catalogue D13, block 4.22).
++const ACTION_PICK_A_WAY := "pick_a_way"
++## Steps onto the exit next to the hero (catalogue D14, block 4.24).
++const ACTION_STEP_TO_EXIT := "step_to_exit"
++## One tile the way the hero faces, a bump when it is closed; a quarter turn without moving
++## (catalogue D4 and D5, block 4.25).
++const ACTION_STEP := "step"
++const ACTION_TURN_LEFT := "turn_left"
++const ACTION_TURN_RIGHT := "turn_right"
++const ACTIONS: Array[String] = [
++	ACTION_TAKE_THAT_WAY,
++	ACTION_TURN_BACK,
++	ACTION_CHALK_HERE,
++	ACTION_PICK_A_WAY,
++	ACTION_STEP_TO_EXIT,
++	ACTION_STEP,
++	ACTION_TURN_LEFT,
++	ACTION_TURN_RIGHT,
++]
++## An empty half: a rule started from one card, the other half still to choose
++## (`ADR-0041`). It is drawn as a dashed "?" and never runs.
++const EMPTY := ""
++
+ ## Actions that move the hero; a move ends the step.
+-const MOVING_ACTIONS: Array[String] = [ACTION_TAKE_THAT_WAY, ACTION_TURN_BACK]
+-
+-## What each condition means, in words the player reads beside the code.
+-const CONDITION_WORDS := {
+-	CONDITION_ONE_WAY_ON: "one way on",
+-	CONDITION_DEAD_END: "dead end",
+-	CONDITION_LEADS_NOWHERE: "leads nowhere",
+-}
+-const ACTION_WORDS := {
+-	ACTION_TAKE_THAT_WAY: "take it",
+-	ACTION_TURN_BACK: "turn back",
+-	ACTION_CHALK_HERE: "chalk it",
+-}
++const MOVING_ACTIONS: Array[String] = [
++	ACTION_TAKE_THAT_WAY, ACTION_TURN_BACK, ACTION_PICK_A_WAY, ACTION_STEP_TO_EXIT, ACTION_STEP
++]
++## Actions that turn the hero without moving it (block 4.25).
++const TURNING_ACTIONS: Array[String] = [ACTION_TURN_LEFT, ACTION_TURN_RIGHT]
+ 
+ var condition: String
+ var action: String
+@@ -38,21 +71,36 @@ var otherwise := false
+ 
+ 
+ func _init(rule_condition: String, rule_action: String, is_enabled: bool = true):
+-	assert(CONDITIONS.has(rule_condition), "Unknown condition %s" % rule_condition)
+-	assert(ACTIONS.has(rule_action), "Unknown action %s" % rule_action)
++	assert(
++		rule_condition == EMPTY or CONDITIONS.has(rule_condition),
++		"Unknown condition %s" % rule_condition
++	)
++	assert(rule_action == EMPTY or ACTIONS.has(rule_action), "Unknown action %s" % rule_action)
+ 	condition = rule_condition
+ 	action = rule_action
+ 	enabled = is_enabled
+ 
+ 
++## Whether both halves are chosen. An unfinished rule is skipped by Go (`ADR-0041`).
++func is_finished() -> bool:
++	return condition != EMPTY and action != EMPTY
++
++
++## Whether a Go runs this rule: switched on and finished.
++func runs() -> bool:
++	return enabled and is_finished()
++
++
+ func moves() -> bool:
+ 	return MOVING_ACTIONS.has(action)
+ 
+ 
+ ## The rule as Python, two lines: the hero is an object (`ADR-0018`). `chained` gives the
+ ## `elif` of a rule in an "otherwise" chain (`ADR-0025`); the card back and the Code view
+-## both call this, so they cannot disagree.
++## both call this, so they cannot disagree. Only a finished rule has code; an unfinished
++## one is a comment in the program (`RuleBook.to_python`).
+ func to_python(chained: bool = false) -> String:
++	assert(is_finished(), "An unfinished rule has no code")
+ 	return "%s hero.%s():\n    hero.%s()" % ["elif" if chained else "if", condition, action]
+ 
+ 
+diff --git a/game/src/entities/rule_book.gd b/game/src/entities/rule_book.gd
+index bf7b3ee..c7cce7e 100644
+--- a/game/src/entities/rule_book.gd
++++ b/game/src/entities/rule_book.gd
+@@ -6,6 +6,8 @@ class_name RuleBook
+ ## The first line of the program as Python.
+ const PYTHON_HEADER := "# Go runs these once, top to bottom."
+ const PYTHON_REPEAT_HEADER := "# Go runs this loop once."
++## A switched-on rule with an empty half, in the program's code (`ADR-0041`).
++const UNFINISHED_NOTE := "# rule %d: not finished"
+ 
+ ## The smallest and largest count the Repeat card offers (`ADR-0021`).
+ const REPEAT_MIN := 2
+@@ -39,10 +41,11 @@ func get_rules() -> Array[Rule]:
+ 	return _rules.duplicate()
+ 
+ 
++## The rules a Go runs: switched on and finished (`ADR-0041`).
+ func get_enabled_rules() -> Array[Rule]:
+ 	var enabled: Array[Rule] = []
+ 	for rule in _rules:
+-		if rule.enabled:
++		if rule.runs():
+ 			enabled.append(rule)
+ 	return enabled
+ 
+@@ -51,6 +54,23 @@ func has_enabled_rules() -> bool:
+ 	return not get_enabled_rules().is_empty()
+ 
+ 
++## Whether any rule's switch is on, whether or not it can run.
++func has_switched_on_rules() -> bool:
++	for rule in _rules:
++		if rule.enabled:
++			return true
++	return false
++
++
++## The number (from 1) of the first switched-on rule that cannot run because a half is
++## empty, or 0 for none (`ADR-0041`).
++func first_unfinished() -> int:
++	for index in _rules.size():
++		if _rules[index].enabled and not _rules[index].is_finished():
++			return index + 1
++	return 0
++
++
+ func add(rule: Rule) -> void:
+ 	_rules.append(rule)
+ 
+@@ -114,10 +134,10 @@ func passes_per_go() -> int:
+ func continues_chain(index: int) -> bool:
+ 	if index <= 0 or index >= _rules.size():
+ 		return false
+-	if not _rules[index].otherwise or not _rules[index].enabled:
++	if not _rules[index].otherwise or not _rules[index].runs():
+ 		return false
+ 	for earlier in index:
+-		if _rules[earlier].enabled:
++		if _rules[earlier].runs():
+ 			return true
+ 	return false
+ 
+@@ -126,7 +146,44 @@ func size() -> int:
+ 	return _rules.size()
+ 
+ 
+-## The switched-on rules as Python, the way Go runs them.
++## A copy that shares nothing with this book, for the editor's undo (`ADR-0041`).
++func copy() -> RuleBook:
++	var book := RuleBook.new()
++	book.restore(self)
++	return book
++
++
++## Makes this book the same as `other`, in place: the game, the panel and the hero all hold
++## this one book, so undo must change it rather than replace it.
++func restore(other: RuleBook) -> void:
++	_rules.clear()
++	for rule in other._rules:
++		_rules.append(rule.duplicate_rule())
++	_repeat = other._repeat
++	_until_stuck = other._until_stuck
++
++
++## Whether this book holds the same program as `other`: rules, switches, chains and loop.
++func same_as(other: RuleBook) -> bool:
++	if _rules.size() != other._rules.size():
++		return false
++	if _repeat != other._repeat or _until_stuck != other._until_stuck:
++		return false
++	for index in _rules.size():
++		var mine := _rules[index]
++		var theirs := other._rules[index]
++		if (
++			mine.condition != theirs.condition
++			or mine.action != theirs.action
++			or mine.enabled != theirs.enabled
++			or mine.otherwise != theirs.otherwise
++		):
++			return false
++	return true
++
++
++## The switched-on rules as Python, the way Go runs them. A switched-on rule with an empty
++## half is a comment, `# rule 3: not finished` (`ADR-0041`).
+ ##
+ ## Args:
+ ##     notes: Optional comments to end a rule's `if` line with, by rule number from 1,
+@@ -148,6 +205,9 @@ func to_python(notes: Dictionary = {}, loop_note: String = "") -> String:
+ 		var rule := _rules[index]
+ 		if not rule.enabled:
+ 			continue
++		if not rule.is_finished():
++			lines.append(indent + UNFINISHED_NOTE % (index + 1))
++			continue
+ 		var parts := rule.to_python(continues_chain(index)).split("\n")
+ 		if notes.has(index + 1):
+ 			parts[0] = "%s  # %s" % [parts[0], notes[index + 1]]
+diff --git a/game/src/entities/run_event.gd b/game/src/entities/run_event.gd
+index 4e4045a..f2be6ee 100644
+--- a/game/src/entities/run_event.gd
++++ b/game/src/entities/run_event.gd
+@@ -24,6 +24,10 @@ const KIND_RULE_MISSED := "rule_missed"
+ const KIND_PASS_STARTED := "pass_started"
+ ## A "repeat until stuck" run hit the round limit while still changing things (`ADR-0024`).
+ const KIND_LOOP_LIMIT_REACHED := "loop_limit_reached"
++## "Pick a way" rolled the dice among two or more ways on (block 4.22).
++const KIND_WAY_PICKED := "way_picked"
++## A rule turned the hero a quarter turn without moving it (block 4.25).
++const KIND_TURNED := "turned"
+ 
+ const SOURCE_MANUAL := "manual"
+ const SOURCE_AUTO := "auto"
+@@ -126,6 +130,39 @@ static func rule_missed(rule_number: int) -> RunEvent:
+ 
+ 
+ ## A "repeat until stuck" run stopped at the round limit after `rounds` rounds (`ADR-0024`).
++## Builds the event of a roll for "pick a way".
++##
++## Args:
++##     rule_number: The rule that rolled, from 1.
++##     ways: The ways on it rolled among, in `RuleRunner.WAY_ORDER`.
++##     roll: The outcome, an index into `ways`.
++## Returns:
++##     A `way_picked` event with the ways by name and the picked one.
++static func way_picked(rule_number: int, ways: Array[Vector2i], roll: int) -> RunEvent:
++	var names := []
++	for way in ways:
++		names.append(direction_name(way))
++	return RunEvent.new(
++		KIND_WAY_PICKED,
++		{"rule": rule_number, "ways": names, "roll": roll, "direction": names[roll]}
++	)
++
++
++## Builds the event of a quarter turn.
++##
++## Args:
++##     rule_number: The rule that turned the hero, from 1.
++##     action: `Rule.ACTION_TURN_LEFT` or `Rule.ACTION_TURN_RIGHT`.
++##     facing: The way the hero faces after the turn.
++## Returns:
++##     A `turned` event with the side and the new facing by name.
++static func turned(rule_number: int, action: String, facing: Vector2i) -> RunEvent:
++	var side := "left" if action == Rule.ACTION_TURN_LEFT else "right"
++	return RunEvent.new(
++		KIND_TURNED, {"rule": rule_number, "side": side, "facing": direction_name(facing)}
++	)
++
++
+ static func loop_limit_reached(rounds: int) -> RunEvent:
+ 	return RunEvent.new(KIND_LOOP_LIMIT_REACHED, {"rounds": rounds})
+ 
+diff --git a/game/src/entities/surroundings.gd b/game/src/entities/surroundings.gd
+new file mode 100644
+index 0000000..96c07eb
+--- /dev/null
++++ b/game/src/entities/surroundings.gd
+@@ -0,0 +1,44 @@
++extends RefCounted
++class_name Surroundings
++## What the hero's rules can sense where it stands (`ADR-0011`, `ADR-0030`): the level, the
++## chalk, the hero's tile, the way back, the breadcrumbs (block 4.23) and the way it faces
++## (block 4.25). One value, so a new sense adds a field here instead of a parameter on
++## every check of `RuleRunner`. Set once in `_init`.
++
++var world: GridWorld
++var chalk: Chalk
++var position: GridPos
++## The way to the tile the hero came from; `Vector2i.ZERO` before its first move.
++var way_back: Vector2i
++## The breadcrumbs; none means no tile has been visited before.
++var crumbs: Crumbs
++## The way the hero faces; `Vector2i.ZERO` for none.
++var facing: Vector2i
++
++
++func _init(
++	here_world: GridWorld,
++	here_chalk: Chalk,
++	here_position: GridPos,
++	here_way_back: Vector2i = Vector2i.ZERO,
++	here_crumbs: Crumbs = null,
++	here_facing: Vector2i = Vector2i.ZERO
++) -> void:
++	world = here_world
++	chalk = here_chalk
++	position = here_position
++	way_back = here_way_back
++	crumbs = here_crumbs
++	facing = here_facing
++
++
++## The hero's tile as a vector.
++func tile() -> Vector2i:
++	return Vector2i(position.x, position.y)
++
++
++## Whether the tile `way` from the hero is closed to the rules: a wall, outside the maze,
++## or chalked (chalk counts as a wall for every sense, `ADR-0034`).
++func is_closed(way: Vector2i) -> bool:
++	var next := tile() + way
++	return not world.is_walkable(next) or chalk.is_marked(next)
+diff --git a/game/src/entities/surroundings.gd.uid b/game/src/entities/surroundings.gd.uid
+new file mode 100644
+index 0000000..869786e
+--- /dev/null
++++ b/game/src/entities/surroundings.gd.uid
+@@ -0,0 +1 @@
++uid://0mf1u8fq7mfo
+diff --git a/game/src/logic/manual_play.gd b/game/src/logic/manual_play.gd
+index 5d0ebc0..b8a6131 100644
+--- a/game/src/logic/manual_play.gd
++++ b/game/src/logic/manual_play.gd
+@@ -17,7 +17,9 @@ var _current_position: GridPos
+ var _events: Array[RunEvent] = []
+ var _undelivered_from := 0
+ var _moves_in_run := 0
+-## The way the hero faces: the last direction it tried, even when blocked (`ADR-0010`).
++## The way the hero faces: the last direction it tried, even when blocked (`ADR-0010`), or
++## a turn's (block 4.25). At the start, its first open way in `RuleRunner.WAY_ORDER`
++## (`ADR-0042`).
+ var _facing := Vector2i.ZERO
+ ## The way back for the rules: the opposite of the last move that succeeded, so a bump
+ ## leaves it; `Vector2i.ZERO` before the first move (`ADR-0030`).
+@@ -25,6 +27,8 @@ var _way_back := Vector2i.ZERO
+ var _rules: RuleBook
+ var _runner := RuleRunner.new()
+ var _chalk := Chalk.new()
++## The breadcrumbs of this run: a visit count per tile, the start counted (block 4.23).
++var _crumbs := Crumbs.new()
+ ## A loop run in progress: the last pass run, and the most it may run: N for Repeat ×N
+ ## (`ADR-0021`), the round limit for "repeat until stuck" (`ADR-0024`). 0 of 0 for none.
+ var _pass := 0
+@@ -38,6 +42,10 @@ var _last_changed := false
+ var _ran_pass := false
+ ## The most rounds a "repeat until stuck" run may take (`config/program.tres`).
+ var _round_limit := 0
++## The dice for "pick a way", started from the maze's seed alone, again on every restart,
++## so "Play again" makes the same picks (core-rule 9, block 4.22).
++var _random_seed := 0
++var _dice := Dice.new(0)
+ 
+ 
+ func _init(world: GridWorld, movement_service: MovementService):
+@@ -51,6 +59,7 @@ func _init(world: GridWorld, movement_service: MovementService):
+ 		_world.is_within_bounds(Vector2i(_start_position.x, _start_position.y)),
+ 		"Start position must be within world bounds"
+ 	)
++	_facing = _start_facing()
+ 	_start_run(RunEvent.ENTRY_START)
+ 
+ 
+@@ -144,6 +153,9 @@ func _end_loop() -> void:
+ 
+ func _run_pass() -> int:
+ 	var moves := 0
++	# What counts as progress (X1, `ADR-0042`): a move that happened, a chalk mark, a turn.
++	# A bump changes nothing.
++	var changes := 0
+ 	var marks := 0
+ 	var rules := _rules.get_rules()
+ 	# Whether a rule in the current "otherwise" chain has held (`ADR-0025`).
+@@ -153,7 +165,7 @@ func _run_pass() -> int:
+ 	var missed: Array[int] = []
+ 	for index in rules.size():
+ 		var rule := rules[index]
+-		if not rule.enabled:
++		if not rule.runs():
+ 			continue
+ 		var number := index + 1
+ 		if not _rules.continues_chain(index):
+@@ -161,40 +173,90 @@ func _run_pass() -> int:
+ 		elif chain_held:
+ 			_events.append(RunEvent.rule_skipped(number))
+ 			continue
+-		var held := _runner.holds(rule, _world, _chalk, _current_position, _way_back)
++		var held := _runner.holds(rule, _here())
+ 		_events.append(RunEvent.rule_checked(number, rule, held))
+ 		if not held:
+ 			said_no.append(index)
+ 			continue
+ 		chain_held = true
+-		if _runner.chalks(rule, _world, _chalk, _current_position):
++		if _runner.chalks(rule, _here()):
+ 			var tile := Vector2i(_current_position.x, _current_position.y)
+ 			_chalk.mark(tile)
+ 			_events.append(RunEvent.chalk_marked(tile, number))
+ 			marks += 1
+-		var direction := _runner.move_for(rule, _world, _chalk, _current_position, _way_back)
++			changes += 1
++		if Rule.TURNING_ACTIONS.has(rule.action):
++			_facing = _runner.facing_after(rule, _facing)
++			_events.append(RunEvent.turned(number, rule.action, _facing))
++			changes += 1
++		var direction := _runner.move_for(rule, _here())
++		if rule.action == Rule.ACTION_PICK_A_WAY:
++			direction = _pick_a_way(number)
+ 		if direction != Vector2i.ZERO:
+-			_apply_move(direction, number)
++			var result := _apply_move(direction, number)
+ 			moves += 1
+-			_mark_missed(rules, said_no, missed)
++			if result.is_moved():
++				changes += 1
++				_mark_missed(rules, said_no, missed)
+ 		if is_at_goal():
+ 			break
+-	_last_changed = moves + marks > 0
++	_last_changed = changes > 0
+ 	_ran_pass = true
+ 	return moves
+ 
+ 
++## What the rules can sense where the hero stands now.
++func _here() -> Surroundings:
++	return Surroundings.new(_world, _chalk, _current_position, _way_back, _crumbs, _facing)
++
++
++## The facing at the start (`ADR-0042`): the first open way from the start in
++## `RuleRunner.WAY_ORDER`, so "wall ahead" is never true just because of where it starts;
++## up when the start is closed in.
++func _start_facing() -> Vector2i:
++	var start := Vector2i(_start_position.x, _start_position.y)
++	for way in RuleRunner.WAY_ORDER:
++		if _world.is_walkable(start + way):
++			return way
++	return Vector2i.UP
++
++
++## "Pick a way": the one way on when there is one; among two or more, a roll of the dice,
++## kept in the events. No way on, no roll and no move.
++func _pick_a_way(rule_number: int) -> Vector2i:
++	var tile := Vector2i(_current_position.x, _current_position.y)
++	var ways := _runner.ways_on(_world, _chalk, tile, _way_back)
++	if ways.is_empty():
++		return Vector2i.ZERO
++	if ways.size() == 1:
++		return ways[0]
++	var roll := _dice.roll(ways.size())
++	_events.append(RunEvent.way_picked(rule_number, ways, roll))
++	return ways[roll]
++
++
++## Starts the dice from `seed`: the maze's seed (block 4.22).
++func set_random_seed(seed: int) -> void:
++	_random_seed = seed
++	_dice = Dice.new(seed)
++
++
+ ## After a move: each rule that said no earlier in this pass and would say yes here now was
+ ## checked too early (`ADR-0035`). Each is marked once per pass.
+ func _mark_missed(rules: Array[Rule], said_no: Array[int], missed: Array[int]) -> void:
+ 	for index in said_no:
+ 		if missed.has(index):
+ 			continue
+-		if _runner.holds(rules[index], _world, _chalk, _current_position, _way_back):
++		if _runner.holds(rules[index], _here()):
+ 			missed.append(index)
+ 			_events.append(RunEvent.rule_missed(index + 1))
+ 
+ 
++## The tiles with a breadcrumb, sorted (block 4.23).
++func get_crumbs() -> Array[Vector2i]:
++	return _crumbs.get_tiles()
++
++
+ ## The chalked tiles, sorted.
+ func get_chalk() -> Array[Vector2i]:
+ 	return _chalk.get_tiles()
+@@ -220,6 +282,7 @@ func _apply_move(direction: Vector2i, rule_number: int) -> MoveResult:
+ 	if result.is_moved():
+ 		_current_position = GridPos.new(result.destination.x, result.destination.y)
+ 		_way_back = -direction
++		_crumbs.drop(Vector2i(_current_position.x, _current_position.y))
+ 		if is_at_goal():
+ 			_events.append(RunEvent.goal_reached(_moves_in_run))
+ 	return result
+@@ -228,10 +291,11 @@ func _apply_move(direction: Vector2i, rule_number: int) -> MoveResult:
+ ## Puts the hero back on the start tile and begins a new run in the event stream.
+ func reset() -> void:
+ 	_current_position = GridPos.new(_start_position.x, _start_position.y)
+-	_facing = Vector2i.ZERO
++	_facing = _start_facing()
+ 	_way_back = Vector2i.ZERO
+ 	_end_loop()
+ 	_chalk.clear()
++	_dice = Dice.new(_random_seed)
+ 	_start_run(RunEvent.ENTRY_RESTART)
+ 
+ 
+@@ -258,4 +322,6 @@ func take_new_events() -> Array[RunEvent]:
+ 
+ func _start_run(entry: String) -> void:
+ 	_moves_in_run = 0
++	_crumbs.clear()
++	_crumbs.drop(Vector2i(_current_position.x, _current_position.y))
+ 	_events.append(RunEvent.run_started(_world, entry))
+diff --git a/game/src/logic/rule_runner.gd b/game/src/logic/rule_runner.gd
+index da3b504..f6398f5 100644
+--- a/game/src/logic/rule_runner.gd
++++ b/game/src/logic/rule_runner.gd
+@@ -5,72 +5,122 @@ class_name RuleRunner
+ ## hero. `ManualPlay` runs the pass itself: every switched-on rule, top to bottom, once per
+ ## Go (`ADR-0013`), each checked where the previous rule left the hero.
+ ##
+-## "Ways on" are the open neighbours except the way back and chalked tiles.
++## "Ways on" are the open neighbours except the way back and chalked tiles, always in
++## `WAY_ORDER`, the order the hero libraries use too, so a roll picks the same way in each.
++
++## The ways in the one order the game and the hero libraries share (`ADR-0040`): up, right,
++## down, left. A roll's number means the same way everywhere.
++const WAY_ORDER: Array[Vector2i] = [Vector2i.UP, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT]
+ 
+ 
+ ## Whether `rule`'s condition holds where the hero stands. Never on the goal.
+ ##
+ ## Args:
+ ##     rule: The rule to check.
+-##     world: The level, for walls and bounds.
+-##     chalk: The marks; chalked tiles count as walls.
+-##     position: Where the hero stands.
+-##     way_back: The way to the tile the hero came from, or `Vector2i.ZERO` before its
+-##         first move (`ADR-0030`).
++##     here: What the hero can sense where it stands.
+ ## Returns:
+ ##     True when the condition holds.
+-func holds(
+-	rule: Rule, world: GridWorld, chalk: Chalk, position: GridPos, way_back: Vector2i
+-) -> bool:
+-	if world.is_goal(position):
++func holds(rule: Rule, here: Surroundings) -> bool:
++	if here.world.is_goal(here.position):
+ 		return false
+-	var tile := Vector2i(position.x, position.y)
++	var tile := here.tile()
+ 	match rule.condition:
+ 		Rule.CONDITION_ONE_WAY_ON:
+-			return ways_on(world, chalk, tile, way_back).size() == 1
++			return ways_on(here.world, here.chalk, tile, here.way_back).size() == 1
+ 		Rule.CONDITION_DEAD_END:
+-			return ways_on(world, chalk, tile, way_back).is_empty()
++			return ways_on(here.world, here.chalk, tile, here.way_back).is_empty()
++		Rule.CONDITION_AT_CROSSROADS:
++			return ways_on(here.world, here.chalk, tile, here.way_back).size() >= 2
++		Rule.CONDITION_EXIT_NEXT_TO_ME:
++			return exit_way(here.world, tile) != Vector2i.ZERO
++		Rule.CONDITION_BEEN_HERE:
++			# This arrival is one visit; an earlier one makes two.
++			return here.crumbs != null and here.crumbs.visits(tile) >= 2
++		Rule.CONDITION_WALL_AHEAD:
++			return here.is_closed(here.facing)
++		Rule.CONDITION_WALL_LEFT:
++			return here.is_closed(left_of(here.facing))
++		Rule.CONDITION_WALL_RIGHT:
++			return here.is_closed(right_of(here.facing))
+ 		Rule.CONDITION_LEADS_NOWHERE:
+ 			var unchalked := 0
+-			for direction in MazeGenerator.DIRECTIONS:
+-				var next := tile + direction
+-				if world.is_walkable(next) and not chalk.is_marked(next):
++			for direction in WAY_ORDER:
++				if not here.is_closed(direction):
+ 					unchalked += 1
+ 			return unchalked <= 1
+ 	return false
+ 
+ 
+-## The way `rule`'s action moves the hero, or `Vector2i.ZERO` for no move: a chalk action,
+-## "take it" with no single way on, or "turn back" with no way back.
+-func move_for(
+-	rule: Rule, world: GridWorld, chalk: Chalk, position: GridPos, way_back: Vector2i
+-) -> Vector2i:
+-	var tile := Vector2i(position.x, position.y)
++## The way `rule`'s action moves the hero, or `Vector2i.ZERO` for no move: a chalk or turn
++## action, "take it" with no single way on, or "turn back" with no way back. "Pick a way"
++## with one way on takes it; with two or more it needs the dice, so `ManualPlay` rolls for
++## it. "Step" goes the way the hero faces, even into a wall: that is a bump (block 4.25).
++func move_for(rule: Rule, here: Surroundings) -> Vector2i:
++	var tile := here.tile()
+ 	match rule.action:
+ 		Rule.ACTION_TAKE_THAT_WAY:
+-			var ways := ways_on(world, chalk, tile, way_back)
++			var ways := ways_on(here.world, here.chalk, tile, here.way_back)
+ 			if ways.size() == 1:
+ 				return ways[0]
+ 		Rule.ACTION_TURN_BACK:
+-			if way_back != Vector2i.ZERO and world.is_walkable(tile + way_back):
+-				return way_back
++			if here.way_back != Vector2i.ZERO and here.world.is_walkable(tile + here.way_back):
++				return here.way_back
++		Rule.ACTION_PICK_A_WAY:
++			var ways := ways_on(here.world, here.chalk, tile, here.way_back)
++			if ways.size() == 1:
++				return ways[0]
++		Rule.ACTION_STEP_TO_EXIT:
++			return exit_way(here.world, tile)
++		Rule.ACTION_STEP:
++			return here.facing
++	return Vector2i.ZERO
++
++
++## The way the hero faces after `rule`'s action: a quarter turn for "turn left" or "turn
++## right", else the facing as it is.
++func facing_after(rule: Rule, facing: Vector2i) -> Vector2i:
++	match rule.action:
++		Rule.ACTION_TURN_LEFT:
++			return left_of(facing)
++		Rule.ACTION_TURN_RIGHT:
++			return right_of(facing)
++	return facing
++
++
++## The way to the hero's left when it faces `way` (screen y grows downward): up gives left.
++static func left_of(way: Vector2i) -> Vector2i:
++	return Vector2i(way.y, -way.x)
++
++
++## The way to the hero's right when it faces `way`: up gives right.
++static func right_of(way: Vector2i) -> Vector2i:
++	return Vector2i(-way.y, way.x)
++
++
++## The way to the exit when it is on a tile next to `tile`, else `Vector2i.ZERO` (block
++## 4.24). Chalk and the way back do not matter: the exit is never chalked.
++func exit_way(world: GridWorld, tile: Vector2i) -> Vector2i:
++	for direction in WAY_ORDER:
++		var next := tile + direction
++		if world.is_goal(GridPos.new(next.x, next.y)):
++			return direction
+ 	return Vector2i.ZERO
+ 
+ 
+ ## Whether `rule`'s action chalks the hero's tile: a chalk action on an unmarked tile that
+ ## is not the goal.
+-func chalks(rule: Rule, world: GridWorld, chalk: Chalk, position: GridPos) -> bool:
++func chalks(rule: Rule, here: Surroundings) -> bool:
+ 	return (
+ 		rule.action == Rule.ACTION_CHALK_HERE
+-		and not chalk.is_marked(Vector2i(position.x, position.y))
+-		and not world.is_goal(position)
++		and not here.chalk.is_marked(here.tile())
++		and not here.world.is_goal(here.position)
+ 	)
+ 
+ 
+ ## The open neighbours except the way back and chalked tiles.
+ func ways_on(world: GridWorld, chalk: Chalk, tile: Vector2i, way_back: Vector2i) -> Array[Vector2i]:
+ 	var ways: Array[Vector2i] = []
+-	for direction in MazeGenerator.DIRECTIONS:
++	for direction in WAY_ORDER:
+ 		var next := tile + direction
+ 		if direction != way_back and world.is_walkable(next) and not chalk.is_marked(next):
+ 			ways.append(direction)

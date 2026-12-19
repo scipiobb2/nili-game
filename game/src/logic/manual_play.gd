@@ -194,8 +194,9 @@ func _run_pass() -> int:
 			direction = _pick_a_way(number)
 		if direction != Vector2i.ZERO:
 			var result := _apply_move(direction, number)
-			moves += 1
+			# A bump is kept as an event but is no move (push review, 2026-12-19).
 			if result.is_moved():
+				moves += 1
 				changes += 1
 				_mark_missed(rules, said_no, missed)
 		if is_at_goal():

@@ -168,3 +168,28 @@ func test_play_again_makes_the_same_picks_and_another_seed_others():
 	while other.has_passes_left():
 		other.run_next_pass()
 	assert_ne(_picks(other), first, "another seed rolls otherwise")
+
+
+# Push review, 2026-12-19: seed 0 on a corridor then crossroads makes exactly these picks.
+# A roll taken where only one way is on, or another start word for seed 0, changes them.
+##   S . . # .
+##   # . # . .
+##   # . . . G
+func test_seed_0_rolls_only_at_crossroads_and_makes_the_pinned_picks():
+	var walls: Array[Vector2i] = [Vector2i(3, 0), Vector2i(0, 1), Vector2i(2, 1), Vector2i(0, 2)]
+	var world := GridWorld.new(5, 3, GridPos.new(0, 0), GridPos.new(4, 2), walls)
+	var book := _book(
+		[
+			[Rule.CONDITION_ONE_WAY_ON, Rule.ACTION_PICK_A_WAY],
+			[Rule.CONDITION_AT_CROSSROADS, Rule.ACTION_PICK_A_WAY],
+		]
+	)
+	book.set_until_stuck(true)
+	var play := ManualPlay.new(world, MovementService.new())
+	play.set_random_seed(0)
+	play.set_round_limit(30)
+	play.set_rules(book)
+	play.run_rules()
+	while play.has_passes_left():
+		play.run_next_pass()
+	assert_eq(_picks(play), ["down", "up", "up"])

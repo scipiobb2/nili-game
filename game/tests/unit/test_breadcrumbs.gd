@@ -75,3 +75,12 @@ func test_been_here_is_never_true_on_the_goal():
 		),
 		"with no crumbs given, nowhere has been visited"
 	)
+
+
+# Push review, 2026-12-19: a bump on the start adds no visit, so "been here" stays no.
+func test_a_bump_on_the_start_is_no_second_visit():
+	var play := ManualPlay.new(_corridor(), MovementService.new())
+	play.set_rules(_been_here())
+	play.try_move(Vector2i.UP)
+	play.run_rules()
+	assert_eq(play.get_chalk(), [] as Array[Vector2i], "no chalk: one visit only")

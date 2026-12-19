@@ -139,7 +139,7 @@ static func rule_missed(rule_number: int) -> RunEvent:
 ## Returns:
 ##     A `way_picked` event with the ways by name and the picked one.
 static func way_picked(rule_number: int, ways: Array[Vector2i], roll: int) -> RunEvent:
-	var names := []
+	var names: Array[String] = []
 	for way in ways:
 		names.append(direction_name(way))
 	return RunEvent.new(

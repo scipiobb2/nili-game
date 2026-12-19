@@ -19,6 +19,13 @@ const VERSION_HONEY_ONLY := 1
 var _path: String
 var _honey := 0
 var _seen_cards: Array[String] = []
+## What the last read found: no file, a file this build reads, or one it cannot (damaged,
+## or another version). A file this build cannot read is never replaced at startup
+## (push review, 2026-12-19): a newer build's save survives opening an older one.
+var _file_state := FILE_MISSING
+const FILE_MISSING := "missing"
+const FILE_READABLE := "readable"
+const FILE_UNREADABLE := "unreadable"
 
 
 ## Args:
@@ -31,11 +38,12 @@ func _init(directory: String = DIRECTORY, known_cards: Array[String] = []) -> vo
 	_honey = _honey_of(saved)
 	if saved.has("seen_cards"):
 		_seen_cards = saved["seen_cards"]
-	else:
-		_seen_cards = known_cards.duplicate()
-		_seen_cards.sort()
-		if not known_cards.is_empty():
-			_write()
+		return
+	_seen_cards = known_cards.duplicate()
+	_seen_cards.sort()
+	# Only a first launch or a version-1 file is written at once; an unreadable one waits.
+	if not known_cards.is_empty() and _file_state != FILE_UNREADABLE:
+		_write()
 
 
 func get_honey() -> int:
@@ -52,6 +60,7 @@ func get_honey() -> int:
 func add_honey(jars: int) -> int:
 	var saved := _read()
 	_honey = _honey_of(saved) + maxi(jars, 0)
+	_merge_seen(saved)
 	_write()
 	return _honey
 
@@ -68,12 +77,25 @@ func unseen_cards(keys: Array[String]) -> Array[String]:
 ## Records that the owner has seen `keys` and saves. It reads the file again first, so
 ## another open game's honey is not overwritten.
 func mark_cards_seen(keys: Array[String]) -> void:
-	_honey = _honey_of(_read())
+	var saved := _read()
+	_honey = _honey_of(saved)
+	_merge_seen(saved)
 	for key in keys:
 		if not _seen_cards.has(key):
 			_seen_cards.append(key)
 	_seen_cards.sort()
 	_write()
+
+
+## Adds the seen cards another open game saved since this one read them, so neither game's
+## save drops the other's (push review, 2026-12-19). A reset replaces the list instead.
+func _merge_seen(saved: Dictionary) -> void:
+	if not saved.has("seen_cards"):
+		return
+	for key in saved["seen_cards"]:
+		if not _seen_cards.has(key):
+			_seen_cards.append(key)
+	_seen_cards.sort()
 
 
 ## Clears the saved progress, for the in-game "reset progress" (requirements): the honey and
@@ -88,7 +110,9 @@ func reset() -> void:
 ## names). Empty when the file is missing, damaged or of an unknown version.
 func _read() -> Dictionary:
 	if not FileAccess.file_exists(_path):
+		_file_state = FILE_MISSING
 		return {}
+	_file_state = FILE_UNREADABLE
 	# A JSON instance reports a parse error as a code; the static parser logs an engine error.
 	var json := JSON.new()
 	var parsed := json.parse(FileAccess.get_file_as_string(_path)) == OK
@@ -100,6 +124,7 @@ func _read() -> Dictionary:
 	if version not in [VERSION, VERSION_HONEY_ONLY]:
 		print_debug("Progress: %s has version %d, not %d; counting 0" % [_path, version, VERSION])
 		return {}
+	_file_state = FILE_READABLE
 	var fields := {"version": version, "honey": saved.get("honey")}
 	if version == VERSION and saved.get("seen_cards") is Array:
 		var seen: Array[String] = []

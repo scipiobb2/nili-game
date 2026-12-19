@@ -1,0 +1,434 @@
+commit 53234bbe376246f48efc9c6a1d799b137b96f48d
+Author: boris <scipiobb2@gmail.com>
+Date:   Sat Dec 19 16:06:17 2026 -0500
+
+    Build facing and turns: block 4.25 and ADR-0042
+    
+    - the hero faces a way, shown as a nose; the start faces its first open
+      way; the arrow keys stay absolute (ADR-0042, taken on recommendation;
+      ADR-0010 amended)
+    - "wall ahead", "wall on my left", "wall on my right", "step", "turn
+      left", "turn right" in the game and both library levels (facing and
+      face in the body); chalk counts as a wall for the senses
+    - X1: a turn is progress and a bump is not, for "repeat until stuck"
+      and the Go queue, in the game and the Python check alike
+    - the rule checks take one Surroundings value instead of six parameters
+    - turn cells in the log strip; telemetry's fixed log-cell list gains
+      turn_left and turn_right
+    
+    Tests: test_facing.gd, a log strip test, two stored Python cases.
+    Planting "a bump is progress" in Python fails both levels on the bump
+    case. Suite green (311). Play check extended and recorded.
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+ _meta/decisions/ADR-0010-moves-and-facing.md       |   4 +
+ _meta/decisions/ADR-0042-facing-and-turns.md       |  51 ++++++++++
+ _meta/plans/bootstrap.md                           |  11 ++-
+ design/telemetry.md                                |   2 +-
+ design/visual-language.md                          |   7 ++
+ game/hero_library/child.py                         |  26 +++++
+ game/hero_library/child_givens.py                  |  12 +++
+ game/hero_library/full.py                          |  42 +++++++-
+ game/hero_library/hero_body.py                     |  28 +++++-
+ game/src/data/telemetry_sink.gd                    |   4 +-
+ game/src/entities/card_catalogue.gd                |   8 ++
+ game/src/entities/rule.gd                          |  22 ++++-
+ game/src/entities/run_event.gd                     |  17 ++++
+ game/src/entities/surroundings.gd                  |  44 +++++++++
+ game/src/entities/surroundings.gd.uid              |   1 +
+ game/src/logic/manual_play.gd                      |  47 +++++++--
+ game/src/logic/rule_runner.gd                      |  91 ++++++++++-------
+ game/src/views/game_root.gd                        |  16 ++-
+ game/src/views/ui/log_strip.gd                     |  45 ++++++++-
+ game/src/views/ui/rule_card.gd                     |  66 ++++++++++++-
+ game/src/views/world/hero_view.gd                  |  25 ++++-
+ .../tests/regression/golden/hero_library_runs.json |  38 +++++++
+ game/tests/regression/hero_library/cases.json      |  18 ++++
+ game/tests/regression/test_hero_library_runs.gd    |   2 +
+ game/tests/unit/test_breadcrumbs.gd                |   9 +-
+ game/tests/unit/test_exit_next_to_me.gd            |   8 +-
+ game/tests/unit/test_facing.gd                     | 109 +++++++++++++++++++++
+ game/tests/unit/test_facing.gd.uid                 |   1 +
+ game/tests/unit/test_log_strip.gd                  |  11 +++
+ game/tests/unit/test_random_choice.gd              |   9 +-
+ game/tests/unit/test_rule_editor.gd                |   3 +-
+ game/tests/unit/test_rules.gd                      |  11 ++-
+ game/tests/visual/play-check-random.md             |   6 ++
+ game/tests/visual/play_check_random_driver.gd      |  32 ++++++
+ game/tests/visual/records/2026-12-19-random.md     |  10 ++
+ 35 files changed, 760 insertions(+), 76 deletions(-)
+
+commit 0fc665b9c80f0615e02a0180d24fd2d8a29bfeec
+Author: boris <scipiobb2@gmail.com>
+Date:   Sat Dec 19 15:57:54 2026 -0500
+
+    Record blocks 4.23 and 4.24 in the plan and play-check documents
+    
+    The 4.23 commit carried only code: a grep that matched nothing ended the
+    command chain before the document edits ran. This adds them, with the
+    4.24 ones: plan ticks and what was taken on recommendation, the random
+    play check rows for the new cards and crumbs, the screen map, the record.
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+ _meta/plans/bootstrap.md                       | 14 ++++++++++++--
+ game/tests/visual/game-screen-map.md           |  2 +-
+ game/tests/visual/play-check-random.md         |  4 +++-
+ game/tests/visual/records/2026-12-19-random.md | 17 +++++++++++++++++
+ 4 files changed, 33 insertions(+), 4 deletions(-)
+
+commit 976db0490edcdcc35d3a03a4f578477579ff94d6
+Author: boris <scipiobb2@gmail.com>
+Date:   Sat Dec 19 15:57:26 2026 -0500
+
+    Build "exit next to me" and "step to the exit": block 4.24
+    
+    - exit_next_to_me (W10) and step_to_exit (D14) in the game and both
+      library levels; is_exit(way) in the hero's body
+    - a flag in the card pictures; vocabulary rows
+    - the drawer order test now follows the card list section by section
+    
+    Tests: test_exit_next_to_me.gd, two stored Python cases. Suite green
+    (305). Random play check rerun and recorded.
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+ design/visual-language.md                          |  2 +
+ game/hero_library/child.py                         | 11 +++++
+ game/hero_library/child_givens.py                  |  7 ++++
+ game/hero_library/full.py                          | 19 +++++++--
+ game/hero_library/hero_body.py                     |  4 ++
+ game/src/entities/card_catalogue.gd                |  2 +
+ game/src/entities/rule.gd                          | 15 ++++++-
+ game/src/logic/rule_runner.gd                      | 14 +++++++
+ game/src/views/ui/rule_card.gd                     | 30 ++++++++++++-
+ .../tests/regression/golden/hero_library_runs.json | 35 ++++++++++++++++
+ game/tests/regression/hero_library/cases.json      | 18 ++++++++
+ game/tests/unit/test_exit_next_to_me.gd            | 49 ++++++++++++++++++++++
+ game/tests/unit/test_exit_next_to_me.gd.uid        |  1 +
+ game/tests/unit/test_rule_editor.gd                |  9 +++-
+ 14 files changed, 208 insertions(+), 8 deletions(-)
+
+commit 580aca6508608d2a7cb3577c523802c417a2d916
+Author: boris <scipiobb2@gmail.com>
+Date:   Sat Dec 19 15:54:48 2026 -0500
+
+    Draw the been-here card's crumbs large enough to read
+    
+    The size change of the previous commit missed a line the formatter had
+    split. Crumbs in card pictures now use a named share of a tile, 0.2.
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+ game/src/views/ui/rule_card.gd | 10 ++++++++--
+ 1 file changed, 8 insertions(+), 2 deletions(-)
+
+commit 2ee314f58201ac71fa64a1465499b48d0dca8b9e
+Author: boris <scipiobb2@gmail.com>
+Date:   Sat Dec 19 15:54:18 2026 -0500
+
+    Build breadcrumbs and "been here": block 4.23
+    
+    - Crumbs: arrivals per tile, the start counted, a bump none, cleared on
+      restart; kept in the core for the rules
+    - "been here" (W8): a visit before this arrival; in the game and both
+      library levels (times_here in the hero's body)
+    - a dot on every walked tile on the board, following the hero view; a
+      "Memory" section in the When drawer; vocabulary rows
+    
+    Tests: test_breadcrumbs.gd, a board test against the core's crumbs, two
+    stored Python cases. Suite green (303). Random play check rerun.
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+ design/visual-language.md                          |  2 +
+ game/hero_library/child.py                         |  6 ++
+ game/hero_library/full.py                          | 11 +++-
+ game/hero_library/hero_body.py                     |  7 +++
+ game/src/entities/card_catalogue.gd                |  3 +
+ game/src/entities/crumbs.gd                        | 33 ++++++++++
+ game/src/entities/crumbs.gd.uid                    |  1 +
+ game/src/entities/rule.gd                          |  8 ++-
+ game/src/logic/manual_play.gd                      | 14 ++++-
+ game/src/logic/rule_runner.gd                      | 11 +++-
+ game/src/views/game_root.gd                        |  2 +
+ game/src/views/ui/rule_card.gd                     | 21 ++++++-
+ game/src/views/world/world_view.gd                 | 43 +++++++++++++
+ game/tests/integration/test_game_root_scene.gd     | 19 ++++++
+ .../tests/regression/golden/hero_library_runs.json | 37 +++++++++++
+ game/tests/regression/hero_library/cases.json      | 18 ++++++
+ game/tests/unit/test_breadcrumbs.gd                | 72 ++++++++++++++++++++++
+ game/tests/unit/test_breadcrumbs.gd.uid            |  1 +
+ 18 files changed, 302 insertions(+), 7 deletions(-)
+
+commit f2efdea1792ce817a85b2fb728a43c4e364ffc6c
+Author: boris <scipiobb2@gmail.com>
+Date:   Sat Dec 19 15:49:29 2026 -0500
+
+    Build random choice at a crossroads: block 4.22
+    
+    - Dice: seeded xorshift32, line for line the same in GDScript and in
+      the hero library's Python; started from the maze's seed alone and
+      again on every restart, so "Play again" makes the same picks
+    - "crossroads" (two or more ways on) and "pick a way" (the one way, or
+      a roll among two or more) in the game and both library levels
+    - one way order for game and libraries: up, right, down, left; the
+      Python library moves to it
+    - a way_picked run event per roll; a coin (two ways) or a spinner
+      (three or more) above the hero for that playback step
+    - drawer cards widen to their code line in the Code view (a 4.21a
+      fault the new play check found)
+    
+    Tests: test_random_choice.gd, three stored Python cases (two seeds that
+    must walk differently, one way with no roll), a pinned roll sequence on
+    both sides. Planting the old Python way order fails five checks. Suite
+    green (297). New play check play-check-random.md, recorded.
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+ _meta/plans/bootstrap.md                           |   9 +-
+ design/visual-language.md                          |   3 +
+ game/hero_library/child.py                         |  12 ++
+ game/hero_library/child_givens.py                  |   9 ++
+ game/hero_library/full.py                          |  15 +-
+ game/hero_library/hero_body.py                     |  37 ++++-
+ game/src/entities/card_catalogue.gd                |   4 +
+ game/src/entities/dice.gd                          |  36 +++++
+ game/src/entities/dice.gd.uid                      |   1 +
+ game/src/entities/rule.gd                          |  12 +-
+ game/src/entities/run_event.gd                     |  20 +++
+ game/src/logic/manual_play.gd                      |  27 ++++
+ game/src/logic/rule_runner.gd                      |  20 ++-
+ game/src/views/game_root.gd                        |  12 ++
+ game/src/views/ui/rule_card.gd                     |  30 +++-
+ game/src/views/ui/rule_piece.gd                    |  28 +++-
+ game/src/views/world/chance_view.gd                |  86 +++++++++++
+ game/src/views/world/chance_view.gd.uid            |   1 +
+ game/src/views/world/hero_view.gd                  |  10 ++
+ .../tests/regression/golden/hero_library_runs.json | 106 +++++++++++--
+ game/tests/regression/hero_library/cases.json      |  32 +++-
+ game/tests/regression/test_hero_library.py         |  13 +-
+ game/tests/regression/test_hero_library_runs.gd    |  19 +++
+ game/tests/unit/test_random_choice.gd              | 167 ++++++++++++++++++++
+ game/tests/unit/test_random_choice.gd.uid          |   1 +
+ game/tests/unit/test_rule_editor.gd                |  20 ++-
+ game/tests/visual/game-screen-map.md               |   2 +-
+ game/tests/visual/play-check-random.md             |  44 ++++++
+ game/tests/visual/play_check_random_driver.gd      | 172 +++++++++++++++++++++
+ game/tests/visual/play_check_random_driver.gd.uid  |   1 +
+ game/tests/visual/records/2026-12-19-random.md     |  38 +++++
+ 31 files changed, 955 insertions(+), 32 deletions(-)
+
+commit 155a065abc7c9041ff796870f34a80e07bfe9263
+Author: boris <scipiobb2@gmail.com>
+Date:   Sat Dec 19 15:38:22 2026 -0500
+
+    Build the count chip and "new" badges: block 4.21b, split
+    
+    - ValueChip and NumberPicker: the Repeat count is a chip on the loop's
+      head; a tap opens a grid of 2 to 20; Esc closes it first
+    - NewBadge: cards the owner has not seen carry "new" on their tab until
+      its drawer opens, and on the card while that drawer stays open
+    - ProgressStore version 2 keeps the honey of version 1 and the cards
+      seen; on a first launch every existing card counts as seen
+    - The rest of 4.21b (the maze's card list, locked cards, her mode)
+      moves to block 4.21c, after the teaching ladder; recorded as taken
+      on recommendation
+    
+    Suite green (289). Editor play check rerun and recorded.
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+ _meta/plans/bootstrap.md                       | 15 +++-
+ game/src/data/progress_store.gd                | 99 ++++++++++++++++++++------
+ game/src/views/game_root.gd                    | 17 ++++-
+ game/src/views/ui/card_box.gd                  | 50 +++++++++++++
+ game/src/views/ui/new_badge.gd                 | 52 ++++++++++++++
+ game/src/views/ui/new_badge.gd.uid             |  1 +
+ game/src/views/ui/number_picker.gd             | 62 ++++++++++++++++
+ game/src/views/ui/number_picker.gd.uid         |  1 +
+ game/src/views/ui/rule_panel.gd                | 69 ++++++++++++------
+ game/src/views/ui/value_chip.gd                | 62 ++++++++++++++++
+ game/src/views/ui/value_chip.gd.uid            |  1 +
+ game/tests/unit/test_progress_store.gd         | 29 +++++++-
+ game/tests/unit/test_rule_editor.gd            | 25 +++++++
+ game/tests/unit/test_rules.gd                  | 35 +++++----
+ game/tests/visual/play-check-editor.md         |  7 +-
+ game/tests/visual/play_check_editor_driver.gd  | 13 +++-
+ game/tests/visual/records/2026-12-19-editor.md | 18 +++++
+ 17 files changed, 492 insertions(+), 64 deletions(-)
+
+commit 69060cb8df8cbda6dca8b06fb4891cba2455e27a
+Author: boris <scipiobb2@gmail.com>
+Date:   Sat Dec 19 15:33:42 2026 -0500
+
+    Build the card box: block 4.21a of the rule editor at scale
+    
+    The rule editor's tray, text buttons and per-rule button rows give way
+    to the design of ADR-0041:
+    - When, Do and Repeat & join tabs, each opening a drawer of cards in
+      sections, floating beside the column or in place in Workshop
+    - a rule one card high; a tapped rule shows up, down, unjoin and bin
+      icons; a bin while a rule or the loop head is dragged
+    - the "+ new rule" slot starts a rule from one card; the empty half is
+      a dashed "?" and the rule does not run (Rule.runs)
+    - Repeat, Until stuck and Otherwise as cards; the loop as a bracket
+    - undo (20 edits, config) by icon and Ctrl+Z; Esc puts back a card or
+      closes the drawer only when no Go plays
+    - one card list (CardCatalogue), checked against the vocabulary
+    
+    Tests: test_rule_editor.gd, updated panel and scene tests, two stored
+    Python cases with unfinished rules. Suite green (287). Both play checks
+    rerun; four screen faults found and fixed (record 2026-12-19-editor).
+    EditRuleCard no longer names RulePiece: that reference made Godot leak
+    every loaded script at exit.
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+ _meta/plans/bootstrap.md                           |   7 +-
+ design/telemetry.md                                |   2 +-
+ game/src/config/program.tres                       |   1 +
+ game/src/config/program_config.gd                  |   3 +
+ game/src/data/telemetry_sink.gd                    |   8 +-
+ game/src/entities/card.gd                          |  27 +
+ game/src/entities/card.gd.uid                      |   1 +
+ game/src/entities/card_catalogue.gd                |  90 +++
+ game/src/entities/card_catalogue.gd.uid            |   1 +
+ game/src/entities/edit_history.gd                  |  47 ++
+ game/src/entities/edit_history.gd.uid              |   1 +
+ game/src/entities/rule.gd                          |  37 +-
+ game/src/entities/rule_book.gd                     |  68 ++-
+ game/src/logic/manual_play.gd                      |   2 +-
+ game/src/views/game_root.gd                        |  31 +-
+ game/src/views/ui/card_box.gd                      | 220 +++++++
+ game/src/views/ui/card_box.gd.uid                  |   1 +
+ game/src/views/ui/edit_rule_card.gd                |  26 +
+ game/src/views/ui/icon_button.gd                   | 109 ++++
+ game/src/views/ui/icon_button.gd.uid               |   1 +
+ game/src/views/ui/loop_head.gd                     |  64 +++
+ game/src/views/ui/loop_head.gd.uid                 |   1 +
+ game/src/views/ui/new_rule_slot.gd                 |  84 +++
+ game/src/views/ui/new_rule_slot.gd.uid             |   1 +
+ game/src/views/ui/rule_bin.gd                      |  59 ++
+ game/src/views/ui/rule_bin.gd.uid                  |   1 +
+ game/src/views/ui/rule_card.gd                     | 106 +++-
+ game/src/views/ui/rule_panel.gd                    | 629 ++++++++++++++-------
+ game/src/views/ui/rule_piece.gd                    |   4 +-
+ game/src/views/ui/structure_piece.gd               | 134 +++++
+ game/src/views/ui/structure_piece.gd.uid           |   1 +
+ game/tests/integration/test_game_root_scene.gd     |  63 ++-
+ .../tests/regression/golden/hero_library_runs.json |  30 +
+ game/tests/regression/hero_library/cases.json      |  20 +-
+ game/tests/unit/test_rule_editor.gd                | 414 ++++++++++++++
+ game/tests/unit/test_rule_editor.gd.uid            |   1 +
+ game/tests/unit/test_rules.gd                      |  70 ++-
+ game/tests/unit/test_telemetry_sink.gd             |  11 +
+ game/tests/visual/game-screen-map.md               |   4 +-
+ game/tests/visual/play-check-editor.md             |  21 +-
+ game/tests/visual/play-check-rules.md              |   4 +-
+ game/tests/visual/play_check_editor_driver.gd      |  72 ++-
+ game/tests/visual/records/2026-12-19-editor.md     |  63 +++
+ 43 files changed, 2200 insertions(+), 340 deletions(-)
+
+commit 64efd043ab994c7f4eac8d9eba5d94d8c538f2ca
+Author: boris <scipiobb2@gmail.com>
+Date:   Sat Dec 19 15:15:42 2026 -0500
+
+    Close the rule editor design review: follow-up fixes
+    
+    Run 2 of the Codex review found 11 resolved, 5 partly, and 11 new
+    points; all fixed by targeted edits: seed from the maze alone, locked
+    loops and joins in code, owner mode and her mode, the scout's report
+    deferred to 4.20, Compare's empty slot, the new-rule slot's meaning,
+    one display order for states, the no-rules note, Esc in Workshop, the
+    vocabulary as the authority for display words, the plan's checklist
+    reference.
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+ .../design-batch-review-2026-12-19-c/brief-2.txt   |   19 +
+ .../design-batch-review-2026-12-19-c/console-2.log |    4 +
+ .../design-batch-review-2026-12-19-c/review.md     |   23 +
+ .../root-request.jsonl                             |    2 +-
+ .../run-2/reads.jsonl                              |    2 +
+ .../run-2/request.txt                              |   23 +
+ .../run-2/result.md                                |  224 ++
+ .../run-2/run.json                                 |   73 +
+ .../run-2/snapshots.json                           |   17 +
+ .../run-2/stderr.txt                               | 3098 ++++++++++++++++++++
+ .../run-2/stdout.txt                               |  224 ++
+ _meta/decisions/ADR-0041-rule-editor-at-scale.md   |   20 +-
+ _meta/plans/bootstrap.md                           |    8 +-
+ design/rule-editor.md                              |   67 +-
+ design/visual-language.md                          |   15 +-
+ 15 files changed, 3778 insertions(+), 41 deletions(-)
+
+commit 87c5e749eba1627ca4d26405202efc37934360d0
+Author: boris <scipiobb2@gmail.com>
+Date:   Sat Dec 19 15:11:20 2026 -0500
+
+    Revise the rule editor design after the Codex design-batch review
+    
+    Sixteen findings, all accepted: which rules run, Esc's order of jobs,
+    locked cards in a kept program, stable order and drawer scrolling,
+    number sensors only in Compare slots, whole-card drop targets, a table
+    of targets per card, the Repeat count kept through 4.21a, the run
+    states in U11, the Python check's real reach, values in events and
+    telemetry, two "new" lists, the roadmap's missing B and L entries, loop
+    pictures moved into 4.21a, comprehension moved to play questions.
+    Evidence and dispositions in _meta/audits/design-batch-review-2026-12-19-c/.
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+ .../design-batch-review-2026-12-19-c/brief.txt     |   22 +
+ .../design-batch-review-2026-12-19-c/console.log   |    4 +
+ .../design-batch-review-2026-12-19-c/review.md     |   37 +
+ .../root-request.jsonl                             |    4 +
+ .../run-1/reads.jsonl                              |    3 +
+ .../run-1/request.txt                              |   26 +
+ .../run-1/result.md                                |  291 +
+ .../run-1/run.json                                 |   79 +
+ .../run-1/snapshots.json                           |   22 +
+ .../run-1/stderr.txt                               | 9761 ++++++++++++++++++++
+ .../run-1/stdout.txt                               |  291 +
+ _meta/decisions/ADR-0041-rule-editor-at-scale.md   |   40 +-
+ _meta/plans/bootstrap.md                           |   32 +-
+ design/rule-editor.md                              |  209 +-
+ design/visual-language.md                          |    6 +
+ 15 files changed, 10730 insertions(+), 97 deletions(-)
+
+commit 92251b01d568587c122988d65f5c47125c1c23eb
+Author: boris <scipiobb2@gmail.com>
+Date:   Sat Dec 19 15:05:30 2026 -0500
+
+    Design the rule editor at scale: block 4.21 and ADR-0041
+    
+    design/rule-editor.md: three drawers by where a card goes, loops and
+    "otherwise" as cards, values as chips, new cards marked, undo, and the
+    UX checklist U1 to U16. Taken on recommendation in backlog mode. Plan
+    gains blocks 4.21a and 4.21b.
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+ _meta/decisions/ADR-0041-rule-editor-at-scale.md |  61 ++++++
+ _meta/plans/bootstrap.md                         |  15 +-
+ design/rule-editor.md                            | 236 +++++++++++++++++++++++
+ design/visual-language.md                        |   3 +
+ 4 files changed, 314 insertions(+), 1 deletion(-)
+
+commit 093d3012a27456feb6aad6f3ce2d7c23eede9c1e
+Author: boris <scipiobb2@gmail.com>
+Date:   Sat Dec 19 14:58:16 2026 -0500
+
+    Hand off session 6: resume pointer and brief status
+    
+    Session 6 built the maze lab (4.8-4.10, 4.13, 4.14, 4.18, 4.19), the
+    capabilities catalogue (4.16) and the roadmap ADR-0040; pushed to
+    b5a5c8f with CI green. Next: 4.21, the rule editor at scale.
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+ _meta/brief.md         |  6 +++---
+ _meta/session-state.md | 47 +++++++++++++++++++++++------------------------
+ 2 files changed, 26 insertions(+), 27 deletions(-)

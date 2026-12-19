@@ -31,7 +31,7 @@ RANDOM CHECK DONE
 | Shot | Pass when |
 |---|---|
 | `01-when-pictures` | "Around me" holds five cards; the fourth shows the hero, the way back dashed and arrows up, left and right; the fifth (block 4.24) a flag right of the hero. Under it a "Memory" section (block 4.23) holds "been here": the hero on a crumb, crumbs on the tiles round it, each crumb a dot big enough to see |
-| `01-do-pictures`, exit | "Move" has a third card (block 4.24): an arrow onto a flag |
+| `01-do-pictures`, exit | "Move" holds six cards: take it, turn back, step, turn left, turn right, and last (block 4.24) an arrow onto a flag |
 | `01-when-symbols` | The fourth card is a circle with a fork: one stem, two arrows |
 | `01-when-words` | The fourth card reads "crossroads" |
 | `01-when-code` | Each card shows its whole call, `at_crossroads()` included; none is cut off |

@@ -62,6 +62,19 @@ func test_the_two_seeds_walk_differently():
 	assert_ne(walks[0], walks[1], "and they differ")
 
 
+## Push review, 2026-12-19: every condition and action is used by at least one stored case,
+## so a card's Python cannot drift unseen.
+func test_every_card_is_used_by_a_stored_case():
+	var cases: Array = JSON.parse_string(FileAccess.get_file_as_string(CASES_PATH))["cases"]
+	var used := {}
+	for case in cases:
+		for spec in case["rules"]:
+			used[spec[0]] = true
+			used[spec[1]] = true
+	for name in Rule.CONDITIONS + Rule.ACTIONS:
+		assert_true(used.has(name), "%s has a stored case" % name)
+
+
 func test_every_case_has_effects():
 	var cases: Array = JSON.parse_string(FileAccess.get_file_as_string(CASES_PATH))["cases"]
 	for case in cases:

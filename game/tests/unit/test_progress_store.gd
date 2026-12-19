@@ -118,3 +118,29 @@ func test_a_save_replaces_the_file_and_leaves_no_temporary_one():
 	var path := DIRECTORY.path_join(ProgressStore.FILE_NAME)
 	assert_true(FileAccess.file_exists(path))
 	assert_false(FileAccess.file_exists(path + ProgressStore.TEMPORARY_SUFFIX))
+
+
+# Push review, 2026-12-19: a save this build cannot read (a newer version) is not replaced
+# when the game opens.
+func test_opening_a_newer_save_leaves_it_as_it_is():
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(DIRECTORY))
+	var path := DIRECTORY.path_join(ProgressStore.FILE_NAME)
+	var newer := '{"version": 3, "honey": 50}'
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	file.store_string(newer)
+	file.close()
+	var known: Array[String] = ["dead_end"]
+	ProgressStore.new(DIRECTORY, known)
+	assert_eq(FileAccess.get_file_as_string(path), newer, "untouched")
+
+
+# Push review, 2026-12-19: two open games keep each other's seen cards.
+func test_two_open_games_keep_each_others_seen_cards():
+	var known: Array[String] = ["dead_end"]
+	var first := ProgressStore.new(DIRECTORY, known)
+	var second := ProgressStore.new(DIRECTORY, known)
+	first.mark_cards_seen(["pick_a_way"] as Array[String])
+	second.add_honey(1)
+	var later: Array[String] = ["dead_end", "pick_a_way"]
+	assert_eq(ProgressStore.new(DIRECTORY).unseen_cards(later), [] as Array[String])
+	assert_eq(ProgressStore.new(DIRECTORY).get_honey(), 1)

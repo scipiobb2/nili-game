@@ -471,6 +471,8 @@ in brackets.
     to do it.
   Inputs: `design/capabilities.md` (K and L families, the research ladder of memory),
   `design/maze-research.md` (visibility dial), `ADR-0038`.
+  Waits, 2026-12-19: on the open decision "Is the lamp the game's normal mode?" (below),
+  which waits on the owner's play of the lamp (4.12).
 - [ ] 4.12 Play the maze lab (the owner): harder mazes, the four looks and the lamp. Then
   tune `config/maze.tres`, nominate looks and sights to try further, or reverse any of
   `ADR-0036` to `ADR-0038`. Which level she meets them on is the teaching ladder's (4.1x).
@@ -534,6 +536,15 @@ both once there is evidence:
   gloss changes. Raised by the governance revisit, 2026-12-08. **Answered by the owner,
   2026-12-08 (`ADR-0029`):** neither yet. Queuing plain moves in advance is a mechanism
   for later, not a core stage. Block 4.2 and requirement R2 are parked.
+- **Is the lamp the game's normal mode?** (asked 2026-12-19, blocks 4.20 and 4.26.) Block
+  4.20 (memory and exploring in the dark) and 4.26 (looking ahead) both wait on it: in the
+  dark, "a new tile seen", "a crossroads not yet explored" and looking ahead become the
+  point of the cards; on the full map they mostly repeat what she sees. It reopens
+  `ADR-0011` (the player sees the whole maze). Recommendation: play the maze lab's lamp
+  first (block 4.12), then decide; if it is fun, make the remembered lamp the normal mode
+  for the capability levels and keep the full map for the first rungs, since solving by
+  eye is the fun `ADR-0011` was chosen for. Not taken on recommendation: it changes what
+  the game is, and the owner tied it to their own play.
 - A standing push permission after each finished block with green tests: a change to
   core-rule 7, offered to the owner on 2026-12-03, unanswered.
 - From the requirements (`design/requirements.md`):

@@ -329,6 +329,7 @@ func set_editing(editing: bool) -> void:
 	_editing = editing
 	_drop_held()
 	_selected = -1
+	_count_chip.close_picker()
 	_refresh()
 	edit_mode_changed.emit(editing)
 
@@ -461,6 +462,8 @@ func undo() -> void:
 		return
 	_book.restore(_history.undo())
 	_selected = -1
+	# An open picker would still mark the undone count (push review, 2026-12-19).
+	_count_chip.close_picker()
 	_changed()
 
 
@@ -499,11 +502,16 @@ func add_rule_with(piece_kind: String, key: String) -> void:
 
 
 func remove_rule(index: int) -> void:
+	# A refused edit must not change the selection either (push review, 2026-12-19).
+	if _blocked():
+		return
 	_selected = -1
 	_edit(func(): _book.remove_at(index))
 
 
 func move_rule(index: int, step: int) -> void:
+	if _blocked():
+		return
 	if _selected == index:
 		_selected = clampi(index + step, 0, _book.size() - 1)
 	_edit(func(): _book.move(index, step))
@@ -565,6 +573,8 @@ func get_repeat_text() -> String:
 
 ## Moves a rule to another place: a rule dragged onto another (`ADR-0023`).
 func move_rule_to(from_index: int, to_index: int) -> void:
+	if _blocked():
+		return
 	_selected = -1
 	_edit(func(): _book.move_to(from_index, to_index))
 
@@ -598,15 +608,16 @@ func hold_card(role: String, key: String) -> void:
 
 ## The chosen card as [piece kind, key] ("structure" for a Repeat & join card), or an empty
 ## array for none.
-func get_held() -> Array:
+func get_held() -> Array[String]:
 	if _held_role == "":
-		return []
+		return [] as Array[String]
 	var kind := "structure"
 	if _held_role == Card.ROLE_WHEN:
 		kind = RulePiece.KIND_CONDITION
 	elif _held_role == Card.ROLE_DO:
 		kind = RulePiece.KIND_ACTION
-	return [kind, _held_key]
+	var held: Array[String] = [kind, _held_key]
+	return held
 
 
 func _drop_held() -> void:
@@ -827,7 +838,7 @@ func _play_row(index: int, rule: Rule) -> Control:
 	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	card.in_chain = _book.continues_chain(index)
 	card.set_view(_view)
-	card.set_check(get_check(index + 1), _pointer == index + 1)
+	card.set_check(_check_for(index, rule), _pointer == index + 1)
 	row.add_child(switch)
 	row.add_child(card)
 	return row

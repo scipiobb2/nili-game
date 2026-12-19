@@ -8,6 +8,9 @@ const PYTHON_HEADER := "# Go runs these once, top to bottom."
 const PYTHON_REPEAT_HEADER := "# Go runs this loop once."
 ## A switched-on rule with an empty half, in the program's code (`ADR-0041`).
 const UNFINISHED_NOTE := "# rule %d: not finished"
+## The program's code when nothing can run: every switch off, or none finished.
+const NO_RULES_ON_NOTE := "# (no rules on: the hero waits for you)"
+const NO_RULE_CAN_RUN_NOTE := "# (no rule can run yet: the hero waits for you)"
 
 ## The smallest and largest count the Repeat card offers (`ADR-0021`).
 const REPEAT_MIN := 2
@@ -195,7 +198,8 @@ func to_python(notes: Dictionary = {}, loop_note: String = "") -> String:
 	var looped := _repeat > 0 or _until_stuck
 	var lines: Array[String] = [PYTHON_REPEAT_HEADER if looped else PYTHON_HEADER]
 	if not has_enabled_rules():
-		lines.append("# (no rules on: the hero waits for you)")
+		# Switches on but nothing finished is not "no rules on" (push review, 2026-12-19).
+		lines.append(NO_RULE_CAN_RUN_NOTE if has_switched_on_rules() else NO_RULES_ON_NOTE)
 	var indent := ""
 	if looped:
 		var head := "for _ in range(%d):" % _repeat if _repeat > 0 else "while not hero.stuck():"

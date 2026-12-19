@@ -1,0 +1,875 @@
+diff --git a/game/src/views/ui/rule_panel.gd b/game/src/views/ui/rule_panel.gd
+index f1dec0f..f23efb7 100644
+--- a/game/src/views/ui/rule_panel.gd
++++ b/game/src/views/ui/rule_panel.gd
+@@ -2,11 +2,12 @@ extends PanelContainer
+ class_name RulePanel
+ ## The hero's rules (experiments E2 and E3). Play mode: a switch and a card per rule
+ ## (`RuleCard`, `ADR-0012`), seen as Pictures, Symbols or Words, or the whole program as
+-## Code. Edit mode (`ADR-0023`): the rules stay picture cards; a tray above them holds the
+-## "when" and "do" pieces, which she drags onto a rule or taps and then taps the rule.
+-## Rules are dragged onto each other to reorder, and keep Up, Down and Delete buttons.
+-## A Repeat ×N card frames the whole program (`ADR-0021`); while it runs, its line counts
+-## the passes.
++## Code. Edit mode (`ADR-0023`, `ADR-0041`): the rules stay picture cards; the card box's
++## three drawers (When, Do, Repeat & join) hold the cards, which she drags onto a rule or
++## taps and then taps where they go. A tapped rule is selected and shows its icon buttons;
++## a bin shows while a rule is dragged; the "+ new rule" slot starts a rule; undo takes
++## back an edit. A loop is a bracket round the whole program (`ADR-0021`, `ADR-0024`);
++## while it runs, its head counts the passes.
+ ## During a Go the game shows each check here (`ADR-0015`): a pointer on the rule being
+ ## read, and "yes" or "no" on each card.
+ 
+@@ -15,6 +16,8 @@ signal edit_mode_changed(editing: bool)
+ signal go_requested
+ signal view_changed(view: String)
+ signal layout_changed(layout: String)
++## A drawer opened that held cards marked "new": the owner has now seen them (`ADR-0041`).
++signal cards_seen(keys: Array[String])
+ 
+ const CODE_PAGE_PROGRAM := "program"
+ ## The Code view's pages, in order: key and button label.
+@@ -34,6 +37,20 @@ const LAYOUT_COLUMN := "column"
+ const LAYOUT_WORKSHOP := "workshop"
+ ## The layouts, in order: key and button label (`ADR-0016`, `ADR-0032`).
+ const LAYOUTS := [[LAYOUT_COLUMN, "Column"], [LAYOUT_WORKSHOP, "Workshop"]]
++## The card box's help line: tap first, since dragging is harder for children (`ADR-0041`).
++const CARD_HELP := "Tap a tab for cards. Tap a card, then where it goes. Or drag it."
++## The note while a card is chosen, and for cards that go somewhere else.
++const HELD_NOTE := "Now tap a rule to put this card in it."
++const HELD_NOTES := {
++	CardCatalogue.STRUCTURE_REPEAT:
++	"Now tap a rule or the new-rule slot: the loop goes round them all.",
++	CardCatalogue.STRUCTURE_UNTIL_STUCK:
++	"Now tap a rule or the new-rule slot: the loop goes round them all.",
++	CardCatalogue.STRUCTURE_OTHERWISE: "Now tap the rule to join to the one above it.",
++}
++const FIRST_RULE_NOTE := "The first rule has nothing above it to join."
++const OTHERWISE_NOTE := "Otherwise joins a rule to the one above it: tap a rule, not the slot."
++const NEW_RULE_NOTE := "Choose a card for the new rule, then tap the slot."
+ 
+ var _book: RuleBook
+ var _editing := false
+@@ -51,12 +68,12 @@ var _library := HeroLibrarySource.new()
+ var _layout := LAYOUT_COLUMN
+ var _layout_buttons := {}
+ var _program: VBoxContainer
++## In Workshop the card box sits here, beside the rules, its drawer always open.
+ var _side_tray: VBoxContainer
+-## While editing in Column the tray is pinned here, above the scrolling rules, so a piece
+-## can be dragged onto any rule (the owner's play, 2026-12-08).
++## In Column the card box's tabs sit here, above the scrolling rules; the drawer floats
++## beside the panel (`ADR-0041`).
+ var _top_tray: VBoxContainer
+ var _edit_button: Button
+-var _add_button: Button
+ ## The last Go's checks, by rule number from 1: `RuleCard.CHECK_YES` or `CHECK_NO`.
+ var _checks := {}
+ ## The rule number being read now; 0 for none.
+@@ -71,19 +88,24 @@ var _queued := 0
+ ## True while a Go plays back: the program must not change under a running pass, or the
+ ## queue would be judged by rules that are no longer there (push review, 2026-12-04).
+ var _locked := false
+-## The edit tray: one piece per condition and per action, shown only while editing.
+-var _tray: VBoxContainer
+-var _pieces: Array[RulePiece] = []
+-## The piece chosen by a tap, waiting for a tap on a rule; empty kind for none.
+-var _held_kind := ""
++## The card box (`ADR-0041`): its tabs, help line and undo button, shown only while editing.
++var _card_box: CardBox
++var _card_help: Label
++var _undo_button: IconButton
++var _history := EditHistory.new(ProgramConfig.new().undo_limit)
++## The card chosen by a tap, waiting for a tap on where it goes: its role
++## (`Card.ROLE_*`) and key; empty role for none.
++var _held_role := ""
+ var _held_key := ""
+-## The Repeat card: its line above the rules, the frame round them, and its edit buttons.
+-var _repeat_label: Label
+-var _repeat_line: HBoxContainer
+-var _repeat_edit: HBoxContainer
+-var _add_repeat_button: Button
+-## "+ Until stuck": the second loop card (`ADR-0024`).
+-var _add_until_button: Button
++## The rule tapped with no card chosen: it shows its icon buttons. -1 for none.
++var _selected := -1
++var _new_slot: NewRuleSlot
++var _bin: RuleBin
++## The loop's bracket: its head above the rules, the frame round them, the count chip
++## (Repeat ×N only, `ADR-0041` section 4) and the bin.
++var _loop_head: LoopHead
++var _loop_buttons := {}
++var _count_chip: ValueChip
+ var _loop_frame: PanelContainer
+ ## The pass a running Repeat is on, and its N; 0 when none runs.
+ var _pass := 0
+@@ -134,38 +156,53 @@ func _init() -> void:
+ 	_view_buttons[_view].button_pressed = true
+ 	_code_page_row = _build_code_page_row()
+ 	_rows = VBoxContainer.new()
+-	_add_button = Button.new()
+-	_add_button.text = "+ Add rule"
+-	_add_button.focus_mode = Control.FOCUS_NONE
+-	_add_button.pressed.connect(add_rule)
++	_new_slot = NewRuleSlot.new()
++	_new_slot.tapped.connect(tap_new_rule)
++	_new_slot.piece_dropped.connect(add_rule_with)
++	_new_slot.structure_dropped.connect(put_structure.bind(-1))
+ 	_python = Label.new()
+ 	_python.add_theme_font_size_override("font_size", 15)
+-	_tray = _build_tray()
+-	_build_repeat_controls()
++	# A long line, such as one ending "# no, then yes: too late", wraps rather than pushing
++	# the panel past the screen's edge (U7, play check of 2026-12-19).
++	_python.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
++	_python.size_flags_horizontal = Control.SIZE_EXPAND_FILL
++	_side_tray = VBoxContainer.new()
++	_side_tray.visible = false
++	_top_tray = VBoxContainer.new()
++	_top_tray.visible = false
++	_build_card_box()
++	_build_loop_head()
+ 	# The rules scroll when there are more than the column holds (`ADR-0016`).
+ 	_scroll = ScrollContainer.new()
+ 	_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+ 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+ 	_program = VBoxContainer.new()
+ 	_program.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+-	_loop_frame.add_child(_rows)
+-	var loop_buttons := HBoxContainer.new()
+-	loop_buttons.add_child(_add_repeat_button)
+-	loop_buttons.add_child(_add_until_button)
+-	for child in [_tray, loop_buttons, _repeat_line, _loop_frame, _add_button, _python]:
++	var framed := VBoxContainer.new()
++	framed.add_child(_rows)
++	framed.add_child(_new_slot)
++	_loop_frame.add_child(framed)
++	for child in [_loop_head, _loop_frame, _python]:
+ 		_program.add_child(child)
+ 	_scroll.add_child(_program)
+ 	_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+-	_side_tray = VBoxContainer.new()
+-	_side_tray.visible = false
+-	_top_tray = VBoxContainer.new()
+-	_top_tray.visible = false
+ 	var body := HBoxContainer.new()
+ 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
+ 	body.add_child(_side_tray)
+ 	body.add_child(_scroll)
++	_bin = RuleBin.new()
++	_bin.rule_dropped.connect(remove_rule)
++	_bin.loop_dropped.connect(_remove_loop)
+ 	for child in [
+-		header, _build_layout_row(), _queue_label, _note, views, _code_page_row, _top_tray, body
++		header,
++		_build_layout_row(),
++		_queue_label,
++		_note,
++		views,
++		_code_page_row,
++		_top_tray,
++		body,
++		_bin
+ 	]:
+ 		box.add_child(child)
+ 	add_child(box)
+@@ -207,21 +244,24 @@ func get_layout() -> String:
+ 	return _layout
+ 
+ 
+-## While editing, the tray never scrolls with the rules: in Workshop it sits beside them, in
+-## Column above them. Out of edit mode it rests in the program, hidden.
+-func _place_tray() -> void:
++## While editing, the card box never scrolls with the rules: in Workshop it sits beside
++## them with its drawer open, in Column its tabs sit above them and the drawer floats
++## beside the panel. Out of edit mode it is hidden and its drawer closed.
++func _place_card_box() -> void:
+ 	var beside := _layout == LAYOUT_WORKSHOP and _editing
+ 	var above := _layout == LAYOUT_COLUMN and _editing
+-	var holder: Container = _program
+-	if beside:
+-		holder = _side_tray
+-	elif above:
+-		holder = _top_tray
+-	if _tray.get_parent() != holder:
+-		_tray.get_parent().remove_child(_tray)
+-		holder.add_child(_tray)
+-		if holder == _program:
+-			_program.move_child(_tray, 0)
++	var holder: Container = _side_tray if beside else _top_tray
++	if _card_box.get_parent() != holder:
++		_card_box.get_parent().remove_child(_card_box)
++		holder.add_child(_card_box)
++	if _card_help.get_parent() != holder:
++		_card_help.get_parent().remove_child(_card_help)
++		holder.add_child(_card_help)
++		holder.move_child(_card_help, 0)
++	if _card_box.is_floating() == beside or not _editing:
++		_card_box.set_floating(not beside)
++	if not _editing and _card_box.is_drawer_open():
++		_card_box.close()
+ 	_side_tray.visible = beside
+ 	_top_tray.visible = above
+ 
+@@ -287,20 +327,17 @@ func set_editing(editing: bool) -> void:
+ 	if _blocked():
+ 		return
+ 	_editing = editing
+-	_held_kind = ""
+-	_held_key = ""
++	_drop_held()
++	_selected = -1
+ 	_refresh()
+ 	edit_mode_changed.emit(editing)
+ 
+ 
+ ## Switches rule `index` on or off (keys 1-9 call this).
+ func toggle_rule(index: int) -> void:
+-	if _blocked():
+-		return
+ 	var rules := _book.get_rules()
+ 	if index >= 0 and index < rules.size():
+-		rules[index].enabled = not rules[index].enabled
+-		_changed()
++		_edit(func(): rules[index].enabled = not rules[index].enabled)
+ 
+ 
+ ## Shows one check of a Go: rule `rule_number` (from 1) said yes or no, and the pointer
+@@ -403,67 +440,112 @@ func _blocked() -> bool:
+ 	return _locked
+ 
+ 
+-func set_condition(index: int, condition: String) -> void:
++## Every edit of the program comes through here: refused during a Go, kept for undo when
++## it changed something, then shown (`ADR-0041`).
++func _edit(change: Callable) -> void:
+ 	if _blocked():
+ 		return
+-	_book.get_rules()[index].condition = condition
++	var before := _book.copy()
++	change.call()
++	if _book.same_as(before):
++		_refresh()
++		return
++	_history.remember(before)
+ 	_changed()
+ 
+ 
+-func set_action(index: int, action: String) -> void:
+-	if _blocked():
++## Takes back the last edit (the curved arrow, Ctrl+Z). Nothing happens during a Go or with
++## nothing to undo.
++func undo() -> void:
++	if _blocked() or not _history.can_undo():
+ 		return
+-	_book.get_rules()[index].action = action
++	_book.restore(_history.undo())
++	_selected = -1
+ 	_changed()
+ 
+ 
+-## Adds a switched-on walker rule at the bottom, ready to be changed.
++func can_undo() -> bool:
++	return _history.can_undo()
++
++
++## The most edits undo keeps (`config/program.tres`); the game sets it from its config.
++func set_undo_limit(limit: int) -> void:
++	_history = EditHistory.new(limit)
++
++
++func set_condition(index: int, condition: String) -> void:
++	_edit(func(): _book.get_rules()[index].condition = condition)
++
++
++func set_action(index: int, action: String) -> void:
++	_edit(func(): _book.get_rules()[index].action = action)
++
++
++## Adds a switched-on walker rule at the bottom, ready to be changed. Kept for the play
++## checks' setups; the editor itself starts rules from a card (`add_rule_with`).
+ func add_rule() -> void:
+-	if _blocked():
+-		return
+-	_book.add(Rule.new(Rule.CONDITION_ONE_WAY_ON, Rule.ACTION_TAKE_THAT_WAY))
+-	_changed()
++	_edit(func(): _book.add(Rule.new(Rule.CONDITION_ONE_WAY_ON, Rule.ACTION_TAKE_THAT_WAY)))
++
++
++## Starts a rule from one card: a When card fills its condition, a Do card its action; the
++## other half is "?" until she fills it (`ADR-0041`).
++func add_rule_with(piece_kind: String, key: String) -> void:
++	var rule := (
++		Rule.new(key, Rule.EMPTY)
++		if piece_kind == RulePiece.KIND_CONDITION
++		else Rule.new(Rule.EMPTY, key)
++	)
++	_edit(func(): _book.add(rule))
+ 
+ 
+ func remove_rule(index: int) -> void:
+-	if _blocked():
+-		return
+-	_book.remove_at(index)
+-	_changed()
++	_selected = -1
++	_edit(func(): _book.remove_at(index))
+ 
+ 
+ func move_rule(index: int, step: int) -> void:
+-	if _blocked():
+-		return
+-	_book.move(index, step)
+-	_changed()
++	if _selected == index:
++		_selected = clampi(index + step, 0, _book.size() - 1)
++	_edit(func(): _book.move(index, step))
+ 
+ 
+ ## Puts the Repeat card round the program with count `count` (0 takes it away).
+ func set_repeat(count: int) -> void:
+-	if _blocked():
+-		return
+-	_book.set_repeat(count)
+-	_changed()
++	_edit(func(): _book.set_repeat(count))
+ 
+ 
+ ## Switches rule `index`'s "otherwise" on or off (`ADR-0025`).
+ func set_otherwise(index: int, on: bool) -> void:
+-	if _blocked():
+-		return
+-	_book.get_rules()[index].otherwise = on
+-	_changed()
++	_edit(func(): _book.get_rules()[index].otherwise = on)
+ 
+ 
+ ## Puts the "repeat until stuck" card round the program, or takes it away (`ADR-0024`).
+ func set_until_stuck(on: bool) -> void:
+-	if _blocked():
+-		return
+-	_book.set_until_stuck(on)
+-	_changed()
+-
+-
+-## The − and + on the Repeat card.
++	_edit(func(): _book.set_until_stuck(on))
++
++
++## Puts a Repeat & join card in the program (`design/rule-editor.md`, section 2): a loop
++## wraps the whole list wherever it lands and swaps a loop of the other kind; "otherwise"
++## joins rule `index` to the rule above, never the first.
++##
++## Args:
++##     key: The card, a `CardCatalogue.STRUCTURE_*`.
++##     index: The rule it was put on; -1 for the "+ new rule" slot or the loop's head.
++func put_structure(key: String, index: int) -> void:
++	match key:
++		CardCatalogue.STRUCTURE_REPEAT:
++			if _book.get_repeat() == 0:
++				set_repeat(RuleBook.REPEAT_MIN)
++		CardCatalogue.STRUCTURE_UNTIL_STUCK:
++			set_until_stuck(true)
++		CardCatalogue.STRUCTURE_OTHERWISE:
++			if index <= 0:
++				set_note(FIRST_RULE_NOTE)
++			else:
++				set_otherwise(index, true)
++
++
++## The − and + on the loop's head.
+ func change_repeat(step: int) -> void:
+ 	if _book.get_repeat() > 0:
+ 		set_repeat(_book.get_repeat() + step)
+@@ -476,21 +558,19 @@ func show_pass(pass_number: int, of: int) -> void:
+ 	_refresh_repeat()
+ 
+ 
+-## The Repeat card's line as she reads it, or "" when there is no card.
++## The loop's head as she reads it, or "" when there is no loop.
+ func get_repeat_text() -> String:
+-	return _repeat_label.text if _repeat_line.visible else ""
++	return _loop_head.label.text if _loop_head.visible else ""
+ 
+ 
+ ## Moves a rule to another place: a rule dragged onto another (`ADR-0023`).
+ func move_rule_to(from_index: int, to_index: int) -> void:
+-	if _blocked():
+-		return
+-	_book.move_to(from_index, to_index)
+-	_changed()
++	_selected = -1
++	_edit(func(): _book.move_to(from_index, to_index))
+ 
+ 
+-## Puts a tray piece into rule `index`: a condition piece replaces its condition, an action
+-## piece its action. Dragging and tapping both end here (`ADR-0023`).
++## Puts a When or Do card into rule `index`: a condition piece replaces its condition, an
++## action piece its action. Dragging and tapping both end here (`ADR-0023`).
+ func put_piece(index: int, piece_kind: String, key: String) -> void:
+ 	if piece_kind == RulePiece.KIND_CONDITION:
+ 		set_condition(index, key)
+@@ -498,37 +578,165 @@ func put_piece(index: int, piece_kind: String, key: String) -> void:
+ 		set_action(index, key)
+ 
+ 
+-## A tap on a tray piece chooses it; a second tap on the same piece puts it back.
++## A tap on a When or Do card: `hold_card` with its role.
+ func hold_piece(piece_kind: String, key: String) -> void:
+-	if _held_kind == piece_kind and _held_key == key:
+-		_held_kind = ""
+-		_held_key = ""
+-		set_note("")
++	hold_card(Card.ROLE_WHEN if piece_kind == RulePiece.KIND_CONDITION else Card.ROLE_DO, key)
++
++
++## A tap on a card in the drawer chooses it; a second tap puts it back, and a tap on another
++## card chooses that one instead.
++func hold_card(role: String, key: String) -> void:
++	if _held_role == role and _held_key == key:
++		_drop_held()
+ 	else:
+-		_held_kind = piece_kind
++		_held_role = role
+ 		_held_key = key
+-		set_note("Now tap a rule to put this card in it.")
++		_selected = -1
++		set_note(HELD_NOTES.get(key, HELD_NOTE))
+ 	_refresh()
+ 
+ 
+-## The chosen piece as [kind, key], or an empty array for none.
++## The chosen card as [piece kind, key] ("structure" for a Repeat & join card), or an empty
++## array for none.
+ func get_held() -> Array:
+-	return [] if _held_kind == "" else [_held_kind, _held_key]
++	if _held_role == "":
++		return []
++	var kind := "structure"
++	if _held_role == Card.ROLE_WHEN:
++		kind = RulePiece.KIND_CONDITION
++	elif _held_role == Card.ROLE_DO:
++		kind = RulePiece.KIND_ACTION
++	return [kind, _held_key]
++
++
++func _drop_held() -> void:
++	if _held_role != "":
++		set_note("")
++	_held_role = ""
++	_held_key = ""
+ 
+ 
+-## A tap on rule `index`: with a piece chosen, the piece goes in and is put back.
++## A tap on rule `index`: with a card chosen, the card goes there and is put back; with
++## none, the rule is selected, or let go if it was.
+ func tap_rule(index: int) -> void:
+-	if _held_kind == "":
++	var held := get_held()
++	if held.is_empty():
++		_selected = -1 if _selected == index else index
++		_refresh()
+ 		return
+-	var piece_kind := _held_kind
+-	var key := _held_key
+-	_held_kind = ""
+-	_held_key = ""
+-	set_note("")
+-	put_piece(index, piece_kind, key)
++	_drop_held()
++	if held[0] == "structure":
++		put_structure(held[1], index)
++	else:
++		put_piece(index, held[0], held[1])
+ 	_refresh()
+ 
+ 
++## A tap on the "+ new rule" slot: a chosen When or Do card starts a rule, a chosen loop
++## wraps the program; with no card chosen, the When drawer opens.
++func tap_new_rule() -> void:
++	var held := get_held()
++	if held.is_empty():
++		_card_box.open(Card.ROLE_WHEN)
++		set_note(NEW_RULE_NOTE)
++		return
++	if held[1] == CardCatalogue.STRUCTURE_OTHERWISE:
++		set_note(OTHERWISE_NOTE)
++		return
++	_drop_held()
++	if held[0] == "structure":
++		put_structure(held[1], -1)
++	else:
++		add_rule_with(held[0], held[1])
++	_refresh()
++
++
++## A tap on the loop's head with a loop card chosen swaps the loop.
++func _tap_loop_head() -> void:
++	var held := get_held()
++	if held.is_empty() or not NewRuleSlot.LOOPS.has(held[1]):
++		return
++	_drop_held()
++	put_structure(held[1], -1)
++	_refresh()
++
++
++## The rule showing its icon buttons, or -1.
++func get_selected() -> int:
++	return _selected
++
++
++## Esc when no Go plays (`design/rule-editor.md`, section 1): closes an open picker, else puts
++## back a chosen card, else closes a floating drawer. Returns whether Esc had something to do here.
++func handle_escape() -> bool:
++	if not _editing:
++		return false
++	if _count_chip.is_picker_open():
++		_count_chip.close_picker()
++		return true
++	if _held_role != "":
++		_drop_held()
++		_refresh()
++		return true
++	if _card_box.is_drawer_open() and _card_box.is_floating():
++		_card_box.close()
++		return true
++	return false
++
++
++func get_card_box() -> CardBox:
++	return _card_box
++
++
++## Marks these cards "new" on their tabs and in their drawers (`ADR-0041` section 5).
++func set_new_cards(keys: Array[String]) -> void:
++	_card_box.set_new_cards(keys)
++
++
++func get_new_rule_slot() -> NewRuleSlot:
++	return _new_slot
++
++
++func get_bin() -> RuleBin:
++	return _bin
++
++
++func get_undo_button() -> IconButton:
++	return _undo_button
++
++
++## The loop head's buttons by icon (`IconButton.ICON_BIN`).
++func get_loop_button(icon: String) -> IconButton:
++	return _loop_buttons[icon]
++
++
++## The Repeat count's chip on the loop's head.
++func get_count_chip() -> ValueChip:
++	return _count_chip
++
++
++## The counts the Repeat card offers: `RuleBook.REPEAT_MIN` to `REPEAT_MAX`.
++func _repeat_values() -> Array[int]:
++	var values: Array[int] = []
++	for count in range(RuleBook.REPEAT_MIN, RuleBook.REPEAT_MAX + 1):
++		values.append(count)
++	return values
++
++
++## Ctrl+Z while editing.
++func _unhandled_key_input(event: InputEvent) -> void:
++	if (
++		_editing
++		and event is InputEventKey
++		and event.pressed
++		and not event.echo
++		and event.keycode == KEY_Z
++		and event.ctrl_pressed
++	):
++		undo()
++		get_viewport().set_input_as_handled()
++
++
+ func get_python() -> String:
+ 	return _python.text
+ 
+@@ -554,16 +762,19 @@ func _refresh() -> void:
+ 				_edit_row(index, rules[index]) if _editing else _play_row(index, rules[index])
+ 			)
+ 	_edit_button.text = "Done" if _editing else "Edit rules"
+-	_tray.visible = _editing
+-	for piece in _pieces:
+-		piece.set_view(_view if _view != "code" else RuleCard.VIEW_PICTURES)
+-		var chosen := piece.kind == _held_kind and piece.key == _held_key
+-		piece.set_pointed(chosen)
+-		# While a piece is chosen the others fade, so the choice shows without colour.
+-		piece.modulate.a = 1.0 if _held_kind == "" or chosen else 0.35
+-	_add_button.visible = _editing
++	_card_box.visible = _editing
++	_card_help.visible = _editing
++	_card_box.set_view(_view)
++	# While a card is chosen the others fade, so the choice shows without colour.
++	_card_box.set_held(_held_key)
++	_undo_button.disabled = not _history.can_undo()
++	_undo_button.set_word_shown(_view == RuleCard.VIEW_WORDS)
++	_new_slot.visible = _editing
++	_new_slot.hinted = (
++		_held_role in [Card.ROLE_WHEN, Card.ROLE_DO] or NewRuleSlot.LOOPS.has(_held_key)
++	)
+ 	_refresh_repeat()
+-	_place_tray()
++	_place_card_box()
+ 	_python.visible = show_code or _editing
+ 	_code_page_row.visible = show_code
+ 	_python.text = _python_text()
+@@ -629,76 +840,106 @@ func _edit_row(index: int, rule: Rule) -> Control:
+ 	switch.focus_mode = Control.FOCUS_NONE
+ 	switch.button_pressed = rule.enabled
+ 	switch.text = str(index + 1)
++	switch.custom_minimum_size = Vector2(IconButton.MIN_SIDE, IconButton.MIN_SIDE)
+ 	switch.toggled.connect(func(_on: bool): toggle_rule(index))
+ 	var card := EditRuleCard.new(rule, index)
+ 	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+ 	card.in_chain = _book.continues_chain(index)
+ 	# A Go can run from the editor; its checks show here too (push review, 2026-12-08).
+-	card.set_check(get_check(index + 1), _pointer == index + 1)
++	card.set_check(_check_for(index, rule), _pointer == index + 1 or _selected == index)
+ 	card.set_view(_view if _view != "code" else RuleCard.VIEW_PICTURES)
+ 	# In the Code view each card shows its code side (the owner's play, 2026-12-08).
+-	if _view == "code":
++	if _view == "code" and rule.is_finished():
+ 		card.flip()
++	var held := get_held()
++	if not held.is_empty():
++		# The same data a drag of that card carries (`RulePiece.drag_data`).
++		var data := {"structure": held[1]}
++		if held[0] != "structure":
++			var half := (
++				RuleCard.HALF_WHEN if held[0] == RulePiece.KIND_CONDITION else RuleCard.HALF_DO
++			)
++			data = {"piece_kind": held[0], "key": held[1], "half": half}
++		card.hint_half = (
++			EditRuleCard.hint_for(data) if card._can_drop_data(Vector2.ZERO, data) else ""
++		)
+ 	card.tapped.connect(tap_rule.bind(index))
+ 	card.piece_dropped.connect(put_piece)
+ 	card.rule_dropped.connect(move_rule_to)
++	card.structure_dropped.connect(func(at: int, key: String): put_structure(key, at))
+ 	row.add_child(switch)
+ 	row.add_child(card)
+-	var buttons := HBoxContainer.new()
+-	buttons.alignment = BoxContainer.ALIGNMENT_END
+-	if index > 0:
+-		# The first rule always starts a chain, so it has no switch (`ADR-0025`).
+-		var otherwise := CheckBox.new()
+-		otherwise.text = "otherwise"
+-		otherwise.focus_mode = Control.FOCUS_NONE
+-		otherwise.button_pressed = rule.otherwise
+-		otherwise.toggled.connect(func(on: bool): set_otherwise(index, on))
+-		buttons.add_child(otherwise)
+-	for spec in [["Up", -1], ["Down", 1]]:
+-		var button := Button.new()
+-		button.text = spec[0]
+-		button.focus_mode = Control.FOCUS_NONE
+-		button.pressed.connect(move_rule.bind(index, spec[1]))
+-		buttons.add_child(button)
+-	var delete := Button.new()
+-	delete.text = "Delete"
+-	delete.focus_mode = Control.FOCUS_NONE
+-	delete.pressed.connect(remove_rule.bind(index))
+-	buttons.add_child(delete)
+ 	box.add_child(row)
+-	box.add_child(buttons)
++	if index == _selected:
++		box.add_child(_selected_bar(index, rule))
+ 	return box
+ 
+ 
+-## The Repeat card's line, frame and buttons, as the book and the run stand.
++## The selected rule's icon buttons: up, down, unjoin (for an "otherwise"), the bin.
++func _selected_bar(index: int, rule: Rule) -> HBoxContainer:
++	var bar := HBoxContainer.new()
++	bar.alignment = BoxContainer.ALIGNMENT_END
++	var specs := [[IconButton.ICON_UP, move_rule.bind(index, -1), index > 0]]
++	specs.append([IconButton.ICON_DOWN, move_rule.bind(index, 1), index < _book.size() - 1])
++	if rule.otherwise:
++		specs.append([IconButton.ICON_UNJOIN, set_otherwise.bind(index, false), true])
++	specs.append([IconButton.ICON_BIN, remove_rule.bind(index), true])
++	for spec in specs:
++		var button := IconButton.new(spec[0])
++		button.disabled = not spec[2]
++		button.set_word_shown(_view == RuleCard.VIEW_WORDS)
++		button.pressed.connect(spec[1])
++		bar.add_child(button)
++	return bar
++
++
++## What a rule's card shows: the last Go's check, or "not finished" for a switched-on rule
++## with an empty half, which a Go never checks (`ADR-0041`).
++func _check_for(index: int, rule: Rule) -> String:
++	if rule.enabled and not rule.is_finished():
++		return RuleCard.CHECK_UNFINISHED
++	return get_check(index + 1)
++
++
++## The loop's head, its buttons and its frame, as the book and the run stand.
+ func _refresh_repeat() -> void:
+ 	var count := _book.get_repeat() if _book != null else 0
+ 	var until := _book != null and _book.is_until_stuck()
+ 	var looped := count > 0 or until
+-	_add_repeat_button.visible = _editing and not looped
+-	_add_until_button.visible = _editing and not looped
+-	_repeat_line.visible = looped and not (_view == "code" and not _editing)
+-	_repeat_edit.visible = _editing
+-	# Until stuck has no count to change: only Remove.
+-	_repeat_edit.get_child(0).visible = count > 0
+-	_repeat_edit.get_child(1).visible = count > 0
++	_loop_head.visible = looped and not (_view == "code" and not _editing)
++	_loop_head.editing = _editing
++	var bin: IconButton = _loop_buttons[IconButton.ICON_BIN]
++	bin.visible = _editing
++	bin.set_word_shown(_view == RuleCard.VIEW_WORDS)
++	# Until stuck has no count to change: only the bin.
++	_count_chip.visible = _editing and count > 0
++	if count > 0:
++		_count_chip.set_values(_repeat_values(), count)
++	else:
++		_count_chip.close_picker()
++	# While editing the count is on the chip, so the words leave it out.
+ 	var text := "Repeat ×%d" % count if count > 0 else "Repeat until stuck"
++	if _editing and count > 0:
++		text = "Repeat"
+ 	if _loop_note() != "":
+ 		text += "   " + _loop_note()
+-	_repeat_label.text = text
++	_loop_head.label.text = text
+ 	if _book != null:
+ 		_python.text = _python_text()
+ 	var frame := StyleBoxFlat.new()
+ 	frame.draw_center = false
+ 	# The frame holds the cards; the Code view shows the loop as text instead.
+-	if looped and _repeat_line.visible:
+-		# A border and an indent, like the body of a Python loop: shape, not colour.
+-		frame.set_border_width_all(3)
+-		frame.border_color = RuleCard.INK.lightened(0.6)
+-		frame.set_corner_radius_all(10)
+-		frame.content_margin_left = 12
++	if looped and _loop_head.visible:
++		# A bracket: a heavy bar down the left and a foot, open on the right, like the
++		# body of a Python loop. Shape, not colour.
++		frame.border_width_left = 6
++		frame.border_width_bottom = 4
++		frame.border_width_top = 2
++		frame.border_color = RuleCard.PAPER.darkened(0.2)
++		frame.corner_radius_bottom_left = 8
++		frame.content_margin_left = 14
+ 		frame.content_margin_top = 6
+-		frame.content_margin_bottom = 6
++		frame.content_margin_bottom = 8
+ 		frame.content_margin_right = 2
+ 	_loop_frame.add_theme_stylebox_override("panel", frame)
+ 
+@@ -714,38 +955,39 @@ func _loop_note() -> String:
+ 	return "left: %d" % (_passes - _pass)
+ 
+ 
+-func _build_repeat_controls() -> void:
+-	_add_repeat_button = Button.new()
+-	_add_repeat_button.text = "+ Repeat"
+-	_add_repeat_button.focus_mode = Control.FOCUS_NONE
+-	_add_repeat_button.pressed.connect(set_repeat.bind(RuleBook.REPEAT_MIN))
+-	_repeat_line = HBoxContainer.new()
+-	_repeat_label = Label.new()
+-	_repeat_label.add_theme_font_size_override("font_size", 20)
+-	_repeat_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+-	_repeat_line.add_child(_repeat_label)
+-	_repeat_edit = HBoxContainer.new()
+-	for spec in [["-", -1], ["+", 1]]:
+-		var button := Button.new()
+-		button.text = spec[0]
+-		button.custom_minimum_size = Vector2(32, 0)
+-		button.focus_mode = Control.FOCUS_NONE
+-		button.pressed.connect(change_repeat.bind(spec[1]))
+-		_repeat_edit.add_child(button)
+-	var remove := Button.new()
+-	remove.text = "Remove"
+-	remove.focus_mode = Control.FOCUS_NONE
+-	remove.pressed.connect(_remove_loop)
+-	_repeat_edit.add_child(remove)
+-	_repeat_line.add_child(_repeat_edit)
++func _build_loop_head() -> void:
++	_loop_head = LoopHead.new()
++	_loop_head.tapped.connect(_tap_loop_head)
++	_loop_head.structure_dropped.connect(put_structure.bind(-1))
++	_count_chip = ValueChip.new("×")
++	_count_chip.value_picked.connect(set_repeat)
++	_loop_head.add_child(_count_chip)
++	var bin := IconButton.new(IconButton.ICON_BIN)
++	bin.pressed.connect(_remove_loop)
++	_loop_head.add_child(bin)
++	_loop_buttons[IconButton.ICON_BIN] = bin
+ 	_loop_frame = PanelContainer.new()
+-	_add_until_button = Button.new()
+-	_add_until_button.text = "+ Until stuck"
+-	_add_until_button.focus_mode = Control.FOCUS_NONE
+-	_add_until_button.pressed.connect(set_until_stuck.bind(true))
+ 
+ 
+-## Remove on the loop line: takes away whichever loop card is there.
++## The card box, its help line, and the undo button at the end of its tabs.
++func _build_card_box() -> void:
++	_card_box = CardBox.new()
++	_card_box.visible = false
++	_card_box.card_tapped.connect(hold_card)
++	_card_box.cards_seen.connect(func(keys: Array[String]): cards_seen.emit(keys))
++	_undo_button = IconButton.new(IconButton.ICON_UNDO)
++	_undo_button.pressed.connect(undo)
++	_card_box.tab_row.add_child(_undo_button)
++	_card_help = Label.new()
++	_card_help.text = CARD_HELP
++	_card_help.autowrap_mode = TextServer.AUTOWRAP_WORD
++	_card_help.add_theme_font_size_override("font_size", 14)
++	_card_help.visible = false
++	_top_tray.add_child(_card_help)
++	_top_tray.add_child(_card_box)
++
++
++## The bin on the loop's head: takes away whichever loop card is there.
+ func _remove_loop() -> void:
+ 	if _book.is_until_stuck():
+ 		set_until_stuck(false)
+@@ -753,32 +995,6 @@ func _remove_loop() -> void:
+ 		set_repeat(0)
+ 
+ 
+-## The tray: a row of "when" pieces and a row of "do" pieces, each labelled.
+-func _build_tray() -> VBoxContainer:
+-	var tray := VBoxContainer.new()
+-	tray.visible = false
+-	var help := Label.new()
+-	help.text = "Drag a card onto a rule, or tap it and then the rule."
+-	help.autowrap_mode = TextServer.AUTOWRAP_WORD
+-	help.add_theme_font_size_override("font_size", 14)
+-	tray.add_child(help)
+-	for spec in [
+-		["When", RulePiece.KIND_CONDITION, Rule.CONDITIONS],
+-		["Do", RulePiece.KIND_ACTION, Rule.ACTIONS],
+-	]:
+-		var row := HBoxContainer.new()
+-		var label := Label.new()
+-		label.text = spec[0]
+-		label.custom_minimum_size = Vector2(44, 0)
+-		row.add_child(label)
+-		for key in spec[2]:
+-			var piece := RulePiece.new(spec[1], key)
+-			piece.tapped.connect(hold_piece.bind(spec[1], key))
+-			_pieces.append(piece)
+-			row.add_child(piece)
+-		tray.add_child(row)
+-	return tray
+-
+-
+-func get_pieces() -> Array[RulePiece]:
+-	return _pieces
++## The pieces in the open drawer, in order.
++func get_pieces() -> Array[Control]:
++	return _card_box.get_pieces()

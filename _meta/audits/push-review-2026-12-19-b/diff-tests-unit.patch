@@ -1,0 +1,1215 @@
+diff --git a/game/tests/unit/test_breadcrumbs.gd b/game/tests/unit/test_breadcrumbs.gd
+new file mode 100644
+index 0000000..2024ca4
+--- /dev/null
++++ b/game/tests/unit/test_breadcrumbs.gd
+@@ -0,0 +1,77 @@
++extends GutTest
++## Breadcrumbs (block 4.23, catalogue K1 and W8): every tile the hero stands on gets a
++## crumb, the start included; "been here" holds on a tile visited before this arrival.
++
++
++## A corridor: S . . G
++func _corridor() -> GridWorld:
++	return GridWorld.new(4, 1, GridPos.new(0, 0), GridPos.new(3, 0), [] as Array[Vector2i])
++
++
++func _been_here() -> RuleBook:
++	var book := RuleBook.new()
++	book.add(Rule.new(Rule.CONDITION_BEEN_HERE, Rule.ACTION_CHALK_HERE))
++	return book
++
++
++func test_crumbs_count_arrivals_and_list_their_tiles_in_order():
++	var crumbs := Crumbs.new()
++	crumbs.drop(Vector2i(2, 0))
++	crumbs.drop(Vector2i(0, 1))
++	crumbs.drop(Vector2i(2, 0))
++	assert_eq(crumbs.visits(Vector2i(2, 0)), 2)
++	assert_eq(crumbs.visits(Vector2i(5, 5)), 0)
++	assert_eq(crumbs.get_tiles(), [Vector2i(2, 0), Vector2i(0, 1)] as Array[Vector2i])
++	crumbs.clear()
++	assert_eq(crumbs.get_tiles(), [] as Array[Vector2i])
++
++
++func test_every_tile_walked_gets_a_crumb_the_start_too_and_a_bump_none():
++	var play := ManualPlay.new(_corridor(), MovementService.new())
++	assert_eq(play.get_crumbs(), [Vector2i(0, 0)] as Array[Vector2i], "the start")
++	play.try_move(Vector2i.RIGHT)
++	play.try_move(Vector2i.UP)
++	assert_eq(play.get_crumbs(), [Vector2i(0, 0), Vector2i(1, 0)] as Array[Vector2i])
++	play.reset()
++	assert_eq(play.get_crumbs(), [Vector2i(0, 0)] as Array[Vector2i], "a restart clears them")
++
++
++func test_been_here_holds_only_after_an_earlier_visit():
++	var play := ManualPlay.new(_corridor(), MovementService.new())
++	play.set_rules(_been_here())
++	play.try_move(Vector2i.RIGHT)
++	play.run_rules()
++	assert_eq(play.get_chalk(), [] as Array[Vector2i], "first time on (1, 0): no")
++	play.try_move(Vector2i.LEFT)
++	play.run_rules()
++	assert_eq(play.get_chalk(), [Vector2i(0, 0)] as Array[Vector2i], "back on the start: yes")
++
++
++func test_a_rule_move_drops_a_crumb_too():
++	var play := ManualPlay.new(_corridor(), MovementService.new())
++	var book := RuleBook.new()
++	book.add(Rule.new(Rule.CONDITION_ONE_WAY_ON, Rule.ACTION_TAKE_THAT_WAY))
++	play.set_rules(book)
++	play.try_move(Vector2i.RIGHT)
++	play.run_rules()
++	assert_has(play.get_crumbs(), Vector2i(2, 0), "the walker's tile")
++
++
++func test_been_here_is_never_true_on_the_goal():
++	var runner := RuleRunner.new()
++	var crumbs := Crumbs.new()
++	crumbs.drop(Vector2i(3, 0))
++	crumbs.drop(Vector2i(3, 0))
++	var rule := Rule.new(Rule.CONDITION_BEEN_HERE, Rule.ACTION_CHALK_HERE)
++	assert_false(
++		runner.holds(
++			rule,
++			Surroundings.new(_corridor(), Chalk.new(), GridPos.new(3, 0), Vector2i.LEFT, crumbs)
++		)
++	)
++	assert_false(
++		runner.holds(
++			rule, Surroundings.new(_corridor(), Chalk.new(), GridPos.new(1, 0), Vector2i.LEFT)
++		),
++		"with no crumbs given, nowhere has been visited"
++	)
+diff --git a/game/tests/unit/test_breadcrumbs.gd.uid b/game/tests/unit/test_breadcrumbs.gd.uid
+new file mode 100644
+index 0000000..5f01485
+--- /dev/null
++++ b/game/tests/unit/test_breadcrumbs.gd.uid
+@@ -0,0 +1 @@
++uid://chjyod1m8iwov
+diff --git a/game/tests/unit/test_exit_next_to_me.gd b/game/tests/unit/test_exit_next_to_me.gd
+new file mode 100644
+index 0000000..ccc86d4
+--- /dev/null
++++ b/game/tests/unit/test_exit_next_to_me.gd
+@@ -0,0 +1,53 @@
++extends GutTest
++## The exit next to me (block 4.24, catalogue W10 and D14): sense the exit on a tile next
++## to the hero and step onto it, which "take it" cannot do at a crossroads.
++
++
++##   # . #
++##   S . G     the hero on (1, 1) has three ways on: up, right (the exit) and down
++##   # . #
++func _crossroads_by_the_exit() -> GridWorld:
++	var walls: Array[Vector2i] = [Vector2i(0, 0), Vector2i(2, 0), Vector2i(0, 2), Vector2i(2, 2)]
++	return GridWorld.new(3, 3, GridPos.new(0, 1), GridPos.new(2, 1), walls)
++
++
++func _book(specs: Array) -> RuleBook:
++	var book := RuleBook.new()
++	for spec in specs:
++		book.add(Rule.new(spec[0], spec[1]))
++	return book
++
++
++func test_the_exit_card_sees_the_exit_next_to_the_hero_and_nowhere_else():
++	var runner := RuleRunner.new()
++	var world := _crossroads_by_the_exit()
++	var rule := Rule.new(Rule.CONDITION_EXIT_NEXT_TO_ME, Rule.ACTION_STEP_TO_EXIT)
++	assert_true(
++		runner.holds(rule, Surroundings.new(world, Chalk.new(), GridPos.new(1, 1), Vector2i.LEFT))
++	)
++	assert_false(
++		runner.holds(rule, Surroundings.new(world, Chalk.new(), GridPos.new(0, 1), Vector2i.ZERO))
++	)
++	assert_eq(runner.exit_way(world, Vector2i(1, 1)), Vector2i.RIGHT)
++	assert_eq(runner.exit_way(world, Vector2i(0, 1)), Vector2i.ZERO)
++
++
++func test_at_a_crossroads_take_it_waits_and_step_to_the_exit_wins():
++	var play := ManualPlay.new(_crossroads_by_the_exit(), MovementService.new())
++	play.try_move(Vector2i.RIGHT)
++	play.set_rules(_book([[Rule.CONDITION_ONE_WAY_ON, Rule.ACTION_TAKE_THAT_WAY]]))
++	play.run_rules()
++	assert_false(play.is_at_goal(), "three ways on: the walker does nothing")
++	(
++		play
++		. set_rules(
++			_book(
++				[
++					[Rule.CONDITION_ONE_WAY_ON, Rule.ACTION_TAKE_THAT_WAY],
++					[Rule.CONDITION_EXIT_NEXT_TO_ME, Rule.ACTION_STEP_TO_EXIT],
++				]
++			)
++		)
++	)
++	play.run_rules()
++	assert_true(play.is_at_goal(), "the exit card steps out")
+diff --git a/game/tests/unit/test_exit_next_to_me.gd.uid b/game/tests/unit/test_exit_next_to_me.gd.uid
+new file mode 100644
+index 0000000..cad8e62
+--- /dev/null
++++ b/game/tests/unit/test_exit_next_to_me.gd.uid
+@@ -0,0 +1 @@
++uid://cqqcsl3tc2hsj
+diff --git a/game/tests/unit/test_facing.gd b/game/tests/unit/test_facing.gd
+new file mode 100644
+index 0000000..287682c
+--- /dev/null
++++ b/game/tests/unit/test_facing.gd
+@@ -0,0 +1,109 @@
++extends GutTest
++## Facing and turns (block 4.25, `ADR-0042`; catalogue B1, W5, W6, D4, D5, X1): the start
++## facing, the walls ahead, left and right, a step that can bump, quarter turns, and what
++## counts as progress.
++
++
++##   S . .
++##   # . #      the hero starts on (0, 0); up is outside, so it faces right
++##   # . G
++func _world() -> GridWorld:
++	var walls: Array[Vector2i] = [Vector2i(0, 1), Vector2i(2, 1), Vector2i(0, 2)]
++	return GridWorld.new(3, 3, GridPos.new(0, 0), GridPos.new(2, 2), walls)
++
++
++func _book(specs: Array) -> RuleBook:
++	var book := RuleBook.new()
++	for spec in specs:
++		book.add(Rule.new(spec[0], spec[1]))
++	return book
++
++
++func _kinds(play: ManualPlay) -> Array:
++	var kinds := []
++	for event in play.get_events():
++		kinds.append(event.kind)
++	return kinds
++
++
++func test_left_and_right_of_each_way():
++	assert_eq(RuleRunner.left_of(Vector2i.UP), Vector2i.LEFT)
++	assert_eq(RuleRunner.right_of(Vector2i.UP), Vector2i.RIGHT)
++	assert_eq(RuleRunner.left_of(Vector2i.RIGHT), Vector2i.UP)
++	assert_eq(RuleRunner.right_of(Vector2i.DOWN), Vector2i.LEFT)
++	for way in RuleRunner.WAY_ORDER:
++		assert_eq(RuleRunner.left_of(RuleRunner.right_of(way)), way, "left undoes right")
++
++
++func test_the_walls_ahead_left_and_right_follow_the_facing_and_chalk_counts():
++	var runner := RuleRunner.new()
++	var world := _world()
++	var ahead := Rule.new(Rule.CONDITION_WALL_AHEAD, Rule.ACTION_STEP)
++	var left := Rule.new(Rule.CONDITION_WALL_LEFT, Rule.ACTION_STEP)
++	var right := Rule.new(Rule.CONDITION_WALL_RIGHT, Rule.ACTION_STEP)
++	var here := Surroundings.new(
++		world, Chalk.new(), GridPos.new(1, 0), Vector2i.LEFT, null, Vector2i.RIGHT
++	)
++	assert_false(runner.holds(ahead, here), "facing right from (1, 0): (2, 0) is open")
++	assert_true(runner.holds(left, here), "its left is up: outside the maze")
++	assert_false(runner.holds(right, here), "its right is down: (1, 1) is open")
++	var chalk := Chalk.new()
++	chalk.mark(Vector2i(2, 0))
++	here = Surroundings.new(world, chalk, GridPos.new(1, 0), Vector2i.LEFT, null, Vector2i.RIGHT)
++	assert_true(runner.holds(ahead, here), "chalk ahead counts as a wall")
++
++
++func test_step_moves_the_way_the_hero_faces_or_bumps_and_faces_the_wall():
++	var play := ManualPlay.new(_world(), MovementService.new())
++	play.set_rules(_book([[Rule.CONDITION_WALL_LEFT, Rule.ACTION_STEP]]))
++	play.run_rules()
++	var at := play.get_current_position()
++	assert_eq(Vector2i(at.x, at.y), Vector2i(1, 0), "a step to the right")
++	play.try_move(Vector2i.DOWN)
++	play.try_move(Vector2i.LEFT)
++	assert_eq(play.get_facing(), Vector2i.LEFT, "a bump turns the hero to the wall")
++	play.set_rules(_book([[Rule.CONDITION_WALL_AHEAD, Rule.ACTION_STEP]]))
++	play.run_rules()
++	at = play.get_current_position()
++	assert_eq(Vector2i(at.x, at.y), Vector2i(1, 1), "a step into the wall is a bump")
++
++
++func test_turns_change_the_facing_and_are_kept_as_events():
++	var play := ManualPlay.new(_world(), MovementService.new())
++	play.set_rules(_book([[Rule.CONDITION_WALL_LEFT, Rule.ACTION_TURN_RIGHT]]))
++	play.run_rules()
++	assert_eq(play.get_facing(), Vector2i.DOWN, "right of right is down")
++	assert_has(_kinds(play), RunEvent.KIND_TURNED)
++	var turned: Dictionary = {}
++	for event in play.get_events():
++		if event.kind == RunEvent.KIND_TURNED:
++			turned = event.get_fields()
++	assert_eq(turned, {"rule": 1, "side": "right", "facing": "down"})
++
++
++func test_a_turn_is_progress_and_a_bump_is_not():
++	# Walled in on all four sides, "wall ahead: turn left" turns for ever: only the round
++	# limit stops it, since every turn is progress.
++	var walls: Array[Vector2i] = [Vector2i(1, 0), Vector2i(0, 1), Vector2i(2, 1), Vector2i(1, 2)]
++	var box := GridWorld.new(3, 3, GridPos.new(1, 1), GridPos.new(0, 0), walls)
++	var play := ManualPlay.new(box, MovementService.new())
++	var turning := _book([[Rule.CONDITION_WALL_AHEAD, Rule.ACTION_TURN_LEFT]])
++	turning.set_until_stuck(true)
++	play.set_rules(turning)
++	play.set_round_limit(6)
++	play.run_rules()
++	while play.has_passes_left():
++		play.run_next_pass()
++	assert_has(_kinds(play), RunEvent.KIND_LOOP_LIMIT_REACHED, "turns kept it going")
++	# Stepping into a wall again and again changes nothing: stuck after one round.
++	var bumping := ManualPlay.new(_world(), MovementService.new())
++	bumping.try_move(Vector2i.UP)
++	var stepping := _book([[Rule.CONDITION_WALL_AHEAD, Rule.ACTION_STEP]])
++	stepping.set_until_stuck(true)
++	bumping.set_rules(stepping)
++	bumping.set_round_limit(6)
++	bumping.run_rules()
++	while bumping.has_passes_left():
++		bumping.run_next_pass()
++	assert_does_not_have(_kinds(bumping), RunEvent.KIND_LOOP_LIMIT_REACHED, "bumps stop it")
++	assert_true(bumping.is_stuck())
+diff --git a/game/tests/unit/test_facing.gd.uid b/game/tests/unit/test_facing.gd.uid
+new file mode 100644
+index 0000000..7dbb8c4
+--- /dev/null
++++ b/game/tests/unit/test_facing.gd.uid
+@@ -0,0 +1 @@
++uid://dlwheuna6nmtk
+diff --git a/game/tests/unit/test_log_strip.gd b/game/tests/unit/test_log_strip.gd
+index beb2ee6..1aa1c43 100644
+--- a/game/tests/unit/test_log_strip.gd
++++ b/game/tests/unit/test_log_strip.gd
+@@ -305,3 +305,14 @@ func test_an_open_go_card_updates_when_the_go_changed_nothing():
+ 	strip.mark_last_go_empty()
+ 	assert_eq(strip.get_detail_card().lines()[0], LogStrip.EMPTY_GO_SENTENCE)
+ 	strip.free()
++
++
++# Block 4.25: a rule's turn is a cell of its own, read like the program's calls.
++func test_a_turn_reads_as_its_call_and_its_words():
++	var strip := LogStrip.new()
++	strip.add_turn("left", 1)
++	strip.add_turn("right", 2)
++	assert_eq(_texts(strip, "code"), ["hero.turn_left()", "hero.turn_right()"])
++	assert_eq(_texts(strip, RuleCard.VIEW_WORDS), ["turn left", "turn right"])
++	assert_eq(strip.details(0)["sentence"], "Turned left")
++	strip.free()
+diff --git a/game/tests/unit/test_progress_store.gd b/game/tests/unit/test_progress_store.gd
+index 2b18f80..3040b17 100644
+--- a/game/tests/unit/test_progress_store.gd
++++ b/game/tests/unit/test_progress_store.gd
+@@ -69,13 +69,40 @@ func test_reset_clears_the_total():
+ func test_a_wrong_version_or_a_part_jar_counts_as_zero():
+ 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(DIRECTORY))
+ 	var path := DIRECTORY.path_join(ProgressStore.FILE_NAME)
+-	for text in ['{"honey": 7}', '{"version": 2, "honey": 7}', '{"version": 1, "honey": 2.5}']:
++	for text in ['{"honey": 7}', '{"version": 99, "honey": 7}', '{"version": 1, "honey": 2.5}']:
+ 		var file := FileAccess.open(path, FileAccess.WRITE)
+ 		file.store_string(text)
+ 		file.close()
+ 		assert_eq(_store().get_honey(), 0, text)
+ 
+ 
++# ADR-0041 section 5: version 1 keeps its honey; with no list yet, every card that exists
++# now counts as seen, so only a card added later is new; a reset clears the list.
++func test_version_1_keeps_honey_and_cards_seen_start_from_this_build():
++	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(DIRECTORY))
++	var path := DIRECTORY.path_join(ProgressStore.FILE_NAME)
++	var file := FileAccess.open(path, FileAccess.WRITE)
++	file.store_string('{"version": 1, "honey": 5}')
++	file.close()
++	var known: Array[String] = ["dead_end", "turn_back"]
++	var store := ProgressStore.new(DIRECTORY, known)
++	assert_eq(store.get_honey(), 5, "the old honey is kept")
++	var later: Array[String] = ["dead_end", "pick_a_way", "turn_back"]
++	assert_eq(store.unseen_cards(later), ["pick_a_way"] as Array[String], "only the added card")
++	var saved: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path))
++	assert_eq(int(saved["version"]), ProgressStore.VERSION, "moved on to the new version")
++	assert_eq(saved["seen_cards"], ["dead_end", "turn_back"])
++	var reopened := ProgressStore.new(DIRECTORY, later)
++	assert_eq(reopened.unseen_cards(later), ["pick_a_way"] as Array[String], "kept on disk")
++	reopened.mark_cards_seen(["pick_a_way"] as Array[String])
++	assert_eq(ProgressStore.new(DIRECTORY, later).unseen_cards(later), [] as Array[String])
++	assert_eq(ProgressStore.new(DIRECTORY).get_honey(), 5, "seeing cards keeps the honey")
++	reopened.reset()
++	assert_eq(
++		ProgressStore.new(DIRECTORY).unseen_cards(later), later, "a reset clears the seen cards"
++	)
++
++
+ # Push review, 2026-12-08: a second open game's jars are not overwritten.
+ func test_adding_reads_the_file_again_first():
+ 	var first := _store()
+diff --git a/game/tests/unit/test_random_choice.gd b/game/tests/unit/test_random_choice.gd
+new file mode 100644
+index 0000000..2901718
+--- /dev/null
++++ b/game/tests/unit/test_random_choice.gd
+@@ -0,0 +1,170 @@
++extends GutTest
++## Random choice at a crossroads (block 4.22, `ADR-0040`): the dice, "crossroads",
++## "pick a way", the shared way order, and the same picks after a restart (core-rule 9).
++
++## The first rolls of seed 7 on 2, 3 and 4 sides. `test_hero_library.py` holds the same
++## numbers for the Python dice, so both sides are pinned to one sequence.
++const ROLLS_OF_SEED_7 := [1, 1, 3]
++## xorshift32's first output from its usual start word (Marsaglia, 2003), our seed 0.
++const FIRST_STATE_OF_SEED_0 := 723471715
++
++
++## A plus-shaped junction: the hero arrives at the centre from below, with three ways on.
++##   # . #
++##   . . .
++##   # S #
++##   # G #   (the goal below the start, so the walk never ends by chance)
++func _junction() -> GridWorld:
++	var walls: Array[Vector2i] = [
++		Vector2i(0, 0),
++		Vector2i(2, 0),
++		Vector2i(0, 2),
++		Vector2i(2, 2),
++		Vector2i(0, 3),
++		Vector2i(2, 3)
++	]
++	return GridWorld.new(3, 4, GridPos.new(1, 2), GridPos.new(1, 3), walls)
++
++
++## A grid of corridors with junctions everywhere; the goal is walled in, so a random walk
++## never ends by reaching it and keeps rolling.
++##   . . . . .
++##   . # . # .
++##   . . . . .
++##   . # . # #
++##   . . S # G
++func _crossings() -> GridWorld:
++	var walls: Array[Vector2i] = [
++		Vector2i(1, 1),
++		Vector2i(3, 1),
++		Vector2i(1, 3),
++		Vector2i(3, 3),
++		Vector2i(4, 3),
++		Vector2i(3, 4),
++	]
++	return GridWorld.new(5, 5, GridPos.new(2, 4), GridPos.new(4, 4), walls)
++
++
++func _book(specs: Array) -> RuleBook:
++	var book := RuleBook.new()
++	for spec in specs:
++		book.add(Rule.new(spec[0], spec[1]))
++	return book
++
++
++func _picks(play: ManualPlay) -> Array:
++	var picks := []
++	for event in play.get_events():
++		if event.kind == RunEvent.KIND_WAY_PICKED:
++			picks.append(event.get_fields()["direction"])
++	return picks
++
++
++func test_the_dice_give_the_pinned_rolls():
++	var dice := Dice.new(7)
++	assert_eq([dice.roll(2), dice.roll(3), dice.roll(4)], ROLLS_OF_SEED_7)
++	var zero := Dice.new(0)
++	zero.roll(2)
++	assert_eq(zero._state, FIRST_STATE_OF_SEED_0, "standard xorshift32")
++	var a := Dice.new(12345)
++	var b := Dice.new(12345)
++	for roll in 20:
++		assert_eq(a.roll(3), b.roll(3), "one seed, one sequence")
++
++
++func test_the_ways_on_come_in_the_shared_order():
++	var runner := RuleRunner.new()
++	var world := _junction()
++	# Standing on the centre (1, 1), having come up from (1, 2): back is down.
++	var ways := runner.ways_on(world, Chalk.new(), Vector2i(1, 1), Vector2i.DOWN)
++	assert_eq(ways, [Vector2i.UP, Vector2i.RIGHT, Vector2i.LEFT] as Array[Vector2i])
++	assert_eq(RuleRunner.WAY_ORDER, MazeGenerator.DIRECTIONS, "the maze's order too")
++
++
++func test_crossroads_holds_with_two_or_more_ways_on_and_never_on_the_goal():
++	var runner := RuleRunner.new()
++	var world := _junction()
++	var rule := Rule.new(Rule.CONDITION_AT_CROSSROADS, Rule.ACTION_PICK_A_WAY)
++	assert_true(
++		runner.holds(rule, Surroundings.new(world, Chalk.new(), GridPos.new(1, 1), Vector2i.DOWN))
++	)
++	var chalk := Chalk.new()
++	chalk.mark(Vector2i(1, 0))
++	chalk.mark(Vector2i(2, 1))
++	assert_false(
++		runner.holds(rule, Surroundings.new(world, chalk, GridPos.new(1, 1), Vector2i.DOWN)),
++		"with two ways chalked, one way on is left: no crossroads"
++	)
++	assert_false(
++		runner.holds(rule, Surroundings.new(world, Chalk.new(), GridPos.new(1, 3), Vector2i.UP)),
++		"never on the goal"
++	)
++
++
++func test_pick_a_way_rolls_among_two_or_more_and_keeps_the_roll():
++	var play := ManualPlay.new(_junction(), MovementService.new())
++	play.set_random_seed(7)
++	play.try_move(Vector2i.UP)
++	play.set_rules(_book([[Rule.CONDITION_AT_CROSSROADS, Rule.ACTION_PICK_A_WAY]]))
++	play.run_rules()
++	var picked: Array = []
++	for event in play.get_events():
++		if event.kind == RunEvent.KIND_WAY_PICKED:
++			picked.append(event.get_fields())
++	assert_eq(picked.size(), 1, "one roll")
++	var expected := Dice.new(7).roll(3)
++	assert_eq(picked[0]["ways"], ["up", "right", "left"])
++	assert_eq(picked[0]["roll"], expected)
++	assert_eq(picked[0]["rule"], 1)
++	var way: Vector2i = [Vector2i.UP, Vector2i.RIGHT, Vector2i.LEFT][expected]
++	var at := play.get_current_position()
++	assert_eq(Vector2i(at.x, at.y), Vector2i(1, 1) + way, "the hero went the picked way")
++
++
++func test_pick_a_way_with_one_way_on_takes_it_without_a_roll():
++	var play := ManualPlay.new(_junction(), MovementService.new())
++	play.set_random_seed(7)
++	play.set_rules(_book([[Rule.CONDITION_ONE_WAY_ON, Rule.ACTION_PICK_A_WAY]]))
++	# On the start, the way back is not set: ways on are up and down (the goal).
++	play.try_move(Vector2i.UP)
++	play.try_move(Vector2i.DOWN)
++	# Back on the start from above: one way on, down to the goal.
++	play.run_rules()
++	assert_eq(_picks(play), [], "no roll for one way")
++	assert_true(play.is_at_goal(), "it took the one way")
++
++
++func test_play_again_makes_the_same_picks_and_another_seed_others():
++	var rules := _book(
++		[
++			[Rule.CONDITION_AT_CROSSROADS, Rule.ACTION_PICK_A_WAY],
++			[Rule.CONDITION_DEAD_END, Rule.ACTION_TURN_BACK],
++			[Rule.CONDITION_ONE_WAY_ON, Rule.ACTION_TAKE_THAT_WAY],
++		]
++	)
++	rules.set_repeat(20)
++	var play := ManualPlay.new(_crossings(), MovementService.new())
++	play.set_random_seed(7)
++	play.set_rules(rules)
++	play.run_rules()
++	while play.has_passes_left():
++		play.run_next_pass()
++	var first := _picks(play)
++	assert_gt(first.size(), 1, "several rolls")
++	play.reset()
++	var before := play.get_events().size()
++	play.run_rules()
++	while play.has_passes_left():
++		play.run_next_pass()
++	var again := []
++	for event in play.get_events().slice(before):
++		if event.kind == RunEvent.KIND_WAY_PICKED:
++			again.append(event.get_fields()["direction"])
++	assert_eq(again, first, "a restart rolls the same")
++	var other := ManualPlay.new(_crossings(), MovementService.new())
++	other.set_random_seed(8)
++	other.set_rules(rules)
++	other.run_rules()
++	while other.has_passes_left():
++		other.run_next_pass()
++	assert_ne(_picks(other), first, "another seed rolls otherwise")
+diff --git a/game/tests/unit/test_random_choice.gd.uid b/game/tests/unit/test_random_choice.gd.uid
+new file mode 100644
+index 0000000..214f7da
+--- /dev/null
++++ b/game/tests/unit/test_random_choice.gd.uid
+@@ -0,0 +1 @@
++uid://cbacr1c0cbrb
+diff --git a/game/tests/unit/test_rule_editor.gd b/game/tests/unit/test_rule_editor.gd
+new file mode 100644
+index 0000000..9da2d68
+--- /dev/null
++++ b/game/tests/unit/test_rule_editor.gd
+@@ -0,0 +1,463 @@
++extends GutTest
++## The rule editor at scale (`ADR-0041`, `design/rule-editor.md`): which rules run, the
++## card list, the card box, placing Repeat & join cards, the selected rule, the bin, the
++## new-rule slot, undo and Esc's order. The UX checklist's automatic checks live here.
++
++## The vocabulary whose Word column is the authority for display words (U13).
++const VOCABULARY_PATH := "res://../design/visual-language.md"
++
++
++## Corridor: S . . . G
++func _corridor() -> GridWorld:
++	return GridWorld.new(5, 1, GridPos.new(0, 0), GridPos.new(4, 0), [] as Array[Vector2i])
++
++
++func _panel(book: RuleBook) -> RulePanel:
++	var panel := RulePanel.new()
++	panel.set_book(book)
++	panel.set_editing(true)
++	return panel
++
++
++func _edit_cards(panel: RulePanel) -> Array[EditRuleCard]:
++	var cards: Array[EditRuleCard] = []
++	for node in panel.find_children("*", "", true, false):
++		if node is EditRuleCard:
++			cards.append(node)
++	return cards
++
++
++func _book(specs: Array) -> RuleBook:
++	var book := RuleBook.new()
++	for spec in specs:
++		var rule := Rule.new(spec[0], spec[1])
++		if spec.size() > 2:
++			rule.otherwise = spec[2]
++		book.add(rule)
++	return book
++
++
++# --- Which rules run (design section 2) ---
++
++
++func test_a_rule_with_an_empty_half_does_not_run():
++	var rule := Rule.new(Rule.EMPTY, Rule.ACTION_TAKE_THAT_WAY)
++	assert_false(rule.is_finished())
++	assert_false(rule.runs(), "switched on but unfinished")
++	rule.condition = Rule.CONDITION_ONE_WAY_ON
++	assert_true(rule.runs())
++	rule.enabled = false
++	assert_false(rule.runs(), "switched off")
++
++
++func test_an_unfinished_rule_is_a_comment_and_breaks_no_chain():
++	var book := _book(
++		[
++			[Rule.EMPTY, Rule.ACTION_TAKE_THAT_WAY],
++			[Rule.CONDITION_ONE_WAY_ON, Rule.ACTION_TAKE_THAT_WAY, true],
++		]
++	)
++	assert_false(book.continues_chain(1), "rule 2 starts the program: no leading elif")
++	var code := book.to_python()
++	assert_true(code.contains("# rule 1: not finished"), code)
++	assert_true(code.contains("if hero.only_one_way_on():"), code)
++	assert_false(code.contains("elif"), code)
++
++
++func test_a_loop_round_only_unfinished_rules_has_pass():
++	var book := _book([[Rule.CONDITION_DEAD_END, Rule.EMPTY]])
++	book.set_repeat(3)
++	assert_eq(
++		book.to_python(),
++		(
++			"\n"
++			. join(
++				[
++					RuleBook.PYTHON_REPEAT_HEADER,
++					"# (no rules on: the hero waits for you)",
++					"for _ in range(3):",
++					"    # rule 1: not finished",
++					"    pass",
++				]
++			)
++		)
++	)
++
++
++func test_a_go_skips_an_unfinished_rule_and_keeps_the_numbers():
++	var play := ManualPlay.new(_corridor(), MovementService.new())
++	(
++		play
++		. set_rules(
++			_book(
++				[
++					[Rule.CONDITION_ONE_WAY_ON, Rule.EMPTY],
++					[Rule.CONDITION_ONE_WAY_ON, Rule.ACTION_TAKE_THAT_WAY],
++				]
++			)
++		)
++	)
++	play.run_rules()
++	var checked := []
++	for event in play.get_events():
++		if event.kind == RunEvent.KIND_RULE_CHECKED:
++			checked.append(event.get_fields()["rule"])
++	assert_eq(checked, [2], "rule 1 is never checked; rule 2 keeps its number")
++	assert_eq(play.get_current_position().x, 1, "rule 2 moved the hero")
++
++
++func test_the_first_unfinished_rule_is_named():
++	var book := _book(
++		[
++			[Rule.CONDITION_DEAD_END, Rule.ACTION_TURN_BACK],
++			[Rule.EMPTY, Rule.ACTION_TURN_BACK],
++		]
++	)
++	book.get_rules()[0].enabled = false
++	assert_true(book.has_switched_on_rules())
++	assert_false(book.has_enabled_rules(), "nothing can run")
++	assert_eq(book.first_unfinished(), 2)
++
++
++# --- The card list (design sections 1 and 6) ---
++
++
++func test_every_rule_name_is_a_card_once_in_its_drawer():
++	var catalogue := CardCatalogue.new()
++	for condition in Rule.CONDITIONS:
++		assert_eq(catalogue.card(condition).role, Card.ROLE_WHEN, condition)
++	for action in Rule.ACTIONS:
++		assert_eq(catalogue.card(action).role, Card.ROLE_DO, action)
++	assert_eq(
++		catalogue.all().size(),
++		Rule.CONDITIONS.size() + Rule.ACTIONS.size() + 3,
++		"no card is listed twice and none is missing"
++	)
++	for role in Card.ROLES:
++		for card in catalogue.for_role(role):
++			assert_true(CardCatalogue.SECTION_WORDS.has(card.section), card.key)
++
++
++# U13: the words on screen are the vocabulary's Word column.
++func test_every_card_word_is_the_vocabularys_word():
++	var text := FileAccess.get_file_as_string(ProjectSettings.globalize_path(VOCABULARY_PATH))
++	assert_ne(text, "", "the vocabulary file is readable")
++	var words := []
++	for line in text.split("\n"):
++		var cells := line.split("|")
++		# A table row: | concept | icon | shape | "word" | code |
++		if cells.size() >= 6 and cells[4].strip_edges().begins_with('"'):
++			words.append(cells[4].strip_edges().trim_prefix('"').trim_suffix('"'))
++	for card in CardCatalogue.new().all():
++		assert_has(words, card.words, "%s's words are in the vocabulary" % card.key)
++
++
++# --- The card box (design section 1) ---
++
++
++func test_the_card_box_opens_one_drawer_at_a_time_in_catalogue_order():
++	var panel := _panel(RuleBook.starter())
++	var box := panel.get_card_box()
++	assert_false(box.is_drawer_open(), "closed until a tab is tapped")
++	box.get_tab(Card.ROLE_DO).pressed.emit()
++	assert_eq(box.get_open_role(), Card.ROLE_DO)
++	var keys := []
++	for piece in panel.get_pieces():
++		keys.append(piece.key)
++	var expected := []
++	for card in CardCatalogue.new().for_role(Card.ROLE_DO):
++		expected.append(card.key)
++	assert_eq(keys, expected, "the Do cards in the card list's order, section by section")
++	assert_eq(
++		keys.slice(0, 3), [Rule.ACTION_TAKE_THAT_WAY, Rule.ACTION_TURN_BACK, Rule.ACTION_STEP]
++	)
++	box.get_tab(Card.ROLE_DO).pressed.emit()
++	assert_false(box.is_drawer_open(), "a second tap on its tab closes it")
++	panel.free()
++
++
++# U4: every target is at least 44 by 44; cards at least 76 high.
++func test_targets_are_big_enough():
++	var panel := _panel(_book([[Rule.CONDITION_DEAD_END, Rule.ACTION_TURN_BACK]]))
++	panel.set_repeat(3)
++	panel.tap_rule(0)
++	for node in panel.find_children("*", "IconButton", true, false):
++		assert_gte(node.get_combined_minimum_size().x, IconButton.MIN_SIDE)
++		assert_gte(node.get_combined_minimum_size().y, IconButton.MIN_SIDE)
++	for role in Card.ROLES:
++		panel.get_card_box().open(role)
++		for piece in panel.get_pieces():
++			assert_gte(piece.get_combined_minimum_size().y, RuleCard.HEIGHT, piece.key)
++	assert_gte(_edit_cards(panel)[0].get_combined_minimum_size().y, RuleCard.HEIGHT)
++	panel.free()
++
++
++# --- Placing cards by tap (design section 2's table) ---
++
++
++func test_a_when_card_on_the_slot_starts_an_unfinished_rule():
++	var book := RuleBook.new()
++	var panel := _panel(book)
++	panel.hold_card(Card.ROLE_WHEN, Rule.CONDITION_DEAD_END)
++	panel.tap_new_rule()
++	assert_eq(book.size(), 1)
++	assert_eq(book.get_rules()[0].condition, Rule.CONDITION_DEAD_END)
++	assert_eq(book.get_rules()[0].action, Rule.EMPTY, "the other half is ?")
++	assert_eq(_edit_cards(panel)[0].get_check(), RuleCard.CHECK_UNFINISHED, "it says so")
++	panel.hold_card(Card.ROLE_DO, Rule.ACTION_TURN_BACK)
++	panel.tap_rule(0)
++	assert_true(book.get_rules()[0].runs(), "filled, it runs")
++	panel.free()
++
++
++func test_a_tap_on_the_slot_with_nothing_chosen_opens_the_when_drawer():
++	var panel := _panel(RuleBook.new())
++	panel.tap_new_rule()
++	assert_eq(panel.get_card_box().get_open_role(), Card.ROLE_WHEN)
++	assert_eq(panel.get_note(), RulePanel.NEW_RULE_NOTE)
++	panel.free()
++
++
++func test_a_loop_card_wraps_even_an_empty_program_and_swaps_the_other_loop():
++	var book := RuleBook.new()
++	var panel := _panel(book)
++	panel.hold_card(Card.ROLE_STRUCTURE, CardCatalogue.STRUCTURE_REPEAT)
++	panel.tap_new_rule()
++	assert_eq(book.get_repeat(), RuleBook.REPEAT_MIN, "Repeat starts at 2")
++	assert_eq(book.size(), 0, "and starts no rule")
++	panel.hold_card(Card.ROLE_STRUCTURE, CardCatalogue.STRUCTURE_UNTIL_STUCK)
++	panel._tap_loop_head()
++	assert_true(book.is_until_stuck(), "on the head, the other loop swaps in")
++	assert_eq(book.get_repeat(), 0)
++	panel.free()
++
++
++func test_otherwise_joins_any_rule_but_the_first():
++	var book := _book(
++		[
++			[Rule.CONDITION_ONE_WAY_ON, Rule.ACTION_TAKE_THAT_WAY],
++			[Rule.CONDITION_DEAD_END, Rule.ACTION_TURN_BACK],
++		]
++	)
++	var panel := _panel(book)
++	panel.hold_card(Card.ROLE_STRUCTURE, CardCatalogue.STRUCTURE_OTHERWISE)
++	panel.tap_rule(0)
++	assert_false(book.get_rules()[0].otherwise, "the first rule has nothing above it")
++	assert_eq(panel.get_note(), RulePanel.FIRST_RULE_NOTE)
++	panel.hold_card(Card.ROLE_STRUCTURE, CardCatalogue.STRUCTURE_OTHERWISE)
++	panel.tap_new_rule()
++	assert_eq(book.size(), 2, "otherwise starts no rule on the slot")
++	assert_eq(panel.get_note(), RulePanel.OTHERWISE_NOTE)
++	panel.tap_rule(1)
++	assert_true(book.get_rules()[1].otherwise, "rule 2 joins rule 1")
++	panel.free()
++
++
++func test_a_chosen_card_outlines_the_half_it_fills():
++	var panel := _panel(_book([[Rule.CONDITION_DEAD_END, Rule.ACTION_TURN_BACK]]))
++	panel.hold_card(Card.ROLE_DO, Rule.ACTION_CHALK_HERE)
++	assert_eq(_edit_cards(panel)[0].hint_half, RuleCard.HALF_DO)
++	assert_true(panel.get_new_rule_slot().hinted)
++	panel.hold_card(Card.ROLE_DO, Rule.ACTION_CHALK_HERE)
++	assert_eq(_edit_cards(panel)[0].hint_half, "", "put back, no outline")
++	panel.free()
++
++
++# --- Drops (the same table, by drag) ---
++
++
++func test_drop_targets_accept_what_the_table_says():
++	var panel := _panel(
++		_book(
++			[
++				[Rule.CONDITION_ONE_WAY_ON, Rule.ACTION_TAKE_THAT_WAY],
++				[Rule.CONDITION_DEAD_END, Rule.ACTION_TURN_BACK],
++			]
++		)
++	)
++	var cards := _edit_cards(panel)
++	var otherwise := {"structure": CardCatalogue.STRUCTURE_OTHERWISE}
++	var repeat := {"structure": CardCatalogue.STRUCTURE_REPEAT}
++	assert_false(cards[0]._can_drop_data(Vector2.ZERO, otherwise), "not on the first rule")
++	assert_true(cards[1]._can_drop_data(Vector2.ZERO, otherwise))
++	assert_true(cards[0]._can_drop_data(Vector2.ZERO, repeat))
++	var slot := panel.get_new_rule_slot()
++	assert_true(slot.accepts({"piece_kind": RulePiece.KIND_ACTION, "key": "turn_back"}))
++	assert_true(slot.accepts(repeat))
++	assert_false(slot.accepts(otherwise), "otherwise needs a rule")
++	assert_false(slot.accepts({"rule_index": 0}), "a rule is not a card")
++	var bin := panel.get_bin()
++	assert_true(bin.accepts({"rule_index": 1}))
++	assert_true(bin.accepts({"loop": true}))
++	assert_false(bin.accepts(repeat), "a drawer card is not binned, it goes back")
++	cards[1]._drop_data(Vector2.ZERO, otherwise)
++	assert_true(panel._book.get_rules()[1].otherwise, "dropped otherwise joins rule 2")
++	bin._drop_data(Vector2.ZERO, {"rule_index": 0})
++	assert_eq(panel._book.size(), 1, "dropped in the bin, rule 1 is gone")
++	panel.free()
++
++
++# --- The selected rule (design section 2) ---
++
++
++func test_a_tapped_rule_shows_its_icon_buttons_and_they_work():
++	var book := _book(
++		[
++			[Rule.CONDITION_ONE_WAY_ON, Rule.ACTION_TAKE_THAT_WAY],
++			[Rule.CONDITION_DEAD_END, Rule.ACTION_TURN_BACK, true],
++		]
++	)
++	var first := book.get_rules()[0]
++	var panel := _panel(book)
++	assert_eq(panel._rows.find_children("*", "IconButton", true, false).size(), 0, "none yet")
++	panel.tap_rule(1)
++	assert_eq(panel.get_selected(), 1)
++	var icons := []
++	for button in panel._rows.find_children("*", "IconButton", true, false):
++		icons.append(button.icon_key)
++	assert_eq(icons, ["up", "down", "unjoin", "bin"], "unjoin only for an otherwise")
++	_icon(panel, IconButton.ICON_UNJOIN).pressed.emit()
++	assert_false(book.get_rules()[1].otherwise, "unjoined")
++	assert_eq(panel.get_selected(), 1, "the rule stays selected after an edit")
++	_icon(panel, IconButton.ICON_UP).pressed.emit()
++	assert_eq(book.get_rules()[1], first, "moved up: the other rule is now second")
++	assert_eq(panel.get_selected(), 0, "the selection follows the rule")
++	_icon(panel, IconButton.ICON_BIN).pressed.emit()
++	assert_eq(book.size(), 1)
++	assert_eq(panel.get_selected(), -1)
++	panel.tap_rule(0)
++	panel.tap_rule(0)
++	assert_eq(panel.get_selected(), -1, "a second tap lets it go")
++	panel.free()
++
++
++func _icon(panel: RulePanel, key: String) -> IconButton:
++	for button in panel._rows.find_children("*", "IconButton", true, false):
++		if button.icon_key == key:
++			return button
++	return null
++
++
++# --- Undo (design section 2, U10) ---
++
++
++func test_edit_history_keeps_at_most_its_limit_newest_last():
++	var history := EditHistory.new(2)
++	var book := RuleBook.new()
++	for repeat in [2, 3, 4]:
++		book.set_repeat(repeat)
++		history.remember(book)
++	assert_eq(history.size(), 2, "the oldest went")
++	assert_eq(history.undo().get_repeat(), 4)
++	assert_eq(history.undo().get_repeat(), 3)
++	assert_null(history.undo(), "then nothing")
++
++
++func test_undo_takes_back_each_kind_of_edit():
++	var book := _book([[Rule.CONDITION_ONE_WAY_ON, Rule.ACTION_TAKE_THAT_WAY]])
++	var panel := _panel(book)
++	var start := book.copy()
++	panel.put_piece(0, RulePiece.KIND_ACTION, Rule.ACTION_TURN_BACK)
++	panel.add_rule_with(RulePiece.KIND_CONDITION, Rule.CONDITION_DEAD_END)
++	panel.set_otherwise(1, true)
++	panel.set_repeat(5)
++	panel.set_until_stuck(true)
++	panel.move_rule(1, -1)
++	panel.toggle_rule(0)
++	panel.remove_rule(0)
++	for edit in 8:
++		assert_true(panel.can_undo(), "edit %d can be undone" % (8 - edit))
++		panel.undo()
++	assert_true(book.same_as(start), "back to the start")
++	assert_false(panel.can_undo())
++	panel.free()
++
++
++func test_an_edit_that_changes_nothing_is_not_kept():
++	var panel := _panel(_book([[Rule.CONDITION_ONE_WAY_ON, Rule.ACTION_TAKE_THAT_WAY]]))
++	panel.put_piece(0, RulePiece.KIND_ACTION, Rule.ACTION_TAKE_THAT_WAY)
++	panel.move_rule(0, -1)
++	assert_false(panel.can_undo())
++	panel.free()
++
++
++func test_undo_is_refused_during_a_go_and_ctrl_z_undoes():
++	var book := _book([[Rule.CONDITION_ONE_WAY_ON, Rule.ACTION_TAKE_THAT_WAY]])
++	var panel := _panel(book)
++	add_child_autofree(panel)
++	panel.set_repeat(4)
++	panel.set_locked(true)
++	panel.undo()
++	assert_eq(book.get_repeat(), 4, "locked: nothing changes")
++	panel.set_locked(false)
++	var key := InputEventKey.new()
++	key.keycode = KEY_Z
++	key.ctrl_pressed = true
++	key.pressed = true
++	panel._unhandled_key_input(key)
++	assert_eq(book.get_repeat(), 0, "Ctrl+Z took the loop away")
++	assert_true(panel.get_undo_button().disabled, "nothing left: the button is dimmed")
++
++
++# --- Esc's order (design section 1, U16) ---
++
++
++func test_esc_puts_back_a_card_then_closes_the_drawer_in_column_only():
++	var panel := _panel(RuleBook.starter())
++	var box := panel.get_card_box()
++	box.open(Card.ROLE_DO)
++	panel.hold_card(Card.ROLE_DO, Rule.ACTION_TURN_BACK)
++	assert_true(panel.handle_escape())
++	assert_eq(panel.get_held(), [], "first the chosen card goes back")
++	assert_true(box.is_drawer_open())
++	assert_true(panel.handle_escape())
++	assert_false(box.is_drawer_open(), "then the drawer closes")
++	assert_false(panel.handle_escape(), "then Esc has nothing to do here")
++	box.set_floating(false)
++	assert_true(box.is_drawer_open(), "in Workshop the drawer is always open")
++	assert_false(panel.handle_escape())
++	assert_true(box.is_drawer_open(), "and Esc leaves it open")
++	panel.free()
++
++
++# --- New cards (design section 5, U12) ---
++
++
++func test_a_new_card_marks_its_tab_until_the_drawer_opens_then_counts_as_seen():
++	var panel := _panel(RuleBook.starter())
++	var box := panel.get_card_box()
++	watch_signals(panel)
++	panel.set_new_cards([Rule.ACTION_CHALK_HERE] as Array[String])
++	assert_true(box.tab_shows_new(Card.ROLE_DO), "the Do tab has the badge")
++	assert_false(box.tab_shows_new(Card.ROLE_WHEN), "the others do not")
++	box.open(Card.ROLE_WHEN)
++	assert_signal_not_emitted(panel, "cards_seen", "nothing new in When")
++	box.open(Card.ROLE_DO)
++	assert_signal_emitted_with_parameters(
++		panel, "cards_seen", [[Rule.ACTION_CHALK_HERE] as Array[String]]
++	)
++	assert_false(box.tab_shows_new(Card.ROLE_DO), "opened, the tab's badge goes")
++	assert_true(box.shows_new(Rule.ACTION_CHALK_HERE), "the card keeps it while open")
++	assert_false(box.shows_new(Rule.ACTION_TURN_BACK))
++	box.close()
++	box.open(Card.ROLE_DO)
++	assert_false(box.shows_new(Rule.ACTION_CHALK_HERE), "and loses it the next time")
++	panel.free()
++
++
++# U7 for the drawer (play check, 2026-12-19): in the Code view no card cuts off its code.
++func test_in_the_code_view_every_drawer_card_fits_its_code_line():
++	var panel := _panel(RuleBook.starter())
++	panel.set_view("code")
++	for role in [Card.ROLE_WHEN, Card.ROLE_DO]:
++		panel.get_card_box().open(role)
++		for piece in panel.get_pieces():
++			var line := "%s()" % piece.key
++			var width := (
++				ThemeDB
++				. fallback_font
++				. get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, RulePiece.CODE_FONT_SIZE)
++				. x
++			)
++			assert_gt(piece.get_combined_minimum_size().x, width, line)
++	panel.free()
+diff --git a/game/tests/unit/test_rule_editor.gd.uid b/game/tests/unit/test_rule_editor.gd.uid
+new file mode 100644
+index 0000000..fc431b2
+--- /dev/null
++++ b/game/tests/unit/test_rule_editor.gd.uid
+@@ -0,0 +1 @@
++uid://cgtf688pptrod
+diff --git a/game/tests/unit/test_rules.gd b/game/tests/unit/test_rules.gd
+index 399a745..cc8f3e4 100644
+--- a/game/tests/unit/test_rules.gd
++++ b/game/tests/unit/test_rules.gd
+@@ -40,9 +40,10 @@ func _walker() -> RuleBook:
+ func _decide(world: GridWorld, position: GridPos, last_move: Vector2i) -> Vector2i:
+ 	var runner := RuleRunner.new()
+ 	var rule := _walker().get_rules()[0]
+-	if not runner.holds(rule, world, Chalk.new(), position, -last_move):
++	var here := Surroundings.new(world, Chalk.new(), position, -last_move)
++	if not runner.holds(rule, here):
+ 		return Vector2i.ZERO
+-	return runner.move_for(rule, world, Chalk.new(), position, -last_move)
++	return runner.move_for(rule, here)
+ 
+ 
+ ## A rule book from (condition, action) pairs, all switched on.
+@@ -62,13 +63,15 @@ func _kinds(events: Array[RunEvent]) -> Array:
+ 
+ func test_facing_follows_every_attempt_even_a_bump():
+ 	var play := _play(false)
+-	assert_eq(play.get_facing(), Vector2i.ZERO, "no facing before the first move")
++	# ADR-0042: the start faces its first open way in up, right, down, left: right here.
++	assert_eq(play.get_facing(), Vector2i.RIGHT, "the start faces its first open way")
+ 	play.try_move(Vector2i.DOWN)
+ 	assert_eq(play.get_facing(), Vector2i.DOWN, "a bump still turns the hero")
+ 	play.try_move(Vector2i.RIGHT)
+ 	assert_eq(play.get_facing(), Vector2i.RIGHT)
++	play.try_move(Vector2i.DOWN)
+ 	play.reset()
+-	assert_eq(play.get_facing(), Vector2i.ZERO, "reset clears it")
++	assert_eq(play.get_facing(), Vector2i.RIGHT, "reset faces the start's way again")
+ 
+ 
+ # Block 4.1q (`ADR-0030`): the way back is the tile the hero came from.
+@@ -512,16 +515,24 @@ func test_the_rule_book_moves_a_rule_to_another_place():
+ 	assert_eq(book.get_rules(), [a, b, c] as Array[Rule], "out of range changes nothing")
+ 
+ 
+-# ADR-0023: edit mode keeps the picture cards and adds a tray of pieces.
+-func test_edit_mode_shows_a_tray_of_pieces_and_picture_cards():
++# ADR-0023, ADR-0041: edit mode keeps the picture cards; the card box's drawers hold the
++# pieces, one drawer at a time.
++func test_edit_mode_shows_the_card_box_and_picture_cards():
+ 	var panel := RulePanel.new()
+ 	panel.set_book(RuleBook.starter())
+-	var pieces := panel.get_pieces()
+-	assert_eq(pieces.size(), Rule.CONDITIONS.size() + Rule.ACTIONS.size(), "one piece each")
+-	assert_false(pieces[0].is_visible_in_tree() or pieces[0].get_parent().get_parent().visible)
++	var box := panel.get_card_box()
++	assert_false(box.visible, "no card box out of edit mode")
+ 	panel.set_editing(true)
+-	assert_true(pieces[0].get_parent().get_parent().visible, "the tray shows while editing")
++	assert_true(box.visible, "the card box shows while editing")
+ 	assert_eq(_edit_cards(panel).size(), 3, "every rule is a card")
++	box.open(Card.ROLE_WHEN)
++	assert_eq(panel.get_pieces().size(), Rule.CONDITIONS.size(), "one piece per condition")
++	box.open(Card.ROLE_DO)
++	assert_eq(panel.get_pieces().size(), Rule.ACTIONS.size(), "one piece per action")
++	box.open(Card.ROLE_STRUCTURE)
++	assert_eq(panel.get_pieces().size(), 3, "Repeat, Until stuck and Otherwise")
++	panel.set_editing(false)
++	assert_false(box.is_drawer_open(), "leaving edit mode closes the drawer")
+ 	panel.free()
+ 
+ 
+@@ -531,6 +542,7 @@ func test_a_tapped_piece_goes_into_the_next_tapped_rule():
+ 	var panel := RulePanel.new()
+ 	panel.set_book(book)
+ 	panel.set_editing(true)
++	panel.get_card_box().open(Card.ROLE_WHEN)
+ 	var dead_end: RulePiece = null
+ 	for piece in panel.get_pieces():
+ 		if piece.key == Rule.CONDITION_DEAD_END:
+@@ -716,7 +728,9 @@ func test_the_rule_panel_shows_and_edits_the_repeat_card():
+ 	assert_eq(panel.get_repeat_text(), "", "no card, no line")
+ 	panel.set_editing(true)
+ 	panel.set_repeat(3)
+-	assert_eq(panel.get_repeat_text(), "Repeat ×3")
++	# While editing the count sits on its chip (`ADR-0041` section 4), not in the words.
++	assert_eq(panel.get_repeat_text(), "Repeat")
++	assert_eq(panel.get_count_chip().text, "×3")
+ 	panel.change_repeat(1)
+ 	assert_eq(book.get_repeat(), 4, "+ adds one")
+ 	panel.set_editing(false)
+@@ -751,28 +765,39 @@ func test_clearing_the_rules_ends_a_repeat():
+ 	assert_false(play.has_passes_left(), "a different book ends the loop too")
+ 
+ 
+-# Push review follow-up: the Repeat buttons themselves, not only the panel's methods.
+-func test_the_repeat_buttons_add_count_and_remove_the_card():
++# Push review follow-up: the Repeat controls themselves, not only the panel's methods. Since
++# block 4.21b the count is a chip with a picker of 2 to 20 (`ADR-0041` section 4).
++func test_the_repeat_card_chip_and_bin_add_count_and_remove_the_card():
+ 	var book := _walker()
+ 	var panel := RulePanel.new()
+ 	panel.set_book(book)
+ 	panel.set_editing(true)
+-	var minus: Button = panel._repeat_edit.get_child(0)
+-	var plus: Button = panel._repeat_edit.get_child(1)
+-	var remove: Button = panel._repeat_edit.get_child(2)
+-	assert_true(panel._add_repeat_button.visible, "+ Repeat shows when there is no card")
+-	panel._add_repeat_button.pressed.emit()
+-	assert_eq(book.get_repeat(), 2, "+ Repeat adds a card at 2")
+-	assert_false(panel._add_repeat_button.visible)
+-	plus.pressed.emit()
+-	assert_eq(book.get_repeat(), 3, "+ counts up")
+-	minus.pressed.emit()
+-	assert_eq(book.get_repeat(), 2, "- counts down")
+-	minus.pressed.emit()
+-	assert_eq(book.get_repeat(), 2, "never below 2")
++	var chip := panel.get_count_chip()
++	var remove := panel.get_loop_button(IconButton.ICON_BIN)
++	assert_false(panel._loop_head.visible, "no loop head without a loop")
++	panel.get_card_box().open(Card.ROLE_STRUCTURE)
++	panel.get_card_box().get_piece(CardCatalogue.STRUCTURE_REPEAT).tapped.emit()
++	_edit_cards(panel)[0].tapped.emit()
++	assert_eq(book.get_repeat(), 2, "the Repeat card, tapped then put on a rule, starts at 2")
++	assert_true(panel._loop_head.visible)
++	assert_true(chip.visible)
++	chip.pressed.emit()
++	assert_true(chip.is_picker_open(), "a tap opens the picker")
++	var values := chip.get_picker().get_values()
++	assert_eq(values.front(), RuleBook.REPEAT_MIN, "from 2")
++	assert_eq(values.back(), RuleBook.REPEAT_MAX, "to 20, nothing else")
++	assert_eq(values.size(), RuleBook.REPEAT_MAX - RuleBook.REPEAT_MIN + 1)
++	assert_true(chip.get_picker().get_button(2).button_pressed, "the count now is marked")
++	chip.get_picker().get_button(7).pressed.emit()
++	assert_eq(book.get_repeat(), 7, "a picked number is the count")
++	assert_false(chip.is_picker_open(), "and the picker closes")
++	assert_eq(chip.text, "×7")
++	chip.pressed.emit()
++	assert_true(panel.handle_escape(), "Esc closes the picker first")
++	assert_false(chip.is_picker_open())
+ 	remove.pressed.emit()
+-	assert_eq(book.get_repeat(), 0, "Remove takes the card away")
+-	assert_true(panel._add_repeat_button.visible)
++	assert_eq(book.get_repeat(), 0, "the bin takes the card away")
++	assert_false(panel._loop_head.visible)
+ 	panel.free()
+ 
+ 
+@@ -838,19 +863,20 @@ func test_the_until_stuck_buttons_and_line():
+ 	var panel := RulePanel.new()
+ 	panel.set_book(book)
+ 	panel.set_editing(true)
+-	assert_true(panel._add_until_button.visible)
+-	panel._add_until_button.pressed.emit()
+-	assert_true(book.is_until_stuck(), "+ Until stuck adds the card")
+-	assert_false(panel._add_until_button.visible or panel._add_repeat_button.visible)
++	panel.get_card_box().open(Card.ROLE_STRUCTURE)
++	panel.get_card_box().get_piece(CardCatalogue.STRUCTURE_UNTIL_STUCK).tapped.emit()
++	panel.tap_new_rule()
++	assert_true(book.is_until_stuck(), "the Until stuck card, put on the slot, adds the loop")
+ 	assert_eq(panel.get_repeat_text(), "Repeat until stuck")
+-	assert_false(panel._repeat_edit.get_child(0).visible, "no count to change")
++	assert_false(panel.get_count_chip().visible, "no count to change")
++	assert_true(panel.get_loop_button(IconButton.ICON_BIN).visible, "but a bin")
+ 	panel.set_editing(false)
+ 	panel.show_pass(3, 0)
+ 	assert_eq(panel.get_repeat_text(), "Repeat until stuck   round 3", "it counts the rounds")
+ 	assert_true(panel.get_python().contains("while not hero.stuck():  # round 3"))
+ 	panel.set_editing(true)
+-	panel._repeat_edit.get_child(2).pressed.emit()
+-	assert_false(book.is_until_stuck(), "Remove takes it away")
++	panel.get_loop_button(IconButton.ICON_BIN).pressed.emit()
++	assert_false(book.is_until_stuck(), "the bin takes it away")
+ 	panel.free()
+ 
+ 
+@@ -955,13 +981,13 @@ func test_the_rule_panel_shows_skips_and_switches_otherwise():
+ 	assert_eq(panel.get_check(2), RuleCard.CHECK_SKIPPED)
+ 	assert_eq(panel.get_pointer(), 2, "the pointer stops on a skipped rule")
+ 	panel.set_editing(true)
+-	var switches: Array[CheckBox] = []
+-	for node in panel.find_children("*", "CheckBox", true, false):
+-		if node.text == "otherwise":
+-			switches.append(node)
+-	assert_eq(switches.size(), book.size() - 1, "every rule but the first has the switch")
+-	switches[0].toggled.emit(true)
+-	assert_true(book.get_rules()[1].otherwise, "the switch sets rule 2's otherwise")
++	# ADR-0041: "otherwise" is a card from the Repeat & join drawer, put on a rule.
++	panel.get_card_box().open(Card.ROLE_STRUCTURE)
++	panel.get_card_box().get_piece(CardCatalogue.STRUCTURE_OTHERWISE).tapped.emit()
++	for node in panel.find_children("*", "EditRuleCard", true, false):
++		if node.index == 1:
++			node.tapped.emit()
++	assert_true(book.get_rules()[1].otherwise, "the card sets rule 2's otherwise")
+ 	assert_true(panel.get_python().contains("elif hero."), "and the code shows elif")
+ 	panel.free()
+ 
+diff --git a/game/tests/unit/test_telemetry_sink.gd b/game/tests/unit/test_telemetry_sink.gd
+index 66fb34b..86a02cb 100644
+--- a/game/tests/unit/test_telemetry_sink.gd
++++ b/game/tests/unit/test_telemetry_sink.gd
+@@ -256,6 +256,17 @@ func test_rule_changes_record_the_switched_on_rules_by_name():
+ 	assert_eq(record["rules"], ["only_one_way_on->take_that_way"])
+ 
+ 
++# ADR-0041: an unfinished rule never runs, so it is not part of the recorded program.
++func test_rule_changes_leave_out_an_unfinished_rule():
++	var sink := _sink()
++	var book := RuleBook.new()
++	book.add(Rule.new(Rule.EMPTY, Rule.ACTION_TURN_BACK))
++	book.add(Rule.new(Rule.CONDITION_DEAD_END, Rule.ACTION_TURN_BACK))
++	sink.record_rules(book)
++	var record: Dictionary = _read(sink)[1]
++	assert_eq(record["rules"], ["dead_end->turn_back"], "only the rule that runs")
++
++
+ # Push review, 2026-12-08: an "otherwise" switch or a loop card changes the record too, with
+ # fixed-list fields only.
+ func test_rule_changes_record_chains_and_the_loop_card():

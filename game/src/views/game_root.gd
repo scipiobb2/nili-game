@@ -269,6 +269,8 @@ func _on_move_attempted(direction: Vector2i) -> void:
 	var from := _manual_play.get_current_position()
 	var result := _manual_play.try_move(direction)
 	_forward_events()
+	# A bump turns the hero too (`ADR-0010`), so the nose follows before either branch.
+	_hero_view.set_facing(_manual_play.get_facing())
 	_log_strip.add_move(direction, result.is_moved(), 0)
 	if result.is_blocked():
 		_hero_view.play_bonk(direction)
@@ -470,6 +472,7 @@ func _stop_pass() -> void:
 	_set_queued(0)
 	_shown_chalk.clear()
 	_world_view.set_chalk(_shown_chalk)
+	_hero_view.chance_view.hide_roll()
 	if _rule_panel != null:
 		_rule_panel.set_locked(false)
 		_rule_panel.clear_checks()
@@ -823,6 +826,10 @@ func _progress_store(known_cards: Array[String]) -> ProgressStore:
 
 
 func _build_rule_panel() -> void:
+	# The panel's undo limit comes from the config, so it is loaded first (push review,
+	# 2026-12-19).
+	if program_config == null:
+		program_config = load(PROGRAM_PATH)
 	_rule_panel = RulePanel.new()
 	_rule_panel.anchor_left = 1.0
 	_rule_panel.anchor_right = 1.0
@@ -873,8 +880,10 @@ func _on_rules_changed() -> void:
 	var no_run_note := (
 		note.contains(NO_RULES_NOTE) or note.contains(UNFINISHED_RULE_NOTE.split("%d")[1])
 	)
-	if _rule_book.has_enabled_rules() and no_run_note:
-		_rule_panel.set_note("")
+	# An edit can also change which rule the hint names, or remove it (push review,
+	# 2026-12-19), so the hint is worked out again.
+	if no_run_note:
+		_rule_panel.set_note("" if _rule_book.has_enabled_rules() else _no_rules_note())
 	if _telemetry != null:
 		_telemetry.record_rules(_rule_book)
 

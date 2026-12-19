@@ -17,8 +17,11 @@ left open when `ADR-0040` reopened it:
    right, down, left (`RuleRunner.WAY_ORDER`), up when the start is closed in. A restart
    faces it again. Every move attempt still turns the hero to that way, a bump included
    (`ADR-0010`).
-3. **A blocked step is a bump.** "Step" into a wall, the edge or chalk leaves the hero
-   where it is, facing the wall, with a bump in the log, as an arrow key would.
+3. **A blocked step is a bump.** "Step" into a wall or the edge leaves the hero where it
+   is, facing the wall, with a bump in the log, as an arrow key would. Chalk does not
+   block a step (point 5). Corrected 2026-12-19 after the push review, which found this
+   point and point 5 disagreeing; the game and both libraries already did point 5, and a
+   stored case now pins it.
 4. **What counts as progress (X1)** for "repeat until stuck" and for dropping the Go
    queue: a move that happened, a chalk mark, a turn. A bump does not. The hero library's
    `stuck()` counts the same way.

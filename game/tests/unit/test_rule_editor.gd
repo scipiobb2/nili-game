@@ -74,7 +74,7 @@ func test_a_loop_round_only_unfinished_rules_has_pass():
 			. join(
 				[
 					RuleBook.PYTHON_REPEAT_HEADER,
-					"# (no rules on: the hero waits for you)",
+					RuleBook.NO_RULE_CAN_RUN_NOTE,
 					"for _ in range(3):",
 					"    # rule 1: not finished",
 					"    pass",
@@ -138,18 +138,25 @@ func test_every_rule_name_is_a_card_once_in_its_drawer():
 			assert_true(CardCatalogue.SECTION_WORDS.has(card.section), card.key)
 
 
-# U13: the words on screen are the vocabulary's Word column.
+# U13: the words on screen are the vocabulary's Word column, matched card by card through
+# the Code column (push review, 2026-12-19: not just any word of the table).
 func test_every_card_word_is_the_vocabularys_word():
 	var text := FileAccess.get_file_as_string(ProjectSettings.globalize_path(VOCABULARY_PATH))
 	assert_ne(text, "", "the vocabulary file is readable")
-	var words := []
+	var words_by_code := {}
 	for line in text.split("\n"):
 		var cells := line.split("|")
-		# A table row: | concept | icon | shape | "word" | code |
+		# A table row: | concept | icon | shape | "word" | `code()` |
 		if cells.size() >= 6 and cells[4].strip_edges().begins_with('"'):
-			words.append(cells[4].strip_edges().trim_prefix('"').trim_suffix('"'))
+			var word := cells[4].strip_edges().trim_prefix('"').trim_suffix('"')
+			words_by_code[cells[5].strip_edges()] = word
 	for card in CardCatalogue.new().all():
-		assert_has(words, card.words, "%s's words are in the vocabulary" % card.key)
+		if card.role == Card.ROLE_STRUCTURE:
+			assert_true(words_by_code.values().has(card.words), card.key)
+			continue
+		var code := "`%s()`" % card.key
+		assert_true(words_by_code.has(code), "%s has a vocabulary row" % card.key)
+		assert_eq(words_by_code.get(code), card.words, "%s's word" % card.key)
 
 
 # --- The card box (design section 1) ---
@@ -164,12 +171,31 @@ func test_the_card_box_opens_one_drawer_at_a_time_in_catalogue_order():
 	var keys := []
 	for piece in panel.get_pieces():
 		keys.append(piece.key)
-	var expected := []
-	for card in CardCatalogue.new().for_role(Card.ROLE_DO):
-		expected.append(card.key)
-	assert_eq(keys, expected, "the Do cards in the card list's order, section by section")
+	# Pinned here, not read back from the card list (push review, 2026-12-19): Move, then
+	# Marks, then Chance, each in the catalogue's order.
 	assert_eq(
-		keys.slice(0, 3), [Rule.ACTION_TAKE_THAT_WAY, Rule.ACTION_TURN_BACK, Rule.ACTION_STEP]
+		keys,
+		[
+			Rule.ACTION_TAKE_THAT_WAY,
+			Rule.ACTION_TURN_BACK,
+			Rule.ACTION_STEP,
+			Rule.ACTION_TURN_LEFT,
+			Rule.ACTION_TURN_RIGHT,
+			Rule.ACTION_STEP_TO_EXIT,
+			Rule.ACTION_CHALK_HERE,
+			Rule.ACTION_PICK_A_WAY,
+		]
+	)
+	assert_eq(
+		CardCatalogue.new().sections_for(Card.ROLE_WHEN),
+		(
+			[
+				CardCatalogue.SECTION_AROUND_ME,
+				CardCatalogue.SECTION_FACING,
+				CardCatalogue.SECTION_MEMORY,
+			]
+			as Array[String]
+		)
 	)
 	box.get_tab(Card.ROLE_DO).pressed.emit()
 	assert_false(box.is_drawer_open(), "a second tap on its tab closes it")
@@ -356,19 +382,25 @@ func test_edit_history_keeps_at_most_its_limit_newest_last():
 func test_undo_takes_back_each_kind_of_edit():
 	var book := _book([[Rule.CONDITION_ONE_WAY_ON, Rule.ACTION_TAKE_THAT_WAY]])
 	var panel := _panel(book)
-	var start := book.copy()
-	panel.put_piece(0, RulePiece.KIND_ACTION, Rule.ACTION_TURN_BACK)
-	panel.add_rule_with(RulePiece.KIND_CONDITION, Rule.CONDITION_DEAD_END)
-	panel.set_otherwise(1, true)
-	panel.set_repeat(5)
-	panel.set_until_stuck(true)
-	panel.move_rule(1, -1)
-	panel.toggle_rule(0)
-	panel.remove_rule(0)
-	for edit in 8:
-		assert_true(panel.can_undo(), "edit %d can be undone" % (8 - edit))
+	var edits := [
+		func(): panel.put_piece(0, RulePiece.KIND_ACTION, Rule.ACTION_TURN_BACK),
+		func(): panel.add_rule_with(RulePiece.KIND_CONDITION, Rule.CONDITION_DEAD_END),
+		func(): panel.set_otherwise(1, true),
+		func(): panel.set_repeat(5),
+		func(): panel.set_until_stuck(true),
+		func(): panel.move_rule(1, -1),
+		func(): panel.toggle_rule(0),
+		func(): panel.remove_rule(0),
+	]
+	# The program before each edit (push review, 2026-12-19: each undo, not only the last).
+	var before: Array[RuleBook] = []
+	for edit in edits:
+		before.append(book.copy())
+		edit.call()
+	for step in range(edits.size() - 1, -1, -1):
+		assert_true(panel.can_undo(), "edit %d can be undone" % (step + 1))
 		panel.undo()
-	assert_true(book.same_as(start), "back to the start")
+		assert_true(book.same_as(before[step]), "undo %d gives the program before it" % (step + 1))
 	assert_false(panel.can_undo())
 	panel.free()
 
@@ -459,5 +491,59 @@ func test_in_the_code_view_every_drawer_card_fits_its_code_line():
 				. get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, RulePiece.CODE_FONT_SIZE)
 				. x
 			)
-			assert_gt(piece.get_combined_minimum_size().x, width, line)
+			# The room the line is drawn in, not the whole card (push review, 2026-12-19):
+			# a Do card loses its arrow tip.
+			var card := Rect2(Vector2.ZERO, piece.get_combined_minimum_size())
+			var room := card.size.x
+			if piece.kind == RulePiece.KIND_ACTION:
+				room = piece._do_inner(card).size.x
+			assert_gte(room, width, line)
+	panel.free()
+
+
+# Push review, 2026-12-19: a move refused during a Go does not move the selection either.
+func test_a_refused_move_keeps_the_selection():
+	var panel := _panel(
+		_book(
+			[
+				[Rule.CONDITION_ONE_WAY_ON, Rule.ACTION_TAKE_THAT_WAY],
+				[Rule.CONDITION_DEAD_END, Rule.ACTION_TURN_BACK],
+			]
+		)
+	)
+	panel.tap_rule(0)
+	panel.set_locked(true)
+	panel.move_rule(0, 1)
+	assert_eq(panel.get_selected(), 0)
+	panel.remove_rule(0)
+	assert_eq(panel.get_selected(), 0)
+	panel.free()
+
+
+# Push review, 2026-12-19: undo, and leaving edit mode, close an open picker.
+func test_undo_and_done_close_the_count_picker():
+	var panel := _panel(_book([[Rule.CONDITION_ONE_WAY_ON, Rule.ACTION_TAKE_THAT_WAY]]))
+	panel.set_repeat(2)
+	panel.set_repeat(7)
+	var chip := panel.get_count_chip()
+	chip.pressed.emit()
+	panel.undo()
+	assert_false(chip.is_picker_open(), "undo closes it")
+	assert_eq(chip.text, "×2")
+	chip.pressed.emit()
+	panel.set_editing(false)
+	assert_false(chip.is_picker_open(), "Done closes it")
+	panel.free()
+
+
+# Push review, 2026-12-19: an unfinished rule says so in play mode too.
+func test_an_unfinished_rule_says_so_out_of_edit_mode():
+	var panel := _panel(_book([[Rule.CONDITION_DEAD_END, Rule.EMPTY]]))
+	panel.set_editing(false)
+	var cards := []
+	for node in panel.find_children("*", "RuleCard", true, false):
+		cards.append(node)
+	assert_eq(cards.size(), 1)
+	assert_eq(cards[0].get_check(), RuleCard.CHECK_UNFINISHED)
+	assert_true(panel.get_python().contains(RuleBook.NO_RULE_CAN_RUN_NOTE))
 	panel.free()

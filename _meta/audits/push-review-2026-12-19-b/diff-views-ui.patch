@@ -1,0 +1,1594 @@
+diff --git a/game/src/views/ui/card_box.gd b/game/src/views/ui/card_box.gd
+new file mode 100644
+index 0000000..a8717f6
+--- /dev/null
++++ b/game/src/views/ui/card_box.gd
+@@ -0,0 +1,270 @@
++extends VBoxContainer
++class_name CardBox
++## The card box of the rule editor (`ADR-0041`, `design/rule-editor.md` section 1): a row
++## of three tabs, When, Do and Repeat & join, each opening a drawer of its cards in
++## sections. In Column the drawer floats beside the panel over the maze and stays open
++## until closed; in Workshop it sits beside the rules and is always open. Cards are
++## dragged out, or tapped and then placed: the panel decides where.
++
++## A card was tapped: its role (`Card.ROLE_*`) and key.
++signal card_tapped(role: String, key: String)
++## The drawer opened or closed; `role` is "" when closed.
++signal drawer_changed(role: String)
++## A drawer opened with cards marked "new" in it: they count as seen.
++signal cards_seen(keys: Array[String])
++
++## Narrow enough that the tabs and the drawer fit beside the rules in Workshop; a long
++## word wraps to a second line.
++const TAB_SIZE := Vector2(76, 52)
++const DRAWER_WIDTH := 300.0
++## The drawer's frame and margins round its list, top and bottom together.
++const DRAWER_PADDING := 24.0
++const SECTION_FONT_SIZE := 15
++const TAB_FONT_SIZE := 15
++
++var _catalogue := CardCatalogue.new()
++var _tabs := {}
++## The drawer: a panel of sections; floats in Column (`top_level`), sits in place in
++## Workshop.
++var _drawer: PanelContainer
++var _drawer_list: VBoxContainer
++var _open_role := ""
++var _floating := true
++var _view := RuleCard.VIEW_PICTURES
++## The pieces now in the drawer, by key.
++var _pieces := {}
++var _held_key := ""
++## Cards marked "new" (`ADR-0041` section 5). A tab keeps its badge until its drawer opens;
++## the cards keep theirs while that drawer stays open, so they can be found in it.
++var _new_cards: Array[String] = []
++var _shown_new: Array[String] = []
++var _tab_badges := {}
++## The row of tabs; the undo button sits at its end.
++var tab_row: HBoxContainer
++
++
++func _init() -> void:
++	tab_row = HBoxContainer.new()
++	tab_row.add_theme_constant_override("separation", 4)
++	var group := ButtonGroup.new()
++	group.allow_unpress = true
++	for role in Card.ROLES:
++		var tab := Button.new()
++		tab.text = CardCatalogue.ROLE_WORDS[role]
++		tab.toggle_mode = true
++		tab.button_group = group
++		tab.focus_mode = Control.FOCUS_NONE
++		tab.custom_minimum_size = TAB_SIZE
++		tab.add_theme_font_size_override("font_size", TAB_FONT_SIZE)
++		tab.autowrap_mode = TextServer.AUTOWRAP_WORD
++		tab.pressed.connect(_on_tab_pressed.bind(role))
++		tab_row.add_child(tab)
++		_tabs[role] = tab
++		var badge := NewBadge.new()
++		badge.visible = false
++		tab.add_child(badge)
++		_tab_badges[role] = badge
++	add_child(tab_row)
++	_drawer = PanelContainer.new()
++	var style := StyleBoxFlat.new()
++	style.bg_color = Color(0.22, 0.22, 0.26)
++	style.set_border_width_all(3)
++	style.border_color = RuleCard.PAPER
++	style.set_content_margin_all(8)
++	_drawer.add_theme_stylebox_override("panel", style)
++	var scroll := ScrollContainer.new()
++	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
++	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
++	_drawer_list = VBoxContainer.new()
++	_drawer_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
++	scroll.add_child(_drawer_list)
++	_drawer.add_child(scroll)
++	_drawer.visible = false
++	_drawer.top_level = true
++	add_child(_drawer)
++
++
++## In Column the drawer floats beside the panel (`floating`); in Workshop it sits in this
++## box under the tabs and is always open.
++func set_floating(floating: bool) -> void:
++	_floating = floating
++	_drawer.top_level = floating
++	# In place, the box and its drawer take the height beside the rules.
++	var vertical := Control.SIZE_EXPAND_FILL if not floating else Control.SIZE_SHRINK_BEGIN
++	_drawer.size_flags_vertical = vertical
++	size_flags_vertical = vertical
++	if not floating and _open_role == "":
++		open(Card.ROLE_WHEN)
++	_place_drawer()
++
++
++func is_floating() -> bool:
++	return _floating
++
++
++## Opens the drawer of `role`, or closes it with "".
++func open(role: String) -> void:
++	if role == "" and not _floating:
++		return
++	_open_role = role
++	for key in _tabs:
++		_tabs[key].set_pressed_no_signal(key == role)
++	_shown_new = _new_in(role)
++	if not _shown_new.is_empty():
++		for key in _shown_new:
++			_new_cards.erase(key)
++		_refresh_tab_badges()
++		cards_seen.emit(_shown_new.duplicate())
++	_fill()
++	_drawer.visible = role != ""
++	_place_drawer()
++	# The new cards have their sizes only after a frame.
++	_place_drawer.call_deferred()
++	drawer_changed.emit(role)
++
++
++func close() -> void:
++	open("")
++
++
++func get_open_role() -> String:
++	return _open_role
++
++
++func is_drawer_open() -> bool:
++	return _drawer.visible
++
++
++func get_drawer() -> Control:
++	return _drawer
++
++
++func get_tab(role: String) -> Button:
++	return _tabs[role]
++
++
++func set_view(view: String) -> void:
++	_view = view
++	for piece in _pieces.values():
++		piece.set_view(view)
++
++
++## Marks the tapped card with the heavy frame and fades the others; "" clears it.
++func set_held(key: String) -> void:
++	_held_key = key
++	for piece_key in _pieces:
++		var piece: Control = _pieces[piece_key]
++		var chosen: bool = piece_key == key
++		piece.set_pointed(chosen)
++		piece.modulate.a = 1.0 if key == "" or chosen else 0.35
++
++
++## The pieces in the open drawer, in order.
++func get_pieces() -> Array[Control]:
++	var pieces: Array[Control] = []
++	for piece in _pieces.values():
++		pieces.append(piece)
++	return pieces
++
++
++func get_piece(key: String) -> Control:
++	return _pieces.get(key)
++
++
++## Marks `keys` "new"; the open drawer's cards keep the marks they show.
++func set_new_cards(keys: Array[String]) -> void:
++	_new_cards = keys.duplicate()
++	_refresh_tab_badges()
++
++
++## Whether `key`'s card shows the "new" badge in the open drawer.
++func shows_new(key: String) -> bool:
++	return _pieces.has(key) and _shown_new.has(key)
++
++
++## Whether `role`'s tab shows the "new" badge.
++func tab_shows_new(role: String) -> bool:
++	return _tab_badges[role].visible
++
++
++func _new_in(role: String) -> Array[String]:
++	var keys: Array[String] = []
++	if role == "":
++		return keys
++	for card in _catalogue.for_role(role):
++		if _new_cards.has(card.key):
++			keys.append(card.key)
++	return keys
++
++
++func _refresh_tab_badges() -> void:
++	for role in _tab_badges:
++		_tab_badges[role].visible = not _new_in(role).is_empty()
++
++
++func _on_tab_pressed(role: String) -> void:
++	open("" if _open_role == role and _floating else role)
++
++
++## Rebuilds the open drawer: a heading per section, then its cards in a wrapping row.
++func _fill() -> void:
++	for child in _drawer_list.get_children():
++		_drawer_list.remove_child(child)
++		child.queue_free()
++	_pieces.clear()
++	if _open_role == "":
++		return
++	for section in _catalogue.sections_for(_open_role):
++		var heading := Label.new()
++		heading.text = CardCatalogue.SECTION_WORDS[section]
++		heading.add_theme_font_size_override("font_size", SECTION_FONT_SIZE)
++		_drawer_list.add_child(heading)
++		var row := HFlowContainer.new()
++		row.add_theme_constant_override("h_separation", 8)
++		row.add_theme_constant_override("v_separation", 8)
++		for card in _catalogue.for_role(_open_role):
++			if card.section != section:
++				continue
++			var piece := _make_piece(card)
++			if _shown_new.has(card.key):
++				piece.add_child(NewBadge.new())
++			row.add_child(piece)
++			_pieces[card.key] = piece
++		_drawer_list.add_child(row)
++	set_view(_view)
++	set_held(_held_key)
++
++
++func _make_piece(card: Card) -> Control:
++	var piece: Control
++	match card.role:
++		Card.ROLE_WHEN:
++			piece = RulePiece.new(RulePiece.KIND_CONDITION, card.key)
++		Card.ROLE_DO:
++			piece = RulePiece.new(RulePiece.KIND_ACTION, card.key)
++		_:
++			piece = StructurePiece.new(card.key)
++	piece.tapped.connect(func(): card_tapped.emit(card.role, card.key))
++	return piece
++
++
++## Floating, the drawer stands to the left of the panel, top to bottom of it.
++func _place_drawer() -> void:
++	if not _floating or not is_inside_tree():
++		return
++	var panel := get_parent_control()
++	while panel != null and not panel is PanelContainer:
++		panel = panel.get_parent_control()
++	if panel == null:
++		return
++	var rect := panel.get_global_rect()
++	_drawer.global_position = Vector2(rect.position.x - DRAWER_WIDTH - 8, rect.position.y)
++	# As tall as its cards, never taller than the panel: it covers no more of the maze than
++	# it needs, and scrolls when the cards do not fit.
++	var content := _drawer_list.get_combined_minimum_size().y + DRAWER_PADDING
++	_drawer.size = Vector2(DRAWER_WIDTH, minf(content, rect.size.y))
++
++
++func _notification(what: int) -> void:
++	if what == NOTIFICATION_RESIZED or what == NOTIFICATION_ENTER_TREE:
++		_place_drawer.call_deferred()
+diff --git a/game/src/views/ui/card_box.gd.uid b/game/src/views/ui/card_box.gd.uid
+new file mode 100644
+index 0000000..c5c98e1
+--- /dev/null
++++ b/game/src/views/ui/card_box.gd.uid
+@@ -0,0 +1 @@
++uid://b3x7torovn64a
+diff --git a/game/src/views/ui/edit_rule_card.gd b/game/src/views/ui/edit_rule_card.gd
+index 637dc7a..c4de553 100644
+--- a/game/src/views/ui/edit_rule_card.gd
++++ b/game/src/views/ui/edit_rule_card.gd
+@@ -6,6 +6,8 @@ class_name EditRuleCard
+ 
+ signal piece_dropped(index: int, piece_kind: String, key: String)
+ signal rule_dropped(from_index: int, to_index: int)
++## A Repeat & join card was dropped on this rule (`ADR-0041`).
++signal structure_dropped(index: int, key: String)
+ 
+ ## The rule's place in the program, from 0.
+ var index: int
+@@ -37,11 +39,35 @@ func _can_drop_data(_at_position: Vector2, data: Variant) -> bool:
+ 		return false
+ 	if data.has("piece_kind"):
+ 		return true
++	if data.has("structure"):
++		# "Otherwise" joins a rule to the one above, so never the first (`ADR-0041`).
++		return data["structure"] != CardCatalogue.STRUCTURE_OTHERWISE or index > 0
+ 	return data.has("rule_index") and data["rule_index"] != index
+ 
+ 
+ func _drop_data(_at_position: Vector2, data: Variant) -> void:
+ 	if data.has("piece_kind"):
+ 		piece_dropped.emit(index, data["piece_kind"], data["key"])
++	elif data.has("structure"):
++		structure_dropped.emit(index, data["structure"])
+ 	else:
+ 		rule_dropped.emit(data["rule_index"], index)
++
++
++## While a card is dragged, the half it would fill gets the hint outline.
++## GDScript calls `RuleCard._notification` too, so a tap after a drag is still not a tap.
++func _notification(what: int) -> void:
++	if what == NOTIFICATION_DRAG_BEGIN and is_inside_tree():
++		var data: Variant = get_viewport().gui_get_drag_data()
++		hint_half = hint_for(data) if _can_drop_data(Vector2.ZERO, data) else ""
++	elif what == NOTIFICATION_DRAG_END:
++		hint_half = ""
++
++
++## Which half a card carrying `data` fills: the piece's "half", or "both" for a rule or a
++## structure (the whole card). It reads the half from the data rather than naming
++## `RulePiece`: that reference made Godot leak every loaded script at exit (2026-12-19).
++static func hint_for(data: Variant) -> String:
++	if not data is Dictionary:
++		return ""
++	return data.get("half", HALF_BOTH)
+diff --git a/game/src/views/ui/icon_button.gd b/game/src/views/ui/icon_button.gd
+new file mode 100644
+index 0000000..2de8861
+--- /dev/null
++++ b/game/src/views/ui/icon_button.gd
+@@ -0,0 +1,109 @@
++extends Button
++class_name IconButton
++## A button drawn as an icon, with its word under it when the view shows words (`ADR-0041`):
++## move up, move down, unjoin, the bin, undo. Placeholder art from the cards' set of shapes;
++## at least 44 by 44 (`design/rule-editor.md`, U4).
++
++const ICON_UP := "up"
++const ICON_DOWN := "down"
++const ICON_UNJOIN := "unjoin"
++const ICON_BIN := "bin"
++const ICON_UNDO := "undo"
++const ICON_PLUS := "plus"
++const ICON_MINUS := "minus"
++const ICONS: Array[String] = [
++	ICON_UP, ICON_DOWN, ICON_UNJOIN, ICON_BIN, ICON_UNDO, ICON_PLUS, ICON_MINUS
++]
++## Each icon's word, shown under it in the Words view and read by tests.
++const WORDS := {
++	ICON_UP: "up",
++	ICON_DOWN: "down",
++	ICON_UNJOIN: "unjoin",
++	ICON_BIN: "bin",
++	ICON_UNDO: "undo",
++	ICON_PLUS: "more",
++	ICON_MINUS: "fewer",
++}
++## The smallest side of a target (WCAG 2.5.5).
++const MIN_SIDE := 44.0
++const WORD_FONT_SIZE := 12
++
++var icon_key: String
++var _with_word := false
++
++
++func _init(key: String = ICON_UP) -> void:
++	assert(ICONS.has(key), "Unknown icon %s" % key)
++	icon_key = key
++	focus_mode = Control.FOCUS_NONE
++	tooltip_text = WORDS[key]
++	custom_minimum_size = Vector2(MIN_SIDE, MIN_SIDE)
++
++
++## Shows the icon's word under it (the Words view), or the icon alone.
++func set_word_shown(shown: bool) -> void:
++	_with_word = shown
++	custom_minimum_size = Vector2(
++		MIN_SIDE + (12.0 if shown else 0.0), MIN_SIDE + (14.0 if shown else 0.0)
++	)
++	queue_redraw()
++
++
++func get_word() -> String:
++	return WORDS[icon_key]
++
++
++func _draw() -> void:
++	# Light on the theme's dark buttons (U5: controls at 3:1 contrast); dimmed when disabled.
++	var ink := RuleCard.PAPER if not disabled else Color(RuleCard.PAPER, 0.3)
++	var top := Rect2(Vector2.ZERO, Vector2(size.x, size.y - (14.0 if _with_word else 0.0)))
++	var c := top.get_center()
++	var r := minf(top.size.x, top.size.y) * 0.28
++	match icon_key:
++		ICON_UP:
++			_arrow(c + Vector2(0, r), c - Vector2(0, r), ink)
++		ICON_DOWN:
++			_arrow(c - Vector2(0, r), c + Vector2(0, r), ink)
++		ICON_PLUS:
++			draw_line(c - Vector2(r, 0), c + Vector2(r, 0), ink, 4.0)
++			draw_line(c - Vector2(0, r), c + Vector2(0, r), ink, 4.0)
++		ICON_MINUS:
++			draw_line(c - Vector2(r, 0), c + Vector2(r, 0), ink, 4.0)
++		ICON_BIN:
++			var body := Rect2(c + Vector2(-r * 0.7, -r * 0.5), Vector2(r * 1.4, r * 1.5))
++			draw_rect(body, ink, false, 3.0)
++			draw_line(c + Vector2(-r, -r * 0.7), c + Vector2(r, -r * 0.7), ink, 3.0)
++			draw_line(c + Vector2(-r * 0.3, -r), c + Vector2(r * 0.3, -r), ink, 3.0)
++			for dx in [-0.3, 0.3]:
++				draw_line(c + Vector2(r * dx, -r * 0.2), c + Vector2(r * dx, r * 0.8), ink, 2.0)
++		ICON_UNDO:
++			draw_arc(c, r, -PI * 0.9, PI * 0.6, 16, ink, 3.0)
++			var tip := c + Vector2(cos(-PI * 0.9), sin(-PI * 0.9)) * r
++			draw_line(tip, tip + Vector2(0, -r * 0.6), ink, 3.0)
++			draw_line(tip, tip + Vector2(r * 0.6, 0), ink, 3.0)
++		ICON_UNJOIN:
++			# Two links pulled apart: a broken chain.
++			draw_arc(c - Vector2(r * 0.7, 0), r * 0.5, PI * 0.35, PI * 1.65, 12, ink, 3.0)
++			draw_arc(c + Vector2(r * 0.7, 0), r * 0.5, -PI * 0.65, PI * 0.65, 12, ink, 3.0)
++			draw_line(c + Vector2(-r * 0.1, -r), c + Vector2(r * 0.1, -r * 0.5), ink, 2.0)
++			draw_line(c + Vector2(-r * 0.1, r * 0.5), c + Vector2(r * 0.1, r), ink, 2.0)
++	if _with_word:
++		var font := ThemeDB.fallback_font
++		var word: String = WORDS[icon_key]
++		var width := font.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, WORD_FONT_SIZE).x
++		draw_string(
++			font,
++			Vector2((size.x - width) * 0.5, size.y - 4),
++			word,
++			HORIZONTAL_ALIGNMENT_LEFT,
++			-1,
++			WORD_FONT_SIZE,
++			ink
++		)
++
++
++func _arrow(from: Vector2, to: Vector2, color: Color) -> void:
++	draw_line(from, to, color, 4.0)
++	var back := (from - to).normalized() * 9.0
++	draw_line(to, to + back.rotated(0.6), color, 4.0)
++	draw_line(to, to + back.rotated(-0.6), color, 4.0)
+diff --git a/game/src/views/ui/icon_button.gd.uid b/game/src/views/ui/icon_button.gd.uid
+new file mode 100644
+index 0000000..db464d5
+--- /dev/null
++++ b/game/src/views/ui/icon_button.gd.uid
+@@ -0,0 +1 @@
++uid://v3awn14xt8k4
+diff --git a/game/src/views/ui/log_strip.gd b/game/src/views/ui/log_strip.gd
+index 9f93afa..6b133c2 100644
+--- a/game/src/views/ui/log_strip.gd
++++ b/game/src/views/ui/log_strip.gd
+@@ -25,7 +25,12 @@ const KIND_BUMP := "bump"
+ const KIND_CHALK := "chalk"
+ const KIND_GOAL := "goal"
+ const KIND_GO := "go"
+-const KINDS: Array[String] = [KIND_MOVE, KIND_BUMP, KIND_CHALK, KIND_GOAL, KIND_GO]
++## A rule's quarter turn (block 4.25).
++const KIND_TURN_LEFT := "turn_left"
++const KIND_TURN_RIGHT := "turn_right"
++const KINDS: Array[String] = [
++	KIND_MOVE, KIND_BUMP, KIND_CHALK, KIND_GOAL, KIND_GO, KIND_TURN_LEFT, KIND_TURN_RIGHT
++]
+ 
+ ## What caused a cell, as the details card names it.
+ const CAUSE_KEY := "key"
+@@ -45,6 +50,8 @@ const SENTENCES := {
+ 	KIND_CHALK: "Chalked this tile",
+ 	KIND_GOAL: "Reached the goal",
+ 	KIND_GO: "Go",
++	KIND_TURN_LEFT: "Turned left",
++	KIND_TURN_RIGHT: "Turned right",
+ }
+ const EMPTY_GO_SENTENCE := "Go: nothing happened"
+ 
+@@ -143,6 +150,12 @@ func _entry(kind: String, direction: Vector2i, cause: int, rule: Rule, chained:
+ 	return entry
+ 
+ 
++## A rule turned the hero: `side` is "left" or "right" (block 4.25).
++func add_turn(side: String, rule_number: int, rule: Rule = null, chained := false) -> void:
++	var kind := KIND_TURN_LEFT if side == "left" else KIND_TURN_RIGHT
++	_add(_entry(kind, Vector2i.ZERO, rule_number, rule, chained))
++
++
+ func add_goal() -> void:
+ 	_add(Entry.new(KIND_GOAL, Vector2i.ZERO, NO_CAUSE))
+ 
+@@ -209,6 +222,10 @@ func entry_text(index: int, view: String) -> String:
+ 				return "hero.move_%s()  # bonk" % DIRECTION_WORDS[entry.direction]
+ 			KIND_CHALK:
+ 				return "hero.chalk_here()"
++			KIND_TURN_LEFT:
++				return "hero.turn_left()"
++			KIND_TURN_RIGHT:
++				return "hero.turn_right()"
+ 			KIND_GOAL:
+ 				return "# goal reached"
+ 			KIND_GO:
+@@ -221,6 +238,10 @@ func entry_text(index: int, view: String) -> String:
+ 				return "bonk"
+ 			KIND_CHALK:
+ 				return "chalk"
++			KIND_TURN_LEFT:
++				return "turn left"
++			KIND_TURN_RIGHT:
++				return "turn right"
+ 			KIND_GOAL:
+ 				return "goal"
+ 			KIND_GO:
+@@ -548,6 +569,28 @@ func _draw_icon(entry: Entry, rect: Rect2) -> void:
+ 				RuleCard.CHALK,
+ 				4.0
+ 			)
++		KIND_TURN_LEFT, KIND_TURN_RIGHT:
++			# A quarter arc ending in an arrowhead, curving to that side.
++			var side := -1.0 if entry.kind == KIND_TURN_LEFT else 1.0
++			var path := PackedVector2Array()
++			for i in 9:
++				var angle := PI * 0.5 * i / 8.0
++				path.append(
++					(
++						centre
++						+ Vector2(
++							side * (half * 0.6 - cos(angle) * half * 0.6),
++							half * 0.6 - sin(angle) * half * 1.2
++						)
++					)
++				)
++			draw_polyline(path, RuleCard.ARROW, 4.0)
++			_arrow(
++				path[-1] - Vector2(side * half * 0.3, 0),
++				path[-1] + Vector2(side * half * 0.2, 0),
++				RuleCard.ARROW,
++				4.0
++			)
+ 		KIND_GO:
+ 			# A play triangle; outlined with a dash beside it when the Go changed nothing.
+ 			var points := PackedVector2Array(
+diff --git a/game/src/views/ui/loop_head.gd b/game/src/views/ui/loop_head.gd
+new file mode 100644
+index 0000000..ad099fd
+--- /dev/null
++++ b/game/src/views/ui/loop_head.gd
+@@ -0,0 +1,64 @@
++extends HBoxContainer
++class_name LoopHead
++## The head of the loop bracket (`ADR-0041`): the loop's words and count, and while editing
++## "−", "+" and a bin. Dragged, it carries the loop to the bin; a loop card dropped on it
++## swaps the loop.
++
++signal structure_dropped(key: String)
++## A click that was not the start of a drag: a chosen loop card can be put here.
++signal tapped
++
++var label: Label
++## True while editing: only then can the head be dragged.
++var editing := false
++var _dragged := false
++
++
++func _init() -> void:
++	label = Label.new()
++	label.add_theme_font_size_override("font_size", 20)
++	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
++	# A long count note ("Repeat ×20   left: 19") must never widen the column.
++	label.clip_text = true
++	label.custom_minimum_size = Vector2(60, 0)
++	label.mouse_filter = Control.MOUSE_FILTER_PASS
++	add_child(label)
++	mouse_filter = Control.MOUSE_FILTER_STOP
++
++
++func _get_drag_data(_at_position: Vector2) -> Variant:
++	if not editing:
++		return null
++	var preview := Label.new()
++	preview.text = label.text
++	preview.add_theme_font_size_override("font_size", 20)
++	set_drag_preview(preview)
++	return {"loop": true}
++
++
++func _can_drop_data(_at_position: Vector2, data: Variant) -> bool:
++	return (
++		editing
++		and data is Dictionary
++		and data.has("structure")
++		and NewRuleSlot.LOOPS.has(data["structure"])
++	)
++
++
++func _drop_data(_at_position: Vector2, data: Variant) -> void:
++	structure_dropped.emit(data["structure"])
++
++
++func _gui_input(event: InputEvent) -> void:
++	if not (event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT):
++		return
++	if event.pressed:
++		_dragged = false
++		return
++	if not _dragged:
++		tapped.emit()
++
++
++func _notification(what: int) -> void:
++	if what == NOTIFICATION_DRAG_BEGIN:
++		_dragged = true
+diff --git a/game/src/views/ui/loop_head.gd.uid b/game/src/views/ui/loop_head.gd.uid
+new file mode 100644
+index 0000000..282a674
+--- /dev/null
++++ b/game/src/views/ui/loop_head.gd.uid
+@@ -0,0 +1 @@
++uid://dn425g7fw8kvw
+diff --git a/game/src/views/ui/new_badge.gd b/game/src/views/ui/new_badge.gd
+new file mode 100644
+index 0000000..939d73b
+--- /dev/null
++++ b/game/src/views/ui/new_badge.gd
+@@ -0,0 +1,52 @@
++extends Control
++class_name NewBadge
++## The "new" mark on a card box tab and on a card (`ADR-0041`, section 5): a star outline and
++## the word, on paper with an ink border, in the top-right corner of what it marks. It never
++## takes a click.
++
++const WORD := "new"
++const SIZE := Vector2(52, 20)
++const FONT_SIZE := 13
++
++
++func _init() -> void:
++	mouse_filter = Control.MOUSE_FILTER_IGNORE
++	custom_minimum_size = SIZE
++	size = SIZE
++
++
++func _notification(what: int) -> void:
++	if what == NOTIFICATION_PARENTED or what == NOTIFICATION_RESIZED:
++		_place.call_deferred()
++
++
++## In the top-right corner of the parent.
++func _place() -> void:
++	var parent := get_parent_control()
++	if parent != null:
++		position = Vector2(parent.size.x - SIZE.x - 2, 2)
++
++
++func _draw() -> void:
++	var box := StyleBoxFlat.new()
++	box.bg_color = RuleCard.PAPER
++	box.set_corner_radius_all(6)
++	box.set_border_width_all(2)
++	box.border_color = RuleCard.INK
++	draw_style_box(box, Rect2(Vector2.ZERO, SIZE))
++	var centre := Vector2(11, SIZE.y * 0.5)
++	var points := PackedVector2Array()
++	for i in 11:
++		var radius := 7.0 if i % 2 == 0 else 3.0
++		var angle := -PI * 0.5 + i * PI / 5.0
++		points.append(centre + Vector2(cos(angle), sin(angle)) * radius)
++	draw_polyline(points, RuleCard.INK, 1.5)
++	draw_string(
++		ThemeDB.fallback_font,
++		Vector2(20, SIZE.y * 0.5 + FONT_SIZE * 0.35),
++		WORD,
++		HORIZONTAL_ALIGNMENT_LEFT,
++		-1,
++		FONT_SIZE,
++		RuleCard.INK
++	)
+diff --git a/game/src/views/ui/new_badge.gd.uid b/game/src/views/ui/new_badge.gd.uid
+new file mode 100644
+index 0000000..e059130
+--- /dev/null
++++ b/game/src/views/ui/new_badge.gd.uid
+@@ -0,0 +1 @@
++uid://bcatkr0ypgcjr
+diff --git a/game/src/views/ui/new_rule_slot.gd b/game/src/views/ui/new_rule_slot.gd
+new file mode 100644
+index 0000000..9f32818
+--- /dev/null
++++ b/game/src/views/ui/new_rule_slot.gd
+@@ -0,0 +1,84 @@
++extends Control
++class_name NewRuleSlot
++## The dashed "+ new rule" slot at the end of the rules (`ADR-0041`). A When or Do card put
++## here starts a rule whose other half is "?"; a loop card put here wraps the program, also
++## an empty one. Tapped, it reports the tap; the panel decides what the chosen card does.
++
++signal tapped
++## A When or Do card was dropped: its piece kind (`RulePiece.KIND_*`) and key.
++signal piece_dropped(piece_kind: String, key: String)
++## A Repeat & join card was dropped.
++signal structure_dropped(key: String)
++
++const TEXT := "+ new rule"
++const HEIGHT := 76.0
++const LOOPS: Array[String] = [CardCatalogue.STRUCTURE_REPEAT, CardCatalogue.STRUCTURE_UNTIL_STUCK]
++
++## True while a card is chosen or dragged that may go here: the outline is heavier.
++var hinted := false:
++	set(value):
++		hinted = value
++		queue_redraw()
++var _dragged := false
++
++
++func _init() -> void:
++	custom_minimum_size = Vector2(250, HEIGHT)
++	mouse_filter = Control.MOUSE_FILTER_STOP
++
++
++func _can_drop_data(_at_position: Vector2, data: Variant) -> bool:
++	return accepts(data)
++
++
++## Whether a drag carrying `data` may be dropped here.
++func accepts(data: Variant) -> bool:
++	if not data is Dictionary:
++		return false
++	return data.has("piece_kind") or (data.has("structure") and LOOPS.has(data["structure"]))
++
++
++func _drop_data(_at_position: Vector2, data: Variant) -> void:
++	if data.has("piece_kind"):
++		piece_dropped.emit(data["piece_kind"], data["key"])
++	else:
++		structure_dropped.emit(data["structure"])
++
++
++func _gui_input(event: InputEvent) -> void:
++	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
++		accept_event()
++		if not event.pressed:
++			tapped.emit()
++
++
++func _notification(what: int) -> void:
++	if what == NOTIFICATION_DRAG_BEGIN and is_inside_tree():
++		hinted = accepts(get_viewport().gui_get_drag_data())
++	elif what == NOTIFICATION_DRAG_END:
++		hinted = false
++
++
++func _draw() -> void:
++	var rect := Rect2(Vector2.ZERO, size).grow(-3)
++	var corners := [
++		rect.position,
++		Vector2(rect.end.x, rect.position.y),
++		rect.end,
++		Vector2(rect.position.x, rect.end.y)
++	]
++	for i in 4:
++		draw_dashed_line(
++			corners[i], corners[(i + 1) % 4], RuleCard.PAPER, 4.0 if hinted else 2.0, 8.0
++		)
++	var font := ThemeDB.fallback_font
++	var width := font.get_string_size(TEXT, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
++	draw_string(
++		font,
++		Vector2((size.x - width) * 0.5, size.y * 0.5 + 6),
++		TEXT,
++		HORIZONTAL_ALIGNMENT_LEFT,
++		-1,
++		18,
++		RuleCard.PAPER
++	)
+diff --git a/game/src/views/ui/new_rule_slot.gd.uid b/game/src/views/ui/new_rule_slot.gd.uid
+new file mode 100644
+index 0000000..6078105
+--- /dev/null
++++ b/game/src/views/ui/new_rule_slot.gd.uid
+@@ -0,0 +1 @@
++uid://ccc20c85bacgt
+diff --git a/game/src/views/ui/number_picker.gd b/game/src/views/ui/number_picker.gd
+new file mode 100644
+index 0000000..8117fb6
+--- /dev/null
++++ b/game/src/views/ui/number_picker.gd
+@@ -0,0 +1,62 @@
++extends PanelContainer
++class_name NumberPicker
++## The picker a value chip opens (`ADR-0041`): one big button per allowed number in a grid,
++## the chosen one pressed. It floats under its chip, over whatever is there, and closes on
++## a pick, on a second tap of the chip, or on Esc when no Go plays.
++
++signal picked(value: int)
++
++const COLUMNS := 5
++const BUTTON_SIDE := 48.0
++const FONT_SIZE := 18
++
++var _grid: GridContainer
++var _buttons := {}
++
++
++func _init() -> void:
++	top_level = true
++	visible = false
++	var style := StyleBoxFlat.new()
++	style.bg_color = Color(0.22, 0.22, 0.26)
++	style.set_border_width_all(3)
++	style.border_color = RuleCard.PAPER
++	style.set_content_margin_all(6)
++	add_theme_stylebox_override("panel", style)
++	_grid = GridContainer.new()
++	_grid.columns = COLUMNS
++	add_child(_grid)
++
++
++## Fills the grid with `values`, marks `current`, and shows it under `below`.
++func show_values(values: Array[int], current: int, below: Rect2) -> void:
++	for child in _grid.get_children():
++		_grid.remove_child(child)
++		child.queue_free()
++	_buttons.clear()
++	for value in values:
++		var button := Button.new()
++		button.text = str(value)
++		button.toggle_mode = true
++		button.button_pressed = value == current
++		button.focus_mode = Control.FOCUS_NONE
++		button.custom_minimum_size = Vector2(BUTTON_SIDE, BUTTON_SIDE)
++		button.add_theme_font_size_override("font_size", FONT_SIZE)
++		button.pressed.connect(func(): picked.emit(value))
++		_grid.add_child(button)
++		_buttons[value] = button
++	reset_size()
++	var width := get_combined_minimum_size().x
++	# Under the chip, right edges aligned, so it never runs off the right of the screen.
++	global_position = Vector2(below.end.x - width, below.end.y + 4)
++	visible = true
++
++
++## The button for `value`, or null.
++func get_button(value: int) -> Button:
++	return _buttons.get(value)
++
++
++## The numbers it offers, in order.
++func get_values() -> Array:
++	return _buttons.keys()
+diff --git a/game/src/views/ui/number_picker.gd.uid b/game/src/views/ui/number_picker.gd.uid
+new file mode 100644
+index 0000000..fc19f73
+--- /dev/null
++++ b/game/src/views/ui/number_picker.gd.uid
+@@ -0,0 +1 @@
++uid://bp5qd0e2ro7db
+diff --git a/game/src/views/ui/rule_bin.gd b/game/src/views/ui/rule_bin.gd
+new file mode 100644
+index 0000000..b7ea864
+--- /dev/null
++++ b/game/src/views/ui/rule_bin.gd
+@@ -0,0 +1,59 @@
++extends Control
++class_name RuleBin
++## The bin at the bottom of the rules (`ADR-0041`). It shows only while a rule or the loop's
++## head is dragged; dropped here, that rule or loop is taken away. Cards from the drawer
++## are not taken: dropped anywhere they cannot go, they go back to the drawer.
++
++signal rule_dropped(index: int)
++signal loop_dropped
++
++const WORD := "bin"
++const HEIGHT := 56.0
++
++
++func _init() -> void:
++	custom_minimum_size = Vector2(0, HEIGHT)
++	mouse_filter = Control.MOUSE_FILTER_STOP
++	visible = false
++
++
++## Whether a drag carrying `data` may be dropped here.
++func accepts(data: Variant) -> bool:
++	return data is Dictionary and (data.has("rule_index") or data.has("loop"))
++
++
++func _can_drop_data(_at_position: Vector2, data: Variant) -> bool:
++	return accepts(data)
++
++
++func _drop_data(_at_position: Vector2, data: Variant) -> void:
++	if data.has("rule_index"):
++		rule_dropped.emit(data["rule_index"])
++	else:
++		loop_dropped.emit()
++
++
++func _notification(what: int) -> void:
++	if what == NOTIFICATION_DRAG_BEGIN and is_inside_tree():
++		visible = accepts(get_viewport().gui_get_drag_data())
++	elif what == NOTIFICATION_DRAG_END:
++		visible = false
++
++
++func _draw() -> void:
++	var rect := Rect2(Vector2.ZERO, size).grow(-2)
++	var box := StyleBoxFlat.new()
++	box.bg_color = RuleCard.PAPER
++	box.set_corner_radius_all(10)
++	box.set_border_width_all(3)
++	box.border_color = RuleCard.INK
++	draw_style_box(box, rect)
++	var c := Vector2(size.x * 0.5 - 30, size.y * 0.5)
++	var r := 14.0
++	var ink := RuleCard.INK
++	draw_rect(Rect2(c + Vector2(-r * 0.7, -r * 0.5), Vector2(r * 1.4, r * 1.5)), ink, false, 3.0)
++	draw_line(c + Vector2(-r, -r * 0.7), c + Vector2(r, -r * 0.7), ink, 3.0)
++	draw_line(c + Vector2(-r * 0.3, -r), c + Vector2(r * 0.3, -r), ink, 3.0)
++	draw_string(
++		ThemeDB.fallback_font, c + Vector2(r + 10, 7), WORD, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, ink
++	)
+diff --git a/game/src/views/ui/rule_bin.gd.uid b/game/src/views/ui/rule_bin.gd.uid
+new file mode 100644
+index 0000000..1cfd1da
+--- /dev/null
++++ b/game/src/views/ui/rule_bin.gd.uid
+@@ -0,0 +1 @@
++uid://cbgye6mqkx5hq
+diff --git a/game/src/views/ui/rule_card.gd b/game/src/views/ui/rule_card.gd
+index 30a43c8..b90906e 100644
+--- a/game/src/views/ui/rule_card.gd
++++ b/game/src/views/ui/rule_card.gd
+@@ -18,6 +18,8 @@ const HALF_DO := "do"
+ const VIEW_PICTURES := "pictures"
+ const VIEW_SYMBOLS := "symbols"
+ const VIEW_WORDS := "words"
++## The whole program as text; a piece in the drawer shows its code line (`ADR-0041`).
++const VIEW_CODE := "code"
+ 
+ ## What the last Go said about this rule (`ADR-0015`): not reached, held, or did not hold.
+ ## Shown as a tick or cross with a word, never by colour alone.
+@@ -30,14 +32,34 @@ const CHECK_SKIPPED := "skipped"
+ ## Said no in its turn, but would say yes where the hero stands now: checked too early
+ ## (`ADR-0035`). A hollow tick and the words.
+ const CHECK_MISSED := "too late"
++## An unfinished rule during a Go: skipped, with these words (`ADR-0041`).
++const CHECK_UNFINISHED := "not finished"
++## What an empty half shows.
++const UNFINISHED_MARK := "?"
+ 
+ ## The situation each condition stands for, as a 3x3 picture with the hero in the middle,
+-## facing up. "#" wall, "." open, "^" the one way on, "b" the way back (dashed), "x" chalk.
++## facing up. "#" wall, "." open, "^" "<" ">" a way on (an arrow that way), "b" the way back
++## (dashed), "x" chalk, "c" a breadcrumb, "K" the hero on a breadcrumb, "G" the exit (a flag), "F" the hero with its
++## nose up: it faces up (block 4.25).
+ const PICTURES := {
+ 	Rule.CONDITION_ONE_WAY_ON: ["#^#", "#H#", "#b#"],
+ 	Rule.CONDITION_DEAD_END: ["###", "#H#", "#b#"],
+ 	Rule.CONDITION_LEADS_NOWHERE: ["#x#", "xHx", "#b#"],
++	Rule.CONDITION_AT_CROSSROADS: ["#^#", "<H>", "#b#"],
++	Rule.CONDITION_BEEN_HERE: ["#c#", "cKc", "#c#"],
++	Rule.CONDITION_EXIT_NEXT_TO_ME: ["#.#", ".HG", "#b#"],
++	Rule.CONDITION_WALL_AHEAD: [".#.", ".F.", "..."],
++	Rule.CONDITION_WALL_LEFT: ["...", "#F.", "..."],
++	Rule.CONDITION_WALL_RIGHT: ["...", ".F#", "..."],
+ }
++## The way each facing card's symbol points: ahead is up, as in the pictures.
++const FACING_SYMBOL_WAYS := {
++	Rule.CONDITION_WALL_AHEAD: Vector2.UP,
++	Rule.CONDITION_WALL_LEFT: Vector2.LEFT,
++	Rule.CONDITION_WALL_RIGHT: Vector2.RIGHT,
++}
++## The arrow each way-on mark draws, from the tile's centre.
++const PICTURE_ARROWS := {"^": Vector2.UP, "<": Vector2.LEFT, ">": Vector2.RIGHT}
+ 
+ const PAPER := Color(0.95, 0.93, 0.87)
+ const INK := Color(0.16, 0.16, 0.22)
+@@ -46,6 +68,9 @@ const FLOOR := Color(0.93, 0.91, 0.85)
+ const HERO := Color(0.98, 0.78, 0.15)
+ const ARROW := Color(0.09, 0.37, 0.65)
+ const CHALK := Color(0.35, 0.33, 0.4)
++const CRUMB := Color(0.55, 0.42, 0.25)
++## A crumb's radius in a card picture, as a share of a picture tile: big enough to read.
++const CARD_CRUMB_SHARE := 0.2
+ 
+ var rule: Rule
+ var view := VIEW_PICTURES
+@@ -66,6 +91,12 @@ var in_chain := false:
+ 		in_chain = value
+ 		custom_minimum_size.y = CHAINED_HEIGHT if value else HEIGHT
+ 		queue_redraw()
++## The half a chosen or dragged card would fill, outlined heavy and dashed: "when", "do",
++## "both", or "" for none (`ADR-0041`).
++var hint_half := "":
++	set(value):
++		hint_half = value
++		queue_redraw()
+ ## Play-mode cards flip on a click; edit-mode cards and pieces report a tap instead.
+ var flips_on_click := true
+ ## Set when a drag starts after the press, so the release is not taken for a tap.
+@@ -148,11 +179,13 @@ func _draw() -> void:
+ 	var do_rect := Rect2(size.x * 0.58, 0, size.x * 0.42, size.y)
+ 	_draw_when_box(when_rect, alpha)
+ 	_draw_do_arrow(do_rect, alpha)
+-	if _is_flipped:
++	if not rule.is_finished():
++		_draw_unfinished(when_rect, do_rect, alpha)
++	elif _is_flipped:
+ 		_draw_back(when_rect, do_rect, alpha)
+ 	elif view == VIEW_WORDS:
+-		_text(Rule.CONDITION_WORDS[rule.condition], when_rect, 16, alpha)
+-		_text(Rule.ACTION_WORDS[rule.action], _do_inner(do_rect), 16, alpha)
++		_text(_words(rule.condition), when_rect, 16, alpha)
++		_text(_words(rule.action), _do_inner(do_rect), 16, alpha)
+ 	else:
+ 		if view == VIEW_PICTURES and PICTURES.has(rule.condition):
+ 			_draw_picture(
+@@ -174,8 +207,19 @@ func _draw() -> void:
+ 		_draw_chain_tag(when_rect)
+ 	if _check != CHECK_NONE:
+ 		# Across the gap between the halves: empty in every view, so it hides no picture.
+-		var width := 84.0 if _check in [CHECK_SKIPPED, CHECK_MISSED] else 58.0
++		var width := 58.0
++		if _check in [CHECK_SKIPPED, CHECK_MISSED]:
++			width = 84.0
++		elif _check == CHECK_UNFINISHED:
++			width = 112.0
+ 		_draw_check_badge(Rect2(Vector2(size.x * 0.57 - width * 0.5, 2), Vector2(width, 24)))
++	if hint_half != "":
++		var target := Rect2(Vector2.ZERO, size)
++		if hint_half == HALF_WHEN:
++			target = when_rect
++		elif hint_half == HALF_DO:
++			target = do_rect
++		_hint_outline(target.grow(3))
+ 	if _is_pointed:
+ 		var frame := StyleBoxFlat.new()
+ 		frame.draw_center = false
+@@ -185,13 +229,57 @@ func _draw() -> void:
+ 		draw_style_box(frame, Rect2(Vector2.ZERO, size).grow(-1))
+ 
+ 
++## The heavy dashed outline of a place a card may go: shape and weight, not colour.
++func _hint_outline(rect: Rect2) -> void:
++	var corners := [
++		rect.position,
++		Vector2(rect.end.x, rect.position.y),
++		rect.end,
++		Vector2(rect.position.x, rect.end.y)
++	]
++	for i in 4:
++		draw_dashed_line(corners[i], corners[(i + 1) % 4], PAPER, 4.0, 8.0)
++		draw_dashed_line(corners[i], corners[(i + 1) % 4], INK, 2.0, 8.0)
++
++
++## A rule with an empty half (`ADR-0041`): the chosen half as usual, the empty one a dashed
++## "?", the same in every view; a flipped card shows the words.
++func _draw_unfinished(when_rect: Rect2, do_rect: Rect2, alpha: float) -> void:
++	if rule.condition == Rule.EMPTY:
++		_draw_question(when_rect.grow(-6), alpha)
++	elif view == VIEW_WORDS or _is_flipped:
++		_text(_words(rule.condition), when_rect, 16, alpha)
++	elif view == VIEW_PICTURES and PICTURES.has(rule.condition):
++		_draw_picture(
++			rule.condition, Rect2(when_rect.position + Vector2(8, 6), Vector2(64, 64)), alpha
++		)
++	else:
++		_draw_symbol(
++			rule.condition, Rect2(when_rect.get_center() - Vector2(28, 28), Vector2(56, 56)), alpha
++		)
++	if rule.action == Rule.EMPTY:
++		_draw_question(_do_inner(do_rect), alpha)
++	elif view == VIEW_WORDS or _is_flipped:
++		_text(_words(rule.action), _do_inner(do_rect), 16, alpha)
++	else:
++		_draw_action(rule.action, _do_inner(do_rect), alpha)
++
++
++## An empty half: a dashed outline with a large "?".
++func _draw_question(rect: Rect2, alpha: float) -> void:
++	_dashed_outline(rect, alpha)
++	_text(UNFINISHED_MARK, rect, 30, alpha)
++
++
+ ## One half filling the whole card: a tray piece, in the current view.
+ func _draw_half(alpha: float) -> void:
+ 	var rect := Rect2(Vector2.ZERO, size)
+ 	if half == HALF_WHEN:
+ 		_draw_when_box(rect, alpha)
+-		if view == VIEW_WORDS:
+-			_text(Rule.CONDITION_WORDS[rule.condition], rect, 15, alpha)
++		if view == VIEW_CODE:
++			_text("%s()" % rule.condition, rect, 11, alpha)
++		elif view == VIEW_WORDS:
++			_text(_words(rule.condition), rect, 15, alpha)
+ 		elif view == VIEW_PICTURES and PICTURES.has(rule.condition):
+ 			var side := minf(rect.size.y - 12, rect.size.x - 12)
+ 			_draw_picture(
+@@ -205,8 +293,10 @@ func _draw_half(alpha: float) -> void:
+ 			)
+ 	else:
+ 		_draw_do_arrow(rect, alpha)
+-		if view == VIEW_WORDS:
+-			_text(Rule.ACTION_WORDS[rule.action], _do_inner(rect), 15, alpha)
++		if view == VIEW_CODE:
++			_text("%s()" % rule.action, _do_inner(rect), 11, alpha)
++		elif view == VIEW_WORDS:
++			_text(_words(rule.action), _do_inner(rect), 15, alpha)
+ 		else:
+ 			_draw_action(rule.action, _do_inner(rect), alpha)
+ 	if _is_pointed:
+@@ -227,7 +317,7 @@ func _draw_check_badge(rect: Rect2) -> void:
+ 	badge.border_color = INK
+ 	draw_style_box(badge, rect)
+ 	var mark := Rect2(rect.position + Vector2(5, 5), Vector2(14, 14))
+-	if _check == CHECK_SKIPPED:
++	if _check in [CHECK_SKIPPED, CHECK_UNFINISHED]:
+ 		draw_line(
+ 			mark.position + Vector2(0, mark.size.y * 0.5),
+ 			mark.position + Vector2(mark.size.x, mark.size.y * 0.5),
+@@ -322,15 +412,36 @@ func _draw_picture(condition: String, rect: Rect2, alpha: float) -> void:
+ 				"H":
+ 					draw_circle(centre, cell * 0.38, Color(INK, alpha))
+ 					draw_circle(centre, cell * 0.3, Color(HERO, alpha))
+-				"^":
++				"^", "<", ">":
++					var way: Vector2 = PICTURE_ARROWS[mark]
+ 					_arrow(
+-						centre + Vector2(0, cell * 0.3),
+-						centre - Vector2(0, cell * 0.3),
++						centre - way * cell * 0.3,
++						centre + way * cell * 0.3,
+ 						Color(ARROW, alpha),
+ 						3.0
+ 					)
+ 				"x":
+ 					_cross(tile.grow(-cell * 0.25), Color(CHALK, alpha))
++				"G":
++					_flag(tile.grow(-cell * 0.15), alpha)
++				"F":
++					draw_circle(centre, cell * 0.38, Color(INK, alpha))
++					draw_circle(centre, cell * 0.3, Color(HERO, alpha))
++					_nose(centre, Vector2.UP, cell * 0.38, alpha)
++				"c":
++					draw_circle(
++						tile.position + Vector2(0.22, 0.78) * cell,
++						cell * CARD_CRUMB_SHARE,
++						Color(CRUMB, alpha)
++					)
++				"K":
++					draw_circle(
++						tile.position + Vector2(0.22, 0.78) * cell,
++						cell * CARD_CRUMB_SHARE,
++						Color(CRUMB, alpha)
++					)
++					draw_circle(centre, cell * 0.32, Color(INK, alpha))
++					draw_circle(centre, cell * 0.25, Color(HERO, alpha))
+ 				"b":
+ 					_dashed_outline(tile.grow(-2), alpha)
+ 
+@@ -365,6 +476,28 @@ func _draw_symbol(condition: String, rect: Rect2, alpha: float) -> void:
+ 			)
+ 		Rule.CONDITION_LEADS_NOWHERE:
+ 			_cross(Rect2(centre - Vector2(r, r) * 0.5, Vector2(r, r)), Color(CHALK, alpha))
++		Rule.CONDITION_EXIT_NEXT_TO_ME:
++			_flag(Rect2(centre - Vector2(r, r) * 0.55, Vector2(r, r) * 1.1), alpha)
++		Rule.CONDITION_WALL_AHEAD, Rule.CONDITION_WALL_LEFT, Rule.CONDITION_WALL_RIGHT:
++			# An arrow that way into a wall bar.
++			var way: Vector2 = FACING_SYMBOL_WAYS[condition]
++			var tip := centre + way * r * 0.45
++			_arrow(centre - way * r * 0.45, tip, Color(ARROW, alpha), 2.5)
++			var across := Vector2(-way.y, way.x) * r * 0.45
++			draw_line(tip + way * 3.0 + across, tip + way * 3.0 - across, Color(INK, alpha), 4.0)
++		Rule.CONDITION_BEEN_HERE:
++			# A crumb and a circle of arrow: here again.
++			draw_circle(centre, r * 0.18, Color(CRUMB, alpha))
++			draw_arc(centre, r * 0.55, -PI * 0.3, PI * 1.4, 16, Color(INK, alpha), 2.5)
++			var tip := centre + Vector2(cos(-PI * 0.3), sin(-PI * 0.3)) * r * 0.55
++			draw_line(tip, tip + Vector2(-r * 0.25, -r * 0.05), Color(INK, alpha), 2.5)
++			draw_line(tip, tip + Vector2(r * 0.02, r * 0.25), Color(INK, alpha), 2.5)
++		Rule.CONDITION_AT_CROSSROADS:
++			# A fork: one stem, two ways on.
++			var fork := centre + Vector2(0, r * 0.05)
++			draw_line(centre + Vector2(0, r * 0.6), fork, Color(INK, alpha), 2.5)
++			_arrow(fork, centre + Vector2(-r * 0.5, -r * 0.5), Color(ARROW, alpha), 2.5)
++			_arrow(fork, centre + Vector2(r * 0.5, -r * 0.5), Color(ARROW, alpha), 2.5)
+ 
+ 
+ func _draw_action(action: String, rect: Rect2, alpha: float) -> void:
+@@ -390,6 +523,56 @@ func _draw_action(action: String, rect: Rect2, alpha: float) -> void:
+ 			)
+ 		Rule.ACTION_CHALK_HERE:
+ 			_cross(Rect2(centre - Vector2(h, h) * 0.7, Vector2(h, h) * 1.4), Color(CHALK, alpha))
++		Rule.ACTION_STEP_TO_EXIT:
++			# An arrow onto a flag.
++			_arrow(
++				centre + Vector2(-h, h * 0.4),
++				centre + Vector2(0, h * 0.4),
++				Color(ARROW, alpha),
++				4.0
++			)
++			_flag(Rect2(centre + Vector2(h * 0.1, -h), Vector2(h, h * 1.6)), alpha)
++		Rule.ACTION_STEP:
++			# One short arrow up from a footstep line.
++			draw_line(
++				centre + Vector2(-h * 0.5, h), centre + Vector2(h * 0.5, h), Color(INK, alpha), 3.0
++			)
++			_arrow(
++				centre + Vector2(0, h * 0.8), centre - Vector2(0, h * 0.5), Color(ARROW, alpha), 5.0
++			)
++		Rule.ACTION_TURN_LEFT, Rule.ACTION_TURN_RIGHT:
++			# A quarter arc that ends in an arrowhead, curving to that side.
++			var side := -1.0 if action == Rule.ACTION_TURN_LEFT else 1.0
++			var path := PackedVector2Array()
++			for i in 9:
++				var angle := PI * 0.5 * i / 8.0
++				path.append(
++					(
++						centre
++						+ Vector2(
++							side * (h * 0.6 - cos(angle) * h * 0.6), h * 0.6 - sin(angle) * h * 1.2
++						)
++					)
++				)
++			draw_polyline(path, Color(ARROW, alpha), 5.0)
++			var end := path[-1]
++			_arrow(
++				end - Vector2(side * h * 0.3, 0),
++				end + Vector2(side * h * 0.25, 0),
++				Color(ARROW, alpha),
++				5.0
++			)
++		Rule.ACTION_PICK_A_WAY:
++			# A spinner: three equal slices and a pointer.
++			draw_arc(centre, h, 0, TAU, 32, Color(INK, alpha), 3.0)
++			for slice in 3:
++				var angle := -PI * 0.5 + slice * TAU / 3.0
++				draw_line(
++					centre, centre + Vector2(cos(angle), sin(angle)) * h, Color(INK, alpha), 2.0
++				)
++			_arrow(
++				centre, centre + Vector2(cos(-0.2), sin(-0.2)) * h * 0.85, Color(ARROW, alpha), 4.0
++			)
+ 
+ 
+ func _draw_back(when_rect: Rect2, do_rect: Rect2, alpha: float) -> void:
+@@ -405,17 +588,13 @@ func back_layout(when_rect: Rect2, do_rect: Rect2) -> Array:
+ 	var code := back_code()
+ 	var inner := _do_inner(do_rect)
+ 	return [
+-		[
+-			Rule.CONDITION_WORDS[rule.condition],
+-			Rect2(when_rect.position, Vector2(when_rect.size.x, top)),
+-			15
+-		],
++		[_words(rule.condition), Rect2(when_rect.position, Vector2(when_rect.size.x, top)), 15],
+ 		[
+ 			code[0],
+ 			Rect2(when_rect.position + Vector2(0, top), Vector2(when_rect.size.x, size.y - top)),
+ 			12
+ 		],
+-		[Rule.ACTION_WORDS[rule.action], Rect2(inner.position, Vector2(inner.size.x, top - 6)), 15],
++		[_words(rule.action), Rect2(inner.position, Vector2(inner.size.x, top - 6)), 15],
+ 		[
+ 			code[1],
+ 			Rect2(
+@@ -433,6 +612,15 @@ func back_code() -> PackedStringArray:
+ 	return PackedStringArray([lines[0].strip_edges(), lines[1].strip_edges()])
+ 
+ 
++## Her words for card `key`, read from the card list's data (`CardCatalogue.CARDS`); "?"
++## for an empty half.
++func _words(key: String) -> String:
++	for spec in CardCatalogue.CARDS:
++		if spec[0] == key:
++			return spec[3]
++	return UNFINISHED_MARK
++
++
+ func _text(text: String, rect: Rect2, font_size: int, alpha: float) -> void:
+ 	var font := ThemeDB.fallback_font
+ 	var width := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+@@ -452,6 +640,33 @@ func _arrow(from: Vector2, to: Vector2, color: Color, width: float) -> void:
+ 	draw_line(to, to + back.rotated(-0.5), color, width)
+ 
+ 
++## The hero's nose: a small triangle on its rim, pointing the way it faces (block 4.25).
++func _nose(centre: Vector2, way: Vector2, radius: float, alpha: float) -> void:
++	var across := Vector2(-way.y, way.x) * radius * 0.45
++	var points := PackedVector2Array(
++		[
++			centre + way * radius * 1.35,
++			centre + way * radius * 0.7 + across,
++			centre + way * radius * 0.7 - across
++		]
++	)
++	draw_colored_polygon(points, Color(INK, alpha))
++
++
++## The exit's flag: a pole and a triangle, drawn in ink so it reads without colour.
++func _flag(rect: Rect2, alpha: float) -> void:
++	var pole_x := rect.position.x + rect.size.x * 0.25
++	draw_line(Vector2(pole_x, rect.position.y), Vector2(pole_x, rect.end.y), Color(INK, alpha), 2.5)
++	var cloth := PackedVector2Array(
++		[
++			Vector2(pole_x, rect.position.y),
++			Vector2(rect.end.x, rect.position.y + rect.size.y * 0.25),
++			Vector2(pole_x, rect.position.y + rect.size.y * 0.5),
++		]
++	)
++	draw_colored_polygon(cloth, Color(INK, alpha))
++
++
+ func _cross(rect: Rect2, color: Color) -> void:
+ 	draw_line(rect.position, rect.end, color, 3.0)
+ 	draw_line(
+diff --git a/game/src/views/ui/rule_piece.gd b/game/src/views/ui/rule_piece.gd
+index b283b6c..1a8a72d 100644
+--- a/game/src/views/ui/rule_piece.gd
++++ b/game/src/views/ui/rule_piece.gd
+@@ -6,6 +6,9 @@ class_name RulePiece
+ 
+ const KIND_CONDITION := "condition"
+ const KIND_ACTION := "action"
++## The code line's size in the Code view, and the room left round it.
++const CODE_FONT_SIZE := 11
++const CODE_MARGIN := 18.0
+ 
+ ## Which half this piece is, and the condition or action it stands for.
+ var kind: String
+@@ -26,12 +29,35 @@ func _init(
+ 	super(shown)
+ 	half = HALF_WHEN if piece_kind == KIND_CONDITION else HALF_DO
+ 	flips_on_click = false
+-	custom_minimum_size = Vector2(84, 76) if piece_kind == KIND_CONDITION else Vector2(76, 76)
++	custom_minimum_size = Vector2(_base_width(), HEIGHT)
+ 
+ 
+-## What a drop target receives: the piece's kind and key.
++## Pictures, symbols and words fit the card; in the Code view the card widens to its whole
++## code line, so no name is cut off (play check, 2026-12-19).
++func set_view(new_view: String) -> void:
++	super(new_view)
++	var width := _base_width()
++	if new_view == VIEW_CODE:
++		var line := "%s()" % key
++		var text_width := (
++			ThemeDB
++			. fallback_font
++			. get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, CODE_FONT_SIZE)
++			. x
++		)
++		# The DO half's arrow tip takes a third of the height on the right.
++		var tip := custom_minimum_size.y * 0.35 if kind == KIND_ACTION else 0.0
++		width = maxf(width, text_width + CODE_MARGIN + tip)
++	custom_minimum_size.x = width
++
++
++func _base_width() -> float:
++	return 84.0 if kind == KIND_CONDITION else 76.0
++
++
++## What a drop target receives: the piece's kind and key, and the half it fills.
+ func drag_data() -> Dictionary:
+-	return {"piece_kind": kind, "key": key}
++	return {"piece_kind": kind, "key": key, "half": half}
+ 
+ 
+ func _get_drag_data(_at_position: Vector2) -> Variant:
+diff --git a/game/src/views/ui/structure_piece.gd b/game/src/views/ui/structure_piece.gd
+new file mode 100644
+index 0000000..881f2ae
+--- /dev/null
++++ b/game/src/views/ui/structure_piece.gd
+@@ -0,0 +1,134 @@
++extends Control
++class_name StructurePiece
++## A card of the Repeat & join drawer (`ADR-0041`): a loop (Repeat ×N, Repeat until stuck)
++## drawn as a C-shaped bracket, or "otherwise" drawn as the tag a chained card carries. She
++## drags it onto the program, or taps it and then a rule.
++
++signal tapped
++
++## Which structure: `CardCatalogue.STRUCTURE_REPEAT`, `STRUCTURE_UNTIL_STUCK` or
++## `STRUCTURE_OTHERWISE`.
++var key: String
++var view := RuleCard.VIEW_PICTURES
++var _is_pointed := false
++var _dragged := false
++var _catalogue := CardCatalogue.new()
++
++
++func _init(structure_key: String = CardCatalogue.STRUCTURE_REPEAT) -> void:
++	assert(
++		_catalogue.card(structure_key).role == Card.ROLE_STRUCTURE,
++		"%s is not a Repeat & join card" % structure_key
++	)
++	key = structure_key
++	custom_minimum_size = Vector2(96, 76)
++	mouse_filter = Control.MOUSE_FILTER_STOP
++
++
++func set_view(new_view: String) -> void:
++	view = new_view
++	queue_redraw()
++
++
++func set_pointed(pointed: bool) -> void:
++	_is_pointed = pointed
++	queue_redraw()
++
++
++## What a drop target receives.
++func drag_data() -> Dictionary:
++	return {"structure": key}
++
++
++func _get_drag_data(_at_position: Vector2) -> Variant:
++	if is_inside_tree():
++		var preview := StructurePiece.new(key)
++		preview.set_view(view)
++		preview.size = custom_minimum_size
++		set_drag_preview(preview)
++	return drag_data()
++
++
++func _gui_input(event: InputEvent) -> void:
++	if not (event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT):
++		return
++	if event.pressed:
++		_dragged = false
++		accept_event()
++		return
++	if not _dragged:
++		accept_event()
++		tapped.emit()
++
++
++func _notification(what: int) -> void:
++	if what == NOTIFICATION_DRAG_BEGIN:
++		_dragged = true
++
++
++func _draw() -> void:
++	var rect := Rect2(Vector2.ZERO, size)
++	var box := StyleBoxFlat.new()
++	box.bg_color = RuleCard.PAPER
++	box.set_corner_radius_all(8)
++	box.set_border_width_all(2)
++	box.border_color = RuleCard.INK
++	draw_style_box(box, rect)
++	var ink := RuleCard.INK
++	if key == CardCatalogue.STRUCTURE_OTHERWISE:
++		var tag := Rect2(rect.position + Vector2(8, size.y * 0.5 - 12), Vector2(size.x - 16, 24))
++		var tag_box := StyleBoxFlat.new()
++		tag_box.bg_color = RuleCard.PAPER
++		tag_box.set_corner_radius_all(4)
++		tag_box.set_border_width_all(2)
++		tag_box.border_color = ink
++		draw_style_box(tag_box, tag)
++		_text("elif" if view == RuleCard.VIEW_CODE else _catalogue.words(key), tag, 14)
++		# A joint to the card above: two short lines up from the tag.
++		for dx in [0.3, 0.7]:
++			draw_line(Vector2(size.x * dx, tag.position.y), Vector2(size.x * dx, 6), ink, 2.0)
++	else:
++		# The C-shaped bracket: a head, a bar down the left, a foot.
++		var head := Rect2(Vector2(10, 8), Vector2(size.x - 20, 22))
++		draw_rect(head, ink, false, 2.0)
++		draw_line(Vector2(10, 30), Vector2(10, size.y - 10), ink, 4.0)
++		draw_line(Vector2(10, size.y - 10), Vector2(size.x * 0.6, size.y - 10), ink, 4.0)
++		_loop_arrow(Vector2(size.x * 0.55, size.y * 0.62), 12.0, ink)
++		var label := "×N" if key == CardCatalogue.STRUCTURE_REPEAT else "stuck?"
++		if view == RuleCard.VIEW_WORDS:
++			label = _catalogue.words(key)
++		elif view == RuleCard.VIEW_CODE:
++			label = "for" if key == CardCatalogue.STRUCTURE_REPEAT else "while"
++		_text(label, head, 14)
++	if _is_pointed:
++		var frame := StyleBoxFlat.new()
++		frame.draw_center = false
++		frame.set_corner_radius_all(10)
++		frame.set_border_width_all(4)
++		frame.border_color = ink
++		draw_style_box(frame, rect.grow(-1))
++
++
++## A circle of arrow: the loop's sign, the same on the card and the bracket's head.
++func _loop_arrow(centre: Vector2, radius: float, color: Color) -> void:
++	draw_arc(centre, radius, -PI * 0.2, PI * 1.5, 16, color, 3.0)
++	var tip := centre + Vector2(cos(-PI * 0.2), sin(-PI * 0.2)) * radius
++	draw_line(tip, tip + Vector2(-7, -3), color, 3.0)
++	draw_line(tip, tip + Vector2(1, 7), color, 3.0)
++
++
++func _text(text: String, rect: Rect2, font_size: int) -> void:
++	var font := ThemeDB.fallback_font
++	var width := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
++	draw_string(
++		font,
++		Vector2(
++			rect.position.x + maxf((rect.size.x - width) * 0.5, 2.0),
++			rect.get_center().y + font_size * 0.35
++		),
++		text,
++		HORIZONTAL_ALIGNMENT_LEFT,
++		rect.size.x,
++		font_size,
++		RuleCard.INK
++	)
+diff --git a/game/src/views/ui/structure_piece.gd.uid b/game/src/views/ui/structure_piece.gd.uid
+new file mode 100644
+index 0000000..d52f8a6
+--- /dev/null
++++ b/game/src/views/ui/structure_piece.gd.uid
+@@ -0,0 +1 @@
++uid://wuygfe126dho
+diff --git a/game/src/views/ui/value_chip.gd b/game/src/views/ui/value_chip.gd
+new file mode 100644
+index 0000000..39963be
+--- /dev/null
++++ b/game/src/views/ui/value_chip.gd
+@@ -0,0 +1,62 @@
++extends Button
++class_name ValueChip
++## A value on a card (`ADR-0041`, `design/rule-editor.md` section 4): a rounded tab showing
++## the value, such as "×4" on the loop's head. Tapping it opens a picker of the allowed
++## values next to it (`NumberPicker`); there is no typing. At least 44 by 44 (U4).
++
++## A value was picked.
++signal value_picked(value: int)
++
++const FONT_SIZE := 20
++
++var _values: Array[int] = []
++var _value := 0
++var _prefix := ""
++var _picker: NumberPicker
++
++
++func _init(prefix: String = "") -> void:
++	_prefix = prefix
++	focus_mode = Control.FOCUS_NONE
++	custom_minimum_size = Vector2(IconButton.MIN_SIDE + 12, IconButton.MIN_SIDE)
++	add_theme_font_size_override("font_size", FONT_SIZE)
++	_picker = NumberPicker.new()
++	_picker.picked.connect(_on_picked)
++	add_child(_picker)
++	pressed.connect(toggle_picker)
++
++
++## The values the picker offers, in order, and the one shown now.
++func set_values(values: Array[int], value: int) -> void:
++	assert(values.has(value), "The chip's value %d is not among its values" % value)
++	_values = values
++	_value = value
++	text = "%s%d" % [_prefix, value]
++
++
++func get_value() -> int:
++	return _value
++
++
++func toggle_picker() -> void:
++	if _picker.visible:
++		close_picker()
++	else:
++		_picker.show_values(_values, _value, get_global_rect())
++
++
++func close_picker() -> void:
++	_picker.visible = false
++
++
++func is_picker_open() -> bool:
++	return _picker.visible
++
++
++func get_picker() -> NumberPicker:
++	return _picker
++
++
++func _on_picked(value: int) -> void:
++	close_picker()
++	value_picked.emit(value)
+diff --git a/game/src/views/ui/value_chip.gd.uid b/game/src/views/ui/value_chip.gd.uid
+new file mode 100644
+index 0000000..c5f2ea8
+--- /dev/null
++++ b/game/src/views/ui/value_chip.gd.uid
+@@ -0,0 +1 @@
++uid://b7yk1pdmghhry

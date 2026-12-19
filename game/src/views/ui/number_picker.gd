@@ -58,5 +58,8 @@ func get_button(value: int) -> Button:
 
 
 ## The numbers it offers, in order.
-func get_values() -> Array:
-	return _buttons.keys()
+func get_values() -> Array[int]:
+	var values: Array[int] = []
+	for value in _buttons:
+		values.append(value)
+	return values

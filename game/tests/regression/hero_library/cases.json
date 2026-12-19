@@ -201,6 +201,70 @@
 			"loop": "until_stuck",
 			"repeat": 0,
 			"gos": 1
+		},
+		{
+			"name": "turn left turns to the left of the facing each time",
+			"maze": ["S..G"],
+			"keys": [],
+			"rules": [["wall_left", "turn_left", false], ["wall_ahead", "step", false]],
+			"loop": "repeat",
+			"repeat": 3,
+			"gos": 1
+		},
+		{
+			"name": "wall on my right steps along a wall below",
+			"maze": ["S..", "##.", "..G"],
+			"keys": [],
+			"rules": [["wall_right", "step", false]],
+			"loop": "repeat",
+			"repeat": 3,
+			"gos": 1
+		},
+		{
+			"name": "step crosses chalk, though the senses call it a wall",
+			"maze": ["S..G"],
+			"keys": [],
+			"rules": [["only_one_way_on", "chalk_here", false], ["only_one_way_on", "take_that_way", false], ["wall_left", "turn_right", false], ["wall_ahead", "turn_right", false], ["wall_left", "step", false]],
+			"loop": "none",
+			"repeat": 0,
+			"gos": 1
+		},
+		{
+			"name": "a bump on the start is no visit, so it has not been here",
+			"maze": ["S..G"],
+			"keys": ["up"],
+			"rules": [["been_here", "chalk_here", false]],
+			"loop": "none",
+			"repeat": 0,
+			"gos": 1
+		},
+		{
+			"name": "the exit sensor says no two tiles away",
+			"maze": ["S...G"],
+			"keys": ["right"],
+			"rules": [["exit_next_to_me", "chalk_here", false]],
+			"loop": "none",
+			"repeat": 0,
+			"gos": 1
+		},
+		{
+			"name": "the exit sensor says yes beside the exit",
+			"maze": ["S...G"],
+			"keys": ["right", "right", "right"],
+			"rules": [["exit_next_to_me", "chalk_here", false]],
+			"loop": "none",
+			"repeat": 0,
+			"gos": 1
+		},
+		{
+			"name": "seed 0 walks a corridor without rolling, then rolls at each crossroads",
+			"maze": ["S..#.", "#.#..", "#...G"],
+			"seed": 0,
+			"keys": [],
+			"rules": [["only_one_way_on", "pick_a_way", false], ["at_crossroads", "pick_a_way", false]],
+			"loop": "until_stuck",
+			"repeat": 0,
+			"gos": 1
 		}
 	]
 }

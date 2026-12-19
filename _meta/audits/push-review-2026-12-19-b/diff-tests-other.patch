@@ -1,0 +1,645 @@
+diff --git a/game/tests/integration/test_game_root_scene.gd b/game/tests/integration/test_game_root_scene.gd
+index df0030c..2b744c2 100644
+--- a/game/tests/integration/test_game_root_scene.gd
++++ b/game/tests/integration/test_game_root_scene.gd
+@@ -596,43 +596,101 @@ func test_switching_layout_during_a_go_keeps_the_hero_where_the_playback_shows_i
+ 
+ 
+ # The editor play check of 2026-12-08: in Column a two-line note pushed the third rule out
+-# of view while editing. In Workshop the tray sits beside the rules and all three fit.
++# of view while editing. In Workshop the card box sits beside the rules, its drawer open
++# (`ADR-0041`), and all three fit.
+ func test_in_workshop_editing_three_rules_and_a_note_fit():
+ 	var game_root := _timed_game_root()
+ 	var panel: RulePanel = game_root._rule_panel
++	var box := panel.get_card_box()
+ 	panel.set_editing(true)
+ 	panel.set_note("A note that runs over two lines, as the no-rules hint and the round limit do.")
+ 	await wait_process_frames(3)
+-	# In Column the tray stands above the rules, so the first rule starts below it.
++	# In Column the tabs stand above the rules, so the first rule starts below them.
+ 	var column_top: float = panel._rows.get_global_rect().position.y
+-	var tray_height: float = panel._tray.size.y
++	var tabs_height: float = panel._top_tray.size.y
++	assert_true(box.is_floating(), "in Column the drawer floats beside the panel")
+ 	panel.set_layout(RulePanel.LAYOUT_WORKSHOP)
+ 	await wait_process_frames(3)
+ 	var workshop_top: float = panel._rows.get_global_rect().position.y
+-	assert_lt(workshop_top, column_top - tray_height * 0.8, "the rules move up by the tray")
++	assert_lt(workshop_top, column_top - tabs_height * 0.8, "the rules move up by the tabs")
+ 	var visible_area := panel._scroll.get_global_rect()
+ 	for row in panel._rows.get_children():
+ 		assert_lte(row.get_global_rect().end.y, visible_area.end.y, "each rule shows")
+-	assert_false(panel._tray.get_parent() == panel._program, "the tray is beside the rules")
++	assert_true(box.get_parent() == panel._side_tray, "the card box is beside the rules")
++	assert_false(box.is_floating(), "with its drawer in place")
++	assert_true(box.is_drawer_open(), "and open")
+ 	panel.set_layout(RulePanel.LAYOUT_COLUMN)
+-	assert_true(panel._tray.get_parent() == panel._top_tray, "and pinned above them in Column")
++	assert_true(box.get_parent() == panel._top_tray, "and above them in Column")
+ 
+ 
+-# The owner's play, 2026-12-08: the tray must stay put while the rules scroll, or a piece
+-# cannot be dragged onto a rule further down.
+-func test_while_editing_in_column_the_tray_stays_above_the_scrolling_rules():
++# Block 4.23: the board shows a crumb on every tile the hero walked, and a restart leaves
++# only the start's.
++func test_the_board_shows_crumbs_where_the_hero_walked_and_a_restart_clears_them():
++	# The helper has already walked up and left from the start.
++	var game_root := _timed_game_root()
++	for way in [Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT, Vector2i.UP]:
++		game_root._on_move_attempted(way)
++	var walked: Array[Vector2i] = game_root._manual_play.get_crumbs()
++	assert_gt(walked.size(), 2, "several tiles walked")
++	assert_eq(game_root._world_view.get_crumbs(), walked, "the board shows the core's crumbs")
++	game_root._on_restart_requested()
++	var start: GridPos = game_root.get_current_grid_position()
++	assert_eq(
++		game_root._world_view.get_crumbs(),
++		[Vector2i(start.x, start.y)] as Array[Vector2i],
++		"after a restart only the start's"
++	)
++
++
++# U7 (`design/rule-editor.md`): in Workshop the card box, its open drawer and the rules
++# fit the program's width, so nothing is cut off at the right edge (play check, 2026-12-19).
++func test_in_workshop_editing_the_panel_fits_its_width_and_the_drawer_shows_cards():
++	var game_root := _timed_game_root()
++	var panel: RulePanel = game_root._rule_panel
++	panel.set_layout(RulePanel.LAYOUT_WORKSHOP)
++	panel.set_editing(true)
++	await wait_process_frames(3)
++	var width := panel.offset_right - panel.offset_left
++	assert_lte(panel.get_combined_minimum_size().x, width, "the panel fits its width")
++	assert_gt(panel.get_card_box().get_drawer().size.y, RuleCard.HEIGHT, "the drawer has room")
++	assert_eq(panel.get_pieces().size(), Rule.CONDITIONS.size(), "and holds the When cards")
++
++
++# U6 (`design/rule-editor.md`): in Column edit mode at least five rules show without
++# scrolling, now that a rule is one card high and the tray is a row of tabs.
++func test_in_column_edit_mode_five_rules_show_without_scrolling():
++	var game_root := _timed_game_root()
++	var panel: RulePanel = game_root._rule_panel
++	panel.add_rule()
++	panel.add_rule()
++	panel.set_editing(true)
++	await wait_process_frames(3)
++	assert_eq(panel._rows.get_child_count(), 5)
++	var visible_area := panel._scroll.get_global_rect()
++	for row in panel._rows.get_children():
++		assert_lte(row.get_global_rect().end.y, visible_area.end.y, "each of the five shows")
++	assert_eq(panel._scroll.scroll_vertical, 0, "with no scrolling")
++
++
++# The owner's play, 2026-12-08: the pieces must stay put while the rules scroll, or a piece
++# cannot be dragged onto a rule further down. The drawer floats, so it never scrolls.
++func test_while_editing_in_column_the_card_box_stays_above_the_scrolling_rules():
+ 	var game_root := _timed_game_root()
+ 	var panel: RulePanel = game_root._rule_panel
++	var box := panel.get_card_box()
+ 	for count in 6:
+ 		panel.add_rule()
+ 	panel.set_editing(true)
++	box.open(Card.ROLE_WHEN)
+ 	await wait_process_frames(3)
+-	assert_false(panel._scroll.is_ancestor_of(panel._tray), "the tray is outside the scroll")
+-	var tray_top: float = panel._tray.get_global_rect().position.y
++	assert_false(panel._scroll.is_ancestor_of(box), "the card box is outside the scroll")
++	var tabs_top: float = box.get_global_rect().position.y
++	var drawer_top: float = box.get_drawer().get_global_rect().position.y
+ 	panel._scroll.scroll_vertical = 400
+ 	await wait_process_frames(2)
+ 	assert_gt(panel._scroll.scroll_vertical, 0, "the rules scrolled")
+-	assert_eq(panel._tray.get_global_rect().position.y, tray_top, "the tray did not move")
++	assert_eq(box.get_global_rect().position.y, tabs_top, "the tabs did not move")
++	assert_eq(box.get_drawer().get_global_rect().position.y, drawer_top, "nor did the drawer")
+ 
+ 
+ # The owner's play, 2026-12-08: the Code tab in edit mode showed no code. Each rule card
+diff --git a/game/tests/regression/golden/hero_library_runs.json b/game/tests/regression/golden/hero_library_runs.json
+index 2887bec..a231440 100644
+--- a/game/tests/regression/golden/hero_library_runs.json
++++ b/game/tests/regression/golden/hero_library_runs.json
+@@ -21,7 +21,8 @@
+ 			],
+ 			"name": "walker after a bump",
+ 			"program": "# Go runs these once, top to bottom.\nif hero.only_one_way_on():\n    hero.take_that_way()",
+-			"round_limit": 30
++			"round_limit": 30,
++			"seed": 0
+ 		},
+ 		{
+ 			"effects": [
+@@ -39,7 +40,8 @@
+ 			],
+ 			"name": "turn back with no way back",
+ 			"program": "# Go runs these once, top to bottom.\nif hero.only_one_way_on():\n    hero.turn_back()",
+-			"round_limit": 30
++			"round_limit": 30,
++			"seed": 0
+ 		},
+ 		{
+ 			"effects": [
+@@ -69,7 +71,8 @@
+ 			],
+ 			"name": "otherwise chain at a dead end",
+ 			"program": "# Go runs these once, top to bottom.\nif hero.only_one_way_on():\n    hero.take_that_way()\nelif hero.dead_end():\n    hero.turn_back()",
+-			"round_limit": 30
++			"round_limit": 30,
++			"seed": 0
+ 		},
+ 		{
+ 			"effects": [
+@@ -99,7 +102,8 @@
+ 			],
+ 			"name": "sealing a branch with chalk",
+ 			"program": "# Go runs these once, top to bottom.\nif hero.leads_nowhere():\n    hero.chalk_here()\nif hero.only_one_way_on():\n    hero.take_that_way()\nif hero.leads_nowhere():\n    hero.chalk_here()\nif hero.dead_end():\n    hero.turn_back()",
+-			"round_limit": 30
++			"round_limit": 30,
++			"seed": 0
+ 		},
+ 		{
+ 			"effects": [
+@@ -127,7 +131,8 @@
+ 			],
+ 			"name": "take that way at a dead end does nothing",
+ 			"program": "# Go runs these once, top to bottom.\nif hero.dead_end():\n    hero.take_that_way()",
+-			"round_limit": 30
++			"round_limit": 30,
++			"seed": 0
+ 		},
+ 		{
+ 			"effects": [
+@@ -155,7 +160,8 @@
+ 			],
+ 			"name": "chalking a marked tile again does nothing",
+ 			"program": "# Go runs these once, top to bottom.\nif hero.leads_nowhere():\n    hero.chalk_here()\nif hero.leads_nowhere():\n    hero.chalk_here()",
+-			"round_limit": 30
++			"round_limit": 30,
++			"seed": 0
+ 		},
+ 		{
+ 			"effects": [
+@@ -186,7 +192,8 @@
+ 			],
+ 			"name": "repeat six walks the corridor to the goal",
+ 			"program": "# Go runs this loop once.\nfor _ in range(6):\n    if hero.only_one_way_on():\n        hero.take_that_way()",
+-			"round_limit": 30
++			"round_limit": 30,
++			"seed": 0
+ 		},
+ 		{
+ 			"effects": [
+@@ -216,7 +223,8 @@
+ 			],
+ 			"name": "repeat four out of the dead end",
+ 			"program": "# Go runs this loop once.\nfor _ in range(4):\n    if hero.leads_nowhere():\n        hero.chalk_here()\n    if hero.dead_end():\n        hero.turn_back()\n    if hero.only_one_way_on():\n        hero.take_that_way()",
+-			"round_limit": 30
++			"round_limit": 30,
++			"seed": 0
+ 		},
+ 		{
+ 			"effects": [
+@@ -237,7 +245,8 @@
+ 			],
+ 			"name": "until stuck stops at a junction",
+ 			"program": "# Go runs this loop once.\nwhile not hero.stuck():\n    if hero.only_one_way_on():\n        hero.take_that_way()",
+-			"round_limit": 30
++			"round_limit": 30,
++			"seed": 0
+ 		},
+ 		{
+ 			"effects": [
+@@ -284,7 +293,220 @@
+ 			],
+ 			"name": "until stuck on a ring stops at the round limit",
+ 			"program": "# Go runs this loop once.\nwhile not hero.stuck():\n    if hero.only_one_way_on():\n        hero.take_that_way()",
+-			"round_limit": 30
++			"round_limit": 30,
++			"seed": 0
++		},
++		{
++			"effects": [
++				"move right (1, 0)",
++				"move right (2, 0)",
++				"move right (3, 0)"
++			],
++			"gos": 1,
++			"keys": [],
++			"maze": [
++				"S...G"
++			],
++			"name": "an unfinished first rule leaves the otherwise below it a plain if",
++			"program": "# Go runs this loop once.\nfor _ in range(3):\n    # rule 1: not finished\n    if hero.only_one_way_on():\n        hero.take_that_way()\n    # rule 3: not finished",
++			"round_limit": 30,
++			"seed": 0
++		},
++		{
++			"effects": [
++				"move right (1, 0)"
++			],
++			"gos": 1,
++			"keys": [
++				"right"
++			],
++			"maze": [
++				"S..G"
++			],
++			"name": "a loop round only unfinished rules has pass as its body",
++			"program": "# Go runs this loop once.\n# (no rules on: the hero waits for you)\nfor _ in range(2):\n    # rule 1: not finished\n    pass",
++			"round_limit": 30,
++			"seed": 0
++		},
++		{
++			"effects": [
++				"move down (0, 1)",
++				"move down (0, 2)",
++				"move down (0, 3)",
++				"move down (0, 4)",
++				"move right (1, 4)",
++				"move right (2, 4)",
++				"move right (3, 4)",
++				"move right (4, 4)"
++			],
++			"gos": 1,
++			"keys": [],
++			"maze": [
++				"S....",
++				".#.#.",
++				".....",
++				".#.#.",
++				"....G"
++			],
++			"name": "random walk with seed 7 picks at each crossroads",
++			"program": "# Go runs this loop once.\nwhile not hero.stuck():\n    if hero.at_crossroads():\n        hero.pick_a_way()\n    if hero.only_one_way_on():\n        hero.take_that_way()\n    if hero.dead_end():\n        hero.turn_back()",
++			"round_limit": 30,
++			"seed": 7
++		},
++		{
++			"effects": [
++				"move right (1, 0)",
++				"move right (2, 0)",
++				"move right (3, 0)",
++				"move right (4, 0)",
++				"move down (4, 1)",
++				"move down (4, 2)",
++				"move left (3, 2)",
++				"move left (2, 2)",
++				"move down (2, 3)",
++				"move down (2, 4)",
++				"move right (3, 4)",
++				"move right (4, 4)"
++			],
++			"gos": 1,
++			"keys": [],
++			"maze": [
++				"S....",
++				".#.#.",
++				".....",
++				".#.#.",
++				"....G"
++			],
++			"name": "the same walk with seed 8 picks other ways",
++			"program": "# Go runs this loop once.\nwhile not hero.stuck():\n    if hero.at_crossroads():\n        hero.pick_a_way()\n    if hero.only_one_way_on():\n        hero.take_that_way()\n    if hero.dead_end():\n        hero.turn_back()",
++			"round_limit": 30,
++			"seed": 8
++		},
++		{
++			"effects": [
++				"move right (1, 0)",
++				"move right (2, 0)",
++				"move right (3, 0)"
++			],
++			"gos": 1,
++			"keys": [],
++			"maze": [
++				"S..G"
++			],
++			"name": "pick a way with one way on takes it without a roll",
++			"program": "# Go runs this loop once.\nfor _ in range(3):\n    if hero.only_one_way_on():\n        hero.pick_a_way()",
++			"round_limit": 30,
++			"seed": 7
++		},
++		{
++			"effects": [
++				"move right (1, 0)",
++				"move left (0, 0)",
++				"chalk (0, 0)"
++			],
++			"gos": 1,
++			"keys": [
++				"right",
++				"left"
++			],
++			"maze": [
++				"S..G"
++			],
++			"name": "back on the start the hero has been here and chalks it",
++			"program": "# Go runs these once, top to bottom.\nif hero.been_here():\n    hero.chalk_here()",
++			"round_limit": 30,
++			"seed": 0
++		},
++		{
++			"effects": [
++				"bump up",
++				"move right (1, 0)"
++			],
++			"gos": 1,
++			"keys": [
++				"up",
++				"right"
++			],
++			"maze": [
++				"S..G"
++			],
++			"name": "a bump is no visit, so a first visit is not been here",
++			"program": "# Go runs these once, top to bottom.\nif hero.been_here():\n    hero.chalk_here()",
++			"round_limit": 30,
++			"seed": 0
++		},
++		{
++			"effects": [
++				"move right (1, 1)",
++				"move right (2, 1)"
++			],
++			"gos": 1,
++			"keys": [
++				"right"
++			],
++			"maze": [
++				"#.#",
++				"S.G",
++				"#.#"
++			],
++			"name": "at a crossroads beside the exit the walker waits and the exit card steps out",
++			"program": "# Go runs these once, top to bottom.\nif hero.only_one_way_on():\n    hero.take_that_way()\nif hero.exit_next_to_me():\n    hero.step_to_exit()",
++			"round_limit": 30,
++			"seed": 0
++		},
++		{
++			"effects": [
++				"move right (1, 0)"
++			],
++			"gos": 1,
++			"keys": [
++				"right"
++			],
++			"maze": [
++				"S...G"
++			],
++			"name": "with no exit next to it the exit card does nothing",
++			"program": "# Go runs these once, top to bottom.\nif hero.exit_next_to_me():\n    hero.step_to_exit()",
++			"round_limit": 30,
++			"seed": 0
++		},
++		{
++			"effects": [
++				"move right (1, 0)",
++				"move right (2, 0)",
++				"face down",
++				"bump down",
++				"face left",
++				"move left (1, 0)"
++			],
++			"gos": 1,
++			"keys": [],
++			"maze": [
++				"S..#",
++				"#.##",
++				"#..G"
++			],
++			"name": "facing cards turn at walls and step on while a wall is on the left",
++			"program": "# Go runs this loop once.\nwhile not hero.stuck():\n    if hero.wall_ahead():\n        hero.turn_right()\n    if hero.wall_left():\n        hero.step()",
++			"round_limit": 30,
++			"seed": 0
++		},
++		{
++			"effects": [
++				"bump up",
++				"bump up"
++			],
++			"gos": 1,
++			"keys": [
++				"up"
++			],
++			"maze": [
++				"S.G"
++			],
++			"name": "a step into a wall is a bump, and a bump is no progress",
++			"program": "# Go runs this loop once.\nwhile not hero.stuck():\n    if hero.wall_ahead():\n        hero.step()",
++			"round_limit": 30,
++			"seed": 0
+ 		}
+ 	]
+ }
+diff --git a/game/tests/regression/hero_library/cases.json b/game/tests/regression/hero_library/cases.json
+index c635a1d..203e8ce 100644
+--- a/game/tests/regression/hero_library/cases.json
++++ b/game/tests/regression/hero_library/cases.json
+@@ -1,5 +1,5 @@
+ {
+-	"about": "Cases for the hero-library check (ADR-0031). Maze rows: # wall, . open, S start, G goal. keys: hand moves before the Gos. rules: [condition, action, otherwise]. loop: none, repeat or until_stuck.",
++	"about": "Cases for the hero-library check (ADR-0031). Maze rows: # wall, . open, S start, G goal. keys: hand moves before the Gos. rules: [condition, action, otherwise]; an empty name is an unfinished half (ADR-0041). seed: the dice's seed, 0 when left out (block 4.22). loop: none, repeat or until_stuck.",
+ 	"cases": [
+ 		{
+ 			"name": "walker after a bump",
+@@ -99,6 +99,108 @@
+ 			"loop": "until_stuck",
+ 			"repeat": 0,
+ 			"gos": 1
++		},
++		{
++			"name": "an unfinished first rule leaves the otherwise below it a plain if",
++			"maze": ["S...G"],
++			"keys": [],
++			"rules": [["", "take_that_way", false], ["only_one_way_on", "take_that_way", true], ["dead_end", "", false]],
++			"loop": "repeat",
++			"repeat": 3,
++			"gos": 1
++		},
++		{
++			"name": "a loop round only unfinished rules has pass as its body",
++			"maze": ["S..G"],
++			"keys": ["right"],
++			"rules": [["", "turn_back", false]],
++			"loop": "repeat",
++			"repeat": 2,
++			"gos": 1
++		},
++		{
++			"name": "random walk with seed 7 picks at each crossroads",
++			"maze": ["S....", ".#.#.", ".....", ".#.#.", "....G"],
++			"seed": 7,
++			"keys": [],
++			"rules": [["at_crossroads", "pick_a_way", false], ["only_one_way_on", "take_that_way", false], ["dead_end", "turn_back", false]],
++			"loop": "until_stuck",
++			"repeat": 0,
++			"gos": 1
++		},
++		{
++			"name": "the same walk with seed 8 picks other ways",
++			"maze": ["S....", ".#.#.", ".....", ".#.#.", "....G"],
++			"seed": 8,
++			"keys": [],
++			"rules": [["at_crossroads", "pick_a_way", false], ["only_one_way_on", "take_that_way", false], ["dead_end", "turn_back", false]],
++			"loop": "until_stuck",
++			"repeat": 0,
++			"gos": 1
++		},
++		{
++			"name": "pick a way with one way on takes it without a roll",
++			"maze": ["S..G"],
++			"seed": 7,
++			"keys": [],
++			"rules": [["only_one_way_on", "pick_a_way", false]],
++			"loop": "repeat",
++			"repeat": 3,
++			"gos": 1
++		},
++		{
++			"name": "back on the start the hero has been here and chalks it",
++			"maze": ["S..G"],
++			"keys": ["right", "left"],
++			"rules": [["been_here", "chalk_here", false]],
++			"loop": "none",
++			"repeat": 0,
++			"gos": 1
++		},
++		{
++			"name": "a bump is no visit, so a first visit is not been here",
++			"maze": ["S..G"],
++			"keys": ["up", "right"],
++			"rules": [["been_here", "chalk_here", false]],
++			"loop": "none",
++			"repeat": 0,
++			"gos": 1
++		},
++		{
++			"name": "at a crossroads beside the exit the walker waits and the exit card steps out",
++			"maze": ["#.#", "S.G", "#.#"],
++			"keys": ["right"],
++			"rules": [["only_one_way_on", "take_that_way", false], ["exit_next_to_me", "step_to_exit", false]],
++			"loop": "none",
++			"repeat": 0,
++			"gos": 1
++		},
++		{
++			"name": "with no exit next to it the exit card does nothing",
++			"maze": ["S...G"],
++			"keys": ["right"],
++			"rules": [["exit_next_to_me", "step_to_exit", false]],
++			"loop": "none",
++			"repeat": 0,
++			"gos": 1
++		},
++		{
++			"name": "facing cards turn at walls and step on while a wall is on the left",
++			"maze": ["S..#", "#.##", "#..G"],
++			"keys": [],
++			"rules": [["wall_ahead", "turn_right", false], ["wall_left", "step", false]],
++			"loop": "until_stuck",
++			"repeat": 0,
++			"gos": 1
++		},
++		{
++			"name": "a step into a wall is a bump, and a bump is no progress",
++			"maze": ["S.G"],
++			"keys": ["up"],
++			"rules": [["wall_ahead", "step", false]],
++			"loop": "until_stuck",
++			"repeat": 0,
++			"gos": 1
+ 		}
+ 	]
+ }
+diff --git a/game/tests/regression/test_hero_library.py b/game/tests/regression/test_hero_library.py
+index 4a4777d..6538f48 100644
+--- a/game/tests/regression/test_hero_library.py
++++ b/game/tests/regression/test_hero_library.py
+@@ -21,6 +21,7 @@ LIBRARY = HERE.parent.parent / "hero_library"
+ GOLDEN = HERE / "golden" / "hero_library_runs.json"
+ LEVELS = ("child", "full")
+ WAYS = {"up": (0, -1), "down": (0, 1), "left": (-1, 0), "right": (1, 0)}
++EXPECTED_ROLLS_OF_SEED_7 = [1, 1, 3]
+ 
+ sys.path.insert(0, str(LIBRARY))
+ hero_body = importlib.import_module("hero_body")
+@@ -40,7 +41,7 @@ class LibraryRun:
+     def effects(self) -> list[str]:
+         """Plays the hand moves, then each Go's program text, and returns the effects."""
+         maze, start = hero_body.Maze.from_rows(self.run["maze"])
+-        hero = self.hero_class(maze, start, self.run["round_limit"])
++        hero = self.hero_class(maze, start, self.run["round_limit"], self.run.get("seed", 0))
+         for key in self.run["keys"]:
+             hero.move(WAYS[key])
+         for _ in range(self.run["gos"]):
+@@ -84,6 +85,16 @@ class HeroLibraryTest(unittest.TestCase):
+                 with self.subTest(level=level, line=line):
+                     self.assertEqual(hero.effects, [effect])
+ 
++    def test_the_dice_match_the_game_and_the_way_order_is_shared(self) -> None:
++        # The first rolls of seed 7 on 2, 3 and 4 sides, as the game's `Dice` gives them
++        # (`test_rule_editor.gd` has the same numbers), and the game's way order.
++        dice = hero_body.Dice(7)
++        self.assertEqual([dice.roll(2), dice.roll(3), dice.roll(4)], EXPECTED_ROLLS_OF_SEED_7)
++        self.assertEqual(
++            hero_body.HeroBody.DIRECTIONS,
++            (hero_body.UP, hero_body.RIGHT, hero_body.DOWN, hero_body.LEFT),
++        )
++
+     def test_an_ambiguous_maze_is_refused(self) -> None:
+         for rows in (["SSG"], ["S.", "G"], ["S?G"], ["S.."]):
+             with self.subTest(rows=rows), self.assertRaises(ValueError):
+diff --git a/game/tests/regression/test_hero_library_runs.gd b/game/tests/regression/test_hero_library_runs.gd
+index 26a1dca..2264d38 100644
+--- a/game/tests/regression/test_hero_library_runs.gd
++++ b/game/tests/regression/test_hero_library_runs.gd
+@@ -47,6 +47,21 @@ func test_an_ambiguous_maze_is_refused():
+ 	assert_eq(_maze_problem(["S.G"]), "")
+ 
+ 
++## Block 4.22: the two random-walk cases must walk differently, or the seed is not reaching
++## the dice and the check proves nothing about them.
++func test_the_two_seeds_walk_differently():
++	var cases: Array = JSON.parse_string(FileAccess.get_file_as_string(CASES_PATH))["cases"]
++	var walks := []
++	for case in cases:
++		if (
++			str(case["name"]).begins_with("random walk")
++			or str(case["name"]).begins_with("the same walk")
++		):
++			walks.append(_run(case, 30)["effects"])
++	assert_eq(walks.size(), 2, "both random-walk cases are there")
++	assert_ne(walks[0], walks[1], "and they differ")
++
++
+ func test_every_case_has_effects():
+ 	var cases: Array = JSON.parse_string(FileAccess.get_file_as_string(CASES_PATH))["cases"]
+ 	for case in cases:
+@@ -59,6 +74,9 @@ func _run(case: Dictionary, round_limit: int) -> Dictionary:
+ 	var parsed := _world_from_rows(case["maze"])
+ 	var play := ManualPlay.new(parsed["world"], MovementService.new())
+ 	play.set_round_limit(round_limit)
++	# The dice's seed (block 4.22); 0 when the case names none.
++	var seed := int(case.get("seed", 0))
++	play.set_random_seed(seed)
+ 	var book := RuleBook.new()
+ 	for spec in case["rules"]:
+ 		var rule := Rule.new(spec[0], spec[1])
+@@ -78,6 +96,7 @@ func _run(case: Dictionary, round_limit: int) -> Dictionary:
+ 	return {
+ 		"name": case["name"],
+ 		"maze": case["maze"],
++		"seed": seed,
+ 		"keys": case["keys"],
+ 		"gos": int(case["gos"]),
+ 		"round_limit": round_limit,
+@@ -101,6 +120,8 @@ func _effects(events: Array[RunEvent]) -> Array:
+ 					effects.append("bump %s" % fields["direction"])
+ 			RunEvent.KIND_CHALK_MARKED:
+ 				effects.append("chalk (%d, %d)" % [fields["tile"]["x"], fields["tile"]["y"]])
++			RunEvent.KIND_TURNED:
++				effects.append("face %s" % fields["facing"])
+ 	return effects
+ 
+ 
