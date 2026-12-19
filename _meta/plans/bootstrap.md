@@ -370,7 +370,7 @@ in brackets.
   (`game/tests/visual/play-check-editor.md`).
   Done 2026-12-19 (`ADR-0041`, taken on recommendation): `design/rule-editor.md`, three
   drawers by where a card goes, loops and "otherwise" as cards, values as chips, new cards
-  marked, undo, and the UX checklist U1 to U16.
+  marked, undo, and the UX checklist (`design/rule-editor.md`, UX checklist).
 - [ ] 4.21a `/build` the card box (`design/rule-editor.md`, sections 1, 2, 3 and 6): which
   rules run; the When, Do and Repeat & join drawers; a rule one card high, selected to
   show its icon buttons; the bin while dragging; the "+ new rule" slot and the "?" half;
@@ -386,9 +386,9 @@ in brackets.
   way order shared by the game and both Python libraries, and seeded draws both reproduce,
   restarted on "Play again", each roll kept in the run's events; a test runs one program
   in both and compares the moves. To settle in the block (design-batch review,
-  2026-12-19): where the seed comes from (proposed: the maze's seed and the attempt
-  number), and that a roll is drawn only when "pick a way" acts with two or more ways, so
-  one way or none uses no roll.
+  2026-12-19): the random state starts from the maze's seed alone, the same on every
+  attempt, so "Play again" gives the same rolls (core-rule 9); a roll is drawn only when
+  "pick a way" acts with two or more ways, so one way or none uses no roll.
 - [ ] 4.23 Breadcrumbs (K1, W8): every tile walked gets a crumb, kept in the core and drawn
   on the board; "I was here before" reads visits before this arrival.
 - [ ] 4.24 The exit next to me (W10, D14): sense it, step onto it.

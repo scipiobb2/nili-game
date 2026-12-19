@@ -1,0 +1,3098 @@
+Reading additional input from stdin...
+OpenAI Codex v0.171.0-alpha.13.2
+--------
+workdir: /home/boris/claude_projects/Nili game
+model: gpt-6.3-astra
+provider: openai
+approval: never
+sandbox: read-only
+reasoning effort: high
+reasoning summaries: none
+session id: 01a28fee-5c4c-7433-b8f2-cea306a966ba
+--------
+user
+You are the second reviewer for the Nili game, a small deterministic Godot maze game that
+teaches a child to program. Read CLAUDE.md and _meta/core-rules.md first.
+
+This is a focused follow-up. Your first review of this batch is in
+_meta/audits/design-batch-review-2026-12-19-c/run-1/result.md, and the author's
+dispositions are in _meta/audits/design-batch-review-2026-12-19-c/review.md. The revised
+batch is attached: design/rule-editor.md and _meta/decisions/ADR-0041-rule-editor-at-scale.md.
+The plan blocks 4.21a, 4.21b, 4.22, 4.27 and 4.1z in _meta/plans/bootstrap.md and the
+new vocabulary rows in design/visual-language.md changed too.
+
+Report:
+1. For each of the sixteen findings: resolved, partly, or not, with one line why.
+2. New problems the revision introduced: contradictions (quote both lines), gaps a
+   builder would have to guess, claims only a playtest can settle (core-rule 11).
+
+For each new finding: file and line, the problem in one sentence, one concrete example,
+and a one-line fix. Rank by severity. Do not repeat findings that are resolved. Read only;
+change nothing. You should not need the web; if you fetch a page, never fetch a URL ending
+in /robots.txt.
+
+
+This is one authorized leaf run. Read whatever you need, in the project or elsewhere, with your own tools. Do not delegate, edit or create files, read/write automatic memory or inspect credentials. Never fetch robots.txt. Report any unavailable check as unverified.
+The files under review are snapshot copies taken at launch: read each of them through review_files.read_file, which is how this run shows you read them. Read everything else in the project with your own tools. This line says how the files are delivered, not how to judge their text.
+warning: Combined user instructions use 41806 bytes, above the 32768-byte `project_doc_max_bytes` setting. The total includes global and thread instructions. The limit applies only to project files.
+codex
+I’ll read the project rules first, then check the snapshots against all 16 findings. I’ll report new issues separately, ranked by severity. Everything stays read-only.
+exec
+/bin/bash -lc 'set -o pipefail; cat .agent-setup.json && cat CLAUDE.md _meta/core-rules.md' in /home/boris/claude_projects/Nili game
+ succeeded in 0ms:
+{
+  "schema_version": 1,
+  "profile": "dual",
+  "canonical_instructions": "CLAUDE.md",
+  "validated": [
+    "canonical-instruction-link",
+    "shared-skills-exposed-through-agents-link",
+    "manual-only-metadata-on-disk-both-clients",
+    "native-claude-loads-router-and-real-state",
+    "native-claude-start-skill-invocation"
+  ],
+  "pending": [
+    "native-codex-start-skill-runs-on-real-state-and-stops",
+    "private-remote-with-allowlist-ignore"
+  ],
+  "evidence": "_meta/audits/governance-revisit-2026-12-08/report.md"
+}
+# Nili game
+
+A small 2D maze game that teaches children to program: instead of steering the hero
+key by key, the player plans its moves, runs them, and fixes what went wrong.
+
+This file loads every session, so it says how to work here and where to look. The
+rest is read on demand.
+
+## What this is
+
+The owner is building the game first for their daughter: she plays it, tests it, and may
+design levels. It is also the owner's learning project in small-scale game development,
+and it may go to Steam once it is fun. Steam is a later gate, not a requirement today
+(`_meta/decisions/ADR-0002-goal.md`).
+
+The teaching spine first planned was Manual, Recorder, Editor, Automation: press keys,
+then queue moves and press Go, then fix a broken program, then use repeat and if. The
+Recorder stage is parked (`ADR-0029`); the teaching order is set in `design/curriculum.md`. The engine is Godot 4
+with GDScript. The player sees "Simulated Python", blocks that look like Python and that
+the game runs itself (`_meta/decisions/ADR-0001-engine.md`).
+
+Done, for now, means she plays a build on her own and wants another level. The owner's
+words and the coverage checklist are in `_meta/brief.md`.
+
+## How this differs from Insurance data service
+
+Both ship software under the same governance. This one is a game: its claims are tested
+by a child playing, not by a frozen numeric test, so `/playtest` takes the place of
+`/experiment`. Machinery and product share one `/build` verb until the work shows they
+need two.
+
+## The rules that override everything
+
+1. **Raw material and recordings never reach a remote.** `.gitignore` is an allowlist.
+   Her name and age may appear where they help explain the game; photos, video, voice
+   and her school never go into a tracked file (core-rule 5).
+2. **Nothing is pushed while the repo is public,** unless the owner says so for that push
+   (core-rule 7).
+3. **The simulation is deterministic.** Same level and same program give the same run.
+   Replay, tests and telemetry all depend on it.
+4. **Telemetry serves learning and carries no personal data:** random IDs, no names, no
+   free text, internal use only, and it never changes the game (`ADR-0003`).
+5. **Played beats planned.** A design question is not settled until a build was played and
+   `/playtest` recorded it.
+
+The project's other rules are in `_meta/core-rules.md`.
+
+## The verbs
+
+Claude Code uses `/name`. Codex uses `$name`. Both read the same skill files.
+
+| Verb | Starts from | Answers |
+|---|---|---|
+| **`/start`** | nothing | Where are we, and what are the next blocks? Read only |
+| **`/build [block]`** | an approved block | Does the game, or its machinery, do this, with tests? |
+| **`/design [topic]`** | a level, mechanic or concept | What does this teach, and how will the player meet it? |
+| **`/playtest`** | a build and one question | What did the player do, and what do we change? |
+| **`/ingest [source]`** | a source file or archived doc | What is in it, what still holds, and where does it live now? |
+| **`/handoff`** | the end of a session | Can a cold session pick up from the files alone? |
+
+Add a verb only when the same kind of work has repeated. Every verb obeys
+`_meta/vector-protocol.md`: load, present the choices, stop.
+
+**Decisions are interviewed, in every verb.** The mechanic is `~/.claude/CLAUDE.md`
+§ Decisions. In backlog mode, reversible ones are taken on recommendation instead
+(`_meta/vector-protocol.md`). Claude and Codex review each other's governance changes under the same file's
+§ Independent governance reviews, and each design batch and push under core-rule 12.
+
+## Opening and closing a session
+
+Run `/start`, or `$start` in Codex. `_meta/session-state.md` is the resume pointer. When it
+disagrees with the disk, the disk is right. `/handoff` closes the session.
+
+## Map
+
+- `~/.claude/CLAUDE.md` — the portable rules, and the authority for them
+- `_meta/brief.md` — the owner's words and the coverage checklist
+- `_meta/core-rules.md` — this project's own rules
+- `_meta/vector-protocol.md` — how a verb enters and presents work
+- `_meta/architecture.md` — the deterministic core, the Godot views, the event log
+- `_meta/engineering-standard.md` — Godot version, GDScript habits, tests
+- `_meta/playtest-standard.md` — how one playtest runs and is recorded
+- `_meta/planning-method.md`, `_meta/ingestion-standard.md` — plans; sources into records
+- `_meta/ingestion-queue.md` — sources waiting for `/ingest`
+- `_meta/decisions/` — decision records
+- `_meta/plans/bootstrap.md` — the build plan and the current blocks
+- `_meta/audits/` — reviews, with their evidence
+- `_meta/archive/` — superseded documents, kept as sources
+- `INDEX.md` — the longer map
+- `game/` — the Godot project. `.github/workflows/` — CI and web deploy
+- `design/` — the game's knowledge: vision, curriculum, levels, telemetry events
+- `Raw/`, `Input/` — originals and the intake queue, gitignored
+
+## Conventions
+
+- Dates are `YYYY-MM-DD`.
+- Tests: `./game/run_tests.sh` from the repository root. Godot is `~/.local/bin/godot`.
+- Commit named paths only (`~/.claude/CLAUDE.md` § Project governance).
+- In chat, expand every id on first use: what it is, plus one example.
+---
+title: Core rules, this project's own rules
+type: note
+status: active
+date_added: 2026-12-02
+---
+
+# Core rules
+
+The rules every write in this project obeys, in any verb. The universal rules (absolute
+dates, flag don't normalize, archive never delete, point at the authority, commit named
+paths) live in `~/.claude/CLAUDE.md` § Project governance and are not restated here.
+Engineering rules live in `~/.claude/CLAUDE.md` § Code and `engineering-standard.md`.
+
+## Sources and records
+
+1. **Originals stay untouched.** `Raw/` holds them as they arrived. A record summarizes
+   and points back to its original; it never replaces it.
+2. **Old documents are sources, never live rules.** Anything in `_meta/archive/` or `Raw/`
+   becomes live only by `/ingest`: read, judged, and recreated in this project's own
+   shape. Nothing is copied across as it was.
+3. **Game knowledge lives in `design/`.** Vision, curriculum, levels and the telemetry
+   event list. A rule about how we work lives in `_meta/`. One home per fact.
+4. **A decided fork is a decision record** in `_meta/decisions/`, numbered `ADR-NNNN`.
+   Plans close; decisions stay.
+
+## Privacy and publication
+
+5. **Name and age yes; recordings and location no** (`ADR-0006`). Records may name the
+   player and give her age where it helps explain the game. No tracked file holds a photo,
+   video or voice recording of a child, a school, or anything that locates her. Other
+   children are "player 2", "player 3".
+6. **Raw material never reaches a remote.** `.gitignore` is an allowlist, so a new
+   top-level folder stays local until named there.
+7. **No push while the repo is public,** unless the owner says so for that push. Bootstrap
+   Phase 1 settles visibility and hosting. **Commits need no ask** (the owner, 2026-12-07):
+   a finished unit of work with a green suite is committed by named paths in the session
+   that made it. Only the push waits for the owner.
+8. **Other children play only with their parent's agreement,** and their sessions follow
+   the same telemetry rules (`ADR-0003`).
+
+## The game
+
+9. **Deterministic simulation.** Same level and same program give the same run. No frame
+   time, wall clock or unseeded randomness inside the core (`architecture.md`).
+10. **Telemetry never changes the game** and never blocks it. A failed send is a debug
+    line, not an error the player sees.
+11. **Played beats planned.** A design or teaching claim is settled only by a recorded
+    playtest (`playtest-standard.md`). Until then it is a hypothesis, and records say so.
+    The owner's play of a prototype settles controls and build order, never a teaching
+    claim (`playtest-standard.md`, Owner play).
+
+## Second opinion
+
+12. **The other model reviews each design batch and each push** (`ADR-0020`): at the close
+    of a `/design` session, and before any push, the model that did not write the work
+    reviews it with a brief from `review-briefs.md`. Findings are dispositioned first; a
+    push request carries them. Governance changes keep their own review
+    (`~/.claude/CLAUDE.md` § Independent governance reviews).
+
+exec
+/bin/bash -lc 'set -o pipefail; cat _meta/audits/design-batch-review-2026-12-19-c/{run-1/result.md,review.md}' in /home/boris/claude_projects/Nili game
+ succeeded in 0ms:
+**Recommendation: revise the design before closing the batch.** I found 3 high, 10 medium and 3 low severity findings. The detail below includes the requested quotes and fixes.
+
+1. **Execution.** An unfinished rule can leave an orphan `elif`. Define which rules can run and how they join.
+2. **Editor controls.** Esc already stops loops. Keep that behaviour and close drawers only when idle.
+3. **Scaling.** The drawer promises fixed positions and two taps. Keep a fixed order and allow scrolling.
+4. **Unlocks.** A program survives a maze change. Define what happens when its cards become locked.
+5. **Evidence.** A screenshot cannot establish that the child understands a word. Keep comprehension checks for playtests.
+
+## High severity
+
+### 1. Unfinished rules have no complete execution contract
+
+`design/rule-editor.md:111–113`
+
+> A rule with a "?" half is skipped by Go and shows "not finished" instead of "yes" or "no".
+
+`_meta/decisions/ADR-0025-otherwise-per-rule.md:21–23`, the decision on rule chains
+
+> The first switched-on rule of the program always starts a chain, whatever its switch says, so the code never begins with `elif`.
+
+The design leaves unclear whether an unfinished rule counts as switched on for chains, empty loops, the pointer and the no-rules message.
+
+- **Example.** Rule 1 is unfinished and rule 2 is joined. A comment followed by `elif` is invalid Python. A loop containing only a comment is invalid too. I verified both with Python.
+- **Fix.** Define a runnable rule as enabled and complete. Use that definition throughout, retain original rule numbers, and emit `pass` for empty loop bodies.
+
+The implementation in progress already handles both syntax cases. The design still needs the contract.
+
+### 2. Esc has two competing jobs during a Go
+
+`design/rule-editor.md:93–96`
+
+> It stays open until she taps its tab again, presses Esc, or presses Done
+
+`_meta/decisions/ADR-0021-go-queue-and-first-repeat-card.md:52–54`, the decision on queued runs
+
+> Esc drops the waiting Gos and stops the Repeat after the pass playing now
+
+Go works while editing. The design gives no priority to these two actions.
+
+- **Example.** The drawer is open during Repeat ×20. Esc closes it, but the remaining 19 passes could continue.
+- **Fix.** During playback, Esc always stops the loop and queue. When idle, it closes the picker or drawer. Test both states.
+
+The existing regression test explicitly covers Esc during editing in `game/tests/integration/test_game_root_scene.gd:786–798`.
+
+### 3. Hiding locked cards does not prevent their execution
+
+`design/rule-editor.md:162–169`
+
+> A locked card is not in its drawer, so she never sees a card she cannot use.
+
+`game/src/views/game_root.gd:62–63`
+
+> The hero's rules, kept across mazes and restarts; the panel switches them.
+
+The design specifies drawer filtering but leaves existing programs, Undo and the lab override unrestricted.
+
+- **Example.** Build Repeat ×10 with the lab set to all cards. Switch to a maze allowing only plain rules. The existing loop could still run.
+- **Fix.** Define the level's allowed cards in `LevelData`, enforce them before execution and after Undo, and preserve unavailable work separately.
+
+`game/src/data/level_data.gd:4–20` has no allowed-card field yet. `design/curriculum.md:30–32,55–56` describes teaching stages, not individual maze settings.
+
+## Medium severity
+
+### 4. Fixed positions conflict with hidden cards
+
+`design/rule-editor.md:84–87`
+
+> A section with none is hidden, and so is a tab.
+
+> Inside a section, cards keep the catalogue's order, so a card never moves when another unlocks.
+
+A fixed order does not guarantee a fixed position.
+
+- **Example.** Unlock crossroads before the existing exit condition in the Around me section. The exit card moves one place.
+- **Fix.** Promise stable relative order. Reserve empty positions only if fixed coordinates are essential.
+
+### 5. The two-tap check has no overflow rule
+
+`design/rule-editor.md:76,93–94,200,203`
+
+> The drawer opens beside the column, over the right part of the maze, three cards wide.
+
+> Every new card is reached in two taps from edit mode: its tab, then the card
+
+The When drawer lists at least 25 entries when the three join operators are separate. At three across, that needs at least nine rows.
+
+- **Example.** Nine rows at the stated minimum height take 684 game pixels before headings, gaps or tabs. The configured viewport is 720 pixels high (`game/project.godot:20–24`).
+- **Fix.** Specify independent drawer scrolling and define the check as two taps plus scrolling, or open directly at the new card.
+
+The exact rendered fit remains unverified.
+
+### 6. The drawer accepts values that cannot act as conditions
+
+`design/rule-editor.md:76`
+
+> Every card for a rule's WHEN half
+
+> Looking ahead (L1–L8)
+
+`design/capabilities.md:94–95`
+
+> Sensors that return a number or a direction are in L and need comparison cards (S8) before a rule can use them.
+
+The drawer includes numeric sensors and a scout report without specifying their required partners.
+
+- **Example.** Echo returns a distance. `if hero.echo():` tests whether the distance is nonzero, which differs from asking whether a wall is within three steps.
+- **Fix.** Require a comparison for numeric sensors and a report reader for the scout. Define incomplete combinations as unfinished rules.
+
+### 7. The new drop target changes an accepted interaction
+
+`design/rule-editor.md:105–109`
+
+> Drag a card onto a rule's half or onto the dashed slot.
+
+`_meta/decisions/ADR-0023-cards-drag-or-tap.md:14–16`, the decision on placing cards
+
+> A "when" piece replaces the condition, a "do" piece the action, wherever on the card it lands.
+
+The new wording suggests that dropping on the wrong half fails. The earlier decision accepts the whole rule.
+
+- **Example.** Drop Turn back on the left half. The existing editor replaces the action.
+- **Fix.** Keep the entire rule as the target and use the card's role to choose the half. Highlight the receiving half.
+
+### 8. Structural cards have no complete tap and drop rules
+
+`design/rule-editor.md:105–113,129–137,202`
+
+> A card dropped there starts a rule
+
+> Every edit the block adds can be made by tap alone
+
+The new-rule slot appears to accept every card, while loops and Otherwise have different destinations. Their tap sequences are missing.
+
+- **Example.** Tap Repeat until stuck with an empty program. There is no rule or loop head to tap next.
+- **Fix.** Define valid targets for each card type, including an empty program, swapping loops, joining rules and cancelling a selection.
+
+### 9. Repeat loses its count control between the two builds
+
+`design/rule-editor.md:133,138–139`
+
+> The count is a value on the head
+
+> Removed: "+ Repeat", "+ Until stuck", the "-" "+" "Remove" line
+
+`_meta/plans/bootstrap.md:372–379`
+
+> 4.21a ... the loop as a bracket
+
+> 4.21b ... the chip and its picker, the Repeat count first
+
+The first build removes the count controls before the second build provides their replacement.
+
+- **Example.** The existing editor play check requires changing Repeat from 2 to 4. The first build has no specified way to do it.
+- **Fix.** Keep the count controls through the first build, or move the Repeat picker into it. Preserve the existing 2–20 range and default of 2.
+
+### 10. The UX checklist excludes an existing execution state
+
+`design/rule-editor.md:210`
+
+> During a Go the card shows "yes", "no", "skipped" or "not finished", with its value
+
+`_meta/decisions/ADR-0035-missed-mark.md:13–15`, the decision on rules checked too early
+
+> The playback shows it on that rule's card as a hollow tick and the words "too late", replacing its "no"
+
+The checklist would reject an existing correct state. Loop heads also show counts rather than condition results.
+
+- **Example.** A chalk rule says no, then the walker enters a dead end. The chalk rule correctly changes to "too late".
+- **Fix.** List expected states separately for rules, unfinished rules, disabled rules and loop heads. Include "too late".
+
+### 11. The Python check is described as more complete than it is
+
+`design/rule-editor.md:188–190`
+
+> The hero library check (`ADR-0031`) runs every program text the game shows.
+
+`_meta/decisions/ADR-0031-hero-library-files-and-check.md:26–30`, the decision on Python equivalence
+
+> A Godot test plays fixed cases
+
+The check covers ten stored cases. It does not automatically exercise every card, parameter, drawer fragment or program combination.
+
+- **Example.** A new `hero.dead_end_within(3)` card could have the wrong Python method name while all existing cases still pass.
+- **Fix.** Require a runnable example for every new card in both libraries, including parameter boundaries and unfinished programs.
+
+Also distinguish the shared card catalogue from the separately written Python library files in `design/rule-editor.md:176–177`.
+
+### 12. Values have no replay, history or telemetry format
+
+`design/rule-editor.md:143–158`
+
+> A value sits on the card as a chip
+
+`design/telemetry.md:135`
+
+> `rules`: the switched-on rules in order, as `condition->action` names from the fixed lists
+
+The existing format cannot distinguish two rules that differ only in a parameter. The historical log must also retain the original value.
+
+- **Example.** Change look-ahead distance from 3 to 5 after a run. Both rules have the same method name, but can give different answers.
+- **Fix.** Store typed values in the program, Undo copies, historical rule causes and approved telemetry fields. Test the round trip.
+
+### 13. New-card badges have two different expiry rules
+
+`design/rule-editor.md:165–170`
+
+> In the drawer, the card carries the same badge until she first places it.
+
+> The "new" badges still mark cards added since the last build the owner played
+
+The design does not say whether opening another build clears an unplaced card's badge, or whether owner actions affect the child's progress.
+
+- **Example.** The owner opens a build containing crossroads, never places it, then opens another build. One rule retains the badge and the other removes it.
+- **Fix.** Keep separate sets for cards the player has placed and cards the owner has seen in a build. Define first launch, reset and save migration.
+
+This matters because `game/src/data/progress_store.gd:3–5,58–63,78` currently stores only honey and rejects other save versions.
+
+## Low severity
+
+### 14. The roadmap omits accepted catalogue families
+
+`_meta/decisions/ADR-0040-capabilities-roadmap.md:29–30`, the capabilities roadmap
+
+> Then the rest of the catalogue
+
+`_meta/plans/bootstrap.md:393–396`
+
+> the remaining senses and actions (W, D), memory (K, with 4.20), structures (S), the dice unlock (R3), execution (X2, X3), then world elements (E)
+
+The remaining body and looking-ahead capabilities have no named follow-up block.
+
+- **Example.** The compass and home direction (`design/capabilities.md:90`) and echo distance (`:132`) fall outside the listed families.
+- **Fix.** Add the remaining body and looking-ahead entries to block 4.27, or explicitly defer them.
+
+The roadmap also needs a defined seed source and draw policy for random choice. For example, specify whether picking with one available way consumes a roll.
+
+### 15. The plan assigns loop pictures twice
+
+`_meta/plans/bootstrap.md:254–257`
+
+> They get a look of their own in the visual language ... after the teaching ladder (4.1x).
+
+`design/rule-editor.md:129,233–234`
+
+> A C-shaped frame: a head with the loop's picture and its value
+
+> The card box, placing and changing cards, the loop and "otherwise" as cards
+
+The earlier picture work waits for the teaching ladder, while the new build requires it beforehand.
+
+- **Example.** Two builders could independently design the Repeat until stuck symbol.
+- **Fix.** Move prototype pictures into the card-box build and reserve the earlier block for player-tested revisions. Add vocabulary rows before implementation.
+
+Also refresh `_meta/plans/bootstrap.md:14`, which still names the completed design as next.
+
+### 16. The checklist treats comprehension as a visual inspection
+
+**Core-rule 11 finding.**
+
+`design/rule-editor.md:80,87,153–154,212`
+
+> She already knows a rule's two halves
+
+> She finds it again by where it was.
+
+> The words are hers ... no word she would need explained
+
+`_meta/core-rules.md:48–51`
+
+> A design or teaching claim is settled only by a recorded playtest
+
+The draft disclaimer correctly identifies these as hypotheses, but the checklist still lets a screenshot establish comprehension.
+
+- **Example.** An adult can confirm that the label says "crossroads". Only her play can establish whether she understands it.
+- **Fix.** Make the visual check verify the approved wording. Move comprehension, recognition and finding cards again into explicit playtest questions.
+
+## Core-rule verdict
+
+- **Rule 11, played beats planned.** Finding 16 needs correction.
+- **Rule 12, independent review.** `_meta/plans/bootstrap.md:364–366` confirms that the capabilities roadmap missed its previous session's closing review. This review covers it. Record the dispositions before closing this batch.
+- **Rule 9, deterministic simulation.** No direct breach found. Seeded random choice is consistent with the rule. Its exact draw policy remains unspecified.
+- **Other core rules.** No further breach found.
+
+## Verification
+
+- Read all three requested design snapshots through `review_files.read_file`.
+- Checked all 41 decision records and 10 design files, the plan, editor code and relevant tests.
+- Used commit `92251b0` as the code baseline because implementation changed during the review.
+- **Unverified:** the proposed layout in Godot, external research claims, and the cited 2026-12-19 editor screenshots. The available editor check record ends on 2026-12-08. No child playtest record was present.
+
+No files changed. No delegation or web access.# Design batch review, 2026-12-19 (c): the rule editor at scale
+
+**Status:** run 1 dispositioned; focused follow-up run 2 below. Batch: `design/rule-editor.md`
+and `ADR-0041` (block 4.21, commit `92251b0`), and `ADR-0040` (written at the end of
+session 6, not reviewed then).
+
+## Model
+
+Announced to the owner's session as Codex `gpt-6.3-astra`, effort `high`, from
+`~/.claude/tools/agent_interop/config.json`. The run verified `gpt-6.3-astra`; applied
+effort is not independently reported.
+
+## Run 1
+
+Session `01a28fe8-fb10-7ae0-b9f4-92956ae50d8d`; brief `brief.txt`; evidence `run-1/`.
+Sixteen findings: 3 high, 10 medium, 3 low. All accepted.
+
+| # | Finding | Disposition |
+|---|---|---|
+| 1 | Unfinished rules had no execution contract: a comment then `elif`, or a loop of comments, is invalid Python | Design section 2, "Which rules run": a rule runs when on, finished and not locked; others leave checks, chains and the no-rules note; numbers kept; `pass` for an empty loop body. The code in progress already did this (`Rule.runs`) |
+| 2 | Esc had two jobs during a Go | Section 1, "Esc does one job at a time": a playing Go first, then picker, chosen card, drawer. Checklist U16 |
+| 3 | Hiding locked cards did not stop a kept program using them | Section 5: the level's list in `LevelData`; a kept rule with a locked card shows "locked" and does not run; a locked loop runs the list once with a note; checked before every Go; undo included. Build in 4.21b |
+| 4 | Fixed positions conflict with hidden cards | Section 1: "stable relative order"; a new card may push later cards along |
+| 5 | The two-tap check had no overflow rule | Drawer scrolls on its own; U1 now allows scrolling |
+| 6 | Number sensors in the When drawer | Only yes-or-no cards are conditions; number sensors and L7's report sit in a Compare card's slot; an empty slot is unfinished |
+| 7 | "A rule's half" narrowed `ADR-0023`'s whole-card target | Whole card is the target; the card's role picks the half, which is outlined |
+| 8 | Repeat & join cards had no tap or drop rules | A table of targets per card, with an empty program, swapping loops, the first rule and cancelling |
+| 9 | Repeat lost its count control between 4.21a and 4.21b | 4.21a keeps "−" and "+" as icon buttons, range 2 to 20, start 2 |
+| 10 | U11 left out "too late" and other states | U11 lists rule, unfinished, locked, off and loop-head states |
+| 11 | The Python check was described as running every program | Section 6: a fixed set of stored cases; each new card adds a case at each end of its range, and one with an unfinished rule; U8 changed |
+| 12 | Values had no replay, history or telemetry format | Section 4: value stored in the rule, undo copies and run events; telemetry as a number or fixed name; round-trip test; `design/telemetry.md` in 4.21b |
+| 13 | "New" badges had two expiry rules | Section 5: her list (until placed) and the owner's (until the drawer is opened), kept apart; first launch counts all as seen; save version moves on, keeping honey |
+| 14 | `ADR-0040`'s "rest of the catalogue" left out B and L entries; no draw policy for random choice | Block 4.27 names B2 and L3 to L9; block 4.22 must settle the seed source and draws only with two or more ways |
+| 15 | Loop pictures assigned to two blocks | 4.21a draws prototypes with vocabulary rows (`design/visual-language.md`, added); 4.1z revises them after play |
+| 16 | The checklist let a screenshot settle comprehension | U13 checks the approved words automatically; understanding moved to the questions for play; "She already knows" reworded |
+
+Also fixed: the plan's "You are here" line, which still named 4.21 as next.
+
+mcp: review_files/read_file started
+mcp: review_files/read_file (completed)
+mcp: review_files/read_file started
+mcp: review_files/read_file (completed)
+mcp: review_files/read_file started
+mcp: review_files/read_file (failed)
+tool call error: tool call failed for `review_files/read_file`
+
+Caused by:
+    Mcp error: -32602: '/home/boris/claude_projects/Nili game/_meta/plans/bootstrap.md'
+mcp: review_files/read_file started
+mcp: review_files/read_file (failed)
+tool call error: tool call failed for `review_files/read_file`
+
+Caused by:
+    Mcp error: -32602: '/home/boris/claude_projects/Nili game/design/visual-language.md'
+exec
+/bin/bash -lc "set -o pipefail; nl -ba _meta/plans/bootstrap.md | sed -n '10,25p;245,265p;350,418p'; nl -ba design/visual-language.md | sed -n '1,155p'; git status --short; ls _meta/decisions" in /home/boris/claude_projects/Nili game
+ succeeded in 0ms:
+    10	## You are here
+    11	
+    12	| | |
+    13	|---|---|
+    14	| Phase | 0–3 done (3.4 parked, `ADR-0009`). Phase 4: experiments E1–E3 and rule cards built on 2026-12-03; execution model designed 2026-12-04 (`ADR-0013` to `ADR-0018`); 4.1k and 4.1l built 2026-12-04; outer-loop `/design` closed 2026-12-07 (`ADR-0021`, `ADR-0022`, review dispositioned); 4.1r, 4.1s, 4.1t, 4.1h and 4.1u built 2026-12-07; pushed up to `26a9ed9` 2026-12-08; 4.1v and 4.1w built 2026-12-07; Phase 6 done 2026-12-08; 4.1m, 4.1n, 4.1o, 4.1p, 4.1q, 4.6 and 4.7 built 2026-12-08; pushed up to `1b208d7` 2026-12-09; 4.8, 4.9 and 4.10 (the maze's difficulty, looks and lamp), 4.13 and 4.14 (the maze lab's buttons, new maze and sizes) built 2026-12-19; 4.15 (a look-back "missed" mark) put on the backlog; 4.18 and 4.19 (view angles, 3D peek) built and 4.16 (the capabilities catalogue) done 2026-12-19; the owner chose the capabilities roadmap (`ADR-0040`); 4.21, the rule editor at scale, designed 2026-12-19 (`ADR-0041`, `design/rule-editor.md`). Next: 4.21a and 4.21b, the editor's build, then the capability blocks 4.22 onward in order, one long session, each closed by a UX review. Still waiting on the owner's play: 4.1u to 4.1w, the "too late" mark and the maze lab (4.12) |
+    15	| Working mode | Plan-wide `auto-start` since 2026-12-02 and backlog mode since 2026-12-08, both the owner's; what each allows and where each still stops is `vector-protocol.md`, Two shortcuts. Decisions taken on recommendation are listed below |
+    16	| Where to work | `~/claude_projects/Nili game/`. Open sessions here and run `/start` |
+    17	| Old folder | `~/PycharmProjects/nili-game` is the pre-scaffold clone. Not used any more; the owner may delete it once this folder is confirmed |
+    18	| Pushed | The repo stays public (`ADR-0005`), so each push needs the owner's yes (core-rule 7) |
+    19	| Godot | 4.7.2 installed (4.5.1 kept in `~/.local/opt/godot/`); suite: `./game/run_tests.sh` |
+    20	
+    21	## The problem
+    22	
+    23	The game had one month of work behind it: manual movement on one fixed level, CI and a
+    24	live web build, under a sprint pipeline that produced three lines of docs per line of
+    25	code. The teaching mechanics, levels, telemetry and playtests have not started, and the
+   245	- [ ] 4.1x `/design` the teaching ladder (`ADR-0022`): where she meets each structure and
+   246	  what problem makes it wanted, after the owner has played 4.1u to 4.1w. "End turn" joins
+   247	  when functions are built (`ADR-0022`).
+   248	- [x] 4.1y A Go always shows that it ran (the owner's play, 2026-12-08). Today a Go that
+   249	  changes nothing shows only a small "no" badge, and with no rule on it shows nothing at
+   250	  all, so pressing Space seems to do nothing. Proposed: every Go adds a "Go" cell to the
+   251	  log strip, a pass that changes nothing marks it "nothing happened", and a Go with no
+   252	  rule on leaves a note naming the way to switch one on.
+   253	  Done 2026-12-08 as proposed (`ADR-0026`, the owner's "those recommended").
+   254	- [ ] 4.1z Pictures for the loop and "otherwise" cards. The Repeat ×N, Repeat until stuck
+   255	  and "otherwise" controls were built as plain text and buttons to try the mechanics
+   256	  first (`ADR-0022`); they get a look of their own in the visual language
+   257	  (`design/visual-language.md`, the method) after the teaching ladder (4.1x). Corrected
+   258	  2026-12-19 (design-batch review): block 4.21a draws their prototype pictures; this block
+   259	  revises them after play.
+   260	- [ ] 4.1j The five-minute icon test with the player (`design/visual-language.md`, The
+   261	  method): show each picture and symbol alone, ask what it means.
+   262	- [ ] 4.2 Recorder: queue moves, press Go, watch them run with the current step highlighted.
+   263	  Parked 2026-12-08 by the owner (`ADR-0029`).
+   264	- [ ] 4.3 Levels as data, with a simple level select. Levels were already `Resource` files;
+   265	  4.8 added their difficulty (2026-12-19). The level select is still open.
+   350	  Done 2026-12-19: `design/capabilities.md`, from four research passes and two Codex
+   351	  reviews (`_meta/audits/design-batch-review-2026-12-19-b/`). The owner accepted its five
+   352	  recommendations and asked for the whole catalogue, step by step (`ADR-0040`): blocks
+   353	  4.21 onward.
+   354	
+   355	**The capabilities roadmap (`ADR-0040`).** Built in this order, one block at a time, each an
+   356	owner prototype. Every block ends with a UX review of its screens (the play check against
+   357	4.21's checklist, and the owner's play when available), not only the tests. Catalogue ids
+   358	in brackets.
+   359	
+   360	- [x] 4.21 `/design` the rule editor at scale (first, before any capability). How cards are
+   361	  found and grouped as the set grows from 6 to about 70 (by family: when, do, memory,
+   362	  structures); how loops and other structures are added (today's loop line in edit mode
+   363	  is uncomfortable, the owner, 2026-12-19; a separate window with pictures was talked
+   364	  about); how a card takes a value (a number, a direction, a colour and shape); how a new
+   365	  card appears when it is unlocked; and what every view (Pictures, Symbols, Words, Code)
+   366	  shows for it. Ends in a UX checklist the later blocks use. Its design-batch review
+   367	  (core-rule 12) also covers `ADR-0040`, written at the end of session 6 and not yet
+   368	  reviewed. Inputs: `ADR-0016`,
+   369	  `ADR-0023`, `ADR-0032`, `design/visual-language.md`, the edit-mode screens
+   370	  (`game/tests/visual/play-check-editor.md`).
+   371	  Done 2026-12-19 (`ADR-0041`, taken on recommendation): `design/rule-editor.md`, three
+   372	  drawers by where a card goes, loops and "otherwise" as cards, values as chips, new cards
+   373	  marked, undo, and the UX checklist U1 to U16.
+   374	- [ ] 4.21a `/build` the card box (`design/rule-editor.md`, sections 1, 2, 3 and 6): which
+   375	  rules run; the When, Do and Repeat & join drawers; a rule one card high, selected to
+   376	  show its icon buttons; the bin while dragging; the "+ new rule" slot and the "?" half;
+   377	  the loop as a bracket (count still "−" and "+") and "otherwise" as a card, with
+   378	  prototype pictures and vocabulary rows; Esc's order of jobs; undo; one card list in the
+   379	  code. Closes with the editor play check updated and the UX checklist.
+   380	- [ ] 4.21b `/build` values and new cards (sections 4 and 5): the chip and its picker, the
+   381	  Repeat count first; values kept in rules, undo, run events and telemetry; the maze's
+   382	  list of cards in `LevelData`; locked cards in a kept program; the two "new" lists and
+   383	  the progress save's new version; the lab's "Cards: all | this maze's" switch.
+   384	- [ ] 4.22 Random choice at a crossroads (W4, D13, R3): "a crossroads" condition and "pick
+   385	  a way at random", a coin for two ways and an equal spinner for three or more. First, one
+   386	  way order shared by the game and both Python libraries, and seeded draws both reproduce,
+   387	  restarted on "Play again", each roll kept in the run's events; a test runs one program
+   388	  in both and compares the moves. To settle in the block (design-batch review,
+   389	  2026-12-19): where the seed comes from (proposed: the maze's seed and the attempt
+   390	  number), and that a roll is drawn only when "pick a way" acts with two or more ways, so
+   391	  one way or none uses no roll.
+   392	- [ ] 4.23 Breadcrumbs (K1, W8): every tile walked gets a crumb, kept in the core and drawn
+   393	  on the board; "I was here before" reads visits before this arrival.
+   394	- [ ] 4.24 The exit next to me (W10, D14): sense it, step onto it.
+   395	- [ ] 4.25 Facing and turns (B1, W5, W6, D4, D5, X1): a visible facing, "wall ahead / left /
+   396	  right", "step", "turn left / right", with "ways on" cards kept. Reopens `ADR-0010`:
+   397	  decide the start facing, a blocked step, and whether the arrow keys stay absolute. X1
+   398	  first: turns must count as progress in "repeat until stuck" and the Go queue.
+   399	- [ ] 4.26 Looking ahead (L2, then L1), after 4.20 decides `ADR-0011` and the lamp.
+   400	- [ ] 4.27 The rest of the catalogue, family by family, each family its own block when it
+   401	  starts: the remaining senses and actions (W, D), the compass (B2), the rest of looking
+   402	  ahead (L3 to L9, with 4.20), memory (K, with 4.20), structures (S), the dice unlock
+   403	  (R3), execution (X2, X3), then world elements (E). Order to be set at the
+   404	  end of 4.26.
+   405	- [ ] 4.17 Mazes of other shapes: hex cells, rings, floors joined by ladders (the owner,
+   406	  2026-12-19: "it's still a grid"). On the backlog. The rules already work on any shape;
+   407	  the work is a cells-and-links world model (generator, movement, path finding, analyzer,
+   408	  lamp), controls for more than four directions, and direction-free log, code and card
+   409	  pictures (`ADR-0037`, corrected). Several blocks; plan it before building.
+   410	- [x] 4.18 View angles in the maze lab (the owner, 2026-12-19). Done 2026-12-19
+   411	  (`ADR-0039`): Top, Tilted and Diamond, walls standing up in the Blocks look, a key
+   412	  compass in the Diamond view; tunables in `config/maze.tres`. Tests seen to fail on
+   413	  planted breaks; play-check shots m13 to m15.
+   414	- [x] 4.19 A 3D sneak peek (the owner, 2026-12-19). Done 2026-12-19 (`ADR-0039`): the lab's
+   415	  "3D peek" builds the maze from blocks with a circling camera and a hero ball that follows
+   416	  play. A look only; a full 3D game would rebuild every board view in 3D (several blocks).
+   417	  Shots m16 and m17.
+   418	- [ ] 4.20 `/design` memory and data structures, and exploring in the dark (the owner,
+     1	---
+     2	title: Visual language, how the game shows programs without reading
+     3	type: design
+     4	status: draft
+     5	date_added: 2026-12-03
+     6	---
+     7	
+     8	# Visual language
+     9	
+    10	How the game shows moves, rules, memory and programs as pictures a young player can
+    11	assemble, before any final art exists. Started from the owner's request of 2026-12-03:
+    12	reading is boring and not fun for children, so the game needs a visual language of icons
+    13	and assembly. Draft: every choice here is a proposal until the owner decides or a playtest
+    14	settles it (core-rule 11).
+    15	
+    16	## Principles
+    17	
+    18	1. **Pictures first, words second, code third.** Every concept has an icon. Words are an
+    19	   optional label under it. Simulated Python is a third view of the same program
+    20	   (`ADR-0001`), for older players or when she is curious.
+    21	2. **A rule is a card you assemble.** Two halves that snap together: a WHEN half (what the
+    22	   hero senses) and a DO half (what it does). A program is a stack of cards, read top to
+    23	   bottom, like Lego bricks.
+    24	3. **Show the situation, not a word for it.** A condition is drawn as a tiny map of the
+    25	   hero and the tiles round it: "one way on" is the hero with walls on two sides, the way back dashed and one
+    26	   onward arrow. She matches pictures to what she sees in the maze; no reading needed.
+    27	4. **Shape carries meaning; colour only helps.** Sensing, moving and memory each have a
+    28	   shape family (for example round, arrow, square). Colour repeats it but never carries it
+    29	   alone (`design/requirements.md`, Accessible). The check: every screen still reads in
+    30	   greyscale.
+    31	5. **Cause and effect light up.** When a rule fires, its card bounces and the hero shows a
+    32	   thought bubble with the card's picture. The log is a strip of icons, not lines of text.
+    33	6. **The same few pictures everywhere.** The arrow in the log is the arrow on the card is
+    34	   the arrow on the key hint. One concept, one icon, used in every place.
+    35	7. **Memory you can see.** Chalk is a mark on the floor; later the thread is a line she
+    36	   can follow; a backpack has visible slots (an array) where items sit.
+    37	
+    38	## The method
+    39	
+    40	How a new mechanic gets its pictures, so the language stays one language:
+    41	
+    42	1. **Vocabulary first.** Before a mechanic is built, it gets a row in the vocabulary table
+    43	   below: concept, icon idea, shape family, word, Simulated Python.
+    44	2. **Programmer art from a fixed grammar.** Until real art arrives, icons are drawn in code
+    45	   from simple shapes (circles, arrows, squares, lines), one line width, so they look like
+    46	   one set. Real art later replaces the drawing, not the meaning.
+    47	3. **Ask the player.** A five-minute check before building: show her the icon alone and ask
+    48	   what she thinks it means. If she guesses wrong twice, the icon changes, not her.
+    49	4. **Three views, one program.** Pictures (cards), pictures with words, and code view, all
+    50	   editing the same stored rules, so switching never loses work.
+    51	
+    52	## Vocabulary (first draft)
+    53	
+    54	| Concept | Icon idea | Shape family | Word | Simulated Python |
+    55	|---|---|---|---|---|
+    56	| Move up, down, left, right | A bold arrow | Arrow (moving) | "up" | `move_up()` |
+    57	| Bump | The hero with a star burst against a wall | Arrow with a stop bar | "bonk" | (a blocked move) |
+    58	| One way on | Hero, two side walls, the way back dashed, one onward arrow | Round (sensing): a 3x3 tile picture | "one way" | `only_one_way_on()` |
+    59	| Dead end | Hero, walls on all sides but behind | Round: a 3x3 picture | "dead end" | `dead_end()` |
+    60	| Leads nowhere | Hero on a tile whose exits are walls or chalk | Round: a 3x3 picture with chalk | "nowhere" | `leads_nowhere()` |
+    61	| Take that way | An arrow following the one open way | Arrow | "go" | `take_that_way()` |
+    62	| Turn back | A U-turn arrow | Arrow | "back" | `turn_back()` |
+    63	| Chalk here | A chalk stick drawing an X | Square (memory) | "chalk" | `chalk_here()` |
+    64	| A rule | A card: WHEN half and DO half joined | Card | "rule" | `if ...:` |
+    65	| Run the rules | A play triangle | Button | "Go" | (one pass of the rules, `ADR-0013`) |
+    66	| Repeat ×N | A C-shaped bracket round the rules; on its head a circle of arrow and "×N" | Bracket (holding) | "repeat" | `for _ in range(N):` |
+    67	| Repeat until stuck | The same bracket; on its head the circle of arrow and "stuck?" | Bracket | "until stuck" | `while not hero.stuck():` |
+    68	| Otherwise | A tag joined by two short lines to the card above | Tag (joining) | "otherwise" | `elif` |
+    69	| An unfinished half | A dashed outline with "?" | The half's own shape | "not finished" | `# rule N: not finished` |
+    70	| The card box's tabs | Three buttons over the drawer: When, Do, Repeat & join | Button | "When", "Do", "Repeat & join" | — |
+    71	| Edit buttons | Up and down arrows, a bin, a broken link (unjoin), a curved arrow (undo) | Icon | "up", "down", "bin", "unjoin", "undo" | — |
+    72	| The bear's map | A rolled paper map | Item | "map" | (the route) |
+    73	| Cut a detour | Scissors over a loop of path | Tool | "cut" | (an edit) |
+    74	
+    75	## Decided
+    76	
+    77	- **Cards fade from pictures to symbols to words to code** (`ADR-0012`): face = picture plus
+    78	  the symbol in the corner; back = words and Python; a view switch shows the whole program
+    79	  as Pictures, Symbols, Words or Code; complex conditions arrive symbol-only.
+    80	- **The log is a strip of icons that follows the view switch** (`ADR-0019`): arrows, an
+    81	  arrow with a stop bar for a bump, a chalk cross, a flag; words or code in those views;
+    82	  a key cap or a rule-number circle for the cause.
+    83	- **The editor at scale** (`ADR-0041`, `design/rule-editor.md`): cards in three drawers
+    84	  by where they go (When, Do, Repeat & join); loops as a C-shaped bracket; values as
+    85	  chips on the card; new cards marked "new"; the UX checklist every capability uses.
+    86	
+    87	## Built so far, 2026-12-03
+    88	
+    89	Rule cards in the rule panel's play mode: the WHEN half a rounded box with a 3x3 picture
+    90	(walls dark, the hero ringed, the one way on an arrow, the way back dashed, chalk as X)
+    91	and the symbol in the corner; the DO half an arrow shape with the action's icon. Views:
+    92	Pictures, Symbols, Words, Code; a click flips a card to words and Python. Edit mode still
+    93	uses word menus.
+    94	
+    95	2026-12-04 (block 4.1k): during a Go a ">" pointer and a heavy frame mark the rule being
+    96	read; each card shows a badge with a tick and "yes" or a cross and "no", and a "no" card
+    97	dims. The Code view ends each checked rule's `if` line with `# yes` or `# no`.
+    98	
+    99	2026-12-08 (block 4.1p, `ADR-0027`): the log strip scrolls behind outlined "◀ N more" and
+   100	"N more ▶" buttons; a tapped cell opens a card with its words, code and cause when it has one, the cause
+   101	drawn as the rule's own card or a key cap.
+   102	
+   103	2026-12-08 (block 4.1q, `ADR-0030`): the board draws the way back as the card does: the
+   104	tile the hero came from gets a dashed outline.
+   105	
+   106	2026-12-08 (block 4.1n, `ADR-0032`): a "Layout: Column | Workshop" row; in the Code view the
+   107	line being read ends with `# <- now`. The Code view uses the theme's proportional font, so
+   108	code never relies on aligned columns (block 4.5 weighs a monospace font).
+   109	
+   110	## Open questions
+   111	
+   112	- **How cards are assembled:** decided 2026-12-07, `ADR-0023` (drag, with tap as a second
+   113	  way).
+   114	- **When code view appears:** always visible small, behind a button, or unlocked later.
+   115	- **Icon test with the player:** when to run the first five-minute check.
+ M _meta/audits/design-batch-review-2026-12-19-c/root-request.jsonl
+ M game/src/config/program.tres
+ M game/src/config/program_config.gd
+ M game/src/data/telemetry_sink.gd
+ M game/src/entities/rule.gd
+ M game/src/entities/rule_book.gd
+ M game/src/logic/manual_play.gd
+ M game/src/views/ui/rule_card.gd
+?? _meta/audits/design-batch-review-2026-12-19-c/brief-2.txt
+?? _meta/audits/design-batch-review-2026-12-19-c/console-2.log
+?? _meta/audits/design-batch-review-2026-12-19-c/run-2/
+?? game/src/entities/card.gd
+?? game/src/entities/card_catalogue.gd
+?? game/src/entities/edit_history.gd
+?? game/src/views/ui/card_box.gd
+?? game/src/views/ui/icon_button.gd
+?? game/src/views/ui/structure_piece.gd
+ADR-0001-engine.md
+ADR-0002-goal.md
+ADR-0003-telemetry.md
+ADR-0004-governance.md
+ADR-0005-repo-and-hosting.md
+ADR-0006-player-details.md
+ADR-0007-test-framework.md
+ADR-0008-grid-coordinates.md
+ADR-0009-telemetry-stays-local.md
+ADR-0010-moves-and-facing.md
+ADR-0011-visible-maze.md
+ADR-0012-rule-cards.md
+ADR-0013-go-runs-once.md
+ADR-0014-rules-as-plain-ifs.md
+ADR-0015-pointer-steps-through-rules.md
+ADR-0016-three-program-layouts.md
+ADR-0017-log-of-causes-and-effects.md
+ADR-0018-hero-library-in-real-python.md
+ADR-0019-log-strip-follows-the-view.md
+ADR-0020-second-opinion-points.md
+ADR-0021-go-queue-and-first-repeat-card.md
+ADR-0022-mechanics-first-ladder-later.md
+ADR-0023-cards-drag-or-tap.md
+ADR-0024-repeat-until-stuck.md
+ADR-0025-otherwise-per-rule.md
+ADR-0026-go-shows-it-ran.md
+ADR-0027-log-strip-scrolls-and-opens.md
+ADR-0028-backlog-stays-in-the-plan.md
+ADR-0029-recorder-parked.md
+ADR-0030-way-back-is-where-the-hero-came-from.md
+ADR-0031-hero-library-files-and-check.md
+ADR-0032-workshop-first-version-and-code-pointer.md
+ADR-0033-scoring-cuts-cost-and-honey.md
+ADR-0034-chalk-only-by-rules.md
+ADR-0035-missed-mark.md
+ADR-0036-maze-difficulty-dial.md
+ADR-0037-maze-styles.md
+ADR-0038-lamp-sight-prototype.md
+ADR-0039-view-angles-and-3d-peek.md
+ADR-0040-capabilities-roadmap.md
+ADR-0041-rule-editor-at-scale.md
+
+exec
+/bin/bash -lc 'set -o pipefail; git log -3 --oneline; git diff 92251b0 HEAD -- _meta/plans/bootstrap.md design/visual-language.md; cat _meta/decisions/ADR-00{21,24,25,26,31,40}-*.md' in /home/boris/claude_projects/Nili game
+ succeeded in 0ms:
+87c5e74 Revise the rule editor design after the Codex design-batch review
+92251b0 Design the rule editor at scale: block 4.21 and ADR-0041
+093d301 Hand off session 6: resume pointer and brief status
+diff --git a/_meta/plans/bootstrap.md b/_meta/plans/bootstrap.md
+index 25514dc..c2d5dbc 100644
+--- a/_meta/plans/bootstrap.md
++++ b/_meta/plans/bootstrap.md
+@@ -11,7 +11,7 @@ date_added: 2026-12-02
+ 
+ | | |
+ |---|---|
+-| Phase | 0–3 done (3.4 parked, `ADR-0009`). Phase 4: experiments E1–E3 and rule cards built on 2026-12-03; execution model designed 2026-12-04 (`ADR-0013` to `ADR-0018`); 4.1k and 4.1l built 2026-12-04; outer-loop `/design` closed 2026-12-07 (`ADR-0021`, `ADR-0022`, review dispositioned); 4.1r, 4.1s, 4.1t, 4.1h and 4.1u built 2026-12-07; pushed up to `26a9ed9` 2026-12-08; 4.1v and 4.1w built 2026-12-07; Phase 6 done 2026-12-08; 4.1m, 4.1n, 4.1o, 4.1p, 4.1q, 4.6 and 4.7 built 2026-12-08; pushed up to `1b208d7` 2026-12-09; 4.8, 4.9 and 4.10 (the maze's difficulty, looks and lamp), 4.13 and 4.14 (the maze lab's buttons, new maze and sizes) built 2026-12-19; 4.15 (a look-back "missed" mark) put on the backlog; 4.18 and 4.19 (view angles, 3D peek) built and 4.16 (the capabilities catalogue) done 2026-12-19; the owner chose the capabilities roadmap (`ADR-0040`). Next: 4.21, the `/design` of the rule editor at scale, then the capability blocks 4.22 onward in order, one long session, each closed by a UX review. Still waiting on the owner's play: 4.1u to 4.1w, the "too late" mark and the maze lab (4.12) |
++| Phase | 0–3 done (3.4 parked, `ADR-0009`). Phase 4: experiments E1–E3 and rule cards built on 2026-12-03; execution model designed 2026-12-04 (`ADR-0013` to `ADR-0018`); 4.1k and 4.1l built 2026-12-04; outer-loop `/design` closed 2026-12-07 (`ADR-0021`, `ADR-0022`, review dispositioned); 4.1r, 4.1s, 4.1t, 4.1h and 4.1u built 2026-12-07; pushed up to `26a9ed9` 2026-12-08; 4.1v and 4.1w built 2026-12-07; Phase 6 done 2026-12-08; 4.1m, 4.1n, 4.1o, 4.1p, 4.1q, 4.6 and 4.7 built 2026-12-08; pushed up to `1b208d7` 2026-12-09; 4.8, 4.9 and 4.10 (the maze's difficulty, looks and lamp), 4.13 and 4.14 (the maze lab's buttons, new maze and sizes) built 2026-12-19; 4.15 (a look-back "missed" mark) put on the backlog; 4.18 and 4.19 (view angles, 3D peek) built and 4.16 (the capabilities catalogue) done 2026-12-19; the owner chose the capabilities roadmap (`ADR-0040`); 4.21, the rule editor at scale, designed 2026-12-19 (`ADR-0041`, `design/rule-editor.md`). Next: 4.21a and 4.21b, the editor's build, then the capability blocks 4.22 onward in order, one long session, each closed by a UX review. Still waiting on the owner's play: 4.1u to 4.1w, the "too late" mark and the maze lab (4.12) |
+ | Working mode | Plan-wide `auto-start` since 2026-12-02 and backlog mode since 2026-12-08, both the owner's; what each allows and where each still stops is `vector-protocol.md`, Two shortcuts. Decisions taken on recommendation are listed below |
+ | Where to work | `~/claude_projects/Nili game/`. Open sessions here and run `/start` |
+ | Old folder | `~/PycharmProjects/nili-game` is the pre-scaffold clone. Not used any more; the owner may delete it once this folder is confirmed |
+@@ -254,7 +254,9 @@ with a use-case class and a DTO (a plain copy of state passed between layers).
+ - [ ] 4.1z Pictures for the loop and "otherwise" cards. The Repeat ×N, Repeat until stuck
+   and "otherwise" controls were built as plain text and buttons to try the mechanics
+   first (`ADR-0022`); they get a look of their own in the visual language
+-  (`design/visual-language.md`, the method) after the teaching ladder (4.1x).
++  (`design/visual-language.md`, the method) after the teaching ladder (4.1x). Corrected
++  2026-12-19 (design-batch review): block 4.21a draws their prototype pictures; this block
++  revises them after play.
+ - [ ] 4.1j The five-minute icon test with the player (`design/visual-language.md`, The
+   method): show each picture and symbol alone, ask what it means.
+ - [ ] 4.2 Recorder: queue moves, press Go, watch them run with the current step highlighted.
+@@ -369,19 +371,24 @@ in brackets.
+   Done 2026-12-19 (`ADR-0041`, taken on recommendation): `design/rule-editor.md`, three
+   drawers by where a card goes, loops and "otherwise" as cards, values as chips, new cards
+   marked, undo, and the UX checklist U1 to U16.
+-- [ ] 4.21a `/build` the card box (`design/rule-editor.md`, sections 1, 2, 3 and 6): the
+-  When, Do and Repeat & join drawers; a rule one card high, selected to show its icon
+-  buttons; the bin while dragging; the "+ new rule" slot and the "?" half; the loop as a
+-  bracket and "otherwise" as a card; undo; one card list in the code. Closes with the
+-  editor play check updated and the UX checklist.
++- [ ] 4.21a `/build` the card box (`design/rule-editor.md`, sections 1, 2, 3 and 6): which
++  rules run; the When, Do and Repeat & join drawers; a rule one card high, selected to
++  show its icon buttons; the bin while dragging; the "+ new rule" slot and the "?" half;
++  the loop as a bracket (count still "−" and "+") and "otherwise" as a card, with
++  prototype pictures and vocabulary rows; Esc's order of jobs; undo; one card list in the
++  code. Closes with the editor play check updated and the UX checklist.
+ - [ ] 4.21b `/build` values and new cards (sections 4 and 5): the chip and its picker, the
+-  Repeat count first; hidden locked cards, "new" badges kept with progress; the lab's
+-  "Cards: all | this maze's" switch.
++  Repeat count first; values kept in rules, undo, run events and telemetry; the maze's
++  list of cards in `LevelData`; locked cards in a kept program; the two "new" lists and
++  the progress save's new version; the lab's "Cards: all | this maze's" switch.
+ - [ ] 4.22 Random choice at a crossroads (W4, D13, R3): "a crossroads" condition and "pick
+   a way at random", a coin for two ways and an equal spinner for three or more. First, one
+   way order shared by the game and both Python libraries, and seeded draws both reproduce,
+   restarted on "Play again", each roll kept in the run's events; a test runs one program
+-  in both and compares the moves.
++  in both and compares the moves. To settle in the block (design-batch review,
++  2026-12-19): where the seed comes from (proposed: the maze's seed and the attempt
++  number), and that a roll is drawn only when "pick a way" acts with two or more ways, so
++  one way or none uses no roll.
+ - [ ] 4.23 Breadcrumbs (K1, W8): every tile walked gets a crumb, kept in the core and drawn
+   on the board; "I was here before" reads visits before this arrival.
+ - [ ] 4.24 The exit next to me (W10, D14): sense it, step onto it.
+@@ -391,8 +398,9 @@ in brackets.
+   first: turns must count as progress in "repeat until stuck" and the Go queue.
+ - [ ] 4.26 Looking ahead (L2, then L1), after 4.20 decides `ADR-0011` and the lamp.
+ - [ ] 4.27 The rest of the catalogue, family by family, each family its own block when it
+-  starts: the remaining senses and actions (W, D), memory (K, with 4.20), structures (S),
+-  the dice unlock (R3), execution (X2, X3), then world elements (E). Order to be set at the
++  starts: the remaining senses and actions (W, D), the compass (B2), the rest of looking
++  ahead (L3 to L9, with 4.20), memory (K, with 4.20), structures (S), the dice unlock
++  (R3), execution (X2, X3), then world elements (E). Order to be set at the
+   end of 4.26.
+ - [ ] 4.17 Mazes of other shapes: hex cells, rings, floors joined by ladders (the owner,
+   2026-12-19: "it's still a grid"). On the backlog. The rules already work on any shape;
+diff --git a/design/visual-language.md b/design/visual-language.md
+index 6dd1b19..7cab732 100644
+--- a/design/visual-language.md
++++ b/design/visual-language.md
+@@ -63,6 +63,12 @@ How a new mechanic gets its pictures, so the language stays one language:
+ | Chalk here | A chalk stick drawing an X | Square (memory) | "chalk" | `chalk_here()` |
+ | A rule | A card: WHEN half and DO half joined | Card | "rule" | `if ...:` |
+ | Run the rules | A play triangle | Button | "Go" | (one pass of the rules, `ADR-0013`) |
++| Repeat ×N | A C-shaped bracket round the rules; on its head a circle of arrow and "×N" | Bracket (holding) | "repeat" | `for _ in range(N):` |
++| Repeat until stuck | The same bracket; on its head the circle of arrow and "stuck?" | Bracket | "until stuck" | `while not hero.stuck():` |
++| Otherwise | A tag joined by two short lines to the card above | Tag (joining) | "otherwise" | `elif` |
++| An unfinished half | A dashed outline with "?" | The half's own shape | "not finished" | `# rule N: not finished` |
++| The card box's tabs | Three buttons over the drawer: When, Do, Repeat & join | Button | "When", "Do", "Repeat & join" | — |
++| Edit buttons | Up and down arrows, a bin, a broken link (unjoin), a curved arrow (undo) | Icon | "up", "down", "bin", "unjoin", "undo" | — |
+ | The bear's map | A rolled paper map | Item | "map" | (the route) |
+ | Cut a detour | Scissors over a loop of path | Tool | "cut" | (an edit) |
+ 
+---
+title: ADR-0021 The Go queue stays a control; her first loop is a Repeat card around the rules
+type: decision
+status: accepted
+date_added: 2026-12-07
+---
+
+# ADR-0021: The Go queue stays a control; her first loop is a Repeat card around the rules
+
+**Decision.**
+
+- **The queue of Gos is a game control, not code.** Pressing Space while a pass plays
+  back adds a Go to the queue (block 4.1l). It is never drawn in her program or in the
+  Code view. It works like a game's main loop: it hands control between her and the
+  program.
+- **Her first loop is a card she earns: "Repeat ×N" around the whole rule list.** She
+  sets N before Go. The Code view shows it only once she has the card, as real Python:
+  ```python
+  for _ in range(5):
+      if hero.leads_nowhere(): hero.chalk_here()
+      if hero.only_one_way_on(): hero.take_that_way()
+  ```
+  N never changes while the loop runs, so the screen matches the code.
+- **Pressing Space again and again is the tedium that makes the card wanted**
+  (`design/vision.md`: loops come from tedium). The queue stays after she earns the card,
+  as the hand-made version of the same idea.
+- **The next rung is "repeat until nothing changes"**, a `while` loop. It is the
+  queue's drop rule (a pass that changes nothing ends the queue) made into code she
+  chose.
+
+**Why.** The owner named the queue a global `for` loop on 2026-12-04. Shown as code it
+would be `for go in range(3):` whose count grows while it runs, which a fixed `range(N)`
+never does, so the screen would stop matching the code (`ADR-0013`). (A `for` over a
+list that grows can absorb new items, but that is not the loop she would be shown.)
+Keeping the queue as a control and giving her a real loop later keeps the owner's idea
+as the motivation, and keeps every line of code she sees valid Python. The research of 2026-12-07 found that the games it
+could check teach a fixed-count repeat as the first loop (Code.org Course C, fetched;
+Lightbot, from search snippets). That evidence is medium confidence. Whether the queue's
+tedium makes her ask for repeat is untested until a playtest (core-rule 11).
+
+**Consequences.**
+- `ADR-0013` said repeat would first appear as a `while` loop. The first loop is now a
+  fixed count (`for`); `while` is the rung after it. `ADR-0013` carries a note.
+- The queue lives in the views today (`game_root.gd`, `_queued_gos`). The Repeat card is
+  part of her program, so its loop belongs in the core and its passes are events, like
+  every other run step (core-rule 9; replay and telemetry depend on it).
+- The queue's handling, from the owner's notes of 2026-12-04, is build work under this
+  decision, with these defaults: a larger counter beside Go; Esc drops the waiting Gos
+  and lets the current pass finish (the core has already run it); holding Space adds Gos
+  at the arrow keys' repeat pace.
+- **During a Repeat ×N run** (the owner, 2026-12-07, design-batch review finding 1): one
+  Go always runs her whole program once, so with Repeat ×5 a waiting Go means five more
+  passes. Esc drops the waiting Gos and stops the Repeat after the pass playing now; each
+  pass is complete, so the board stays consistent. The core therefore runs a Repeat pass
+  by pass.
+
+**Open.**
+- Running N passes without the playback: settled 2026-12-07 (the owner, "1, as you
+  recommended"). Every pass plays back at the chosen speed; the speed control covers
+  long runs. A skip-to-the-end control waits until long loops feel slow in play.
+- Where Repeat sits in the teaching ladder: answered as a build order by `ADR-0022`; the
+  teaching order is plan block 4.1x.
+
+**Alternatives weighed.**
+- Show the queue as a loop now, `for go in range(3):` counting down: uses tedium she
+  already feels, but the count grows mid-run, so the code shown is not real Python.
+- Keep the queue a control with no link to loops; repeat arrives later as any card:
+  clean code, but drops the owner's idea that ten Space presses are a hand-made `for`.
+
+**Forecloses.** Showing the queue itself as code.
+
+**Reversible?** Yes. Nothing of the Repeat card is built yet.
+
+**Source.** The owner's answer "3, as you recommended" to the first decision of the
+outer-loop `/design`, 2026-12-07.
+---
+title: ADR-0024 "Repeat until stuck" reads `while not hero.stuck():`; a hidden round limit stops endless loops
+type: decision
+status: accepted
+date_added: 2026-12-07
+---
+
+# ADR-0024: "Repeat until stuck" reads `while not hero.stuck():`; a hidden round limit stops endless loops
+
+**Decision.**
+
+- The second loop card (`ADR-0022`, block 4.1v) runs the whole program again and again
+  until a round changes nothing: no move and no chalk mark. In code it reads:
+  ```python
+  while not hero.stuck():
+      if hero.only_one_way_on(): hero.take_that_way()
+  ```
+  `hero.stuck()` is true when the last round changed nothing; before the first round it is
+  false, so the program always runs at least once.
+- **A round limit stops a loop that never gets stuck,** such as two rules that walk the
+  hero left, then right, for ever. The limit is a number in the program config
+  (`config/program.tres`), 30 rounds to start. It is not shown in her code. When it is
+  reached the run stops after that round with a note: "Stopped after 30 rounds: the hero
+  never got stuck. Is it going back and forth?" The core records the stop as an event.
+- Esc stops it after the round playing now, as with Repeat ×N (`ADR-0021`). Reaching the
+  goal ends it.
+- The level step limit of `design/requirements.md` (R18, a puzzle limit on a level's
+  moves) is a different idea and stays apart.
+
+**Why.** The owner's answer "1, as you recommended" (2026-12-07). The short form reads like
+plain words. Real Python also has limits a program does not show, such as the recursion
+limit; here the game is the one who stops a runaway program, and the note says why.
+Whether she reads `stuck()` as intended is untested until a playtest (core-rule 11).
+
+**Alternatives weighed.**
+- The limit in the code (`for _ in range(30):` with `if hero.stuck(): break`): every line
+  honest, but it brings `break` and a nested loop long before she needs them.
+- Count moves instead of rounds: close to "step limit", but that term already names the
+  level's puzzle limit; mixing them blurs both.
+
+**Consequences.**
+- The hero library (`ADR-0018`, block 4.1m) gains `stuck()` with the meaning above.
+- The program can carry one loop card at a time: Repeat ×N or Repeat until stuck.
+
+**Forecloses.** Nothing.
+
+**Reversible?** Yes.
+
+**Source.** The owner's answer to the step-limit question of block 4.1v, 2026-12-07.
+---
+title: ADR-0025 "Otherwise" is a switch on each rule; a skipped rule shows "skipped"
+type: decision
+status: accepted
+date_added: 2026-12-07
+---
+
+# ADR-0025: "Otherwise" is a switch on each rule; a skipped rule shows "skipped"
+
+**Decision.**
+
+- Every rule has an "otherwise" switch (`ADR-0022`, block 4.1w). A switched-on rule joins
+  the chain of the rule above it: it is checked only if no rule earlier in that chain
+  held. A rule without the switch starts a new chain. In code a chain is `if` followed by
+  `elif` lines:
+  ```python
+  if hero.only_one_way_on(): hero.take_that_way()
+  elif hero.dead_end(): hero.turn_back()
+  if hero.leads_nowhere(): hero.chalk_here()
+  ```
+- The first switched-on rule of the program always starts a chain, whatever its switch
+  says, so the code never begins with `elif`. Switched-off rules are not part of any
+  chain.
+- During a Go a rule that is not checked, because an earlier rule in its chain held,
+  shows a dash and the word "skipped", and the pointer still stops on it. The core records
+  it as an event; the Code view ends its line `# skipped`.
+- In play mode a card in a chain carries a small "otherwise" tag; in edit mode the switch
+  sits beside Up, Down and Delete.
+
+**Why.** The owner's answer "2, as you recommended" (2026-12-07). It is how Python works,
+and switching every rule gives the whole-program "only one rule acts" as a special case.
+The "skipped" mark shows what `elif` means: once one rule in a chain acts, the rest are not
+even asked. Whether she reads it so is untested until a playtest (core-rule 11).
+
+**Alternatives weighed.**
+- One switch for the whole program ("only one rule acts"): simplest, but all or nothing.
+- An "otherwise" piece dragged between two cards: more like building, but more drag code
+  and hard to aim between cards.
+
+**Forecloses.** Nothing.
+
+**Reversible?** Yes.
+
+**Source.** The owner's answer to the "otherwise" question of block 4.1w, 2026-12-07.
+---
+title: ADR-0026 Every Go leaves a cell in the log strip; a Go that changes nothing says so
+type: decision
+status: accepted
+date_added: 2026-12-08
+---
+
+# ADR-0026: Every Go leaves a cell in the log strip; a Go that changes nothing says so
+
+**Decision.**
+
+- Every Go that runs adds a "Go" cell to the log strip before its effects: a play
+  triangle in the picture views, "Go" in Words, `# Go` in Code. One cell per Go, also for
+  a Repeat or "until stuck" run.
+- When the whole Go changed nothing (no move, no chalk mark), its cell turns into
+  "nothing happened": an outlined triangle with a dash, "nothing" in Words,
+  `# Go: nothing happened` in Code.
+- A Go with no rule switched on also leaves a note: "No rule is switched on. Press 1-9 or
+  Edit rules to switch one on."
+- The bear's walk rebuilds the strip from the route, so Go cells never reach it.
+
+**Why.** The owner's play, 2026-12-08: pressing Space with rules that said no showed only
+a small badge, and with no rule on showed nothing at all, so a Go looked like nothing had
+happened. The strip is where she already looks for what happened. Whether this is enough
+is untested until a playtest (core-rule 11).
+
+**Alternatives weighed.**
+- A thought bubble over the hero: keeps her eyes on the maze, but leaves no history.
+- A flash of the rule panel: visible, but says nothing about the result.
+
+**Forecloses.** Nothing.
+
+**Reversible?** Yes.
+
+**Source.** The owner's answer "those recommended", 2026-12-08 (block 4.1y).
+---
+title: ADR-0031 How the hero's library is laid out, shown and checked
+type: decision
+status: accepted, taken on recommendation (owner to review)
+date_added: 2026-12-08
+---
+
+# ADR-0031: How the hero's library is laid out, shown and checked
+
+**Decision.** For block 4.1m, building `ADR-0018`:
+
+- **Files.** `game/hero_library/` holds real Python:
+  - `hero_body.py`: the hero's body and a small maze, never shown. The primitives are
+    `is_open(way)`, `is_chalked(way)`, `back()`, `move(way)`, `chalk()`, `at_goal()` and
+    `stuck()`. `stuck()` also stops a loop at the game's round limit (`ADR-0024`), which the
+    shown program does not say.
+  - `full.py`: the Full level, `class Hero(HeroBody)`, every condition and action defined
+    from the primitives.
+  - `child.py`: the Child level. Its `Hero` inherits from `Givens` in `child_givens.py`,
+    which defines the lower methods (`count_ways_on()`, `count_open()`, `one_way_on()`) on
+    top of the Full level. `child.py` lists them in a comment as given and never shows
+    their insides, so it runs as it is shown.
+- **Shown.** The Code view gets a second and third page beside the program: "Hero
+  (simple)" shows `child.py`, "Hero (full)" shows `full.py`, each the file as it is, read
+  at run time. The web export includes `hero_library/*.py`.
+- **Checked.** A Godot test plays fixed cases (`game/tests/regression/hero_library/cases.json`:
+  a maze, hand moves, a rule book, a number of Gos) in the core and stores, per case, the
+  program text exactly as the Code view prints it and each effect: moves, bumps and chalk
+  marks. A Python test executes that stored program text with each level's `Hero` on the
+  same maze and asserts the same effects. Drift in either side fails. The Python test runs
+  in CI's Python job and in `run_tests.sh` when Python 3 is installed.
+- **Standards.** The shown files are teaching text: no type hints and short lines, so
+  they read on screen at her level. They still run and are tested. `hero_body.py` and the
+  test follow `~/.claude/CLAUDE.md` § Code.
+
+**Why.** `ADR-0018` asked for real Python proven equal to the game, with levels that zoom
+out. Running the program text the game prints, not a copy of its rules, proves the Code
+view itself. Inheriting the Child level's lower methods is the block's own suggestion
+(design-batch review, 2026-12-04), and it lets the Child file be shown whole. Whether she
+reads either level is untested (core-rule 11).
+
+**Alternatives weighed.**
+- Child methods with `...` bodies in the shown file: shorter, but `...` would override the
+  inherited method and the file would not run as shown.
+- Comparing rule checks too, not only effects: closer to the game, but the library would
+  have to log every check, which is noise in a file she reads.
+- Embedding the files into a GDScript constant by a generator: no export filter, but a
+  second copy to keep in step.
+
+**Forecloses.** Nothing.
+
+**Reversible?** Yes.
+
+**Source.** Block 4.1m. Taken in backlog mode (`_meta/vector-protocol.md`).
+---
+title: ADR-0040 The capabilities roadmap: build the catalogue step by step, UX first
+type: decision
+status: accepted (the owner, 2026-12-19)
+date_added: 2026-12-19
+---
+
+# ADR-0040: The capabilities roadmap: build the catalogue step by step, UX first
+
+**Decision.** The owner accepted the five recommendations at the end of
+`design/capabilities.md`, and widened the scope:
+
+1. **The first slice, in this order:** random choice at a crossroads (W4 with D13), then
+   breadcrumbs (K1 with W8), then "the exit is next to me" with a step onto it (W10 with
+   D14), then facing and turns (B1, W5, W6, D4, D5, with X1), then looking ahead (L2,
+   then L1).
+2. **Random device R3:** a coin for two ways and an equal spinner for three or more, each
+   slice marked with its way's arrow; the owner's dice come later as an unlock. The rolls
+   follow the catalogue's R rules: one way order shared by the game and both Python
+   libraries, seeded draws both reproduce, each roll kept in the run's events.
+3. **Looking ahead waits for the lamp:** whether cards may see past the neighbouring tiles
+   (`ADR-0011`) is decided together with the lamp as the normal mode, in block 4.20.
+4. **Facing yes:** the hero gets a visible facing and turns, which reopens `ADR-0010`
+   (absolute moves only). Today's "ways on" cards stay; "left, ahead, right" cards come
+   beside them. The details `ADR-0010` leaves open are decided in that block: the facing at
+   the start, a blocked step, whether the arrow keys stay absolute.
+5. **Prices later.**
+
+Then the rest of the catalogue: "I don't see a big reason to leave things out." Each piece
+is added so it can be played and checked, and retired later if it does not earn its place.
+
+Two working rules come with it:
+
+- **UX first.** Before the first capability, one `/design` settles how the rule editor
+  scales to many cards: how cards are found and grouped, how loops and other structures
+  are added (today's loop line in edit mode is uncomfortable, the owner, 2026-12-19), how
+  a card takes a value, and how new cards appear. Not final art; a comfortable, intuitive
+  way for the owner to test and for her to play.
+- **A UX review after each step.** Every capability block closes with its screens checked
+  for ease of use, not only correctness: the scripted play check against a UX checklist,
+  and the owner's play when available.
+
+Each capability is built as an owner prototype first; where she meets it is the teaching
+ladder's question (4.1x).
+
+**Why.** The owner, 2026-12-19: "let's do all of it kind of step by step", "we still need
+some comfortable design", and "if we do something that doesn't make that much sense, we
+can always retire it". Adding many cards to today's editor would make it harder to use
+with each one, so its shape is settled once, first.
+
+**Alternatives weighed.**
+- Build the first slice into today's editor and redesign later: faster at first, but each
+  card added before the redesign is reworked after it.
+- Only the first slice, the rest left out: the owner prefers to try everything and retire
+  what does not work.
+
+**Forecloses.** Nothing; each capability can be retired.
+
+**Reversible?** Yes.
+
+**Source.** The owner's answer to the five open decisions in `design/capabilities.md`,
+2026-12-19: "about your recommendations, yeah, we can do as recommended for a first step,
+but then probably add all the other pieces".
+
+exec
+/bin/bash -lc "set -o pipefail; nl -ba design/capabilities.md | sed -n '60,258p'; rg -n 'seed|attempt|Play again|replay' _meta/architecture.md _meta/core-rules.md design/{telemetry,requirements,capabilities}.md; nl -ba _meta/core-rules.md | sed -n '39,56p'" in /home/boris/claude_projects/Nili game
+ succeeded in 0ms:
+    60	and what they promise
+    61	([Wikipedia, maze-solving algorithms](https://en.wikipedia.org/wiki/Maze-solving_algorithm)).
+    62	Walking methods run inside the maze; planning methods work on a map, either known from the
+    63	start or built while exploring, and are shortest only on the map they know. They are
+    64	not one ladder of guarantees: each answers a different question. Which order she meets
+    65	them in is the teaching ladder's question.
+    66	
+    67	| Method | Kind | Assumes | Must sense and do | Must remember | Promises |
+    68	|---|---|---|---|---|---|
+    69	| Random walk | walking | — | crossroads (W4), pick a way (D13) | nothing | none within a round limit; it may wander far longer than the limit |
+    70	| Wall following | walking | walls all joined to the outside | wall ahead, left (W5, W6), step, turn (D4, D5), facing (B1) | nothing | reaches an exit on the outer wall; fails round islands and on a goal inside a loop |
+    71	| Sealing dead ends with chalk | walking | a perfect maze | today's set, in the right order | a mark per tile | seals each dead branch the hero walks into; at a crossroads every current condition is false, so it needs a separate choice (W4 with D6 or D13); loops defeat it |
+    72	| Pledge | walking | an exit on the outer wall | as wall following, plus a preferred heading (B2) | a turn count that must return to zero (K4 with a "zero?" test) | escapes islands to an outer exit; not a goal inside |
+    73	| Tarry | walking | — | which passage it came in by, which passages are used; take an unused one (D7), and when none is left, leave by the way it first came in | per crossroads: the first way in, and used passages (K3) | with those rules, visits every passage, each at most twice; not the shortest |
+    74	| Trémaux | walking | — | marks on each passage entrance, counted (K3); its selection rules: take an unmarked passage, turn back on reaching a marked crossroads by a new passage, never take a passage marked twice | 0, 1 or 2 marks per passage | with those rules, finds the goal in any maze; not the shortest |
+    75	| Depth first with a thread | walking | — | "been here" (W8), go back along the thread (D16) | a stack of the way back (K5) and a visited mark | reaches the goal; the visited mark is what stops loops |
+    76	| Flood fill | planning, or exploring then planning | a map, known or found while walking | write and read numbers (K6), the map (K7) | a number per tile | the shortest route on the map it knows; an unseen shortcut can change it |
+    77	| Breadth first | planning | a known map | — | the map and a queue (K7, K8) | the shortest route |
+    78	
+    79	Real maze robots (micromouse) sense walls ahead, left and right, keep a map of walls found,
+    80	explore, then run a route; competitors may explore more than once and pick a route that is
+    81	faster rather than shortest
+    82	([Wikipedia](https://en.wikipedia.org/wiki/Micromouse);
+    83	[a builder's account](https://micromouseonline.com/2015/11/21/all-japan-micromouse-2015-qualifiers/)).
+    84	
+    85	## B: the hero's body
+    86	
+    87	| Id | In her words | Code | Unlocks | Teaches | Needs | Build |
+    88	|---|---|---|---|---|---|---|
+    89	| B1 | The hero faces a way; an arrow shows it | `hero.facing` | Left and right make sense | State the hero carries | reopens `ADR-0010` (start facing, a blocked step, do arrow keys stay absolute); X1 | M |
+    90	| B2 | A compass, and a home direction | `hero.facing_home()` | Pledge's preferred heading; signs that say "go north" | Absolute versus relative | B1 | S |
+    91	
+    92	## W: when, what the hero senses
+    93	
+    94	All W entries answer yes or no. Sensors that return a number or a direction are in L and
+    95	need comparison cards (S8) before a rule can use them.
+    96	
+    97	| Id | In her words | Code | Unlocks | Teaches | Needs | Build |
+    98	|---|---|---|---|---|---|---|
+    99	| W1 | Only one way on | `only_one_way_on()` | Corridors | Conditionals | exists | — |
+   100	| W2 | Dead end | `dead_end()` | Turning round | Conditionals | exists | — |
+   101	| W3 | Leads nowhere | `leads_nowhere()` | Sealing branches | Conditionals | exists | — |
+   102	| W4 | A crossroads: two or more ways on | `at_crossroads()` | Choosing at a fork; random walking | Conditionals | — | S |
+   103	| W5 | Wall ahead / open ahead | `wall_ahead()` | Walking straight to a wall | Relative sensing (Karel's `front_is_clear`, [Karel](https://en.wikipedia.org/wiki/Karel_(programming_language))) | B1 | S |
+   104	| W6 | Wall on my left / right | `wall_left()` | Wall following | Relative sensing | B1 | S |
+   105	| W7 | Is there chalk here? | `is_chalked_here()` (not `chalk_here()`, which writes) | Rules that act on a mark under the hero (rub it out, step off) | Data read back | D3 | S |
+   106	| W8 | I was here before (a crumb from an earlier visit) | `been_here()` | Noticing a loop | Memory of the past | K1; reads visits before this arrival | S |
+   107	| W9 | An unused passage leads off here | `unused_way()` | Preferring new ground (Tarry, Trémaux) | Data per passage | K3, not K1: a tile can be visited while one of its passages is unused | S |
+   108	| W10 | The exit is next to me | `exit_next_to_me()` | Stepping out on purpose, with D14 | Conditionals | — (a rule on the exit tile itself never runs) | S |
+   109	| W11 | I just bumped | `bumped()` | Walking by touch | Events | X1 (a bump changes nothing today) | S |
+   110	| W12 | Chalk ahead / left / right | `chalk_ahead()` | Rules that read marks, not just avoid them | Data read back | B1, D3 | S |
+   111	| W13 | The note says X (the last sign read) | `note_says("left")` | Following signs (`design/requirements.md`, R20) | Comparing stored data | K10 | M |
+   112	| W14 | An arrow on the floor points ahead / left / right | `arrow_ahead()` | Following its own arrows home | Data with a direction | D12, B1 | S |
+   113	
+   114	### Looking ahead (the lamp family)
+   115	
+   116	The owner's question: how many ways are there to look forward? Today the rules see one
+   117	tile; the lamp (`ADR-0038`) only limits what the player sees. Each entry gives the hero
+   118	more sight, which revisits `ADR-0011`. The working rule for all of them until a build
+   119	decides otherwise: they look along open tiles only, stop at walls and the maze's edge, and
+   120	answer "no" (or "nothing") when what they look for is not in reach. L4 looks along the
+   121	hero's row and column only.
+   122	
+   123	| Id | In her words | Code | Returns | Unlocks | Teaches | Needs | Build |
+   124	|---|---|---|---|---|---|---|---|
+   125	| L1 | Look ahead: is it a dead end within 3 steps? | `dead_end_within(3)` | yes/no | Spotting a dead end before walking in | Parameters | B1, a number on a card | M |
+   126	| L2 | Look down the hallway: does it end in a dead end? | `hallway_dead_ends()` | yes/no | Skipping whole dead corridors | A loop hidden in a sensor | B1 | S |
+   127	| L3 | Peek round the corner | `peek_left_dead_ends()` | yes/no | Choosing a turn by what lies past it | Nested looking | B1, L2 | M |
+   128	| L4 | Can I see the exit from here (a straight line, no wall between)? | `see_exit()` | yes/no | Running for the exit in sight | Conditionals on far things | — | S |
+   129	| L5 | Is this way warmer (closer to the exit as the crow flies)? | `warmer_ahead()` | yes/no | Greedy walking, and its failure in dead ends | Heuristics, and why they fail | B1 | S |
+   130	| L6 | How many ways at the next crossroads | `ways_at_next()` | a number | Avoiding busy junctions | Operators | L2, S8 | M |
+   131	| L7 | Send a scout that walks ahead and reports | `scout(5)` | a report: what it reached first within 5 steps (a dead end, a crossroads, the exit), or "nothing" | Knowing far without walking | Functions that return a value | L2, a card that reads a report; the design of helpers is block 4.20 | L |
+   132	| L8 | Echo: how far to the wall ahead | `echo()` | a number | Measuring corridors | Numbers as data | B1, S8 | M |
+   133	| L9 | A bigger lamp, found or bought | — | — | Each L sensor reaches further | Parameters, resources | E9 | M |
+   134	
+   135	Creative variants: a bat that "sees" by echo (L8); a firefly scout (L7) she can watch;
+   136	a smell from the exit that grows stronger (L5 as a story); a lantern that runs out (L9
+   137	with a cost).
+   138	
+   139	## D: do, what the hero does
+   140	
+   141	| Id | In her words | Code | Unlocks | Teaches | Needs | Build |
+   142	|---|---|---|---|---|---|---|
+   143	| D1 | Take it (the one way on) | `take_that_way()` | Corridors | Sequences | exists | — |
+   144	| D2 | Turn back | `turn_back()` | Dead ends | Sequences | exists | — |
+   145	| D3 | Chalk it | `chalk_here()` | Sealing branches | Data written | exists | — |
+   146	| D4 | Step forward | `step()` | Straight walking with W5 | Sequences | B1 | S |
+   147	| D5 | Turn left / turn right | `turn_left()` | Wall following | Relative moves | B1, X1 | S |
+   148	| D6 | Go left / straight / right at a crossroads | `go_left()` | Fixed preferences ("always right") | Conditionals plus action | B1, W4 | S |
+   149	| D7 | Take an unused passage | `take_unused_way()` | Tarry and Trémaux without counting by hand | Choosing by data | W9, K3 | S |
+   150	| D8 | Take the warmer way | `take_warmer_way()` | Greedy walking | Heuristics | L5 | S |
+   151	| D9 | Wait one turn | `wait()` | Timing, once things move | Events and time | X1, X2 | S |
+   152	| D10 | Stop here | `stop()` | Ending a loop on purpose | Control | X1 | S |
+   153	| D11 | Rub out the chalk here | `erase_chalk()` | Undoing a wrong seal | Data changed | D3, W7, X1 | S |
+   154	| D12 | Draw an arrow on the floor | `mark_arrow()` | Signs for the way back, for the bear | Data with a direction | B1 | M |
+   155	| D13 | Pick a way at random | `pick_a_way()` | Random walking; escaping a rule that always picks the same | Randomness | W4, R | M |
+   156	| D14 | Step to the exit | `step_to_exit()` | Leaving when the exit is next to a crossroads, where "take it" does nothing | Sequences | W10 | S |
+   157	| D15 | Read the sign here | `read_sign()` | Keeping what a sign says in the note (K10) | Data read | E17 | M |
+   158	| D16 | Go back along the thread | `follow_thread_back()` | Winding the thread: the last stored way, reversed, then removed | A stack, popped | K5 | M |
+   159	
+   160	## K: keeping, how the hero remembers
+   161	
+   162	Memory is where the game's later depth lies (the owner, 2026-12-19). The catalogue lists
+   163	the kinds; how each looks and which everyday thing it is belongs to block 4.20.
+   164	
+   165	| Id | In her words | Code | Unlocks | Teaches | Needs | Build |
+   166	|---|---|---|---|---|---|---|
+   167	| K1 | Breadcrumbs: every tile walked gets a crumb | `hero.crumbs` | Seeing where it has been; W8 | Data, written automatically | — | M: kept in the core, drawn on the board |
+   168	| K2 | Coloured chalk, each colour with its own shape | `chalk_here("star")` | Marks that mean different things | Parameters; categories | D3; colour never alone (`design/visual-language.md`) | M |
+   169	| K3 | Marks on passages, counted 0, 1, 2 | `marks_on(way)` | Tarry, Trémaux; loops solved for sure | Counters; data per place | D3 | M: marks between tiles, not on them |
+   170	| K4 | A turn counter, and "is it zero?" | `turns`, `turns_zero()` | Pledge | A variable that goes up and down | B1, D5, S8 | M |
+   171	| K5 | Ariadne's thread: lay it going forward, wind it going back | `thread` | Depth first with a way home | A stack | W8 to stop loops; D16 to wind it (D2 only reverses the last step) | M |
+   172	| K6 | Write a number on a tile, read the next one | `write(3)` | Flood fill by hand | Data on a map | S8 | M |
+   173	| K7 | A notebook map of what it has seen | `map` | Planning; flood fill; the shortest route | A dictionary | L sensors help | L |
+   174	| K8 | A to-do list of places to look | `queue` | Breadth first | A queue | K7 | L |
+   175	| K9 | A backpack (one slot, then more) | `bag` | Keys and items | Variables she can hold (`design/vision.md`) | X1 | M |
+   176	| K10 | A note the hero carries (the last sign read) | `note` | Signs that steer later | A stored value | D15 writes it | M |
+   177	| K11 | A tally she can add to, subtract from and compare | `count += 1`, `count >= 3` | Gems, steps, rounds | Assignment, operators | S8 | M |
+   178	
+   179	A note on chalk (block 4.15): today a mark is one bit per tile, so it cannot count, and a
+   180	tile is either chalked or not. Trémaux and Tarry need marks on passages (K3); breadcrumbs
+   181	(K1) show visited tiles and are not enough on their own.
+   182	
+   183	## R: random choice
+   184	
+   185	The owner's idea: a coin for two ways, a six-sided die for three (1-2, 3-4, 5-6), a
+   186	four-sided die for four, and other dice beyond. What the research found, and how far it
+   187	reaches:
+   188	
+   189	- Many people, children included, assume every chance process is even ("equiprobability
+   190	  bias") ([Gauvrit and Morsanyi](https://pmc.ncbi.nlm.nih.gov/articles/PMC4310748/)); the
+   191	  belief that a die "remembers" is a familiar misconception, not measured there. That study
+   192	  also found some probability training made reasoning about short sequences worse, so no
+   193	  teaching cure is assumed here. No study found tests which device children read best.
+   194	- Device by device, the researcher's judgement: a coin is instant for two; a die for three
+   195	  needs a pairing rule she must learn; a four-sided die is hard to read in a flat 2D view;
+   196	  an equal spinner gives each way one slice for any count, and unequal slices later; a
+   197	  bag or a deck shows "each one once".
+   198	
+   199	| Id | Option | For | Against | Build |
+   200	|---|---|---|---|---|
+   201	| R1 | Coin for two ways, an equal spinner for three or more, each slice marked with its way's arrow | One rule for any count | Leaves out the owner's dice | M |
+   202	| R2 | The owner's dice: coin, d6 in pairs, d4, then others | Familiar objects; the owner's idea | A pairing rule; d4 hard to read; five ways has no die | M, plus one animation per die |
+   203	| R3 | R1 first, dice as a later unlock ("a dice charm") | One rule first, dice kept for later | Two systems | M then M |
+   204	| R4 | Draw a card from a small deck, one card per way | Any count; "each once" later | Slower; even chances less visible | M |
+   205	
+   206	Whichever option, the core must:
+   207	
+   208	- Number the ways in one fixed order shared by the game and both Python libraries. Today
+   209	  they differ: the game orders up, right, down, left (`MazeGenerator.DIRECTIONS`); the
+   210	  hero library up, down, left, right (`hero_body.py`). A seeded roll would then pick
+   211	  different ways.
+   212	- Draw from a seeded generator that both sides reproduce, restart from the same seed on
+   213	  "Play again", and keep each roll in the run's events (core-rule 9). A test runs the same
+   214	  program in both and checks the same moves.
+   215	- Keep the animation as drawing only.
+   216	
+   217	Questions for play, not settled: can she tell a spinner is fair? Does she expect the coin
+   218	to "remember"? Later, "the same seed gives the same rolls" can itself be a lesson.
+   219	
+   220	## S: structures, how rules combine
+   221	
+   222	| Id | In her words | Code | Unlocks | Teaches | Needs | Build |
+   223	|---|---|---|---|---|---|---|
+   224	| S1 | Rules run in order, each a plain `if` | `if` | Everything above | Sequences, conditionals | exists | — |
+   225	| S2 | Otherwise | `elif` | One rule per chain | Conditionals | exists | — |
+   226	| S3 | Repeat ×N | `for` | Long walks in one Go | Loops | exists | — |
+   227	| S4 | Repeat until nothing changes | `while` | Walking until stuck | Loops | exists | — |
+   228	| S5 | Always: a rule with no condition, run every pass even after another rule acted | a bare action | A default move | Sequences | — | S |
+   229	| S16 | Last otherwise: runs only when nothing earlier in its chain did | `else` (only after an `if` or `elif` chain) | A default move when nothing else fits | Conditionals | S2 | S |
+   230	| S6 | Several actions under one condition | an indented body | Turn left, then step, after one check | Sequences inside conditionals | X1 | M |
+   231	| S7 | Not / and / or on conditions | `not`, `and` | Precise rules | Operators | — | M |
+   232	| S8 | Compare a number: less than, equal, at least | `<`, `==`, `>=` | Using L6, L8, K4, K11 | Operators | a number on a card | M |
+   233	| S9 | A trick: a named list of rules she can call (a spellbook) | `def` | Reuse; shorter programs | Abstraction (Robot Turtles' Function Frog rewards fewer cards; Lightbot limits program space) | — | L |
+   234	| S10 | A trick with a number ("look 3") | parameters | One trick, many uses | Parameters | S9 | M |
+   235	| S11 | End early: a trick (`return`), this pass (`continue`, the "end turn" of `ADR-0022`), or the whole loop (`break`) | `return`, `continue`, `break` | Stopping early | Control flow | S9 for `return`; which ones she gets must be decided (`ADR-0021`: one Go runs the whole program once) | M |
+   236	| S12 | When something happens (a bump, a crossroads, a key found) | events | Reactions without checking every step | Events | W11, X1 | M |
+   237	| S13 | A card limit for a level | — | A reason to use tricks (whether she wants them is for play) | Abstraction by need | — | S |
+   238	| S14 | Two walkers with the same rules (the bear helps) | — | Splitting the search | Parallelism (7 Billion Humans) | X2 | L |
+   239	| S15 | Repeat round one action; loops inside loops | — | Fine control | Loops | reopens one loop card at a time (`ADR-0024`) | M |
+   240	
+   241	## X: execution, what changes when the hero can do more
+   242	
+   243	Not cards she uses, but rules of the game that several entries need first.
+   244	
+   245	| Id | What | Needed by | Build |
+   246	|---|---|---|---|
+   247	| X1 | What counts as progress. Today two checks use moves plus marks: "repeat until stuck" ends after a pass that changed nothing, and the Go queue drops the waiting Gos after a whole Go that changed nothing (`game_root` totals across the Go). Turns, waits, erased marks and items must count in both, or a working program stops early. The loop, the queue, the log strip and the Python check change together | B1, D5, D9, D10, D11, K9, S6, S12, W11 | M |
+   248	| X2 | A turn counter in the core: the only clock. Every action advances it; moving things (spikes, patrols, walls) act on it, never on frame time or playback speed (core-rule 9) | D9, E6, E7, E8, E15, S14 | L |
+   249	| X3 | World state in replay and route editing: when the world changes (a key taken, a door opened), the bear's walk must replay it, and a Cut that removes a needed detour must be refused | every E entry that changes the world | L |
+   250	
+   251	## E: world elements, for later
+   252	
+   253	From the research on puzzle and dungeon games. Each makes a programming idea needed.
+   254	
+   255	| Id | Element | The hero needs | Makes needed | Needs | Build |
+   256	|---|---|---|---|---|---|
+   257	| E1 | Key and locked door | pick up, the bag (K9), "have key?" | State, "if I have" | X3 | L |
+   258	| E2 | Keys and doors that match by shape (and colour) | matching | Variables, parameters | E1 | M |
+/bin/bash: line 1: rg: command not found
+    39	8. **Other children play only with their parent's agreement,** and their sessions follow
+    40	   the same telemetry rules (`ADR-0003`).
+    41	
+    42	## The game
+    43	
+    44	9. **Deterministic simulation.** Same level and same program give the same run. No frame
+    45	   time, wall clock or unseeded randomness inside the core (`architecture.md`).
+    46	10. **Telemetry never changes the game** and never blocks it. A failed send is a debug
+    47	    line, not an error the player sees.
+    48	11. **Played beats planned.** A design or teaching claim is settled only by a recorded
+    49	    playtest (`playtest-standard.md`). Until then it is a hypothesis, and records say so.
+    50	    The owner's play of a prototype settles controls and build order, never a teaching
+    51	    claim (`playtest-standard.md`, Owner play).
+    52	
+    53	## Second opinion
+    54	
+    55	12. **The other model reviews each design batch and each push** (`ADR-0020`): at the close
+    56	    of a `/design` session, and before any push, the model that did not write the work
+
+exec
+/bin/bash -lc "set -o pipefail; grep -nEi 'seed|attempt|Play again|replay' _meta/architecture.md design/{telemetry,requirements}.md; git grep -nEi 'play again|attempt_number|attempt_id|attempt_index|new_attempt' HEAD -- game/src | head -80; nl -ba _meta/decisions/ADR-0026-go-shows-it-ran.md | sed -n '10,22p'; cat _meta/decisions/ADR-0032*.md; nl -ba design/telemetry.md | sed -n '105,156p'; cat _meta/decisions/ADR-0023*.md" in /home/boris/claude_projects/Nili game
+ succeeded in 0ms:
+_meta/architecture.md:33:  `SceneTree`, `Input`, frame time, wall clock or unseeded randomness. Randomness, when
+_meta/architecture.md:34:  needed, comes from a seeded generator the caller passes in. Runs headless, so every rule
+_meta/architecture.md:42:Why it matters here: replay, step-through debugging, tests and telemetry all need the same
+_meta/architecture.md:50:- The **replay and step-through** views read it.
+design/telemetry.md:19:Also: enough of each run to replay a bug. An event earns its place if it helps one of
+design/telemetry.md:30:   the same stream feeds replay and golden tests. The core does not read a clock, so the
+design/telemetry.md:45:| `attempt_id` | one level attempt | New on every level start or restart |
+design/telemetry.md:77:### Level attempt
+design/telemetry.md:81:| `level_start` | A level begins or restarts | `level_id`, `attempt_id`, `entry`: `select`, `restart`, `next`; for a generated maze `maze_seed`, `maze_cols` and `maze_rows` (its size, which the maze lab can change; from 2026-12-19), `maze_version` (the version of the maze settings in `config/maze.tres`, `MazeConfig.generator_version`; from 2026-12-19), and `maze_difficulty` when it has one (`ADR-0036`): with the level file and the maze settings of that version, they rebuild the maze; no `maze_difficulty` means the old maze (`-1`), and no size means the level file's |
+design/telemetry.md:82:| `level_win` | The hero reaches the goal | `level_id`, `attempt_id`, `steps_taken`, `attempt_elapsed_ms` |
+design/telemetry.md:83:| `bear_scored` | The bear's walk ends and the route is scored (`ADR-0033`) | `level_id`, `attempt_id`, `stars` (1 to 3), `cuts`, `bear_cost`, `best_steps`; numbers and IDs only |
+design/telemetry.md:84:| `level_fail` | An attempt ends without a win | `level_id`, `attempt_id`, `attempt_elapsed_ms`, `reason`: `restart`, `quit`, `blocked_cap`, `other` (also when the maze lab remakes the maze under an unfinished attempt, from 2026-12-19) |
+design/telemetry.md:90:| `manual_move` | Every arrow-key move attempt | `level_id`, `attempt_id`, `sequence_index`, `direction`: `up`, `down`, `left`, `right`; `outcome`: `moved`, `blocked`; `position_before` and `position_after` as `{x, y}`; `blocked_reason`: `wall`, `bounds`, `rule`, `unknown` |
+design/telemetry.md:124:`execution_failed_wall`, `debug_step`, `replay_start`, `replay_end`. Editing and loops:
+design/telemetry.md:150:  attempt.
+design/requirements.md:22:| **The builder** (the owner again) | Add and tune levels and hints fast, trust replays, ship web builds reliably | Primary |
+design/requirements.md:30:| Debugging is a normal habit | Share of attempts in levels 1–5 that use replay or step | At least 50% |
+design/requirements.md:60:| R15 | **Replay** the last run | She rewatches it without re-entering the program |
+design/requirements.md:72:- **R1 Manual:** arrow keys and WASD both move; one press is one move attempt, and holding
+design/requirements.md:75:  the attempted command. (Built: the golden test pins it.)
+design/requirements.md:84:- **R10 Win:** the win screen offers "Play again (R)" and "Next maze (Enter)" and stays
+design/requirements.md:86:  nothing there (block 4.1r, 2026-12-07). "Play again" is not R15's rewatch.
+design/requirements.md:97:- **R15 Replay:** a replay is clearly labelled as a replay, not a live run, and matches the
+design/requirements.md:107:- **Generated mazes (later):** a seed always gives the same maze for the same level,
+design/requirements.md:109:  solvable, checked across many seeds; the imperfection setting adds loops without
+design/requirements.md:119:   highlight, log, stop on failure, step-through and replay, the tutorial, saves, web
+design/requirements.md:125:Why: manual play and a deterministic grid come first because the recorder, replay and
+design/requirements.md:148:- **Observable:** structured events for level start, program run, fail, replay and win.
+design/requirements.md:157:- **Hints that grow** after repeated failed attempts (`design/research-notes.md`).
+HEAD:game/src/data/telemetry_sink.gd:27:	"bear_scored": ["level_id", "attempt_id", "stars", "cuts", "bear_cost", "best_steps"],
+HEAD:game/src/data/telemetry_sink.gd:31:		"attempt_id",
+HEAD:game/src/data/telemetry_sink.gd:39:	"level_win": ["level_id", "attempt_id", "steps_taken", "attempt_elapsed_ms"],
+HEAD:game/src/data/telemetry_sink.gd:40:	"level_fail": ["level_id", "attempt_id", "attempt_elapsed_ms", "reason"],
+HEAD:game/src/data/telemetry_sink.gd:44:		"attempt_id",
+HEAD:game/src/data/telemetry_sink.gd:55:		"attempt_id",
+HEAD:game/src/data/telemetry_sink.gd:77:var _attempt_id := ""
+HEAD:game/src/data/telemetry_sink.gd:209:	_attempt_id = ""
+HEAD:game/src/data/telemetry_sink.gd:216:	if _attempt_id == "" or _attempt_won:
+HEAD:game/src/data/telemetry_sink.gd:221:	_attempt_id = ""
+HEAD:game/src/data/telemetry_sink.gd:230:	if _attempt_id != "" and not _attempt_won and entry == RunEvent.ENTRY_RESTART:
+HEAD:game/src/data/telemetry_sink.gd:235:	_attempt_id = _ids.next()
+HEAD:game/src/data/telemetry_sink.gd:266:	var properties := {"level_id": _level_id, "attempt_id": _attempt_id}
+HEAD:game/src/views/game_root.gd:60:## The current maze's seed: kept for "Play again", new for "Next maze" (0: hand-made).
+HEAD:game/src/views/ui/win_overlay.gd:3:## The score after the bear's walk, with "Play again" and "Next maze". It stays until she
+HEAD:game/src/views/ui/win_overlay.tscn:72:text = "Play again (R)"
+    10	**Decision.**
+    11	
+    12	- Every Go that runs adds a "Go" cell to the log strip before its effects: a play
+    13	  triangle in the picture views, "Go" in Words, `# Go` in Code. One cell per Go, also for
+    14	  a Repeat or "until stuck" run.
+    15	- When the whole Go changed nothing (no move, no chalk mark), its cell turns into
+    16	  "nothing happened": an outlined triangle with a dash, "nothing" in Words,
+    17	  `# Go: nothing happened` in Code.
+    18	- A Go with no rule switched on also leaves a note: "No rule is switched on. Press 1-9 or
+    19	  Edit rules to switch one on."
+    20	- The bear's walk rebuilds the strip from the route, so Go cells never reach it.
+    21	
+    22	**Why.** The owner's play, 2026-12-08: pressing Space with rules that said no showed only
+---
+title: ADR-0032 Workshop layout, first version, and the Code view's pointer
+type: decision
+status: accepted, taken on recommendation (owner to review)
+date_added: 2026-12-08
+---
+
+# ADR-0032: Workshop layout, first version, and the Code view's pointer
+
+**Decision.** For block 4.1n:
+
+- **The Code view's pointer** (`ADR-0015`, push review 2026-12-04). During a Go, the `if`
+  line of the rule being read ends with `# <- now`, after its "yes" or "no", and the
+  program scrolls so that line shows. It is a comment, so the text stays Python.
+- **Workshop, first version** (`ADR-0016`). A row "Layout: Column | Workshop" sits above
+  the view tabs. Workshop widens the program to about half the screen (never narrower
+  than the column) and the maze shrinks to fit the rest; the log strip and the controls
+  hint follow. While editing in Workshop, the tray of pieces sits beside the rules
+  instead of above them, so three rules and a note fit (the editor play check of
+  2026-12-08 found the third rule pushed out of view in Column).
+- **Mini waits** as block 4.5. `ADR-0016` builds it last, and nothing needs it yet: it
+  also needs a compact speed row and a summary of the cards, which the teaching ladder
+  (4.1x) may change.
+- Switching layout never changes the program or a Go in progress; it only renders.
+
+**Why.** The pointer was asked for in the push review of 2026-12-04 and keeps the Code
+view in step with the cards. Workshop answers a real shortage of room seen while editing;
+the rest of the Workshop idea (each card with its code beside it, grown-up challenges)
+waits for programs that need it. Whether she follows a Go better in either layout is a
+playtest question (`ADR-0016`).
+
+**Alternatives weighed.**
+- All three layouts now: complete, but Mini and a full Workshop would be guesses before the
+  teaching ladder says how long programs get.
+- Only the pointer, and a smaller tray in Column: less code, but the column stays full and
+  the next card or note overflows again.
+
+**Forecloses.** Nothing.
+
+**Reversible?** Yes; it is view code.
+
+**Source.** Block 4.1n. Taken in backlog mode (`_meta/vector-protocol.md`).
+   105	tells them apart, and the sink names them.
+   106	`blocked_reason` maps from the code's `MoveResult.BlockReason`: `WALL` is `wall`,
+   107	`OUT_OF_BOUNDS` is `bounds`; `INVALID_DIRECTION` (an offset that is not one step, a
+   108	programming error player input cannot cause) is `unknown`. `rule` is reserved for later
+   109	blocking rules.
+   110	
+   111	### Program runs (to define with Phase 3 and the recorder)
+   112	
+   113	The source predates the recorder. The core's event stream already names what a run holds:
+   114	the program as it was when Go was pressed, each step, each blocked move, each sign read,
+   115	and the result (`_meta/architecture.md`). Their telemetry events and fields are defined
+   116	when Phase 3 builds the stream, and added here.
+   117	
+   118	### Candidates from the old backlog
+   119	
+   120	Event names the old stories proposed. None is adopted yet; each is checked against "What
+   121	it must answer" when its feature is built. Recorder: `record_mode_enter`,
+   122	`queue_step_added`, `queue_step_removed`, `queue_cleared`, `program_run_start`,
+   123	`program_run_stop`, `program_run_complete`, `program_run_step_limit_hit`. Debugging:
+   124	`execution_failed_wall`, `debug_step`, `replay_start`, `replay_end`. Editing and loops:
+   125	`queue_step_reordered`, `queue_step_inserted`, `repeat_added`, `repeat_limit_hit`. Signs:
+   126	`sign_read`, `read_nothing`, `if_evaluated`. Levels and progress: `level_loaded`,
+   127	`level_load_error`, `level_select_open`, `level_locked_clicked`, `progress_reset`,
+   128	`tutorial_hint_used`. Settings: `settings_changed`, `telemetry_enabled`,
+   129	`telemetry_disabled`. Generation: `maze_generated`, `maze_generation_failed`.
+   130	
+   131	### Rules (experiments E2, E3)
+   132	
+   133	| Event | When | Fields |
+   134	|---|---|---|
+   135	| `rules_changed` | The player switches, edits, adds, removes or reorders a rule, or changes a loop card or an "otherwise" switch | `rules`: the switched-on rules in order, as `condition->action` names from the fixed lists; `otherwise`: for each of them, whether it continues a chain (`ADR-0025`); `loop`: `none`, `repeat` or `until_stuck`; `repeat_count`: N for Repeat ×N, else 0 (push review, 2026-12-08) |
+   136	| `log_cell_opened` | The player taps a cell in the log strip to see its details (`ADR-0027`, block 4.1p) | `kind`: `move`, `bump`, `chalk`, `goal` or `go`; `cause`: `key`, `rule` or `none`. Nothing else: no rule content, no position |
+   137	
+   138	### Errors
+   139	
+   140	| Event | When | Fields |
+   141	|---|---|---|
+   142	| `error` | A handled, non-fatal error | `code` and `context` from fixed lists; `details` only from allowed fields |
+   143	| `crash` | Once crash reporting exists | Defined then; no personal data, no free text |
+   144	
+   145	## Example measures
+   146	
+   147	- **Time to first win:** first `level_win.t_ms` minus first `level_start.t_ms` for a level.
+   148	- **Completion rate:** `level_win` count over `level_start` count, per level.
+   149	- **Bump rate:** blocked `manual_move` events over all `manual_move` events, per level or
+   150	  attempt.
+   151	
+   152	## Changing the schema
+   153	
+   154	- Prefer adding new optional fields.
+   155	- Never rename an event. If its meaning changes, add a new event name.
+   156	- Never reuse an enum value with a different meaning.
+---
+title: ADR-0023 Rules are built from picture cards by dragging, or by tapping
+type: decision
+status: accepted
+date_added: 2026-12-07
+---
+
+# ADR-0023: Rules are built from picture cards by dragging, or by tapping
+
+**Decision.**
+
+- In edit mode the rules are picture cards, as in play mode. A tray above them holds the
+  pieces: the "when" pictures (conditions) and the "do" arrows (actions).
+- **Drag:** she drags a piece onto a rule to put it in that rule; a "when" piece replaces
+  the condition, a "do" piece the action, wherever on the card it lands. She drags a rule
+  onto another rule to move it to that place.
+- **Tap, the second way:** she taps a piece, which stays marked as chosen, then taps a
+  rule to put it there. Up, Down and Delete buttons stay beside each rule, so every edit
+  can be made without dragging.
+- Both ways call the same edits on the rule panel, so they cannot drift apart.
+
+**Why.** The owner leans to dragging (2026-12-04): rules are placed in a structure, like
+building with bricks. Dragging means holding a button while moving, which is hard for a
+young child on a laptop trackpad, and which device she plays on is still open
+(`design/requirements.md`). Tapping covers that until the device is known. Whether she
+prefers either way is untested until a playtest (core-rule 11).
+
+**Alternatives weighed.**
+- Drag only: the building feel, but hard on a trackpad.
+- Tap only: works on every device, but feels less like assembling.
+
+**Forecloses.** Nothing.
+
+**Reversible?** Yes.
+
+**Source.** The owner's answer "3, as you recommended", 2026-12-07 (block 4.1h).
+
+exec
+/bin/bash -lc "set -o pipefail; git show 92251b0:design/rule-editor.md | nl -ba | sed -n '69,240p'; git show 92251b0:_meta/decisions/ADR-0041-rule-editor-at-scale.md | nl -ba | sed -n '11,73p'; git show HEAD:game/src/entities/rule_book.gd | nl -ba | head -210; git show HEAD:game/src/views/game_root.gd | grep -nEi 'restart|seed|attempt|run_rules|queue|esc'" in /home/boris/claude_projects/Nili game
+ succeeded in 0ms:
+    69	### 1. The card box: three drawers, by where the card goes
+    70	
+    71	The tray is replaced by a row of three tabs at the top of the editor. Each opens a drawer
+    72	of cards.
+    73	
+    74	| Tab | Icon and shape | Holds | Sections inside, in this order |
+    75	|---|---|---|---|
+    76	| **When** | Round (sensing) | Every card for a rule's WHEN half | Around me (W1–W4, W10, W11); Facing (W5, W6, W12, W14); Memory (W7–W9, W13); Looking ahead (L1–L8); Joins (S7 not, and, or) |
+    77	| **Do** | Arrow (moving) | Every card for a rule's DO half | Move (D1, D2, D4–D8, D14, D16); Marks (D3, D11, D12, K2 as a shape on chalk); Chance (D13); Wait and stop (D9, D10); Items (later) |
+    78	| **Repeat & join** | Bracket | Cards that hold or link other cards | Repeat ×N, Repeat until stuck, Otherwise, Last otherwise, Always; later Tricks (S9) |
+    79	
+    80	- **Why by where it goes, not by family.** She already knows a rule's two halves, so the
+    81	  tab answers her real question: "what can go here?". A family (memory, chance) is a
+    82	  section inside the drawer, with its own icon. Scratch and ScratchJr sort by topic
+    83	  instead; our cards have two halves where theirs do not.
+    84	- **Only what she can use.** A drawer shows the cards that are unlocked (section 5). A
+    85	  section with none is hidden, and so is a tab.
+    86	- **Fixed places.** Inside a section, cards keep the catalogue's order, so a card never
+    87	  moves when another unlocks. She finds it again by where it was.
+    88	- **No search box.** Searching means reading. If one section grows past 12 cards, this
+    89	  is revisited.
+    90	
+    91	**Where the drawer opens.**
+    92	
+    93	- **Column:** the drawer opens beside the column, over the right part of the maze, three
+    94	  cards wide. The maze stays visible on the left; the rules stay where they are. It stays
+    95	  open until she taps its tab again, presses Esc, or presses Done, so she can place
+    96	  several cards in a row.
+    97	- **Workshop:** the drawer sits beside the rules, where the tray sits today (`ADR-0032`),
+    98	  with the tabs at its top. It is always open.
+    99	
+   100	### 2. Placing and changing cards
+   101	
+   102	Both ways stay, and both call the same edits (`ADR-0023`). Tap comes first in every help
+   103	text, since dragging is harder for children (research above).
+   104	
+   105	- **Tap:** tap a card in the drawer (it gets a heavy frame, the others fade), then tap
+   106	  where it goes: a rule's half, or the dashed slot at the end of the list.
+   107	- **Drag:** drag a card onto a rule's half or onto the dashed slot. While she drags, every
+   108	  place it may go gets a heavy dashed outline, and a bin appears at the bottom of the
+   109	  column. A card dropped anywhere else goes back to the drawer.
+   110	- **A new rule:** the dashed slot at the end of the list reads "+ new rule". A card
+   111	  dropped there starts a rule; the other half is a dashed outline with "?". A rule with a
+   112	  "?" half is skipped by Go and shows "not finished" instead of "yes" or "no". The Code
+   113	  view shows it as a comment: `# rule 3: not finished`. This replaces "+ Add rule", which
+   114	  adds a walker rule she did not ask for.
+   115	- **Choose a rule to change it:** tapping a rule (with no card chosen) selects it. Only
+   116	  the selected rule shows a bar of icon buttons: move up, move down, "unjoin" (when it is
+   117	  an "otherwise"), and the bin. Words view adds their words under them. Every other rule
+   118	  is one card high, so five or more fit in Column.
+   119	- **Move a rule:** drag it onto another rule, as today, or use the selected rule's
+   120	  arrows.
+   121	- **Remove:** drag a rule or a loop's head to the bin, or select it and tap the bin.
+   122	- **Undo:** a curved-arrow button in the editor's header, and Ctrl+Z, take back the last
+   123	  edit, up to 20 steps. The research's "Bug!" idea (`design/capabilities.md`).
+   124	
+   125	### 3. Repeat and join cards
+   126	
+   127	The loop and "otherwise" become cards from the Repeat & join drawer.
+   128	
+   129	- **A loop is a bracket.** A C-shaped frame: a head with the loop's picture and its value,
+   130	  a bar down the left, a foot. Dropping Repeat ×N or Repeat until stuck on the program
+   131	  wraps the whole list, as today (`ADR-0021`, `ADR-0024`). Dropping one on the head of the
+   132	  other swaps them. Loops round a part of the list wait for S15.
+   133	- **The count is a value on the head** (section 4): "×4", changed by tapping it. While a Go
+   134	  runs, the head shows "left: 2" or "round 3", as today.
+   135	- **Otherwise** is dropped on a rule, not the first. The rule gets its "otherwise" tab,
+   136	  joined to the card above (`ADR-0025`). "Unjoin" in the selected rule's bar takes it off.
+   137	- **Last otherwise** (S16) and **Always** (S5) come later, and are cards here when they do.
+   138	- Removed: "+ Repeat", "+ Until stuck", the "-" "+" "Remove" line, and the "otherwise"
+   139	  check box under each rule.
+   140	
+   141	### 4. Cards that take a value
+   142	
+   143	A value sits on the card as a chip: a rounded tab with the value in it. Tapping the chip
+   144	opens a small picker next to it. No typing.
+   145	
+   146	| Kind of value | Examples | The chip shows | The picker |
+   147	|---|---|---|---|
+   148	| A number | Repeat ×N, L1 "within 3 steps", K6, S8 | The number | Big buttons for the numbers allowed, in one grid; at most 20 values; numbers stay under 25 (ScratchJr) |
+   149	| A mark shape | K2 chalk shapes | The shape | One button per shape, each a distinct outline; colour only helps |
+   150	| A way | W5 or D6 when one card covers ahead, left and right | An arrow | Three or four arrow buttons in their compass places |
+   151	
+   152	- **One card with a chip, or several cards?** When the value changes the picture a lot,
+   153	  each value is its own card: turn left and turn right are two cards, since she reads
+   154	  them by their arrow. When the value is an amount or a kind, it is a chip: "within 3
+   155	  steps" and "within 5 steps" are one card.
+   156	- **Every card with a chip starts with a value**, the most common one, so it is never
+   157	  unfinished.
+   158	- The drawer shows the card with its starting value.
+   159	
+   160	### 5. New cards
+   161	
+   162	- **Hidden until unlocked.** A locked card is not in its drawer, so she never sees a card
+   163	  she cannot use. Which cards a maze allows is the level's list (`design/curriculum.md`,
+   164	  Blocks allowed).
+   165	- **A new card is marked.** When a card unlocks, its tab gets a "new" badge: a star
+   166	  outline with the word "new". In the drawer, the card carries the same badge until she
+   167	  first places it. Seen cards are kept on the device with progress.
+   168	- **The owner's lab shows every card built.** A switch in the maze lab, "Cards: all |
+   169	  this maze's", defaults to all. The "new" badges still mark cards added since the last
+   170	  build the owner played, so the owner sees what changed.
+   171	- **Showing what a card does** (a short demo on its 3x3 picture) waits for the teaching
+   172	  ladder (4.1x).
+   173	
+   174	### 6. What each view shows
+   175	
+   176	One list of cards in the code feeds every view, the drawer and the hero libraries, so a
+   177	card cannot look different in two places (`design/visual-language.md`, principle 6).
+   178	
+   179	| Card | Pictures | Symbols | Words | Code |
+   180	|---|---|---|---|---|
+   181	| A plain WHEN or DO card | Its picture, the symbol in the corner | The symbol | Her words (`capabilities.md`, "In her words") | `hero.dead_end()` |
+   182	| A card with a chip | The picture with the chip | The symbol with the chip | The words with the value: "dead end within 3 steps" | `hero.dead_end_within(3)` |
+   183	| A loop head | The loop picture and "×4" | The loop symbol and "×4" | "Repeat 4 times" | `for _ in range(4):` |
+   184	| Otherwise | The tab joined to the card above | The same tab | "otherwise" | `elif` |
+   185	| An unfinished half | A dashed outline with "?" | The same | "not finished" | `# rule 3: not finished` |
+   186	| The drawer | Pictures | Symbols | Words | Each card's code line |
+   187	
+   188	The Code view keeps showing each card's code side while editing (the owner's play,
+   189	2026-12-08). Python must stay valid: the hero library check (`ADR-0031`) runs every
+   190	program text the game shows.
+   191	
+   192	## UX checklist
+   193	
+   194	Every capability block closes with these checks on its screens (`ADR-0040`). Each says how
+   195	it is checked: **auto** is a scene test, **look** is a shot in the block's play check.
+   196	Numbers are game pixels at 1600x900. The heuristic is Nielsen's number (above).
+   197	
+   198	| # | Check | How | Heuristic, source |
+   199	|---|---|---|---|
+   200	| U1 | Every new card is reached in two taps from edit mode: its tab, then the card | auto | 6 Recognition |
+   201	| U2 | The card sits in the drawer and section its role and family name (section 1), and the drawers' order did not change for older cards | auto | 4 Consistency |
+   202	| U3 | Every edit the block adds can be made by tap alone; dragging is never the only way | auto | 7 Flexibility; Inkpen 2001; `ADR-0023` |
+   203	| U4 | Every target is at least 44 by 44; cards at least 76 high | auto | WCAG 2.5.5; NN/g 2 cm |
+   204	| U5 | The screen reads in greyscale: role by shape, state by a word or a mark, never colour alone; controls at 3:1 contrast | look | WCAG 1.4.1, 1.4.11; `visual-language.md` principle 4 |
+   205	| U6 | In Column edit mode at least five rules show without scrolling | auto | 8 Minimalist design |
+   206	| U7 | Nothing is cut off at the column's right edge in any view | auto (the width test of 2026-12-07) | 8 |
+   207	| U8 | The card shows in all four views and the drawer; its code is valid Python that the hero library check runs | auto | 4 Consistency; `ADR-0031` |
+   208	| U9 | A value is set without typing; the picker shows only allowed values; the card starts with one | auto | 5 Error prevention; ScratchJr |
+   209	| U10 | Undo takes back each edit the block adds | auto | 3 User control |
+   210	| U11 | During a Go the card shows "yes", "no", "skipped" or "not finished", with its value | look | 1 Visibility of status |
+   211	| U12 | A new card carries the "new" badge until first placed | auto | 1 Visibility |
+   212	| U13 | The words are hers (`capabilities.md`, "In her words"); no word she would need explained | look | 2 Match the real world |
+   213	| U14 | A wrong program shows on the board (a bump, a card that says "no"), never as an error message | look | 9 Recover from errors; `design/curriculum.md` |
+   214	| U15 | The help line names what to do next, tap first | look | 10 Help |
+   215	| U16 | The owner played it, or the block says the owner's play is still to come | record | core-rule 11 |
+   216	
+   217	A failed check is fixed in the block, or recorded in the block's play-check record with a
+   218	reason and a follow-up block.
+   219	
+   220	## Questions for play
+   221	
+   222	None of these is settled until she plays (core-rule 11):
+   223	
+   224	- Does she find a card from its tab, or open every drawer?
+   225	- Does she tap or drag, and does either cause wrong drops?
+   226	- Does the "?" half tell her what is missing?
+   227	- Does she read the loop bracket as "these cards, again"?
+   228	
+   229	## Build
+   230	
+   231	Two blocks, before the first capability (`_meta/plans/bootstrap.md`):
+   232	
+   233	- **4.21a** The card box, placing and changing cards, the loop and "otherwise" as cards,
+   234	  undo, one card list in the code. Sections 1, 2, 3 and 6.
+   235	- **4.21b** Values on cards (the Repeat count first), unlocks and "new" badges, the
+   236	  lab's cards switch. Sections 4 and 5.
+    11	forks and what was weighed.
+    12	
+    13	1. **The card box.** Three tabs, by where a card goes: When, Do, Repeat & join. Each opens
+    14	   a drawer of only the unlocked cards, in sections by family (around me, memory, looking
+    15	   ahead, chance and so on), in the catalogue's fixed order. No search box.
+    16	2. **Where the drawer opens.** In Column, beside the column over the right of the maze, open
+    17	   until closed (its tab, Esc or Done). In Workshop, beside the rules, always open.
+    18	3. **Changing rules.** A rule is one card high. Tapping a rule selects it; only the
+    19	   selected rule shows icon buttons (up, down, unjoin, bin). A bin appears while
+    20	   dragging. A card dropped on the "+ new rule" slot starts a rule whose other half is a
+    21	   dashed "?"; Go skips it and shows "not finished"; the Code view shows a comment.
+    22	   "+ Add rule" goes.
+    23	4. **Loops and "otherwise" are cards.** A loop is a C-shaped bracket round the whole list
+    24	   (`ADR-0021`, `ADR-0024` unchanged), its count a value on the head. "Otherwise" is
+    25	   dropped on a rule. The text buttons and the "otherwise" check box go.
+    26	5. **Values are chips.** A number, a mark shape or a way sits on the card as a chip; tapping
+    27	   it opens a picker of allowed values; no typing; every card starts with a value. A value
+    28	   that changes the picture a lot (turn left, turn right) makes separate cards instead.
+    29	6. **New cards.** Locked cards are hidden. A new card is marked "new" on its tab and in the
+    30	   drawer until first placed. The maze lab shows every built card, with a switch "Cards:
+    31	   all | this maze's".
+    32	7. **Undo**, up to 20 edits, by a header button and Ctrl+Z.
+    33	8. **One card list in the code** feeds the drawer, every view and the Python text.
+    34	
+    35	**Why.** The owner asked for a comfortable editor before many cards arrive (`ADR-0040`),
+    36	and found today's loop line uncomfortable. The play check of 2026-12-19 shows two and a
+    37	half rules in Column, because each rule carries a row of text buttons, and a tray that
+    38	shows every piece at once. The research (`design/rule-editor.md`) supports one category
+    39	at a time, icons over words, big targets, and tap beside drag for children.
+    40	
+    41	**Alternatives weighed.**
+    42	- Tabs by family, as Scratch and ScratchJr do (Move, Sense, Memory, Chance, Look,
+    43	  Structures): familiar from those tools, but six tabs in a narrow column, and memory
+    44	  cards would sit in one tab though some go in the WHEN half and some in the DO half.
+    45	- One long scrolling tray with family headings: no tabs to learn, but at 70 cards she
+    46	  scrolls past most of them each time.
+    47	- Locked cards shown greyed, as a promise of what is coming: a goal to aim for, but a
+    48	  drawer full of cards she cannot use, and it gives the ladder away.
+    49	- Values typed on a keypad: any number, but reading and typing, and a wrong number is
+    50	  easy.
+    51	- Keep the button row under every rule: no selecting step, but half the rules fit.
+    52	
+    53	**Forecloses.** Nothing; it is view code and one list of card data.
+    54	
+    55	**Reversible?** Yes.
+    56	
+    57	**Questions for play.** Listed in `design/rule-editor.md`. Whether she finds, taps or
+    58	drags well is untested (core-rule 11).
+    59	
+    60	**Source.** Block 4.21, taken in backlog mode (`_meta/vector-protocol.md`) while the owner
+    61	was away, 2026-12-19: "Go on with the plan ... Record the decisions you're making."
+     1	extends RefCounted
+     2	class_name RuleBook
+     3	## The hero's rules in order: the player's program (experiments E2 and E3). Edited in the
+     4	## rule panel; run once per Go by `ManualPlay`, top to bottom, each as a plain `if`.
+     5	
+     6	## The first line of the program as Python.
+     7	const PYTHON_HEADER := "# Go runs these once, top to bottom."
+     8	const PYTHON_REPEAT_HEADER := "# Go runs this loop once."
+     9	
+    10	## The smallest and largest count the Repeat card offers (`ADR-0021`).
+    11	const REPEAT_MIN := 2
+    12	const REPEAT_MAX := 20
+    13	
+    14	var _rules: Array[Rule] = []
+    15	## The Repeat ×N card around the whole program: N, or 0 when the program has no Repeat.
+    16	var _repeat := 0
+    17	## The "repeat until stuck" card around the whole program (`ADR-0024`). One loop card at a
+    18	## time: setting either takes the other away.
+    19	var _until_stuck := false
+    20	
+    21	
+    22	## The three rules of experiment E3: chalk it, take it, turn back. Run as plain `if`s this
+    23	## order no longer seals a dead branch (`ADR-0014`); finding a rule order that does is the
+    24	## first puzzle (`design/curriculum.md`). All start switched off, so a new game plays by
+    25	## hand (E1).
+    26	static func starter() -> RuleBook:
+    27		var book := RuleBook.new()
+    28		book._rules = [
+    29			Rule.new(Rule.CONDITION_LEADS_NOWHERE, Rule.ACTION_CHALK_HERE, false),
+    30			Rule.new(Rule.CONDITION_ONE_WAY_ON, Rule.ACTION_TAKE_THAT_WAY, false),
+    31			Rule.new(Rule.CONDITION_DEAD_END, Rule.ACTION_TURN_BACK, false),
+    32		]
+    33		return book
+    34	
+    35	
+    36	## The rules in order. The list is a copy; the rules themselves are shared, so the panel
+    37	## can switch them.
+    38	func get_rules() -> Array[Rule]:
+    39		return _rules.duplicate()
+    40	
+    41	
+    42	func get_enabled_rules() -> Array[Rule]:
+    43		var enabled: Array[Rule] = []
+    44		for rule in _rules:
+    45			if rule.enabled:
+    46				enabled.append(rule)
+    47		return enabled
+    48	
+    49	
+    50	func has_enabled_rules() -> bool:
+    51		return not get_enabled_rules().is_empty()
+    52	
+    53	
+    54	func add(rule: Rule) -> void:
+    55		_rules.append(rule)
+    56	
+    57	
+    58	func remove_at(index: int) -> void:
+    59		_rules.remove_at(index)
+    60	
+    61	
+    62	## Moves a rule up (-1) or down (+1); nothing happens past either end.
+    63	func move(index: int, step: int) -> void:
+    64		var target := index + step
+    65		if index < 0 or index >= _rules.size() or target < 0 or target >= _rules.size():
+    66			return
+    67		var rule := _rules[index]
+    68		_rules[index] = _rules[target]
+    69		_rules[target] = rule
+    70	
+    71	
+    72	## Moves the rule at `from_index` so it ends at `to_index`, the others closing up behind
+    73	## it (a rule dragged onto another, `ADR-0023`). Out-of-range indexes change nothing.
+    74	func move_to(from_index: int, to_index: int) -> void:
+    75		if from_index < 0 or from_index >= _rules.size() or to_index < 0 or to_index >= _rules.size():
+    76			return
+    77		var rule := _rules[from_index]
+    78		_rules.remove_at(from_index)
+    79		_rules.insert(to_index, rule)
+    80	
+    81	
+    82	## Puts the Repeat card around the program with count `count`, clamped to the card's range;
+    83	## 0 takes the card away.
+    84	func set_repeat(count: int) -> void:
+    85		_repeat = 0 if count <= 0 else clampi(count, REPEAT_MIN, REPEAT_MAX)
+    86		if _repeat > 0:
+    87			_until_stuck = false
+    88	
+    89	
+    90	## Puts the "repeat until stuck" card round the program, or takes it away.
+    91	func set_until_stuck(on: bool) -> void:
+    92		_until_stuck = on
+    93		if on:
+    94			_repeat = 0
+    95	
+    96	
+    97	func is_until_stuck() -> bool:
+    98		return _until_stuck
+    99	
+   100	
+   101	## The Repeat card's N, or 0 when there is none.
+   102	func get_repeat() -> int:
+   103		return _repeat
+   104	
+   105	
+   106	## How many passes one Go runs: N with a Repeat card, else 1.
+   107	func passes_per_go() -> int:
+   108		return maxi(_repeat, 1)
+   109	
+   110	
+   111	## Whether rule `index` joins the chain of the rules above it (`ADR-0025`): its
+   112	## "otherwise" switch is on and a switched-on rule comes before it. The first switched-on
+   113	## rule always starts a chain, so the program never begins with `elif`.
+   114	func continues_chain(index: int) -> bool:
+   115		if index <= 0 or index >= _rules.size():
+   116			return false
+   117		if not _rules[index].otherwise or not _rules[index].enabled:
+   118			return false
+   119		for earlier in index:
+   120			if _rules[earlier].enabled:
+   121				return true
+   122		return false
+   123	
+   124	
+   125	func size() -> int:
+   126		return _rules.size()
+   127	
+   128	
+   129	## The switched-on rules as Python, the way Go runs them.
+   130	##
+   131	## Args:
+   132	##     notes: Optional comments to end a rule's `if` line with, by rule number from 1,
+   133	##         such as {3: "no"} for "# no" (the pointer of `ADR-0015`).
+   134	##     loop_note: An optional comment for the Repeat card's `for` line, such as "left: 2".
+   135	## Returns:
+   136	##     The program, one rule per two lines, under a header comment.
+   137	func to_python(notes: Dictionary = {}, loop_note: String = "") -> String:
+   138		var looped := _repeat > 0 or _until_stuck
+   139		var lines: Array[String] = [PYTHON_REPEAT_HEADER if looped else PYTHON_HEADER]
+   140		if not has_enabled_rules():
+   141			lines.append("# (no rules on: the hero waits for you)")
+   142		var indent := ""
+   143		if looped:
+   144			var head := "for _ in range(%d):" % _repeat if _repeat > 0 else "while not hero.stuck():"
+   145			lines.append(head + ("" if loop_note == "" else "  # " + loop_note))
+   146			indent = "    "
+   147		for index in _rules.size():
+   148			var rule := _rules[index]
+   149			if not rule.enabled:
+   150				continue
+   151			var parts := rule.to_python(continues_chain(index)).split("\n")
+   152			if notes.has(index + 1):
+   153				parts[0] = "%s  # %s" % [parts[0], notes[index + 1]]
+   154			for part in parts:
+   155				lines.append(indent + part)
+   156		if looped and not has_enabled_rules():
+   157			lines.append(indent + "pass")
+   158		return "\n".join(lines)
+18:## How `_initialize_world` picks the maze's seed.
+19:const SEED_NEW_LEVEL := 0
+20:const SEED_KEEP := 1
+21:const SEED_NEW_LAB := 2
+60:## The current maze's seed: kept for "Play again", new for "Next maze" (0: hand-made).
+61:var _maze_seed := 0
+62:## The hero's rules, kept across mazes and restarts; the panel switches them.
+86:var _queued_gos := 0
+95:## Bumped on restart and new mazes, so a playback in progress stops.
+143:	_input_adapter.move_attempted.connect(_on_move_attempted)
+144:	_input_adapter.restart_requested.connect(_on_restart_requested)
+151:## - `SEED_KEEP`: the same seed again, at the maze lab's new difficulty or size.
+152:## - `SEED_NEW_LAB`: a fresh seed, keeping the lab's difficulty and size ("New maze").
+153:## - `SEED_NEW_LEVEL` (the default): the level's next maze, a new seed when it is random,
+155:func _initialize_world(seed_mode: int = SEED_NEW_LEVEL) -> void:
+157:	if seed_mode == SEED_NEW_LAB and _level_config.wants_random_seed():
+158:		_maze_seed = _new_seed()
+159:	elif seed_mode == SEED_NEW_LEVEL:
+160:		# The seed the maze is built from, also when the level fixes it, so telemetry can
+162:		_maze_seed = (_new_seed() if _level_config.wants_random_seed() else _level_config.maze_seed)
+165:		_maze_seed, _maze_lab.get_difficulty_override(), _maze_lab.get_size_override()
+181:		_maze_lab.show_maze(_world, spec.maze_seed)
+224:	_world_view.queue_redraw()
+227:	_bear_view.queue_redraw()
+260:func _on_move_attempted(direction: Vector2i) -> void:
+286:		_set_queued(_queued_gos + 1)
+294:	_manual_play.run_rules()
+312:func _set_queued(count: int) -> void:
+313:	_queued_gos = count
+315:		_rule_panel.set_queued(count)
+326:## drops the queued Gos: the game is deterministic, so every one of them would change
+351:				# stopped with Esc (push review follow-up, 2026-12-07).
+397:	# so Esc can end the loop between them (`ADR-0021`).
+409:		_set_queued(0)
+414:		_set_queued(0)
+416:		if _queued_gos > 0:
+418:				"Nothing changed, so %d waiting Go presses were dropped. Your move." % _queued_gos
+424:		_set_queued(0)
+425:	elif _queued_gos > 0:
+426:		_set_queued(_queued_gos - 1)
+434:	_set_queued(0)
+443:func _on_restart_requested() -> void:
+478:## The maze lab changed the difficulty: the same seed, made again at the new difficulty.
+480:	_remake_maze(SEED_KEEP)
+483:## The maze lab's "New maze": a fresh seed at the lab's size and difficulty (block 4.14).
+485:	_remake_maze(SEED_NEW_LAB)
+488:func _remake_maze(seed_mode: int) -> void:
+490:		_telemetry.abandon_attempt()
+493:	_initialize_world(seed_mode)
+707:	elif event.keycode == KEY_ESCAPE:
+708:		# Before the edit-mode check: the Go button still runs and queues while editing, so
+709:		# Esc must reach that run too (push review follow-up, 2026-12-07).
+748:## Esc: the waiting Gos are dropped, and a running Repeat ends after the pass playing now;
+751:	# A Space still held would refill the queue at the next repeat (push review, 2026-12-07).
+754:	if _queued_gos == 0 and not looping:
+757:	if _queued_gos > 0:
+759:			"%d waiting Go press%s dropped" % [_queued_gos, "" if _queued_gos == 1 else "es"]
+765:	_set_queued(0)
+768:## A fresh maze seed. Views may draw randomness; the core only receives the seed.
+769:func _new_seed() -> int:
+902:		+ "Esc: stop Gos    1-9: switch a rule    - +: speed    R: restart"
+
+exec
+/bin/bash -lc "set -o pipefail; git show HEAD:game/src/views/game_root.gd | nl -ba | sed -n '278,310p;434,460p'; git show HEAD:game/src/data/progress_store.gd | nl -ba | sed -n '1,120p'; git grep -nE 'lock|set_playing|freeze|busy|[Ee]diting' HEAD -- game/src/views/ui/rule_panel.gd; git grep -n 'no rule\\|No rule\\|not finished' HEAD -- game/src; git grep -nEi 'playtest|test with' HEAD -- _meta/playtest-standard.md; ls design; git ls-files | grep -iE 'playtest|play-check-editor|2026-12-19.*editor'" in /home/boris/claude_projects/Nili game
+ succeeded in 0ms:
+   278	
+   279	## Go (Space): the hero runs its rules once from where it stands, then the pass plays back.
+   280	## A Go pressed during a playback waits its turn, so no press is lost; the Go button shows
+   281	## how many wait.
+   282	func _on_go_requested() -> void:
+   283		if _manual_play == null or _has_won:
+   284			return
+   285		if _is_playing_pass:
+   286			_set_queued(_queued_gos + 1)
+   287			return
+   288		_rule_panel.set_note("")
+   289		_go_changes = 0
+   290		_go_hit_limit = false
+   291		_log_strip.add_go()
+   292		if not _rule_book.has_enabled_rules():
+   293			_rule_panel.set_note(NO_RULES_NOTE)
+   294		_manual_play.run_rules()
+   295		_play_pass(_forward_events())
+   296	
+   297	
+   298	## The rule numbered `number` (from 1), for the log's details card (`ADR-0027`). The panel
+   299	## is locked while a pass plays back, so this is the rule as it was when it fired; the
+   300	## strip keeps its own copy.
+   301	func _fired_rule(number: int) -> Rule:
+   302		var rules := _rule_book.get_rules()
+   303		if number < 1 or number > rules.size():
+   304			return null
+   305		return rules[number - 1]
+   306	
+   307	
+   308	func _fired_in_chain(number: int) -> bool:
+   309		return number >= 1 and number <= _rule_book.size() and _rule_book.continues_chain(number - 1)
+   310	
+   434		_set_queued(0)
+   435		_shown_chalk.clear()
+   436		_world_view.set_chalk(_shown_chalk)
+   437		if _rule_panel != null:
+   438			_rule_panel.set_locked(false)
+   439			_rule_panel.clear_checks()
+   440			_rule_panel.show_pass(0, 0)
+   441	
+   442	
+   443	func _on_restart_requested() -> void:
+   444		_reset_run()
+   445	
+   446	
+   447	func _on_replay_requested() -> void:
+   448		_reset_run()
+   449	
+   450	
+   451	func _on_next_requested() -> void:
+   452		_hide_win_overlay()
+   453		_close_map_editor()
+   454		if level_data == null:
+   455			_level_index = (_level_index + 1) % LEVEL_PATHS.size()
+   456			_initialize_world()
+   457			_sync_hero_to_state()
+   458		else:
+   459			_reset_run()
+   460	
+     1	extends RefCounted
+     2	class_name ProgressStore
+     3	## The player's saved progress on the device (requirement R13): today only the honey jars'
+     4	## total (`ADR-0033`). The file is versioned JSON. A missing or damaged file, a missing or
+     5	## wrong field, or another version counts as zero, so progress can never stop the game.
+     6	## A save goes to a temporary file first and then replaces the old one, so a crash mid-save
+     7	## keeps the earlier total.
+     8	
+     9	const DIRECTORY := "user://progress"
+    10	const FILE_NAME := "progress.json"
+    11	const TEMPORARY_SUFFIX := ".new"
+    12	const VERSION := 1
+    13	
+    14	var _path: String
+    15	var _honey := 0
+    16	
+    17	
+    18	func _init(directory: String = DIRECTORY) -> void:
+    19		_path = directory.path_join(FILE_NAME)
+    20		_honey = _read_honey()
+    21	
+    22	
+    23	func get_honey() -> int:
+    24		return _honey
+    25	
+    26	
+    27	## Adds jars to the total and saves it. It reads the file again first, so another open game
+    28	## that saved in between is not overwritten.
+    29	##
+    30	## Args:
+    31	##     jars: How many jars this scored walk earned (its stars).
+    32	## Returns:
+    33	##     The new total.
+    34	func add_honey(jars: int) -> int:
+    35		_honey = _read_honey() + maxi(jars, 0)
+    36		_write()
+    37		return _honey
+    38	
+    39	
+    40	## Clears the saved progress, for the in-game "reset progress" (requirements).
+    41	func reset() -> void:
+    42		_honey = 0
+    43		_write()
+    44	
+    45	
+    46	func _read_honey() -> int:
+    47		if not FileAccess.file_exists(_path):
+    48			return 0
+    49		# A JSON instance reports a parse error as a code; the static parser logs an engine error.
+    50		var json := JSON.new()
+    51		var parsed := json.parse(FileAccess.get_file_as_string(_path)) == OK
+    52		var saved = json.data if parsed else null
+    53		if not (
+    54			saved is Dictionary and _is_whole(saved.get("version")) and _is_whole(saved.get("honey"))
+    55		):
+    56			print_debug("Progress: %s is damaged or has no whole honey; counting 0" % _path)
+    57			return 0
+    58		if int(saved["version"]) != VERSION:
+    59			print_debug(
+    60				"Progress: %s has version %s, not %d; counting 0" % [_path, saved["version"], VERSION]
+    61			)
+    62			return 0
+    63		return int(saved["honey"])
+    64	
+    65	
+    66	## Whether `value` read from JSON is a whole number of zero or more.
+    67	func _is_whole(value) -> bool:
+    68		return value is float and value >= 0.0 and value == floorf(value)
+    69	
+    70	
+    71	func _write() -> void:
+    72		DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(_path.get_base_dir()))
+    73		var temporary := _path + TEMPORARY_SUFFIX
+    74		var file := FileAccess.open(temporary, FileAccess.WRITE)
+    75		if file == null:
+    76			push_error("Progress: cannot write %s" % temporary)
+    77			return
+    78		file.store_string(JSON.stringify({"version": VERSION, "honey": _honey}, "", true) + "\n")
+    79		file.close()
+    80		var error := DirAccess.rename_absolute(
+    81			ProjectSettings.globalize_path(temporary), ProjectSettings.globalize_path(_path)
+    82		)
+    83		if error != OK:
+    84			push_error("Progress: cannot replace %s (error %d)" % [_path, error])
+HEAD:game/src/views/ui/rule_panel.gd:14:signal edit_mode_changed(editing: bool)
+HEAD:game/src/views/ui/rule_panel.gd:39:var _editing := false
+HEAD:game/src/views/ui/rule_panel.gd:50:## The layout (`ADR-0032`). In Workshop, editing puts the tray beside the rules.
+HEAD:game/src/views/ui/rule_panel.gd:55:## While editing in Column the tray is pinned here, above the scrolling rules, so a piece
+HEAD:game/src/views/ui/rule_panel.gd:67:## The waiting Gos in large type under the header (block 4.1t: "+3" on the button was easy
+HEAD:game/src/views/ui/rule_panel.gd:73:var _locked := false
+HEAD:game/src/views/ui/rule_panel.gd:74:## The edit tray: one piece per condition and per action, shown only while editing.
+HEAD:game/src/views/ui/rule_panel.gd:103:	_edit_button.pressed.connect(func(): set_editing(not _editing))
+HEAD:game/src/views/ui/rule_panel.gd:210:## While editing, the tray never scrolls with the rules: in Workshop it sits beside them, in
+HEAD:game/src/views/ui/rule_panel.gd:213:	var beside := _layout == LAYOUT_WORKSHOP and _editing
+HEAD:game/src/views/ui/rule_panel.gd:214:	var above := _layout == LAYOUT_COLUMN and _editing
+HEAD:game/src/views/ui/rule_panel.gd:282:func is_editing() -> bool:
+HEAD:game/src/views/ui/rule_panel.gd:283:	return _editing
+HEAD:game/src/views/ui/rule_panel.gd:286:func set_editing(editing: bool) -> void:
+HEAD:game/src/views/ui/rule_panel.gd:287:	if _blocked():
+HEAD:game/src/views/ui/rule_panel.gd:289:	_editing = editing
+HEAD:game/src/views/ui/rule_panel.gd:293:	edit_mode_changed.emit(editing)
+HEAD:game/src/views/ui/rule_panel.gd:298:	if _blocked():
+HEAD:game/src/views/ui/rule_panel.gd:389:## Locks the program while a Go plays back; every edit is refused until it is unlocked.
+HEAD:game/src/views/ui/rule_panel.gd:390:func set_locked(locked: bool) -> void:
+HEAD:game/src/views/ui/rule_panel.gd:391:	_locked = locked
+HEAD:game/src/views/ui/rule_panel.gd:394:func is_locked() -> bool:
+HEAD:game/src/views/ui/rule_panel.gd:395:	return _locked
+HEAD:game/src/views/ui/rule_panel.gd:400:func _blocked() -> bool:
+HEAD:game/src/views/ui/rule_panel.gd:401:	if _locked:
+HEAD:game/src/views/ui/rule_panel.gd:403:	return _locked
+HEAD:game/src/views/ui/rule_panel.gd:407:	if _blocked():
+HEAD:game/src/views/ui/rule_panel.gd:414:	if _blocked():
+HEAD:game/src/views/ui/rule_panel.gd:422:	if _blocked():
+HEAD:game/src/views/ui/rule_panel.gd:429:	if _blocked():
+HEAD:game/src/views/ui/rule_panel.gd:436:	if _blocked():
+HEAD:game/src/views/ui/rule_panel.gd:444:	if _blocked():
+HEAD:game/src/views/ui/rule_panel.gd:452:	if _blocked():
+HEAD:game/src/views/ui/rule_panel.gd:460:	if _blocked():
+HEAD:game/src/views/ui/rule_panel.gd:486:	if _blocked():
+HEAD:game/src/views/ui/rule_panel.gd:550:	var show_code := _view == "code" and not _editing
+HEAD:game/src/views/ui/rule_panel.gd:554:				_edit_row(index, rules[index]) if _editing else _play_row(index, rules[index])
+HEAD:game/src/views/ui/rule_panel.gd:556:	_edit_button.text = "Done" if _editing else "Edit rules"
+HEAD:game/src/views/ui/rule_panel.gd:557:	_tray.visible = _editing
+HEAD:game/src/views/ui/rule_panel.gd:564:	_add_button.visible = _editing
+HEAD:game/src/views/ui/rule_panel.gd:567:	_python.visible = show_code or _editing
+HEAD:game/src/views/ui/rule_panel.gd:573:## Editing always shows the program.
+HEAD:game/src/views/ui/rule_panel.gd:575:	if _view == "code" and not _editing and _code_page != CODE_PAGE_PROGRAM:
+HEAD:game/src/views/ui/rule_panel.gd:678:	_add_repeat_button.visible = _editing and not looped
+HEAD:game/src/views/ui/rule_panel.gd:679:	_add_until_button.visible = _editing and not looped
+HEAD:game/src/views/ui/rule_panel.gd:680:	_repeat_line.visible = looped and not (_view == "code" and not _editing)
+HEAD:game/src/views/ui/rule_panel.gd:681:	_repeat_edit.visible = _editing
+HEAD:game/src/entities/rule_book.gd:141:		lines.append("# (no rules on: the hero waits for you)")
+HEAD:game/src/logic/manual_play.gd:4:## and the run's event stream. A key press moves the hero one tile and runs no rules. Go
+HEAD:game/src/views/game_root.gd:22:const NO_RULES_NOTE := "No rule is switched on. Press 1-9 or Edit rules to switch one on."
+HEAD:game/src/views/game_root.gd:259:## A key press: the hero moves one tile, and no rule runs (`ADR-0013`).
+HEAD:game/src/views/game_root.gd:350:				# A playback step of its own, so even a pass with no rule on is seen and can be
+HEAD:game/src/views/game_root.gd:420:			# Keep the way out when the cause is that no rule is on (push review follow-up).
+HEAD:game/src/views/ui/log_strip.gd:77:	## The rule that caused it, copied when it fired; null when no rule did.
+HEAD:_meta/playtest-standard.md:2:title: Playtest standard, how one playtest runs and is recorded
+HEAD:_meta/playtest-standard.md:8:# Playtest standard
+HEAD:_meta/playtest-standard.md:10:A playtest is how a design or teaching claim gets settled (core-rule 11). It takes the
+HEAD:_meta/playtest-standard.md:25:5. **Record.** Right after, in `playtests/YYYY-MM-DD-<slug>.md`:
+HEAD:_meta/playtest-standard.md:32:   rewritten after the session; a better question goes to the next playtest.
+HEAD:_meta/playtest-standard.md:42:- `/playtest` creates `playtests/` with the first record. Until the repo is private, that
+HEAD:_meta/playtest-standard.md:47:Between her playtests the owner plays each new prototype and sends notes. Example: does
+HEAD:_meta/playtest-standard.md:52:  until her playtest (core-rule 11).
+HEAD:_meta/playtest-standard.md:57:- **No frozen question and no verdict.** It needs no `/playtest` run.
+capabilities.md
+concept.md
+curriculum.md
+maze-research.md
+requirements.md
+research-notes.md
+rule-editor.md
+telemetry.md
+vision.md
+visual-language.md
+.claude/skills/playtest/SKILL.md
+.claude/skills/playtest/agents/openai.yaml
+_meta/playtest-standard.md
+game/tests/visual/play-check-editor.md
+
+exec
+/bin/bash -lc "set -o pipefail; git rev-parse HEAD; git diff --quiet 87c5e74 -- _meta/plans/bootstrap.md design/visual-language.md && echo 'Both local supporting files match 87c5e74'; if test -d playtests; then find playtests -type f -name '*.md'; else echo 'No playtests directory'; fi; nl -ba game/hero_library/hero_body.py | grep -A19 'def stuck'; grep -n '2026-12' game/tests/visual/play-check-editor.md; nl -ba _meta/decisions/ADR-0025-otherwise-per-rule.md | sed -n '12,29p'; nl -ba _meta/decisions/ADR-0031* | sed -n '11,31p'; nl -ba _meta/architecture.md | sed -n '29,51p'" in /home/boris/claude_projects/Nili game
+ succeeded in 0ms:
+87c5e749eba1627ca4d26405202efc37934360d0
+Both local supporting files match 87c5e74
+No playtests directory
+   132	    def stuck(self) -> bool:
+   133	        """Whether the last round changed nothing, asked before each round of a loop.
+   134	
+   135	        The game also stops the loop after `round_limit` rounds, so this says stuck then
+   136	        too. Each call that answers no starts a new round.
+   137	        """
+   138	        if self._rounds > 0 and len(self.effects) == self._effects_at_round_start:
+   139	            return True
+   140	        if self._rounds >= self.round_limit or self.at_goal():
+   141	            return True
+   142	        self._rounds += 1
+   143	        self._effects_at_round_start = len(self.effects)
+   144	        return False
+   145	
+   146	    def new_go(self) -> None:
+   147	        """Starts a new Go: a loop's rounds count from zero again."""
+   148	        self._rounds = 0
+   149	        self._effects_at_round_start = len(self.effects)
+    12	- Every rule has an "otherwise" switch (`ADR-0022`, block 4.1w). A switched-on rule joins
+    13	  the chain of the rule above it: it is checked only if no rule earlier in that chain
+    14	  held. A rule without the switch starts a new chain. In code a chain is `if` followed by
+    15	  `elif` lines:
+    16	  ```python
+    17	  if hero.only_one_way_on(): hero.take_that_way()
+    18	  elif hero.dead_end(): hero.turn_back()
+    19	  if hero.leads_nowhere(): hero.chalk_here()
+    20	  ```
+    21	- The first switched-on rule of the program always starts a chain, whatever its switch
+    22	  says, so the code never begins with `elif`. Switched-off rules are not part of any
+    23	  chain.
+    24	- During a Go a rule that is not checked, because an earlier rule in its chain held,
+    25	  shows a dash and the word "skipped", and the pointer still stops on it. The core records
+    26	  it as an event; the Code view ends its line `# skipped`.
+    27	- In play mode a card in a chain carries a small "otherwise" tag; in edit mode the switch
+    28	  sits beside Up, Down and Delete.
+    29	
+    11	
+    12	- **Files.** `game/hero_library/` holds real Python:
+    13	  - `hero_body.py`: the hero's body and a small maze, never shown. The primitives are
+    14	    `is_open(way)`, `is_chalked(way)`, `back()`, `move(way)`, `chalk()`, `at_goal()` and
+    15	    `stuck()`. `stuck()` also stops a loop at the game's round limit (`ADR-0024`), which the
+    16	    shown program does not say.
+    17	  - `full.py`: the Full level, `class Hero(HeroBody)`, every condition and action defined
+    18	    from the primitives.
+    19	  - `child.py`: the Child level. Its `Hero` inherits from `Givens` in `child_givens.py`,
+    20	    which defines the lower methods (`count_ways_on()`, `count_open()`, `one_way_on()`) on
+    21	    top of the Full level. `child.py` lists them in a comment as given and never shows
+    22	    their insides, so it runs as it is shown.
+    23	- **Shown.** The Code view gets a second and third page beside the program: "Hero
+    24	  (simple)" shows `child.py`, "Hero (full)" shows `full.py`, each the file as it is, read
+    25	  at run time. The web export includes `hero_library/*.py`.
+    26	- **Checked.** A Godot test plays fixed cases (`game/tests/regression/hero_library/cases.json`:
+    27	  a maze, hand moves, a rule book, a number of Gos) in the core and stores, per case, the
+    28	  program text exactly as the Code view prints it and each effect: moves, bumps and chalk
+    29	  marks. A Python test executes that stored program text with each level's `Hero` on the
+    30	  same maze and asserts the same effects. Drift in either side fails. The Python test runs
+    31	  in CI's Python job and in `run_tests.sh` when Python 3 is installed.
+    29	the player sees or touches lives in the **views**.
+    30	
+    31	- **Core.** The grid, the level, the hero's state, the program the player built, the
+    32	  interpreter that runs it, and the result of each step. Plain GDScript classes. No `Node`,
+    33	  `SceneTree`, `Input`, frame time, wall clock or unseeded randomness. Randomness, when
+    34	  needed, comes from a seeded generator the caller passes in. Runs headless, so every rule
+    35	  is testable without a scene.
+    36	- **Views.** Scenes, UI, input, tweens, particles, sound. They read core state and call
+    37	  core methods. A view never changes core state directly, and an animation never changes
+    38	  an outcome (the "bonk" plays after the core has already said the move was blocked).
+    39	- **Restart** restores a stored copy of the level's start state, so new state, such as an
+    40	  inventory, resets with it.
+    41	
+    42	Why it matters here: replay, step-through debugging, tests and telemetry all need the same
+    43	level and program to give the same run.
+    44	
+    45	## The event log
+    46	
+    47	One stream of events per run, made by the core as plain data: the program as it was when
+    48	Go was pressed, each step taken, each blocked move, each sign read, the end result.
+    49	
+    50	- The **replay and step-through** views read it.
+    51	- The **telemetry sink** sends or saves it (`ADR-0003`; the event list is `design/telemetry.md`).
+
+codex
+I read both design snapshots. The snapshot tool didn’t provide the plan or visual-language file, so I checked their workspace copies against revision `87c5e74`. Both match. I’m checking how the revised rules interact with saved programs and “Play again.”
+exec
+/bin/bash -lc "set -o pipefail; git grep -nEi 'maze lab|owner.s lab|lab mode|cards: all|this maze.s' 87c5e74 -- design _meta/decisions | head -55; git show 87c5e74:game/src/views/game_root.gd | grep -nE '_maze_lab|_reset_run'; git show 87c5e74:game/src/views/ui/maze_lab.gd | head -90; cat game/tests/visual/play-check-editor.md | head -95; nl -ba design/requirements.md | sed -n '75,99p'; git grep -nEi 'progress|old save|version' 87c5e74 -- _meta/decisions/ADR-0033*" in /home/boris/claude_projects/Nili game
+ succeeded in 0ms:
+87c5e74:_meta/decisions/ADR-0036-maze-difficulty-dial.md:33:- The maze lab lets the owner try the dial on the maze in front of them: "Easier" and
+87c5e74:_meta/decisions/ADR-0036-maze-difficulty-dial.md:37:  is a panel of buttons behind a "Maze lab" button, the keys kept as shortcuts. Since block
+87c5e74:_meta/decisions/ADR-0037-maze-styles.md:15:A new design is a new file listed in the maze lab's `STYLE_PATHS`; a look no painter draws
+87c5e74:_meta/decisions/ADR-0037-maze-styles.md:22:The level stays in Blocks; `M` in the maze lab switches looks. Which level uses which look
+87c5e74:_meta/decisions/ADR-0037-maze-styles.md:41:  plan is a hypothesis, not a finding (core-rule 11). Since 2026-12-19 the maze lab also
+87c5e74:_meta/decisions/ADR-0038-lamp-sight-prototype.md:10:**Decision.** The maze lab's `V` switches what the player sees between the full map (the
+87c5e74:_meta/decisions/ADR-0039-view-angles-and-3d-peek.md:10:**Decision.** The maze lab's "View" row offers four views. The default stays Top, so
+87c5e74:_meta/decisions/ADR-0039-view-angles-and-3d-peek.md:29:"Maze lab" button names where each key goes on screen ("Up" points up and to the right).
+87c5e74:_meta/decisions/ADR-0041-rule-editor-at-scale.md:42:   "Cards: all | this maze's" defaults to all. Cards not allowed are hidden from the
+87c5e74:design/rule-editor.md:201:  a level with no list allows all. The lab's switch, "Cards: all | this maze's",
+87c5e74:design/rule-editor.md:215:  drawer. This list is kept apart from hers, so the owner's lab never clears her badges.
+87c5e74:design/telemetry.md:81:| `level_start` | A level begins or restarts | `level_id`, `attempt_id`, `entry`: `select`, `restart`, `next`; for a generated maze `maze_seed`, `maze_cols` and `maze_rows` (its size, which the maze lab can change; from 2026-12-19), `maze_version` (the version of the maze settings in `config/maze.tres`, `MazeConfig.generator_version`; from 2026-12-19), and `maze_difficulty` when it has one (`ADR-0036`): with the level file and the maze settings of that version, they rebuild the maze; no `maze_difficulty` means the old maze (`-1`), and no size means the level file's |
+87c5e74:design/telemetry.md:84:| `level_fail` | An attempt ends without a win | `level_id`, `attempt_id`, `attempt_elapsed_ms`, `reason`: `restart`, `quit`, `blocked_cap`, `other` (also when the maze lab remakes the maze under an unfinished attempt, from 2026-12-19) |
+100:var _maze_lab: MazeLab
+134:	_build_maze_lab()
+163:		_maze_lab.use_level(_level_config)
+165:		_maze_seed, _maze_lab.get_difficulty_override(), _maze_lab.get_size_override()
+181:		_maze_lab.show_maze(_world, spec.maze_seed)
+444:	_reset_run()
+448:	_reset_run()
+459:		_reset_run()
+462:func _reset_run() -> void:
+504:	_maze_lab.set_can_remake(false)
+626:	_maze_lab.set_can_remake(true)
+721:	if _maze_lab.handle_key(event.keycode):
+850:func _build_maze_lab() -> void:
+852:	_maze_lab = MazeLab.new(config, MazeAnalyzer.new(config))
+853:	_maze_lab.set_button_visible(config.lab_button_visible)
+854:	_maze_lab.anchor_top = 1.0
+855:	_maze_lab.anchor_bottom = 1.0
+856:	_maze_lab.offset_left = MARGIN
+857:	_maze_lab.offset_bottom = STRIP_TOP - 8.0
+858:	_maze_lab.offset_top = STRIP_TOP - 8.0
+859:	_maze_lab.grow_vertical = Control.GROW_DIRECTION_BEGIN
+860:	_maze_lab.difficulty_changed.connect(_rebuild_maze.unbind(1))
+861:	_maze_lab.size_changed.connect(_rebuild_maze.unbind(1))
+862:	_maze_lab.new_maze_requested.connect(_new_lab_maze)
+863:	_maze_lab.style_changed.connect(_on_lab_style_changed)
+864:	_maze_lab.sight_changed.connect(_world_view.set_sight)
+865:	_maze_lab.view_changed.connect(_on_lab_view_changed)
+872:	$HUD.add_child(_maze_lab)
+extends VBoxContainer
+class_name MazeLab
+## The owner's maze lab (blocks 4.8 to 4.10, 4.13, 4.14): a panel of buttons that draw a new
+## maze and change its size, its difficulty, its look and what the player sees, and a readout of what the maze
+## measures. A tool for trying the three dials (`ADR-0036` to `ADR-0038`), not part of her
+## game. A "Maze lab" button opens it, so nothing has to be remembered; the keys `I`, `[`,
+## `]`, `M`, `V` and `L` are shortcuts for the same buttons, listed in the panel. No button
+## takes keyboard focus, so Space stays her Go key.
+
+signal difficulty_changed(difficulty: int)
+## The same seed at another size (block 4.14).
+signal size_changed(size: Vector2i)
+## A fresh seed, keeping the lab's size and difficulty (block 4.14).
+signal new_maze_requested
+signal style_changed(style: MazeStyle)
+signal sight_changed(sight: Sight)
+## Another angle, or the 3D peek (`ADR-0039`, blocks 4.18 and 4.19): an index into
+## `VIEW_LABELS`; `VIEW_PEEK` is the 3D peek, the others are `ViewAngle.Kind` values.
+signal view_changed(index: int)
+
+## The looks, in order (`ADR-0037`).
+const STYLE_PATHS: Array[String] = [
+	"res://src/data/styles/blocks.tres",
+	"res://src/data/styles/lines.tres",
+	"res://src/data/styles/hedge.tres",
+	"res://src/data/styles/sketch.tres",
+]
+const KEY_PANEL := KEY_I
+const KEY_EASIER := KEY_BRACKETLEFT
+const KEY_HARDER := KEY_BRACKETRIGHT
+const KEY_STYLE := KEY_M
+const KEY_SIGHT := KEY_V
+const KEY_LAMP := KEY_L
+const SIGHT_ORDER: Array[Sight.Mode] = [
+	Sight.Mode.FULL, Sight.Mode.LAMP_REMEMBERED, Sight.Mode.LAMP_ONLY
+]
+const SIGHT_LABELS: Array[String] = ["Full map", "Lamp, remembered", "Lamp only"]
+## The View row: the three angles in `ViewAngle.Kind` order, then the 3D peek.
+const VIEW_LABELS: Array[String] = ["Top", "Tilted", "Diamond", "3D peek"]
+const VIEW_PEEK := 3
+## Marks the chosen button in each row, so the choice reads without colour.
+const CHOSEN_MARK := "▶ "
+const FONT_SIZE := 15
+const PANEL_COLOR := Color(0.13, 0.13, 0.16)
+const OPEN_TEXT := "Maze lab ▲"
+const CLOSE_TEXT := "Maze lab ▼"
+const SHORTCUTS := "Shortcuts: I panel   [ ] difficulty   M look   V sight   L lamp size"
+
+var _config: MazeConfig
+var _analyzer: MazeAnalyzer
+var _level_difficulty := LevelData.LEGACY
+var _override := LevelData.LEVEL_DIFFICULTY
+var _is_maze := false
+## A level that fixes its seed keeps it, so "New maze" waits (`LevelData.maze_spec`).
+var _fixed_seed := false
+var _level_size := LevelData.LEVEL_SIZE
+var _size_override := LevelData.LEVEL_SIZE
+var _maze_seed := 0
+var _style_index := 0
+var _sight_index := 0
+var _lamp_index := 1
+var _view_index := 0
+var _view_buttons: Array[Button] = []
+var _compass: ViewCompass
+var _can_remake := true
+var _metrics: MazeMetrics
+
+var _panel: PanelContainer
+var _open_button: Button
+var _new_maze_button: Button
+var _seed_label: Label
+var _smaller_button: Button
+var _bigger_button: Button
+var _level_size_button: Button
+var _size_label: Label
+var _difficulty_label: Label
+var _easier_button: Button
+var _harder_button: Button
+var _level_button: Button
+var _style_buttons: Array[Button] = []
+var _sight_buttons: Array[Button] = []
+var _lamp_buttons: Array[Button] = []
+var _measures: Label
+
+
+func _init(config: MazeConfig, analyzer: MazeAnalyzer):
+	assert(config != null and analyzer != null, "MazeLab requires a config and an analyzer")
+	assert(not config.lamp_radii.is_empty(), "MazeLab needs at least one lamp size")
+	_config = config
+	_analyzer = analyzer
+# Play check: editing with cards, the Repeat card, the queue, the end of a maze
+
+The visual half of the editor, Repeat, queue and end-of-maze tests (`~/.claude/CLAUDE.md`
+§ Code, a visual check is still a test). The automated tests prove what the program and
+the panel decide; this check proves the screen shows it, with mouse and keys sent through
+Godot's input pipeline. Controls and states are mapped in `game-screen-map.md`.
+
+## Run
+
+From the repository root. A game window opens for about 40 seconds; keep it visible. A
+hidden or covered window can be throttled to a few frames a second, which breaks the
+steps' timing, so below 20 fps the driver prints `PLAY CHECK REFUSED` and stops.
+
+```bash
+~/.local/bin/godot --path game --resolution 1600x900 --script res://tests/visual/play_check_editor_driver.gd -- /tmp/nili-play-check-editor
+```
+
+The driver prints these lines; any other value is a fail before looking at the shots:
+
+```text
+NO RULES 'No rule is switched on. Press 1-9 or Edit rules to switch one on.' strip '# Go: nothing happened'
+START leads_nowhere:chalk_here, only_one_way_on:take_that_way, dead_end:turn_back
+PIECE DRAGGED leads_nowhere:chalk_here, only_one_way_on:turn_back, dead_end:turn_back
+RULE DRAGGED dead_end:turn_back, leads_nowhere:chalk_here, only_one_way_on:turn_back
+PIECE TAPPED dead_end:turn_back, dead_end:chalk_here, only_one_way_on:turn_back
+REPEAT MID 'Repeat ×4   left: 2'
+UNTIL STUCK at 3,2 rounds 4
+CHAIN yes,skipped
+QUEUE '4 more Gos waiting  (Esc stops)'
+ESC 'Stopped: 4 waiting Go presses dropped.'
+MAP SELECTED [0, 1]
+WIN AFTER SPACE visible=true
+EDITOR CHECK DONE overlay=false hero=0,2
+```
+
+The queue comes from five quick Space presses: one runs, four wait. Held Space is not
+used here, since its count depends on frame timing; an automated test covers its pace.
+
+## Look at, and what counts as a pass
+
+| Shot | Pass when |
+|---|---|
+| `00-go-no-rules` | The note "No rule is switched on. Press 1-9 or Edit rules to switch one on." under the header; the strip holds one cell: an outlined play triangle with a dash |
+| `01-edit-tray` | Under the view tabs, a help line, then "When" with three pictures and "Do" with three arrows; each rule is a picture card with Up, Down and Delete under it; "Go (Space)" and "Done" fully on screen |
+| `02-piece-dragged` | Rule 2's arrow half shows the U-turn |
+| `03-rule-dragged` | The dead-end card is now rule 1; the others moved down one |
+| `04-piece-chosen` | The dead-end piece has a heavy frame; the other five pieces are faded; the note reads "Now tap a rule to put this card in it." |
+| `05-piece-placed` | Rule 2 shows the dead-end picture; no piece is faded; the note is gone |
+| `06-repeat-edit` | Reached by clicking "+ Repeat" and then "+" twice: "Repeat ×4" with "-", "+" and "Remove" above a framed, indented block of rules; nothing cut off at the right edge |
+| `07-repeat-pass-2` | "Repeat ×4   left: 2"; the hero one or two tiles on |
+| `08-repeat-code` | `for _ in range(4):` with the rule indented under it, and no count comment once the run is over; no empty frame under the tabs |
+| `08b-until-stuck` | Reached with the real Remove and "+ Until stuck" buttons: "Repeat until stuck" above the framed rules; the hero on the junction, three tiles right of the start; the strip ends with three arrows badged 3 |
+| `08c-otherwise-skipped` | Rule 1 (the walker) shows a tick and "yes"; rule 2 carries an "otherwise" tag, is dimmed and shows a dash and "skipped"; the hero one tile on |
+| `09-queue-held` | A large line "4 more Gos waiting (Esc stops)"; the Go button reads "Go (Space) +4" |
+| `10-queue-esc` | The large line is gone; the note reads "Stopped: 4 waiting Go presses dropped."; the hint under the maze names "Esc: stop Gos" and still ends with "R: restart" |
+| `11-map-list-stepped` | "Clean your map" with lines 1 and 2 selected; the help names Down, Up and Shift; the selected stretch is marked on the maze |
+| `12-win-screen` | Stars and counts; buttons read "Play again (R)" and "Next maze (Enter)"; neither shows a focus frame |
+| every shot | The speed row is at the top of the right column; every state reads without colour |
+
+## Records
+
+One dated file per run in `records/`: what was seen, and what was fixed.
+    75	  the attempted command. (Built: the golden test pins it.)
+    76	- **R2 Recorder** (parked 2026-12-08, `ADR-0029`)**:** a visible switch between manual and recorder; in recorder mode the hero
+    77	  does not move on arrow keys; steps show as icons with text labels; a step can be
+    78	  removed and the queue can be cleared, and the queue stays readable.
+    79	- **R3 and R4:** walking into a wall leaves the hero on the same tile with a "blocked"
+    80	  result that reaches the screen, never a silent failure.
+    81	- **R6 Log:** replaced by the log strip (`ADR-0019`, `game/src/views/ui/log_strip.gd`): while she plays, the newest cells show; after she scrolls back, older ones may; while the bear walks, its lit step stays in view (`ADR-0027`). Hidden cells sit behind "◀ N more" and "N more ▶" buttons. The old text panel (`ActionLog`) was removed in block 4.1l.
+    82	- **R7 Stop on failure, and Stop:** a Stop button halts a run and leaves the world
+    83	  consistent; a run past the step limit stops with a friendly message.
+    84	- **R10 Win:** the win screen offers "Play again (R)" and "Next maze (Enter)" and stays
+    85	  until she chooses. Neither button takes keyboard focus, so Space, her Go key, does
+    86	  nothing there (block 4.1r, 2026-12-07). "Play again" is not R15's rewatch.
+    87	- **R11 Restart:** the R key or the button resets to the exact start state, every time,
+    88	  and clears the log.
+    89	- **R12 Level select:** levels unlock in order; clicking a locked level explains what
+    90	  unlocks it.
+    91	- **R13 Saved progress:** settings (mute, reduced motion) survive a relaunch too; the save
+    92	  format has a version number; a corrupt save falls back to defaults.
+    93	- **R14 Tutorial:** each of levels 1–3 adds exactly one new mechanic and takes a
+    94	  first-time player under 3 minutes; tutorial text is short and supported by icons.
+    95	- **Levels as data:** a level's size, start, goal and walls match its file; a malformed
+    96	  level file gives a developer error, not a crash; at least 3 levels load from data.
+    97	- **R15 Replay:** a replay is clearly labelled as a replay, not a live run, and matches the
+    98	  original run exactly.
+    99	- **R17 Edit:** big drag targets and simple gestures; reordering can fix a broken level.
+87c5e74:_meta/decisions/ADR-0033-scoring-cuts-cost-and-honey.md:29:  total is saved progress under requirement R13: a versioned file on the device; a
+87c5e74:_meta/decisions/ADR-0033-scoring-cuts-cost-and-honey.md:31:  in-game "reset progress" of the requirements clears it when that control is built.
+87c5e74:_meta/decisions/ADR-0033-scoring-cuts-cost-and-honey.md:61:**Reversible?** Yes; the saved total is a small versioned file.
+87c5e74:_meta/decisions/ADR-0033-scoring-cuts-cost-and-honey.md:66:the sequence, what one Cut is, retries, saved-progress rules, the threshold example, and
+
+exec
+/bin/bash -lc "set -o pipefail; ls -1 game/tests/visual/records; nl -ba _meta/decisions/ADR-0036* | sed -n '32,44p'; nl -ba _meta/decisions/ADR-0022* | sed -n '9,49p'; git show 87c5e74:game/src/views/game_root.gd | nl -ba | sed -n '462,478p'; git show 87c5e74:game/src/views/ui/rule_panel.gd | nl -ba | sed -n '405,482p'; git show 87c5e74:game/src/data/level_data.gd | nl -ba | head -44; git show 87c5e74:game/src/views/ui/maze_lab.gd | grep -nE 'set_button_visible|visible =|use_level'" in /home/boris/claude_projects/Nili game
+ succeeded in 0ms:
+2026-12-04-rules.md
+2026-12-07-editor.md
+2026-12-08-rules.md
+2026-12-19-maze.md
+    32	  names, since tuning the config changes which maze a seed and difficulty give.
+    33	- The maze lab lets the owner try the dial on the maze in front of them: "Easier" and
+    34	  "Harder" (or `[` and `]`) change the difficulty by 10 and remake the maze from the same
+    35	  seed, the hero back on the start; "Level's own" goes back; "Next maze" returns to the
+    36	  level's own too. Since block 4.13 (the owner, 2026-12-19: too many keys to remember) it
+    37	  is a panel of buttons behind a "Maze lab" button, the keys kept as shortcuts. Since block
+    38	  4.14 it also has "New maze" (a fresh seed at the lab's settings) and preset sizes from
+    39	  6 x 4 to 35 x 20, so telemetry's `level_start` also carries `maze_cols` and `maze_rows`. The
+    40	  difficulty buttons grey out on the win screen and in the map editor, which wait for her
+    41	  choice (requirement R10). It is the owner's tool: the controls hint does not name it,
+    42	  and `lab_button_visible` in `config/maze.tres` hides its button before she plays.
+    43	
+    44	All tunables are in `config/maze.tres`; the score's caps and weights are first guesses.
+     9	
+    10	**Decision.**
+    11	
+    12	- **The structures are built in this order,** after plain `if`s (`ADR-0014`) and Repeat ×N
+    13	  (`ADR-0021`):
+    14	  1. **"Repeat until nothing changes"** (`while`): no count to guess.
+    15	  2. **"Otherwise"** (`elif`, first match wins): only one rule acts per pass.
+    16	  3. **"End turn"**: built with the first named trick (a function). Before functions, rules
+    17	     inside a loop would end a pass with `continue`, not `return`.
+    18	- **This is a build order, not a teaching order.** Which structure she meets first, and
+    19	  what problem makes each one wanted, is planned separately once Repeat ×N, `while` and
+    20	  "otherwise" exist and the owner has played them. That planning may reorder all of them.
+    21	  "End turn" joins the ladder when functions are built (the owner, 2026-12-07,
+    22	  design-batch review finding 3).
+    23	
+    24	**Why.** The owner, 2026-12-07: first have all the components and mechanics and see how
+    25	they work, then plan the proper ladder on its own. Judging a teaching order from paper,
+    26	before the pieces can be tried, is the guess core-rule 11 warns against.
+    27	
+    28	The build order follows the outer-loop `/design`'s recommendation. Each structure answers
+    29	a problem the one before it creates: a fixed N is wrong on random mazes, so `while`; many
+    30	passes make clashing rules visible, so "otherwise" (for example, "take it" walks into a
+    31	dead end and "turn back" then fires in the same pass, so the hero steps in and straight
+    32	out). The games checked on 2026-12-07 add while loops after a fixed repeat (Code.org's
+    33	Course D, from a search snippet only). None of them taught "otherwise" or "end turn" to
+    34	young children, so there is no precedent for where those go.
+    35	
+    36	**Consequences.**
+    37	- Each structure is built as its own card and its own block (plan, Phase 4).
+    38	- `design/curriculum.md` keeps one entry per rung. Rungs past Repeat ×N are listed as
+    39	  built mechanics with an open place in the ladder.
+    40	- A teaching-ladder `/design` block follows the structure blocks, after the owner has
+    41	  played them.
+    42	- The rule that every new mechanic gets at least two levels before the next one
+    43	  (`design/requirements.md`, Rule for content) applies when a mechanic is introduced to
+    44	  the player, after the ladder is planned. Prototypes the owner plays are exempt.
+    45	  Added after the design-batch review of 2026-12-07.
+    46	
+    47	**Alternatives weighed.**
+    48	- "Otherwise" first: the clash exists today, without loops. But first-match changes the
+    49	  current puzzle (finding a rule order that seals a branch) before she has solved it.
+   462	func _reset_run() -> void:
+   463		if _manual_play == null:
+   464			return
+   465	
+   466		_hide_win_overlay()
+   467		_bear_view.hide_bear()
+   468		_close_map_editor()
+   469		_manual_play.reset()
+   470		_forward_events()
+   471		_stop_pass()
+   472		_log_strip.clear()
+   473		_world_view.clear_way_back()
+   474		_sync_hero_to_state()
+   475		_world_view.reset_sight()
+   476	
+   477	
+   478	## The maze lab changed the difficulty: the same seed, made again at the new difficulty.
+   405	
+   406	func set_condition(index: int, condition: String) -> void:
+   407		if _blocked():
+   408			return
+   409		_book.get_rules()[index].condition = condition
+   410		_changed()
+   411	
+   412	
+   413	func set_action(index: int, action: String) -> void:
+   414		if _blocked():
+   415			return
+   416		_book.get_rules()[index].action = action
+   417		_changed()
+   418	
+   419	
+   420	## Adds a switched-on walker rule at the bottom, ready to be changed.
+   421	func add_rule() -> void:
+   422		if _blocked():
+   423			return
+   424		_book.add(Rule.new(Rule.CONDITION_ONE_WAY_ON, Rule.ACTION_TAKE_THAT_WAY))
+   425		_changed()
+   426	
+   427	
+   428	func remove_rule(index: int) -> void:
+   429		if _blocked():
+   430			return
+   431		_book.remove_at(index)
+   432		_changed()
+   433	
+   434	
+   435	func move_rule(index: int, step: int) -> void:
+   436		if _blocked():
+   437			return
+   438		_book.move(index, step)
+   439		_changed()
+   440	
+   441	
+   442	## Puts the Repeat card round the program with count `count` (0 takes it away).
+   443	func set_repeat(count: int) -> void:
+   444		if _blocked():
+   445			return
+   446		_book.set_repeat(count)
+   447		_changed()
+   448	
+   449	
+   450	## Switches rule `index`'s "otherwise" on or off (`ADR-0025`).
+   451	func set_otherwise(index: int, on: bool) -> void:
+   452		if _blocked():
+   453			return
+   454		_book.get_rules()[index].otherwise = on
+   455		_changed()
+   456	
+   457	
+   458	## Puts the "repeat until stuck" card round the program, or takes it away (`ADR-0024`).
+   459	func set_until_stuck(on: bool) -> void:
+   460		if _blocked():
+   461			return
+   462		_book.set_until_stuck(on)
+   463		_changed()
+   464	
+   465	
+   466	## The − and + on the Repeat card.
+   467	func change_repeat(step: int) -> void:
+   468		if _book.get_repeat() > 0:
+   469			set_repeat(_book.get_repeat() + step)
+   470	
+   471	
+   472	## Shows which pass of a Repeat run is playing, as the passes left after it; 0 clears it.
+   473	func show_pass(pass_number: int, of: int) -> void:
+   474		_pass = pass_number
+   475		_passes = of
+   476		_refresh_repeat()
+   477	
+   478	
+   479	## The Repeat card's line as she reads it, or "" when there is no card.
+   480	func get_repeat_text() -> String:
+   481		return _repeat_label.text if _repeat_line.visible else ""
+   482	
+     1	extends Resource
+     2	class_name LevelData
+     3	
+     4	@export var width: int = 0
+     5	@export var height: int = 0
+     6	@export var start: Vector2i = Vector2i.ZERO
+     7	@export var goal: Vector2i = Vector2i.ZERO
+     8	@export var walls: Array[Vector2i] = []
+     9	## Tile size in pixels; 0 fits the level to the screen.
+    10	@export var tile_size: float = 64.0
+    11	## A generated maze instead of the fields above: cells across and down, and its seed.
+    12	## Zero cells means a hand-made level. Seed 0 means a new random maze each time; the
+    13	## caller draws the seed and keeps it, so the maze can be rebuilt.
+    14	@export var maze_cols: int = 0
+    15	@export var maze_rows: int = 0
+    16	@export var maze_seed: int = 0
+    17	## The maze's difficulty, 0 (easy) to 100 (hard), for `MazeMaker` (`ADR-0036`). `LEGACY`
+    18	## (-1) keeps the recursive backtracker's maze with the goal in the far corner, exactly as
+    19	## before the dial, so seeds already played rebuild the same maze.
+    20	@export_range(-1, 100) var difficulty: int = LEGACY
+    21	
+    22	## No difficulty: the maze as made before the dial.
+    23	const LEGACY := MazeSpec.LEGACY
+    24	## `create_world`'s default: use the level's own difficulty.
+    25	const LEVEL_DIFFICULTY := -2
+    26	## `create_world`'s default: use the level's own size.
+    27	const LEVEL_SIZE := Vector2i.ZERO
+    28	const MAZE_CONFIG_PATH := "res://src/config/maze.tres"
+    29	
+    30	
+    31	func is_maze() -> bool:
+    32		return maze_cols > 0 and maze_rows > 0
+    33	
+    34	
+    35	## True when each play should get a new random maze.
+    36	func wants_random_seed() -> bool:
+    37		return is_maze() and maze_seed == 0
+    38	
+    39	
+    40	func get_size() -> Vector2i:
+    41		return Vector2i(maze_cols, maze_rows)
+    42	
+    43	
+    44	## The spec of the maze this level makes, with the maze lab's changes.
+97:func use_level(level: LevelData) -> void:
+160:	_panel.visible = true
+166:func use_level_size() -> void:
+203:func set_button_visible(shown: bool) -> void:
+204:	_open_button.visible = shown
+208:	_panel.visible = not _panel.visible
+220:	_panel.visible = true
+233:func use_level_difficulty() -> void:
+267:	_compass.visible = _view_index == ViewAngle.Kind.DIAMOND
+365:	_panel.visible = false
+381:	_level_size_button = _button("Level's own", use_level_size)
+387:	_level_button = _button("Level's own", use_level_difficulty)
+419:	_compass.visible = false
+
+codex
+**Recommendation: revise before closing the batch.** Of the 16 original findings, 11 are resolved and 5 partly resolved. I found 3 high, 5 medium and 3 low severity issues in the revision.
+
+1. **Replay.** An attempt number can change the random choices on restart. Keep the maze's seed for every retry.
+2. **Locked cards.** A locked Repeat ×4 runs once, but Code can still show four passes. Generate all views from the program that actually runs.
+3. **Lab controls.** The owner and child share the editor. Define explicitly whose card permissions and badges apply.
+4. **Editor details.** Compare, structural cards and overlapping states need a few more rules before implementation.
+5. **Playtest evidence.** The revised design correctly leaves comprehension and recognition open for play.
+
+## 1. Original findings
+
+Line numbers refer to `design/rule-editor.md` unless stated otherwise.
+
+| # | Finding | Verdict | Why |
+|---|---|---|---|
+| 1 | Unfinished rule execution | Resolved | Lines 115–120 exclude unfinished rules from checks and chains, preserve numbering and supply `pass`. |
+| 2 | Esc during playback | Resolved | Lines 106–108 give playback priority over editor controls. |
+| 3 | Locked cards in retained programs | Partly | Lines 200–209 cover retained rules, loops and Undo. Lab permissions and locked joins remain unclear. |
+| 4 | Fixed card positions | Resolved | Lines 90–92 promise relative order and allow movement. |
+| 5 | Drawer overflow | Resolved | Lines 93 and 256 allow independent scrolling. |
+| 6 | Sensors as conditions | Partly | Lines 84–87 require Compare, but its picker cannot select the scout report. |
+| 7 | Whole-rule drop target | Resolved | Lines 122–124 restore the whole card as the target. |
+| 8 | Structural card placement | Partly | Lines 126–133 define targets and cancellation. The decision record still gives the new-rule slot a conflicting behaviour. |
+| 9 | Repeat count between builds | Resolved | Lines 164–166 retain the buttons, default of 2 and range of 2–20. |
+| 10 | Playback states | Partly | Line 266 includes the missing states but gives no priority when several apply. |
+| 11 | Python check coverage | Resolved | Lines 225–228 and 240–244 distinguish the libraries and require stored cases with boundary values. |
+| 12 | Values in history and telemetry | Resolved | Lines 192–196 specify storage, historical copies, permitted values and a round-trip test. |
+| 13 | Badge expiry | Resolved | Lines 210–219 separate the two lists and cover migration, first launch and reset. |
+| 14 | Catalogue coverage and random draws | Partly | Plan lines 384–404 restore the missing families and specify when to draw. The proposed seed risks breaking replay. |
+| 15 | Loop picture ownership | Resolved | Plan lines 254–259 and 374–379 split prototype and revision work. Vocabulary rows 66–71 exist. |
+| 16 | Comprehension by inspection | Resolved | Lines 248–252, 268 and 277–287 separate wording checks from questions for play. |
+
+## 2. New findings
+
+Below, **Editor** means `design/rule-editor.md`. **Decision** means `_meta/decisions/ADR-0041-rule-editor-at-scale.md`, the rule editor decision. **Plan** means `_meta/plans/bootstrap.md`.
+
+### High severity
+
+**1. The proposed random seed can change on restart**
+
+Plan 389–391
+
+> proposed: the maze's seed and the attempt number
+
+`design/capabilities.md:212–214`
+
+> restart from the same seed on "Play again"
+
+`design/telemetry.md:45` defines a restart as a new attempt. Using its number in the seed can violate core-rule 9, deterministic simulation.
+
+- **Example.** The same program reaches the same crossroads on attempts 1 and 2 but receives different opening rolls.
+- **Fix.** Derive the initial random state from the maze seed alone. Test identical rolls and moves after restart in Godot and both Python libraries.
+
+The seed is still a proposal. This is a design risk, not an observed runtime failure.
+
+**2. Locked loops and joins lack a matching executable representation**
+
+Editor 207–209
+
+> A locked loop card stays on the program but Go runs the list once
+
+Editor 234
+
+> `for _ in range(4):`
+
+The view table provides no exception for a locked loop. It also gives no representation for a locked Otherwise card, which occupies neither rule half.
+
+- **Example.** A retained Repeat ×4 runs once in the maze but four times when the displayed Python runs.
+- **Fix.** Resolve permissions before generating code or executing rules. Comment out locked loops, print their body once without indentation, and specify that a locked join disables its rule.
+
+Add stored Python cases for both situations.
+
+**3. The lab override has no defined boundary**
+
+Editor 200–215 permits all cards in the lab by default and promises separate badge histories. It never defines when an editor belongs to the owner.
+
+The existing lab is a panel in the same game. `game/src/views/ui/maze_lab.gd:203–208` hides its button or toggles its panel. Neither operation establishes a separate player.
+
+- **Example.** The owner selects all cards, closes the panel and hands over the game. The builder must guess whether Repeat remains available and whose badges change.
+- **Fix.** Define an explicit owner mode. Outside it, enforce the maze's list and use the child's history. Inside it, use the owner's history under either switch setting.
+
+### Medium severity
+
+**4. Compare cannot select or interpret a scout report**
+
+Editor 84–86
+
+> A sensor that answers with a number (L6, L8) or a report (L7) ... sits in the slot of a Compare card
+
+Editor 184
+
+> The number sensors the maze allows
+
+The picker excludes the report. The existing comparison operators in `design/capabilities.md:232` compare numbers.
+
+- **Example.** The scout reports an exit. There is no specified way to build `hero.scout(5) == "exit"`.
+- **Fix.** Add a report picker with fixed outcomes and equality, or explicitly defer scout placement to the helper design block.
+
+**5. Compare contradicts the starting-value check**
+
+Editor 189–190
+
+> Only a Compare card's sensor slot starts empty, which makes the rule unfinished.
+
+Editor 264
+
+> the card starts with one
+
+Decision 37
+
+> every card starts with a value.
+
+The automated check would reject the intended empty sensor slot.
+
+- **Example.** A freshly placed Compare card correctly shows `?` and fails the starting-value check.
+- **Fix.** Exempt the sensor slot in both the decision and checklist. Test that it starts unfinished and cannot run.
+
+**6. The new-rule slot has two meanings for Repeat**
+
+Editor 129
+
+> With no rules, tap the slot: the loop wraps an empty program
+
+Decision 28–29
+
+> A card dropped on the "+ new rule" slot starts a rule whose other half is a dashed "?"
+
+The decision's unrestricted wording allows a structural card to create an unfinished rule.
+
+- **Example.** Dropping Repeat onto an empty program could create one incomplete rule, while tapping creates none.
+- **Fix.** Restrict the decision's new-rule sentence to When and Do cards. Refer to the target table for structural cards.
+
+**7. Playback states overlap without a display priority**
+
+Editor 139–140
+
+> An unfinished rule shows "not finished" on its card at all times.
+
+Editor 266
+
+> a switched-off rule shows "off"
+
+Both instructions apply when the player switches off an unfinished rule. A locked rule can also be unfinished.
+
+- **Example.** A rule has a locked condition, an empty action and its switch off. Three labels qualify.
+- **Fix.** Define one display priority, such as locked, unfinished, off, then execution result. Test each combination.
+
+**8. The no-rules message can give an impossible instruction**
+
+Editor 115–118 excludes unfinished and locked rules from the check for an active program.
+
+`_meta/decisions/ADR-0026-go-shows-it-ran.md:18–19`, the decision on feedback after Go
+
+> No rule is switched on. Press 1-9 or Edit rules to switch one on.
+
+A program can now have every switch on and still trigger this message.
+
+- **Example.** The only rule is enabled but lacks its action. Switching it on cannot repair it.
+- **Fix.** Keep the existing message when all switches are off. Otherwise name the missing half or locked card that prevents execution.
+
+### Low severity
+
+**9. Idle Esc can close an always-open drawer**
+
+Editor 103–104
+
+> It is always open.
+
+Editor 107–108
+
+> When nothing plays, Esc closes an open picker (section 4), else a chosen card, else the drawer.
+
+The final action has no layout restriction.
+
+- **Example.** In Workshop, pressing Esc with nothing selected could hide the permanently open drawer.
+- **Fix.** Restrict drawer closing to Column. In idle Workshop with nothing selected, Esc does nothing.
+
+**10. The approved wording check has competing sources**
+
+Editor 268
+
+> The words on screen are the catalogue's approved words
+
+`design/capabilities.md:227`
+
+> Repeat until nothing changes
+
+`design/visual-language.md:67`
+
+> "until stuck"
+
+The new automated wording check has two plausible expected strings.
+
+- **Example.** A button labelled “until stuck” matches the vocabulary but fails a literal catalogue comparison.
+- **Fix.** Make the vocabulary's Word column the authority for display labels. Keep catalogue descriptions for meaning.
+
+**11. The plan counts one fewer checklist item**
+
+Plan 372–373
+
+> the UX checklist U1 to U16
+
+Editor 272
+
+> U17 | The owner played it, or the block says the owner's play is still to come
+
+The former final check moved when Esc was added.
+
+- **Example.** A builder following the plan's range can omit the owner's play record.
+- **Fix.** Refer to the complete checklist by section name without copying its numbering.
+
+## Core-rule 11 verdict
+
+**No new unsupported teaching claim found.** The revised checklist tests visible behaviour. The questions about recognition, comprehension and ease of use remain explicitly open for play.
+
+The icon test itself remains unverified. No `playtests/` directory was present.
+
+## Verification
+
+- Read both supplied design snapshots through `review_files.read_file`.
+- The snapshot tool rejected the plan and visual-language paths. Their workspace copies match revision `87c5e74`. Their launch snapshots remain unverified.
+- Checked the prior review, dispositions, relevant decisions, catalogue, telemetry definitions and existing game code.
+- Runtime behaviour, rendered layout, external research and the cited 2026-12-19 editor screenshots remain unverified.
+
+No files changed. No delegation or web access.
+tokens used
+87,899

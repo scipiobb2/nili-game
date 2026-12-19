@@ -35,3 +35,26 @@ Sixteen findings: 3 high, 10 medium, 3 low. All accepted.
 | 16 | The checklist let a screenshot settle comprehension | U13 checks the approved words automatically; understanding moved to the questions for play; "She already knows" reworded |
 
 Also fixed: the plan's "You are here" line, which still named 4.21 as next.
+
+## Run 2 (focused follow-up)
+
+Session `01a28fee-5c4c-7433-b8f2-cea306a966ba`; brief `brief-2.txt`; evidence `run-2/`.
+Verdict on run 1: 11 resolved, 5 partly (3, 6, 8, 10, 14). Eleven new findings, which also
+cover the partly resolved ones. All accepted and fixed by targeted edits:
+
+| # | Finding | Disposition |
+|---|---|---|
+| N1 | A seed with the attempt number changes rolls on "Play again" | Plan block 4.22: the random state starts from the maze's seed alone |
+| N2 | A locked loop runs once but its code shows four passes; a locked "otherwise" had no form | Section 5: the loop line becomes a comment and the rules are unindented; a locked "otherwise" locks its rule; stored Python cases for both; view table rows |
+| N3 | No boundary for the lab's "all cards" | Section 5: owner mode ("all") and her mode ("this maze's"), kept on the device, each with its own "new" list |
+| N4 | Compare cannot take the scout's report | L7's place deferred to block 4.20; removed from Compare |
+| N5 | Compare's empty slot broke the starting-value check | Exception written in section 4, U9 and `ADR-0041` |
+| N6 | The new-rule slot had two meanings for loops | `ADR-0041` and section 2: only When and Do cards start a rule there |
+| N7 | Overlapping states had no display order | Section 2: "locked", else "not finished", else "off", else the Go's result; a test per mix |
+| N8 | The no-rules note could ask for the impossible | Section 2: the old note only with every switch off; otherwise it names the rule and why |
+| N9 | Esc could close Workshop's always-open drawer | Section 1: the drawer closes on Esc only in Column |
+| N10 | Two sources for display words | The vocabulary's Word column is the authority, corrected to the built words; `CardCatalogue` must match it by test; U13 changed |
+| N11 | The plan copied the checklist's numbering | The plan now names the checklist section |
+
+No third run: each fix is a narrow edit answering one quoted finding, and the review rule
+asks for a focused follow-up rather than an author and judge loop. The batch is closed.

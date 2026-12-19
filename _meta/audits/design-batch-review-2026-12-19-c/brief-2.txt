@@ -1,0 +1,19 @@
+You are the second reviewer for the Nili game, a small deterministic Godot maze game that
+teaches a child to program. Read CLAUDE.md and _meta/core-rules.md first.
+
+This is a focused follow-up. Your first review of this batch is in
+_meta/audits/design-batch-review-2026-12-19-c/run-1/result.md, and the author's
+dispositions are in _meta/audits/design-batch-review-2026-12-19-c/review.md. The revised
+batch is attached: design/rule-editor.md and _meta/decisions/ADR-0041-rule-editor-at-scale.md.
+The plan blocks 4.21a, 4.21b, 4.22, 4.27 and 4.1z in _meta/plans/bootstrap.md and the
+new vocabulary rows in design/visual-language.md changed too.
+
+Report:
+1. For each of the sixteen findings: resolved, partly, or not, with one line why.
+2. New problems the revision introduced: contradictions (quote both lines), gaps a
+   builder would have to guess, claims only a playtest can settle (core-rule 11).
+
+For each new finding: file and line, the problem in one sentence, one concrete example,
+and a one-line fix. Rank by severity. Do not repeat findings that are resolved. Read only;
+change nothing. You should not need the web; if you fetch a page, never fetch a URL ending
+in /robots.txt.

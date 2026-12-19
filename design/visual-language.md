@@ -51,16 +51,21 @@ How a new mechanic gets its pictures, so the language stays one language:
 
 ## Vocabulary (first draft)
 
+The Word column is the authority for the words the game shows (`ADR-0041`); the game's
+card list (`CardCatalogue`) must match it, and a test checks that. Corrected 2026-12-19
+to the words the game has shown since block 4.1f ("one way on", "take it", and so on); the
+first draft's shorter words were never built.
+
 | Concept | Icon idea | Shape family | Word | Simulated Python |
 |---|---|---|---|---|
 | Move up, down, left, right | A bold arrow | Arrow (moving) | "up" | `move_up()` |
 | Bump | The hero with a star burst against a wall | Arrow with a stop bar | "bonk" | (a blocked move) |
-| One way on | Hero, two side walls, the way back dashed, one onward arrow | Round (sensing): a 3x3 tile picture | "one way" | `only_one_way_on()` |
+| One way on | Hero, two side walls, the way back dashed, one onward arrow | Round (sensing): a 3x3 tile picture | "one way on" | `only_one_way_on()` |
 | Dead end | Hero, walls on all sides but behind | Round: a 3x3 picture | "dead end" | `dead_end()` |
-| Leads nowhere | Hero on a tile whose exits are walls or chalk | Round: a 3x3 picture with chalk | "nowhere" | `leads_nowhere()` |
-| Take that way | An arrow following the one open way | Arrow | "go" | `take_that_way()` |
-| Turn back | A U-turn arrow | Arrow | "back" | `turn_back()` |
-| Chalk here | A chalk stick drawing an X | Square (memory) | "chalk" | `chalk_here()` |
+| Leads nowhere | Hero on a tile whose exits are walls or chalk | Round: a 3x3 picture with chalk | "leads nowhere" | `leads_nowhere()` |
+| Take that way | An arrow following the one open way | Arrow | "take it" | `take_that_way()` |
+| Turn back | A U-turn arrow | Arrow | "turn back" | `turn_back()` |
+| Chalk here | A chalk stick drawing an X | Square (memory) | "chalk it" | `chalk_here()` |
 | A rule | A card: WHEN half and DO half joined | Card | "rule" | `if ...:` |
 | Run the rules | A play triangle | Button | "Go" | (one pass of the rules, `ADR-0013`) |
 | Repeat ×N | A C-shaped bracket round the rules; on its head a circle of arrow and "×N" | Bracket (holding) | "repeat" | `for _ in range(N):` |

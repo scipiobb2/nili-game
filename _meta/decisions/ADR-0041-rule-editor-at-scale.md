@@ -23,10 +23,12 @@ forks and what was weighed.
    and not locked; any other rule is left out of checks, chains and the no-rules note, and
    keeps its number. The whole rule card is the target for a When or Do card, whose role
    picks the half; each card's targets, also for taps and an empty program, are a table in
-   the design. A rule is one card high. Tapping a rule selects it; only the
+   the design. A card that does not run says one word: "locked", else "not finished", else
+   "off". A rule is one card high. Tapping a rule selects it; only the
    selected rule shows icon buttons (up, down, unjoin, bin). A bin appears while
-   dragging. A card dropped on the "+ new rule" slot starts a rule whose other half is a
-   dashed "?"; Go skips it and shows "not finished"; the Code view shows a comment.
+   dragging. A When or Do card put on the "+ new rule" slot starts a rule whose other half
+   is a dashed "?"; Go skips it and shows "not finished"; the Code view shows a comment. A
+   loop card put there wraps the program instead.
    "+ Add rule" goes.
 4. **Loops and "otherwise" are cards.** A loop is a C-shaped bracket round the whole list
    (`ADR-0021`, `ADR-0024` unchanged), its count on the head: "−" and "+" icon buttons
@@ -34,14 +36,16 @@ forks and what was weighed.
    "otherwise" check box go. Their prototype pictures come with the build; block 4.1z
    revises them after play.
 5. **Values are chips.** A number, a mark shape or a way sits on the card as a chip; tapping
-   it opens a picker of allowed values; no typing; every card starts with a value. A value
+   it opens a picker of allowed values; no typing; every card starts with a value, except a
+   Compare card's sensor slot, which starts empty and keeps its rule unfinished. A value
    that changes the picture a lot (turn left, turn right) makes separate cards instead.
    A value is stored in the rule, in undo copies and in run events, and goes to telemetry
    as a number or a fixed name.
-6. **New and locked cards.** A level may list the cards it allows; the lab's switch
-   "Cards: all | this maze's" defaults to all. Cards not allowed are hidden from the
-   drawer; a kept rule that holds one shows "locked" and does not run, and is never
-   deleted. "New" badges: hers last until she first places the card, the owner's until
+6. **New and locked cards.** A level may list the cards it allows. The lab's switch
+   "Cards: all | this maze's", kept on the device, is owner mode or her mode; it starts at
+   all. Cards not allowed are hidden from the drawer; a kept rule that holds one, its
+   "otherwise" included, shows "locked" and does not run, and is never deleted; a locked
+   loop runs the list once and its code line becomes a comment. "New" badges: hers last until she first places the card, the owner's until
    the owner opens its drawer, kept in two separate lists; on the first launch every
    existing card counts as seen; the progress save moves to a new version keeping honey.
 7. **Undo**, up to 20 edits, by a header button and Ctrl+Z.
