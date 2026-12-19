@@ -382,10 +382,20 @@ in brackets.
   green; both play checks rerun and recorded (`game/tests/visual/records/2026-12-19-editor.md`),
   four screen faults found and fixed there. Not reached: U9 and U12 (block 4.21b); the
   owner's play.
-- [ ] 4.21b `/build` values and new cards (sections 4 and 5): the chip and its picker, the
+- [x] 4.21b `/build` values and new cards (sections 4 and 5): the chip and its picker, the
   Repeat count first; values kept in rules, undo, run events and telemetry; the maze's
   list of cards in `LevelData`; locked cards in a kept program; the two "new" lists and
   the progress save's new version; the lab's "Cards: all | this maze's" switch.
+  Split 2026-12-19 (taken on recommendation, owner to review): built now, the chip and
+  its picker with the Repeat count (2 to 20), the owner's "new" list and badges, and the
+  progress save's version 2 (honey kept, every existing card counted as seen). Moved to
+  4.21c: the rest. Values in rules, run events and telemetry come with the first card
+  that takes a value, since nothing would use them before. Done 2026-12-19, 289 tests.
+- [ ] 4.21c `/build` her mode and locked cards (`design/rule-editor.md`, section 5): the
+  maze's list of cards in `LevelData`; the lab's "Cards: all | this maze's" switch, kept on
+  the device; locked cards in a kept program ("locked", a locked loop's code as a
+  comment, the note naming the rule); her own "new" list, cleared when she places a card.
+  Waits for the teaching ladder (4.1x): no level limits its cards before then.
 - [ ] 4.22 Random choice at a crossroads (W4, D13, R3): "a crossroads" condition and "pick
   a way at random", a coin for two ways and an equal spinner for three or more. First, one
   way order shared by the game and both Python libraries, and seeded draws both reproduce,
@@ -535,6 +545,9 @@ weighed; the owner reviews them together and may reverse any.
 - `ADR-0038`: the lamp as an owner prototype; the full map stays the default (block 4.10).
 - `ADR-0041`: the rule editor at scale: drawers by where a card goes, loops as cards,
   values as chips, new cards marked, undo (block 4.21).
+- Block 4.21b split, 2026-12-19: the count chip, the owner's "new" badges and the save's
+  version 2 built now; her mode, the maze's card list and locked cards moved to 4.21c,
+  after the teaching ladder; values in rules come with the first card that takes one.
 
 ## Exit criteria
 

@@ -69,11 +69,38 @@ func test_reset_clears_the_total():
 func test_a_wrong_version_or_a_part_jar_counts_as_zero():
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(DIRECTORY))
 	var path := DIRECTORY.path_join(ProgressStore.FILE_NAME)
-	for text in ['{"honey": 7}', '{"version": 2, "honey": 7}', '{"version": 1, "honey": 2.5}']:
+	for text in ['{"honey": 7}', '{"version": 99, "honey": 7}', '{"version": 1, "honey": 2.5}']:
 		var file := FileAccess.open(path, FileAccess.WRITE)
 		file.store_string(text)
 		file.close()
 		assert_eq(_store().get_honey(), 0, text)
+
+
+# ADR-0041 section 5: version 1 keeps its honey; with no list yet, every card that exists
+# now counts as seen, so only a card added later is new; a reset clears the list.
+func test_version_1_keeps_honey_and_cards_seen_start_from_this_build():
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(DIRECTORY))
+	var path := DIRECTORY.path_join(ProgressStore.FILE_NAME)
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	file.store_string('{"version": 1, "honey": 5}')
+	file.close()
+	var known: Array[String] = ["dead_end", "turn_back"]
+	var store := ProgressStore.new(DIRECTORY, known)
+	assert_eq(store.get_honey(), 5, "the old honey is kept")
+	var later: Array[String] = ["dead_end", "pick_a_way", "turn_back"]
+	assert_eq(store.unseen_cards(later), ["pick_a_way"] as Array[String], "only the added card")
+	var saved: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path))
+	assert_eq(int(saved["version"]), ProgressStore.VERSION, "moved on to the new version")
+	assert_eq(saved["seen_cards"], ["dead_end", "turn_back"])
+	var reopened := ProgressStore.new(DIRECTORY, later)
+	assert_eq(reopened.unseen_cards(later), ["pick_a_way"] as Array[String], "kept on disk")
+	reopened.mark_cards_seen(["pick_a_way"] as Array[String])
+	assert_eq(ProgressStore.new(DIRECTORY, later).unseen_cards(later), [] as Array[String])
+	assert_eq(ProgressStore.new(DIRECTORY).get_honey(), 5, "seeing cards keeps the honey")
+	reopened.reset()
+	assert_eq(
+		ProgressStore.new(DIRECTORY).unseen_cards(later), later, "a reset clears the seen cards"
+	)
 
 
 # Push review, 2026-12-08: a second open game's jars are not overwritten.

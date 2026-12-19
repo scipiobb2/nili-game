@@ -21,6 +21,7 @@ The driver prints these lines; any other value is a fail before looking at the s
 ```text
 NO RULES 'No rule is switched on. Press 1-9 or Edit rules to switch one on.' strip '# Go: nothing happened'
 START leads_nowhere:chalk_here, only_one_way_on:take_that_way, dead_end:turn_back
+NEW ON CARD true
 PIECE DRAGGED leads_nowhere:chalk_here, only_one_way_on:turn_back, dead_end:turn_back
 RULE DRAGGED dead_end:turn_back, leads_nowhere:chalk_here, only_one_way_on:turn_back
 PIECE TAPPED dead_end:turn_back, dead_end:chalk_here, only_one_way_on:turn_back
@@ -46,14 +47,16 @@ used here, since its count depends on frame timing; an automated test covers its
 | Shot | Pass when |
 |---|---|
 | `00-go-no-rules` | The note "No rule is switched on. Press 1-9 or Edit rules to switch one on." under the header; the strip holds one cell: an outlined play triangle with a dash |
-| `01-edit-card-box` | Under the view tabs, the help line ("Tap a tab for cards..."), then the tabs "When", "Do" (pressed), "Repeat & join" and the undo icon, dimmed; the Do drawer beside the column over the maze, as tall as its cards: "Move" with two arrows, "Marks" with the chalk cross; each rule is one picture card high with no buttons under it; the dashed "+ new rule" slot; "Go (Space)" and "Done" fully on screen |
+| `00b-new-badge-on-tab` | Edit mode, no drawer open; the "Do" tab carries a "new" badge (a star outline and the word) in its top-right corner; "When" and "Repeat & join" do not |
+| `01-edit-card-box` | Under the view tabs, the help line ("Tap a tab for cards..."), then the tabs "When", "Do" (pressed), "Repeat & join" and the undo icon, dimmed; the Do drawer beside the column over the maze, as tall as its cards: "Move" with two arrows, "Marks" with the chalk cross, which carries the "new" badge; the Do tab's badge is gone; each rule is one picture card high with no buttons under it; the dashed "+ new rule" slot; "Go (Space)" and "Done" fully on screen |
 | `02-piece-dragged` | Rule 2's arrow half shows the U-turn |
 | `03-rule-dragged` | The dead-end card is now rule 1; the others moved down one |
 | `04-piece-chosen` | The When drawer is open; the dead-end piece has a heavy frame and the other two are faded; each rule's WHEN half has a heavy dashed outline; the note reads "Now tap a rule to put this card in it." |
 | `05-piece-placed` | Rule 2 shows the dead-end picture; no piece is faded; the note is gone |
 | `05b-rule-selected` | Under rule 1, three light icons: an up arrow (dimmed: it is the first rule), a down arrow, a bin; no other rule has icons |
 | `05c-new-rule-unfinished` | Rule 4 shows the leads-nowhere picture, bright, its DO half a dashed outline with "?", and a "not finished" badge; its switch is on; the undo icon is light, not dimmed |
-| `06-repeat-edit` | Reached by tapping the Repeat card in the Repeat & join drawer, then rule 1, then the head's "+" twice: "Repeat ×4" with light "−", "+" and bin icons above the rules, which sit in a bracket (a bar down the left and a foot); nothing cut off at the right edge |
+| `06a-count-picker` | The loop's head reads "Repeat", then the chip "×2" and a bin; under the chip a grid of big buttons 2 to 20, five a row, with 2 pressed |
+| `06-repeat-edit` | Reached by tapping the Repeat card in the Repeat & join drawer, then rule 1, then the chip and 4 in its picker: "Repeat" with the chip "×4" and a light bin above the rules, which sit in a bracket (a bar down the left and a foot); nothing cut off at the right edge |
 | `07-repeat-pass-2` | "Repeat ×4   left: 2"; the hero one or two tiles on |
 | `08-repeat-code` | `for _ in range(4):` with the rule indented under it, and no count comment once the run is over; no empty frame under the tabs |
 | `08b-until-stuck` | Reached with the head's real bin, then the Until stuck card tapped and the "+ new rule" slot tapped: "Repeat until stuck" above the bracket; the hero on the junction, three tiles right of the start; the strip ends with three arrows badged 3 |

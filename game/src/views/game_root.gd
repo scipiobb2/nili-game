@@ -584,9 +584,7 @@ func _on_bear_finished() -> void:
 		cuts,
 		config.cut_cost
 	)
-	if _progress == null:
-		_progress = ProgressStore.new(progress_directory)
-	var total := _progress.add_honey(score.stars)
+	var total := _progress_store([]).add_honey(score.stars)
 	if _telemetry != null:
 		_telemetry.record_bear_scored(score.stars, cuts, score.bear_cost, score.best_steps)
 	var titles := {
@@ -789,6 +787,13 @@ func _new_seed() -> int:
 
 ## The program column (`ADR-0016`, Column layout): the rule panel fills the right column
 ## under the speed row, in play and edit mode alike. Keys 1-9 switch rules.
+## The device's progress, opened once. `known_cards` count as seen on a first launch.
+func _progress_store(known_cards: Array[String]) -> ProgressStore:
+	if _progress == null:
+		_progress = ProgressStore.new(progress_directory, known_cards)
+	return _progress
+
+
 func _build_rule_panel() -> void:
 	_rule_panel = RulePanel.new()
 	_rule_panel.anchor_left = 1.0
@@ -801,6 +806,12 @@ func _build_rule_panel() -> void:
 	_rule_panel.set_book(_rule_book)
 	if program_config != null:
 		_rule_panel.set_undo_limit(program_config.undo_limit)
+	# "New" badges for cards the owner has not seen in an earlier build (`ADR-0041`).
+	var keys: Array[String] = []
+	for card in CardCatalogue.new().all():
+		keys.append(card.key)
+	_rule_panel.set_new_cards(_progress_store(keys).unseen_cards(keys))
+	_rule_panel.cards_seen.connect(func(seen: Array[String]): _progress.mark_cards_seen(seen))
 	_rule_panel.rules_changed.connect(_on_rules_changed)
 	_rule_panel.go_requested.connect(_on_go_requested)
 	_rule_panel.layout_changed.connect(func(_layout: String): _apply_layout())

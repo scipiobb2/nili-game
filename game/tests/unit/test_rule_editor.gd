@@ -412,3 +412,28 @@ func test_esc_puts_back_a_card_then_closes_the_drawer_in_column_only():
 	assert_false(panel.handle_escape())
 	assert_true(box.is_drawer_open(), "and Esc leaves it open")
 	panel.free()
+
+
+# --- New cards (design section 5, U12) ---
+
+
+func test_a_new_card_marks_its_tab_until_the_drawer_opens_then_counts_as_seen():
+	var panel := _panel(RuleBook.starter())
+	var box := panel.get_card_box()
+	watch_signals(panel)
+	panel.set_new_cards([Rule.ACTION_CHALK_HERE] as Array[String])
+	assert_true(box.tab_shows_new(Card.ROLE_DO), "the Do tab has the badge")
+	assert_false(box.tab_shows_new(Card.ROLE_WHEN), "the others do not")
+	box.open(Card.ROLE_WHEN)
+	assert_signal_not_emitted(panel, "cards_seen", "nothing new in When")
+	box.open(Card.ROLE_DO)
+	assert_signal_emitted_with_parameters(
+		panel, "cards_seen", [[Rule.ACTION_CHALK_HERE] as Array[String]]
+	)
+	assert_false(box.tab_shows_new(Card.ROLE_DO), "opened, the tab's badge goes")
+	assert_true(box.shows_new(Rule.ACTION_CHALK_HERE), "the card keeps it while open")
+	assert_false(box.shows_new(Rule.ACTION_TURN_BACK))
+	box.close()
+	box.open(Card.ROLE_DO)
+	assert_false(box.shows_new(Rule.ACTION_CHALK_HERE), "and loses it the next time")
+	panel.free()

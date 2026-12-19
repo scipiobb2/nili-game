@@ -16,6 +16,8 @@ signal edit_mode_changed(editing: bool)
 signal go_requested
 signal view_changed(view: String)
 signal layout_changed(layout: String)
+## A drawer opened that held cards marked "new": the owner has now seen them (`ADR-0041`).
+signal cards_seen(keys: Array[String])
 
 const CODE_PAGE_PROGRAM := "program"
 ## The Code view's pages, in order: key and button label.
@@ -99,10 +101,11 @@ var _held_key := ""
 var _selected := -1
 var _new_slot: NewRuleSlot
 var _bin: RuleBin
-## The loop's bracket: its head above the rules, the frame round them, and the head's edit
-## buttons ("−", "+", the bin).
+## The loop's bracket: its head above the rules, the frame round them, the count chip
+## (Repeat ×N only, `ADR-0041` section 4) and the bin.
 var _loop_head: LoopHead
 var _loop_buttons := {}
+var _count_chip: ValueChip
 var _loop_frame: PanelContainer
 ## The pass a running Repeat is on, and its N; 0 when none runs.
 var _pass := 0
@@ -663,11 +666,14 @@ func get_selected() -> int:
 	return _selected
 
 
-## Esc when no Go plays (`design/rule-editor.md`, section 1): puts back a chosen card, else
-## closes a floating drawer. Returns whether Esc had something to do here.
+## Esc when no Go plays (`design/rule-editor.md`, section 1): closes an open picker, else puts
+## back a chosen card, else closes a floating drawer. Returns whether Esc had something to do here.
 func handle_escape() -> bool:
 	if not _editing:
 		return false
+	if _count_chip.is_picker_open():
+		_count_chip.close_picker()
+		return true
 	if _held_role != "":
 		_drop_held()
 		_refresh()
@@ -682,6 +688,11 @@ func get_card_box() -> CardBox:
 	return _card_box
 
 
+## Marks these cards "new" on their tabs and in their drawers (`ADR-0041` section 5).
+func set_new_cards(keys: Array[String]) -> void:
+	_card_box.set_new_cards(keys)
+
+
 func get_new_rule_slot() -> NewRuleSlot:
 	return _new_slot
 
@@ -694,9 +705,22 @@ func get_undo_button() -> IconButton:
 	return _undo_button
 
 
-## The loop head's buttons by icon (`IconButton.ICON_MINUS`, `ICON_PLUS`, `ICON_BIN`).
+## The loop head's buttons by icon (`IconButton.ICON_BIN`).
 func get_loop_button(icon: String) -> IconButton:
 	return _loop_buttons[icon]
+
+
+## The Repeat count's chip on the loop's head.
+func get_count_chip() -> ValueChip:
+	return _count_chip
+
+
+## The counts the Repeat card offers: `RuleBook.REPEAT_MIN` to `REPEAT_MAX`.
+func _repeat_values() -> Array[int]:
+	var values: Array[int] = []
+	for count in range(RuleBook.REPEAT_MIN, RuleBook.REPEAT_MAX + 1):
+		values.append(count)
+	return values
 
 
 ## Ctrl+Z while editing.
@@ -884,15 +908,19 @@ func _refresh_repeat() -> void:
 	var looped := count > 0 or until
 	_loop_head.visible = looped and not (_view == "code" and not _editing)
 	_loop_head.editing = _editing
-	for icon in _loop_buttons:
-		var button: IconButton = _loop_buttons[icon]
-		# Until stuck has no count to change: only the bin.
-		button.visible = _editing and (icon == IconButton.ICON_BIN or count > 0)
-		button.set_word_shown(_view == RuleCard.VIEW_WORDS)
+	var bin: IconButton = _loop_buttons[IconButton.ICON_BIN]
+	bin.visible = _editing
+	bin.set_word_shown(_view == RuleCard.VIEW_WORDS)
+	# Until stuck has no count to change: only the bin.
+	_count_chip.visible = _editing and count > 0
 	if count > 0:
-		_loop_buttons[IconButton.ICON_MINUS].disabled = count <= RuleBook.REPEAT_MIN
-		_loop_buttons[IconButton.ICON_PLUS].disabled = count >= RuleBook.REPEAT_MAX
+		_count_chip.set_values(_repeat_values(), count)
+	else:
+		_count_chip.close_picker()
+	# While editing the count is on the chip, so the words leave it out.
 	var text := "Repeat ×%d" % count if count > 0 else "Repeat until stuck"
+	if _editing and count > 0:
+		text = "Repeat"
 	if _loop_note() != "":
 		text += "   " + _loop_note()
 	_loop_head.label.text = text
@@ -931,15 +959,13 @@ func _build_loop_head() -> void:
 	_loop_head = LoopHead.new()
 	_loop_head.tapped.connect(_tap_loop_head)
 	_loop_head.structure_dropped.connect(put_structure.bind(-1))
-	for spec in [
-		[IconButton.ICON_MINUS, change_repeat.bind(-1)],
-		[IconButton.ICON_PLUS, change_repeat.bind(1)],
-		[IconButton.ICON_BIN, _remove_loop],
-	]:
-		var button := IconButton.new(spec[0])
-		button.pressed.connect(spec[1])
-		_loop_head.add_child(button)
-		_loop_buttons[spec[0]] = button
+	_count_chip = ValueChip.new("×")
+	_count_chip.value_picked.connect(set_repeat)
+	_loop_head.add_child(_count_chip)
+	var bin := IconButton.new(IconButton.ICON_BIN)
+	bin.pressed.connect(_remove_loop)
+	_loop_head.add_child(bin)
+	_loop_buttons[IconButton.ICON_BIN] = bin
 	_loop_frame = PanelContainer.new()
 
 
@@ -948,6 +974,7 @@ func _build_card_box() -> void:
 	_card_box = CardBox.new()
 	_card_box.visible = false
 	_card_box.card_tapped.connect(hold_card)
+	_card_box.cards_seen.connect(func(keys: Array[String]): cards_seen.emit(keys))
 	_undo_button = IconButton.new(IconButton.ICON_UNDO)
 	_undo_button.pressed.connect(undo)
 	_card_box.tab_row.add_child(_undo_button)

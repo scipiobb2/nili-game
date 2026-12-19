@@ -54,10 +54,14 @@ func _run() -> void:
 	# drags cannot reach it; clear it so they start from the layout they were written for.
 	panel.set_note("")
 
+	# A card the owner has not seen yet carries "new" (`ADR-0041` section 5).
+	panel.set_new_cards([Rule.ACTION_CHALK_HERE] as Array[String])
 	await _click(panel._edit_button)
 	await _settle(0.2)
 	_print_rules("START")
+	await _shot("00b-new-badge-on-tab")
 	await _open(Card.ROLE_DO)
+	print("NEW ON CARD %s" % panel.get_card_box().shows_new(Rule.ACTION_CHALK_HERE))
 	await _shot("01-edit-card-box")
 	await _drag(_piece(Rule.ACTION_TURN_BACK), _edit_cards()[1])
 	_print_rules("PIECE DRAGGED")
@@ -92,12 +96,15 @@ func _run() -> void:
 	panel.put_piece(2, RulePiece.KIND_ACTION, Rule.ACTION_TAKE_THAT_WAY)
 	panel.toggle_rule(2)
 	await _settle(0.1)
-	# The real cards and buttons: the Repeat card tapped, then rule 1: ×2; then "+" twice.
+	# The real cards and chip: the Repeat card tapped, then rule 1: ×2; then the count chip
+	# and 4 in its picker.
 	await _open(Card.ROLE_STRUCTURE)
 	await _click(_piece(CardCatalogue.STRUCTURE_REPEAT))
 	await _click(_edit_cards()[0])
-	await _click(panel.get_loop_button(IconButton.ICON_PLUS))
-	await _click(panel.get_loop_button(IconButton.ICON_PLUS))
+	await _click(panel.get_count_chip())
+	await _settle(0.1)
+	await _shot("06a-count-picker")
+	await _click(panel.get_count_chip().get_picker().get_button(4))
 	await _settle(0.2)
 	await _shot("06-repeat-edit")
 	panel.set_editing(false)

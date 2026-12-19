@@ -10,6 +10,8 @@ class_name CardBox
 signal card_tapped(role: String, key: String)
 ## The drawer opened or closed; `role` is "" when closed.
 signal drawer_changed(role: String)
+## A drawer opened with cards marked "new" in it: they count as seen.
+signal cards_seen(keys: Array[String])
 
 ## Narrow enough that the tabs and the drawer fit beside the rules in Workshop; a long
 ## word wraps to a second line.
@@ -32,6 +34,11 @@ var _view := RuleCard.VIEW_PICTURES
 ## The pieces now in the drawer, by key.
 var _pieces := {}
 var _held_key := ""
+## Cards marked "new" (`ADR-0041` section 5). A tab keeps its badge until its drawer opens;
+## the cards keep theirs while that drawer stays open, so they can be found in it.
+var _new_cards: Array[String] = []
+var _shown_new: Array[String] = []
+var _tab_badges := {}
 ## The row of tabs; the undo button sits at its end.
 var tab_row: HBoxContainer
 
@@ -53,6 +60,10 @@ func _init() -> void:
 		tab.pressed.connect(_on_tab_pressed.bind(role))
 		tab_row.add_child(tab)
 		_tabs[role] = tab
+		var badge := NewBadge.new()
+		badge.visible = false
+		tab.add_child(badge)
+		_tab_badges[role] = badge
 	add_child(tab_row)
 	_drawer = PanelContainer.new()
 	var style := StyleBoxFlat.new()
@@ -98,6 +109,12 @@ func open(role: String) -> void:
 	_open_role = role
 	for key in _tabs:
 		_tabs[key].set_pressed_no_signal(key == role)
+	_shown_new = _new_in(role)
+	if not _shown_new.is_empty():
+		for key in _shown_new:
+			_new_cards.erase(key)
+		_refresh_tab_badges()
+		cards_seen.emit(_shown_new.duplicate())
 	_fill()
 	_drawer.visible = role != ""
 	_place_drawer()
@@ -154,6 +171,37 @@ func get_piece(key: String) -> Control:
 	return _pieces.get(key)
 
 
+## Marks `keys` "new"; the open drawer's cards keep the marks they show.
+func set_new_cards(keys: Array[String]) -> void:
+	_new_cards = keys.duplicate()
+	_refresh_tab_badges()
+
+
+## Whether `key`'s card shows the "new" badge in the open drawer.
+func shows_new(key: String) -> bool:
+	return _pieces.has(key) and _shown_new.has(key)
+
+
+## Whether `role`'s tab shows the "new" badge.
+func tab_shows_new(role: String) -> bool:
+	return _tab_badges[role].visible
+
+
+func _new_in(role: String) -> Array[String]:
+	var keys: Array[String] = []
+	if role == "":
+		return keys
+	for card in _catalogue.for_role(role):
+		if _new_cards.has(card.key):
+			keys.append(card.key)
+	return keys
+
+
+func _refresh_tab_badges() -> void:
+	for role in _tab_badges:
+		_tab_badges[role].visible = not _new_in(role).is_empty()
+
+
 func _on_tab_pressed(role: String) -> void:
 	open("" if _open_role == role and _floating else role)
 
@@ -178,6 +226,8 @@ func _fill() -> void:
 			if card.section != section:
 				continue
 			var piece := _make_piece(card)
+			if _shown_new.has(card.key):
+				piece.add_child(NewBadge.new())
 			row.add_child(piece)
 			_pieces[card.key] = piece
 		_drawer_list.add_child(row)
