@@ -29,8 +29,13 @@ is for the teaching ladder (4.1x) and the art sources.
   walkable: a picture mask (the maze fills an outline) and sparse decoy islands.
 - With art (the plan's open decision on art sources, block 4.4): themed paths such as
   roads, pipes and rivers with scenery, and tiles drawn in a `TileMapLayer`.
-- Much later, each its own decision: new shapes (hex cells, rings, bridges, floors,
-  one-way doors, teleports). Each changes what "the way ahead" means for the rules.
+- Later, each its own decision: new shapes (hex cells, rings, bridges, floors, one-way
+  doors, teleports). Corrected 2026-12-19 on the owner's challenge: the rules are already
+  relative to the hero ("one way on", "dead end", "take it", "turn back", "chalk it"), so
+  they work on any shape unchanged. The cost is elsewhere: the world model stores walls as
+  tiles of a square grid and needs cells and links; four arrow keys cannot name six
+  directions; and the log strip, the Code view's `hero.move_up()`, the bear's route and the
+  rule-card pictures name compass directions. Block 4.17.
 - Point of view stays top-down for these prototypes: it is the maze-book standard and
   fits plan-then-run. That isometric or three-quarter views would hide tiles she needs to
   plan is a hypothesis, not a finding (core-rule 11).

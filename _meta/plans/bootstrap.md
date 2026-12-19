@@ -345,6 +345,11 @@ with a use-case class and a DTO (a plain copy of state passed between layers).
   (three conditions, three actions), the loop cards (`ADR-0021`, `ADR-0022`, `ADR-0025`)
   and the ideas in `design/concept.md` and `design/vision.md` (thread, notebook map, end
   turn, functions). Feeds the teaching ladder (4.1x) and 4.15.
+- [ ] 4.17 Mazes of other shapes: hex cells, rings, floors joined by ladders (the owner,
+  2026-12-19: "it's still a grid"). On the backlog. The rules already work on any shape;
+  the work is a cells-and-links world model (generator, movement, path finding, analyzer,
+  lamp), controls for more than four directions, and direction-free log, code and card
+  pictures (`ADR-0037`, corrected). Several blocks; plan it before building.
 - [ ] 4.12 Play the maze lab (the owner): harder mazes, the four looks and the lamp. Then
   tune `config/maze.tres`, nominate looks and sights to try further, or reverse any of
   `ADR-0036` to `ADR-0038`. Which level she meets them on is the teaching ladder's (4.1x).
