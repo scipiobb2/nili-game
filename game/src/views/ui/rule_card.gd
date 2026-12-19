@@ -39,12 +39,13 @@ const UNFINISHED_MARK := "?"
 
 ## The situation each condition stands for, as a 3x3 picture with the hero in the middle,
 ## facing up. "#" wall, "." open, "^" "<" ">" a way on (an arrow that way), "b" the way back
-## (dashed), "x" chalk.
+## (dashed), "x" chalk, "c" a breadcrumb, "K" the hero on a breadcrumb.
 const PICTURES := {
 	Rule.CONDITION_ONE_WAY_ON: ["#^#", "#H#", "#b#"],
 	Rule.CONDITION_DEAD_END: ["###", "#H#", "#b#"],
 	Rule.CONDITION_LEADS_NOWHERE: ["#x#", "xHx", "#b#"],
 	Rule.CONDITION_AT_CROSSROADS: ["#^#", "<H>", "#b#"],
+	Rule.CONDITION_BEEN_HERE: ["#c#", "cKc", "#c#"],
 }
 ## The arrow each way-on mark draws, from the tile's centre.
 const PICTURE_ARROWS := {"^": Vector2.UP, "<": Vector2.LEFT, ">": Vector2.RIGHT}
@@ -56,6 +57,7 @@ const FLOOR := Color(0.93, 0.91, 0.85)
 const HERO := Color(0.98, 0.78, 0.15)
 const ARROW := Color(0.09, 0.37, 0.65)
 const CHALK := Color(0.35, 0.33, 0.4)
+const CRUMB := Color(0.55, 0.42, 0.25)
 
 var rule: Rule
 var view := VIEW_PICTURES
@@ -407,6 +409,16 @@ func _draw_picture(condition: String, rect: Rect2, alpha: float) -> void:
 					)
 				"x":
 					_cross(tile.grow(-cell * 0.25), Color(CHALK, alpha))
+				"c":
+					draw_circle(
+						tile.position + Vector2(0.25, 0.75) * cell, cell * 0.12, Color(CRUMB, alpha)
+					)
+				"K":
+					draw_circle(
+						tile.position + Vector2(0.25, 0.75) * cell, cell * 0.12, Color(CRUMB, alpha)
+					)
+					draw_circle(centre, cell * 0.32, Color(INK, alpha))
+					draw_circle(centre, cell * 0.25, Color(HERO, alpha))
 				"b":
 					_dashed_outline(tile.grow(-2), alpha)
 
@@ -441,6 +453,13 @@ func _draw_symbol(condition: String, rect: Rect2, alpha: float) -> void:
 			)
 		Rule.CONDITION_LEADS_NOWHERE:
 			_cross(Rect2(centre - Vector2(r, r) * 0.5, Vector2(r, r)), Color(CHALK, alpha))
+		Rule.CONDITION_BEEN_HERE:
+			# A crumb and a circle of arrow: here again.
+			draw_circle(centre, r * 0.18, Color(CRUMB, alpha))
+			draw_arc(centre, r * 0.55, -PI * 0.3, PI * 1.4, 16, Color(INK, alpha), 2.5)
+			var tip := centre + Vector2(cos(-PI * 0.3), sin(-PI * 0.3)) * r * 0.55
+			draw_line(tip, tip + Vector2(-r * 0.25, -r * 0.05), Color(INK, alpha), 2.5)
+			draw_line(tip, tip + Vector2(r * 0.02, r * 0.25), Color(INK, alpha), 2.5)
 		Rule.CONDITION_AT_CROSSROADS:
 			# A fork: one stem, two ways on.
 			var fork := centre + Vector2(0, r * 0.05)

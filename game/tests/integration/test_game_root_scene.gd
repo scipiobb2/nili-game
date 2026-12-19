@@ -623,6 +623,25 @@ func test_in_workshop_editing_three_rules_and_a_note_fit():
 	assert_true(box.get_parent() == panel._top_tray, "and above them in Column")
 
 
+# Block 4.23: the board shows a crumb on every tile the hero walked, and a restart leaves
+# only the start's.
+func test_the_board_shows_crumbs_where_the_hero_walked_and_a_restart_clears_them():
+	# The helper has already walked up and left from the start.
+	var game_root := _timed_game_root()
+	for way in [Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT, Vector2i.UP]:
+		game_root._on_move_attempted(way)
+	var walked: Array[Vector2i] = game_root._manual_play.get_crumbs()
+	assert_gt(walked.size(), 2, "several tiles walked")
+	assert_eq(game_root._world_view.get_crumbs(), walked, "the board shows the core's crumbs")
+	game_root._on_restart_requested()
+	var start: GridPos = game_root.get_current_grid_position()
+	assert_eq(
+		game_root._world_view.get_crumbs(),
+		[Vector2i(start.x, start.y)] as Array[Vector2i],
+		"after a restart only the start's"
+	)
+
+
 # U7 (`design/rule-editor.md`): in Workshop the card box, its open drawer and the rules
 # fit the program's width, so nothing is cut off at the right edge (play check, 2026-12-19).
 func test_in_workshop_editing_the_panel_fits_its_width_and_the_drawer_shows_cards():

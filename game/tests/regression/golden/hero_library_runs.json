@@ -397,6 +397,43 @@
 			"program": "# Go runs this loop once.\nfor _ in range(3):\n    if hero.only_one_way_on():\n        hero.pick_a_way()",
 			"round_limit": 30,
 			"seed": 7
+		},
+		{
+			"effects": [
+				"move right (1, 0)",
+				"move left (0, 0)",
+				"chalk (0, 0)"
+			],
+			"gos": 1,
+			"keys": [
+				"right",
+				"left"
+			],
+			"maze": [
+				"S..G"
+			],
+			"name": "back on the start the hero has been here and chalks it",
+			"program": "# Go runs these once, top to bottom.\nif hero.been_here():\n    hero.chalk_here()",
+			"round_limit": 30,
+			"seed": 0
+		},
+		{
+			"effects": [
+				"bump up",
+				"move right (1, 0)"
+			],
+			"gos": 1,
+			"keys": [
+				"up",
+				"right"
+			],
+			"maze": [
+				"S..G"
+			],
+			"name": "a bump is no visit, so a first visit is not been here",
+			"program": "# Go runs these once, top to bottom.\nif hero.been_here():\n    hero.chalk_here()",
+			"round_limit": 30,
+			"seed": 0
 		}
 	]
 }

@@ -120,6 +120,8 @@ class HeroBody:
         self.effects: list[str] = []
         self._way_back: Way | None = None
         self._marks: set[Tile] = set()
+        # Breadcrumbs (block 4.23): arrivals per tile, the start counted.
+        self._visits: dict[Tile, int] = {start: 1}
         self._rounds = 0
         self._effects_at_round_start = 0
 
@@ -149,6 +151,7 @@ class HeroBody:
             return
         self.position = self._next(way)
         self._way_back = (-way[0], -way[1])
+        self._visits[self.position] = self._visits.get(self.position, 0) + 1
         self.effects.append(f"move {WAY_NAMES[way]} ({self.position[0]}, {self.position[1]})")
 
     def chalk(self) -> None:
@@ -157,6 +160,10 @@ class HeroBody:
             return
         self._marks.add(self.position)
         self.effects.append(f"chalk ({self.position[0]}, {self.position[1]})")
+
+    def times_here(self) -> int:
+        """How many times the hero has arrived on this tile, this time included."""
+        return self._visits.get(self.position, 0)
 
     def roll(self, sides: int) -> int:
         """Rolls the dice: a whole number from 0 to `sides` - 1."""

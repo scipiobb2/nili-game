@@ -22,10 +22,16 @@ const WAY_ORDER: Array[Vector2i] = [Vector2i.UP, Vector2i.RIGHT, Vector2i.DOWN, 
 ##     position: Where the hero stands.
 ##     way_back: The way to the tile the hero came from, or `Vector2i.ZERO` before its
 ##         first move (`ADR-0030`).
+##     crumbs: The breadcrumbs (block 4.23); none means no tile has been visited before.
 ## Returns:
 ##     True when the condition holds.
 func holds(
-	rule: Rule, world: GridWorld, chalk: Chalk, position: GridPos, way_back: Vector2i
+	rule: Rule,
+	world: GridWorld,
+	chalk: Chalk,
+	position: GridPos,
+	way_back: Vector2i,
+	crumbs: Crumbs = null
 ) -> bool:
 	if world.is_goal(position):
 		return false
@@ -37,6 +43,9 @@ func holds(
 			return ways_on(world, chalk, tile, way_back).is_empty()
 		Rule.CONDITION_AT_CROSSROADS:
 			return ways_on(world, chalk, tile, way_back).size() >= 2
+		Rule.CONDITION_BEEN_HERE:
+			# This arrival is one visit; an earlier one makes two.
+			return crumbs != null and crumbs.visits(tile) >= 2
 		Rule.CONDITION_LEADS_NOWHERE:
 			var unchalked := 0
 			for direction in WAY_ORDER:

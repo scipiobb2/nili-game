@@ -18,6 +18,9 @@ const DEFAULT_STYLE_PATH := "res://src/data/styles/blocks.tres"
 var _world: GridWorld
 var _walls: Array[Vector2i] = []
 var _chalk: Array[Vector2i] = []
+## Breadcrumbs (block 4.23): every tile the hero view has entered since the last
+## `clear_crumbs`, so the board shows exactly the walk that was shown.
+var _crumbs := {}
 ## The route and its selected stretch as tiles; pixels are worked out when drawing, so a
 ## window resize (a new `tile_size`) redraws them in place.
 var _route_tiles: Array[GridPos] = []
@@ -28,6 +31,10 @@ var _highlight_tiles: Array[GridPos] = []
 @export var highlight_color: Color = Color(0.05, 0.05, 0.08)
 ## Chalk marks are drawn as a cross: a shape, not a colour.
 @export var chalk_color: Color = Color(0.35, 0.33, 0.4)
+## A crumb: a small dot, told apart from chalk's cross by its shape.
+@export var crumb_color: Color = Color(0.55, 0.42, 0.25)
+const CRUMB_RADIUS_SHARE := 0.09
+const CRUMB_MIN_RADIUS := 2.0
 
 ## No tile to outline as the way back: before the first move, or after a restart.
 const NO_WAY_BACK := Vector2i(-1, -1)
@@ -48,6 +55,7 @@ const LAYER_RAISED_WALLS := "raised walls"
 const LAYER_GOAL := "goal"
 const LAYER_WAY_BACK := "way back"
 const LAYER_CHALK := "chalk"
+const LAYER_CRUMBS := "crumbs"
 const LAYER_ROUTE := "route"
 const LAYER_FOG := "fog"
 ## The tile the lamp was last at; it follows the hero view as it walks.
@@ -65,6 +73,7 @@ func set_world(world: GridWorld) -> void:
 	_world = world
 	_walls = world.get_walls()
 	_way_back = NO_WAY_BACK
+	_crumbs.clear()
 	_ensure_style()
 	reset_sight()
 
@@ -117,6 +126,9 @@ func watch_hero(hero: HeroView) -> void:
 
 
 func _on_hero_tiles_entered(tiles: Array[Vector2i]) -> void:
+	for tile in tiles:
+		_crumbs[tile] = true
+	queue_redraw()
 	if _world == null or _sight.mode == Sight.Mode.FULL:
 		return
 	for tile in tiles:
@@ -155,6 +167,8 @@ func _draw() -> void:
 				_draw_goal()
 			LAYER_WAY_BACK:
 				_draw_way_back()
+			LAYER_CRUMBS:
+				_draw_crumbs()
 			LAYER_CHALK:
 				_draw_chalk()
 			LAYER_ROUTE:
@@ -174,6 +188,7 @@ func draw_layers() -> Array[String]:
 			LAYER_WALLS,
 			LAYER_GOAL,
 			LAYER_WAY_BACK,
+			LAYER_CRUMBS,
 			LAYER_CHALK,
 			LAYER_ROUTE,
 			LAYER_FOG
@@ -184,6 +199,7 @@ func draw_layers() -> Array[String]:
 		LAYER_WAY_BACK,
 		LAYER_FOG,
 		LAYER_RAISED_WALLS,
+		LAYER_CRUMBS,
 		LAYER_CHALK,
 		LAYER_ROUTE
 	]
@@ -309,6 +325,33 @@ func _draw_way_back() -> void:
 	var dash := maxf(tile_size * 0.1, 3.0)
 	for side in 4:
 		draw_dashed_line(corners[side], corners[(side + 1) % 4], chalk_color, width, dash)
+
+
+## Takes the crumbs away: a restart or a new maze (block 4.23).
+func clear_crumbs() -> void:
+	_crumbs.clear()
+	queue_redraw()
+
+
+## The tiles with a crumb on the board, sorted.
+func get_crumbs() -> Array[Vector2i]:
+	var tiles: Array[Vector2i] = []
+	for tile in _crumbs:
+		tiles.append(tile)
+	tiles.sort_custom(
+		func(a: Vector2i, b: Vector2i): return a.y < b.y or (a.y == b.y and a.x < b.x)
+	)
+	return tiles
+
+
+func _draw_crumbs() -> void:
+	var radius := maxf(tile_size * CRUMB_RADIUS_SHARE, CRUMB_MIN_RADIUS)
+	for tile in _crumbs:
+		if _sight.is_hidden(tile):
+			continue
+		# Off centre, so the hero standing on a tile does not hide its crumb.
+		var at := Vector2((tile.x + 0.25) * tile_size, (tile.y + 0.75) * tile_size)
+		draw_circle(at, radius, crumb_color)
 
 
 ## Shows the hero's chalk marks (experiment E3).

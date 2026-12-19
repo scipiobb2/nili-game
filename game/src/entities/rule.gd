@@ -9,8 +9,14 @@ const CONDITION_DEAD_END := "dead_end"
 const CONDITION_LEADS_NOWHERE := "leads_nowhere"
 ## Two or more ways on (catalogue W4, block 4.22).
 const CONDITION_AT_CROSSROADS := "at_crossroads"
+## A crumb from an earlier visit is on this tile (catalogue W8, block 4.23).
+const CONDITION_BEEN_HERE := "been_here"
 const CONDITIONS: Array[String] = [
-	CONDITION_ONE_WAY_ON, CONDITION_DEAD_END, CONDITION_LEADS_NOWHERE, CONDITION_AT_CROSSROADS
+	CONDITION_ONE_WAY_ON,
+	CONDITION_DEAD_END,
+	CONDITION_LEADS_NOWHERE,
+	CONDITION_AT_CROSSROADS,
+	CONDITION_BEEN_HERE,
 ]
 
 const ACTION_TAKE_THAT_WAY := "take_that_way"

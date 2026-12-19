@@ -25,6 +25,8 @@ var _way_back := Vector2i.ZERO
 var _rules: RuleBook
 var _runner := RuleRunner.new()
 var _chalk := Chalk.new()
+## The breadcrumbs of this run: a visit count per tile, the start counted (block 4.23).
+var _crumbs := Crumbs.new()
 ## A loop run in progress: the last pass run, and the most it may run: N for Repeat ×N
 ## (`ADR-0021`), the round limit for "repeat until stuck" (`ADR-0024`). 0 of 0 for none.
 var _pass := 0
@@ -165,7 +167,7 @@ func _run_pass() -> int:
 		elif chain_held:
 			_events.append(RunEvent.rule_skipped(number))
 			continue
-		var held := _runner.holds(rule, _world, _chalk, _current_position, _way_back)
+		var held := _runner.holds(rule, _world, _chalk, _current_position, _way_back, _crumbs)
 		_events.append(RunEvent.rule_checked(number, rule, held))
 		if not held:
 			said_no.append(index)
@@ -216,9 +218,14 @@ func _mark_missed(rules: Array[Rule], said_no: Array[int], missed: Array[int]) -
 	for index in said_no:
 		if missed.has(index):
 			continue
-		if _runner.holds(rules[index], _world, _chalk, _current_position, _way_back):
+		if _runner.holds(rules[index], _world, _chalk, _current_position, _way_back, _crumbs):
 			missed.append(index)
 			_events.append(RunEvent.rule_missed(index + 1))
+
+
+## The tiles with a breadcrumb, sorted (block 4.23).
+func get_crumbs() -> Array[Vector2i]:
+	return _crumbs.get_tiles()
 
 
 ## The chalked tiles, sorted.
@@ -246,6 +253,7 @@ func _apply_move(direction: Vector2i, rule_number: int) -> MoveResult:
 	if result.is_moved():
 		_current_position = GridPos.new(result.destination.x, result.destination.y)
 		_way_back = -direction
+		_crumbs.drop(Vector2i(_current_position.x, _current_position.y))
 		if is_at_goal():
 			_events.append(RunEvent.goal_reached(_moves_in_run))
 	return result
@@ -285,4 +293,6 @@ func take_new_events() -> Array[RunEvent]:
 
 func _start_run(entry: String) -> void:
 	_moves_in_run = 0
+	_crumbs.clear()
+	_crumbs.drop(Vector2i(_current_position.x, _current_position.y))
 	_events.append(RunEvent.run_started(_world, entry))

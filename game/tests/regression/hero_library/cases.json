@@ -147,6 +147,24 @@
 			"loop": "repeat",
 			"repeat": 3,
 			"gos": 1
+		},
+		{
+			"name": "back on the start the hero has been here and chalks it",
+			"maze": ["S..G"],
+			"keys": ["right", "left"],
+			"rules": [["been_here", "chalk_here", false]],
+			"loop": "none",
+			"repeat": 0,
+			"gos": 1
+		},
+		{
+			"name": "a bump is no visit, so a first visit is not been here",
+			"maze": ["S..G"],
+			"keys": ["up", "right"],
+			"rules": [["been_here", "chalk_here", false]],
+			"loop": "none",
+			"repeat": 0,
+			"gos": 1
 		}
 	]
 }

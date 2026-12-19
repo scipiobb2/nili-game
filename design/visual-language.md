@@ -67,6 +67,8 @@ first draft's shorter words were never built.
 | Turn back | A U-turn arrow | Arrow | "turn back" | `turn_back()` |
 | Chalk here | A chalk stick drawing an X | Square (memory) | "chalk it" | `chalk_here()` |
 | A crossroads (block 4.22) | Hero with the way back dashed and three arrows out: up, left, right; symbol a fork | Round: a 3x3 picture | "crossroads" | `at_crossroads()` |
+| A breadcrumb (block 4.23) | A small dot low on the left of every tile the hero has stood on | Dot (memory) | — | (the crumbs, `Crumbs`) |
+| Been here (block 4.23) | Hero standing on a crumb, crumbs on the tiles round it; symbol a crumb in a circle of arrow | Round: a 3x3 picture | "been here" | `been_here()` |
 | Pick a way (block 4.22) | A spinner: a circle in three slices and a pointer | Arrow (moving) | "pick a way" | `pick_a_way()` |
 | The roll on the board (block 4.22) | Above the hero: a coin showing the picked way's arrow (two ways), or an equal spinner, one slice per way with its arrow, the picked slice with a heavy rim and the pointer | Round | — | (the dice, `Dice`) |
 | A rule | A card: WHEN half and DO half joined | Card | "rule" | `if ...:` |

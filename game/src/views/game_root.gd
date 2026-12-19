@@ -494,6 +494,8 @@ func _reset_run() -> void:
 	_stop_pass()
 	_log_strip.clear()
 	_world_view.clear_way_back()
+	# The new run's crumbs start with the start tile, which the sync below enters.
+	_world_view.clear_crumbs()
 	_sync_hero_to_state()
 	_world_view.reset_sight()
 

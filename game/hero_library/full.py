@@ -2,8 +2,9 @@
 # Every rule card's code is defined here,
 # down to the hero's body:
 # is_open, is_chalked, back, move,
-# chalk, at_goal, stuck and roll
-# (the dice: 0 up to sides - 1).
+# chalk, at_goal, stuck, roll (the
+# dice: 0 up to sides - 1) and
+# times_here (the crumbs: visits).
 from hero_body import HeroBody
 
 
@@ -45,6 +46,12 @@ class Hero(HeroBody):
         if self.at_goal():
             return False
         return len(self.ways_on()) >= 2
+
+    def been_here(self):
+        # This visit is one; before makes two.
+        if self.at_goal():
+            return False
+        return self.times_here() >= 2
 
     def take_that_way(self):
         ways = self.ways_on()

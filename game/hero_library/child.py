@@ -7,6 +7,7 @@
 # - one_way_on(): the one way on
 # - any_way_on(): one way on, by the
 #   dice when there are more
+# - times_here(): visits to this tile
 # - back(): the way it came from
 # - move(way) and chalk()
 from child_givens import Givens
@@ -33,6 +34,11 @@ class Hero(Givens):
         if self.at_goal():
             return False
         return self.count_ways_on() >= 2
+
+    def been_here(self):
+        if self.at_goal():
+            return False
+        return self.times_here() >= 2
 
     def take_that_way(self):
         if self.count_ways_on() == 1:
