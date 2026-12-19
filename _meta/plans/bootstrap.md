@@ -11,7 +11,7 @@ date_added: 2026-12-02
 
 | | |
 |---|---|
-| Phase | 0–3 done (3.4 parked, `ADR-0009`). Phase 4: experiments E1–E3 and rule cards built on 2026-12-03; execution model designed 2026-12-04 (`ADR-0013` to `ADR-0018`); 4.1k and 4.1l built 2026-12-04; outer-loop `/design` closed 2026-12-07 (`ADR-0021`, `ADR-0022`, review dispositioned); 4.1r, 4.1s, 4.1t, 4.1h and 4.1u built 2026-12-07; pushed up to `26a9ed9` 2026-12-08; 4.1v and 4.1w built 2026-12-07; Phase 6 done 2026-12-08; 4.1m, 4.1n, 4.1o, 4.1p, 4.1q, 4.6 and 4.7 built 2026-12-08; pushed up to `1b208d7` 2026-12-09; 4.8, 4.9 and 4.10 (the maze's difficulty, looks and lamp) built 2026-12-19; next: the owner plays the maze lab (4.12), and 4.1x, the teaching-ladder `/design`, after the owner plays 4.1u to 4.1w and the "too late" mark |
+| Phase | 0–3 done (3.4 parked, `ADR-0009`). Phase 4: experiments E1–E3 and rule cards built on 2026-12-03; execution model designed 2026-12-04 (`ADR-0013` to `ADR-0018`); 4.1k and 4.1l built 2026-12-04; outer-loop `/design` closed 2026-12-07 (`ADR-0021`, `ADR-0022`, review dispositioned); 4.1r, 4.1s, 4.1t, 4.1h and 4.1u built 2026-12-07; pushed up to `26a9ed9` 2026-12-08; 4.1v and 4.1w built 2026-12-07; Phase 6 done 2026-12-08; 4.1m, 4.1n, 4.1o, 4.1p, 4.1q, 4.6 and 4.7 built 2026-12-08; pushed up to `1b208d7` 2026-12-09; 4.8, 4.9 and 4.10 (the maze's difficulty, looks and lamp), 4.13 and 4.14 (the maze lab's buttons, new maze and sizes) built 2026-12-19; 4.15 (a look-back "missed" mark) put on the backlog; next, the owner's choice: 4.16, the `/design` catalogue of programming capabilities; then 4.1x, the teaching ladder, after the owner plays 4.1u to 4.1w, the "too late" mark and the maze lab (4.12) |
 | Working mode | Plan-wide `auto-start` since 2026-12-02 and backlog mode since 2026-12-08, both the owner's; what each allows and where each still stops is `vector-protocol.md`, Two shortcuts. Decisions taken on recommendation are listed below |
 | Where to work | `~/claude_projects/Nili game/`. Open sessions here and run `/start` |
 | Old folder | `~/PycharmProjects/nili-game` is the pre-scaffold clone. Not used any more; the owner may delete it once this folder is confirmed |
@@ -326,6 +326,25 @@ with a use-case class and a DTO (a plain copy of state passed between layers).
   and to telemetry, which now records `maze_cols` and `maze_rows`. A 35 x 20 maze takes
   about 330 ms on the desktop. Unit and scene tests, each seen to fail on a planted break;
   play-check shots m11 and m12.
+- [ ] 4.15 A "missed" mark that looks back (the owner's play, 2026-12-19; put on the backlog
+  by the owner the same day). With the order take it, chalk it, turn back, only a dead
+  branch's last tile gets chalked: "take it" moves the hero off each corridor tile before
+  "chalk it" looks, so the branch stays open and the hero walks back into it. Replayed on a
+  three-tile branch over 6 Gos: only the tip chalked, and 0 "too late" marks, because
+  `ADR-0035` marks only a yes that comes after a rule's turn, not one that came before it.
+  Works as designed (`ADR-0014`: finding the order is the first puzzle); the gap is the
+  feedback. Options weighed: (1, recommended) mark a rule that says no but would have said
+  yes on a tile the hero left earlier in the same Go, such as "missed: yes one step back";
+  (2) chalk rules check every tile passed, which hides that order matters; (3) ship the
+  working order (chalk it, take it, chalk it, turn back) as the starter, which gives the
+  answer away; (4) leave it to the teaching ladder (4.1x).
+- [ ] 4.16 `/design` the catalogue of programming capabilities (the owner, 2026-12-19: "the
+  next thing"). Go through every condition, action, kind of memory and structure the hero
+  could have, as things to play with, and lay out the options: what each lets her do, what
+  it teaches, and what it costs to build. Today's set is in `game/src/entities/rule.gd`
+  (three conditions, three actions), the loop cards (`ADR-0021`, `ADR-0022`, `ADR-0025`)
+  and the ideas in `design/concept.md` and `design/vision.md` (thread, notebook map, end
+  turn, functions). Feeds the teaching ladder (4.1x) and 4.15.
 - [ ] 4.12 Play the maze lab (the owner): harder mazes, the four looks and the lamp. Then
   tune `config/maze.tres`, nominate looks and sights to try further, or reverse any of
   `ADR-0036` to `ADR-0038`. Which level she meets them on is the teaching ladder's (4.1x).
