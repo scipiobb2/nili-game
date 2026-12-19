@@ -345,6 +345,8 @@ with a use-case class and a DTO (a plain copy of state passed between layers).
   (three conditions, three actions), the loop cards (`ADR-0021`, `ADR-0022`, `ADR-0025`)
   and the ideas in `design/concept.md` and `design/vision.md` (thread, notebook map, end
   turn, functions). Feeds the teaching ladder (4.1x) and 4.15.
+  Catalogue drafted 2026-12-19 from four research passes: `design/capabilities.md`. Open:
+  the owner's choice of first slice and the decisions listed at its end.
 - [ ] 4.17 Mazes of other shapes: hex cells, rings, floors joined by ladders (the owner,
   2026-12-19: "it's still a grid"). On the backlog. The rules already work on any shape;
   the work is a cells-and-links world model (generator, movement, path finding, analyzer,
@@ -358,6 +360,24 @@ with a use-case class and a DTO (a plain copy of state passed between layers).
   "3D peek" builds the maze from blocks with a circling camera and a hero ball that follows
   play. A look only; a full 3D game would rebuild every board view in 3D (several blocks).
   Shots m16 and m17.
+- [ ] 4.20 `/design` memory and data structures, and exploring in the dark (the owner,
+  2026-12-19: "once you start dealing with memory, that quickly becomes an interesting
+  part"). On the backlog, after the first slice of 4.16. The owner leans towards the lamp
+  as the game's normal mode, since hiding the maze is what a paper maze cannot do; that
+  revisits `ADR-0011` and is not yet decided. Questions to settle:
+  - How each structure looks and which everyday thing it is: a list (the step log, a
+    shopping list), a set (chalk, a sticker album), a counter (tally marks), a stack (a
+    pile of plates, Ariadne's thread), a queue (a line at the ice-cream van, pets waiting
+    their turn), a dictionary (a notebook map, labelled jars), a graph (a map of rooms).
+  - The triggers that exploring in the dark creates: a new tile seen, a crossroads not yet
+    explored, a side way passed by ("missed turn", with 4.15's look-back), the last
+    unexplored crossroads (a stack), a dead end found far away.
+  - Helpers ("little pets") sent down side ways to explore and report back: what they
+    see, what they bring back, and how many run at once (catalogue L7, S11).
+  - Forward and back: going back to a known place, retracing, and what the hero must keep
+    to do it.
+  Inputs: `design/capabilities.md` (K and L families, the research ladder of memory),
+  `design/maze-research.md` (visibility dial), `ADR-0038`.
 - [ ] 4.12 Play the maze lab (the owner): harder mazes, the four looks and the lamp. Then
   tune `config/maze.tres`, nominate looks and sights to try further, or reverse any of
   `ADR-0036` to `ADR-0038`. Which level she meets them on is the teaching ladder's (4.1x).

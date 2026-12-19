@@ -27,7 +27,8 @@ The longer map. `CLAUDE.md` is the short one.
 | `archive/2026-01-sprint-era/` | The old docs and agent files, superseded |
 
 Design notes in `design/`: `vision.md`, `requirements.md`, `concept.md`, `curriculum.md`,
-`visual-language.md`, `telemetry.md`, `research-notes.md`, `maze-research.md` (difficulty,
+`visual-language.md`, `telemetry.md`, `research-notes.md`, `capabilities.md` (everything the
+hero could sense, do and remember), `maze-research.md` (difficulty,
 style and visibility of mazes).
 
 `/playtest` creates `playtests/` with the first record. `/design` creates `design/levels/`
