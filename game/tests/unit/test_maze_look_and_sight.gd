@@ -57,6 +57,20 @@ func test_remembered_sight_dims_what_was_seen_and_reset_forgets_it() -> void:
 	assert_true(sight.is_hidden(Vector2i(1, 1)))
 
 
+func test_a_new_sight_keeps_what_the_old_one_had_seen() -> void:
+	var world := world_from(BRANCH_ROWS)
+	var old := Sight.new(Sight.Mode.LAMP_REMEMBERED, Lamp.new(1))
+	old.look_from(world, Vector2i(1, 1))
+	var bigger := Sight.new(Sight.Mode.LAMP_REMEMBERED, Lamp.new(3))
+	bigger.carry_over(old)
+	bigger.look_from(world, Vector2i(5, 1))
+	assert_false(bigger.is_hidden(Vector2i(1, 1)), "seen with the small lamp, still on the map")
+	old.reveal_all()
+	var after_exit := Sight.new(Sight.Mode.LAMP_ONLY, Lamp.new(1))
+	after_exit.carry_over(old)
+	assert_false(after_exit.is_hidden(Vector2i(7, 1)), "the exit's light stays")
+
+
 func test_each_style_file_loads_and_gets_its_painter() -> void:
 	var names: Array[String] = []
 	for path in MazeLab.STYLE_PATHS:

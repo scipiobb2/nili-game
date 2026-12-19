@@ -36,6 +36,17 @@ func test_level_without_difficulty_gives_the_legacy_maze() -> void:
 	assert_eq(_picture(from_level), _picture(legacy))
 
 
+## A `level_start` recorded before 2026-12-19 has no `maze_difficulty`; read as `LEGACY`, the
+## campaign level rebuilds the maze that was played, though the level now sets 20.
+func test_a_record_without_difficulty_rebuilds_the_old_campaign_maze() -> void:
+	var level: LevelData = load("res://src/data/levels/e1_maze_1.tres")
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 42
+	var played := MazeGenerator.new(rng).generate(level.maze_cols, level.maze_rows)
+	assert_eq(_picture(level.create_world(42, LevelData.LEGACY)), _picture(played))
+	assert_ne(_picture(level.create_world(42)), _picture(played), "the level's own 20 differs")
+
+
 ## The maze as text rows: `#` wall, `.` floor, `S` start, `G` goal.
 func _picture(world: GridWorld) -> Array[String]:
 	var rows: Array[String] = []

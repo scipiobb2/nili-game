@@ -1,8 +1,9 @@
 extends Resource
 class_name MazeStyle
 ## One look for a maze (`ADR-0037`): how the same walls and floor are drawn. A style is a
-## file in `data/styles/`; a new design is a new file, or a new `WallPainter` when no
-## painter draws it yet. A style never changes the maze itself, so the hero's rules and
+## file in `data/styles/`, listed in `MazeLab.STYLE_PATHS`. A look no painter draws yet
+## also needs a `Painter` entry here, a `WallPainter` subclass and a case in
+## `WallPainter.for_style`. A style never changes the maze itself, so the hero's rules and
 ## chalk work the same in every style.
 ##
 ## Colours keep walls and floor far apart in lightness, so a style still reads in greyscale

@@ -300,8 +300,8 @@ with a use-case class and a DTO (a plain copy of state passed between layers).
 - [x] 4.8 A difficulty dial for generated mazes (the owner, 2026-12-19: even the big maze
   was "super clear"; research in `design/maze-research.md`). Done 2026-12-19
   (`ADR-0036`): a level's `difficulty` 0 to 100 sets a growing-tree generator, the goal at
-  the farthest tile from 30, a decoy near the exit from 60, and keeps the best of 12
-  measured candidates. E1 mazes at 20, 50 and 80; old seeds keep their mazes (golden
+  the farthest tile from 30, a decoy near the exit preferred from 60, and keeps the best of
+  12 measured candidates. E1 mazes at 20, 50 and 80; old seeds keep their mazes (golden
   test). The maze lab's `[` `]` and `I` readout. 15 unit and golden tests, each new check
   seen to fail on a planted break.
 - [x] 4.9 Maze looks as style files (`ADR-0037`). Done 2026-12-19: `MazeStyle` files and two
@@ -314,8 +314,9 @@ with a use-case class and a DTO (a plain copy of state passed between layers).
   2026-12-19, until the teaching ladder (4.1x) says where loops come in, since they change
   how the hero's rules behave (`ADR-0036`).
 - [ ] 4.12 Play the maze lab (the owner): harder mazes, the four looks and the lamp. Then
-  tune `config/maze.tres` and choose a look and a sight per level, or reverse any of
-  `ADR-0036` to `ADR-0038`.
+  tune `config/maze.tres`, nominate looks and sights to try further, or reverse any of
+  `ADR-0036` to `ADR-0038`. Which level she meets them on is the teaching ladder's (4.1x).
+  Also time "Next maze" on the web build at 21 x 12 (`ADR-0036`).
 
 ### Phase 5 — First playtest
 

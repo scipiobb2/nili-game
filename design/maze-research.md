@@ -24,10 +24,10 @@ plan. Claims marked **guess** are the researchers' judgement, not a source. Adop
 | **Style** | How the same graph is drawn, or a new graph shape | `WorldView` (skin) or the core (new shape) |
 | **Visibility** | What the player sees of the maze | `WorldView`, and `ADR-0011` (the player sees the whole maze) |
 
-## Why today's mazes are easy
+## Why the mazes were easy (before 2026-12-19)
 
-`game/src/logic/maze_generator.gd` is a recursive backtracker on a square grid, start
-top-left, goal bottom-right. That algorithm gives the fewest dead ends (about 10% of cells)
+Until 2026-12-19, `game/src/logic/maze_generator.gd` was a recursive backtracker on a square
+grid, start top-left, goal bottom-right; what it does now is `ADR-0036`. That algorithm gives the fewest dead ends (about 10% of cells)
 and long winding corridors, so the eye follows the one long river to the exit
 ([Pullen](https://www.astrolog.org/labyrnth/algrithm.htm),
 [Buck](http://weblog.jamisbuck.org/2011/2/7/maze-generation-algorithm-recap)).
@@ -52,15 +52,20 @@ from a search summary). No child-specific difficulty model was found.
 - **Decoys near the goal:** a long dead end that ends within a few cells of the goal.
   Generate and check, or extend a dead end by carving. **Guess:** this costs the solver
   the most time.
-- **Braiding:** knock out a share of dead ends to make loops. Defeats wall following; chalk
-  (Trémaux's method) still works but takes longer. It can also make a maze easier, since
-  fewer dead ends need ruling out (**guess**; no data).
+- **Braiding:** knock out a share of dead ends to make loops. Loops can defeat wall
+  following. Trémaux's method still solves them, but it counts how often each passage was
+  walked; the game's chalk today is one mark per tile, which cannot tell a first walk from
+  a second, so loops would need a richer mark. It can also make a maze easier, since fewer
+  dead ends need ruling out (**guess**; no data).
 - **Generate and select:** derive N seeds from the maze's seed, score each, keep the one
   nearest a target difficulty. Stays deterministic.
 
-### Metrics a generator can compute
+### Metrics a generator can compute (proposed by the research)
 
-All from the grid graph. Thresholds are **guesses** to tune by play.
+All from the grid graph. Thresholds are **guesses** to tune by play. The shipped measures
+differ in detail (raw counts against caps, a decoy of depth 12 within 4 steps, start and
+goal left out of dead ends); their single definition is `game/src/logic/maze_analyzer.gd`
+with `game/src/config/maze.tres`.
 
 | Id | Metric | Definition |
 |---|---|---|
@@ -101,12 +106,14 @@ must change.
 | Unicursal labyrinth | Not a puzzle | One path, no choices |
 
 **Point of view (low confidence, no sources):** top-down is the maze-book standard and
-fits plan-then-run. Isometric and three-quarter views hide tiles behind walls, which adds
-difficulty but hides what a child needs to plan.
+fits plan-then-run. Isometric and three-quarter views hide tiles behind walls; that this
+adds difficulty but hides what a child needs to plan is a **hypothesis** for play.
 
 ## Visibility: the dial
 
-From full sight to least, each step adds memory load
+Roughly from full sight to least. The first five each leave the player to remember more
+(a **hypothesis**, not measured); scouts give some sight back, at the cost of storing what
+they report
 ([Nystrom on field of view](https://journal.stuffwithstuff.com/2015/09/07/what-the-hero-sees);
 [roguelike tutorial](https://tomassedovic.github.io/roguelike-tutorial/part-4-fov-exploration.html)):
 

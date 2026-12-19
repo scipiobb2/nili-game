@@ -43,11 +43,13 @@ and 4.1u, and 2026-12-19 for the maze lab (blocks 4.8 to 4.10).
   in place.
 - **Log cell tap:** a card above the strip says what happened in words and code, and its cause: the rule's own card as it fired, a key cap, or nothing; the cell gets a middle frame; telemetry `log_cell_opened`. A new cell, R or the bear's walk closes the scroll-back; R and the bear also close the card.
 - **Wheel, drag or "more" button on the strip:** older or newer cells come in; reaching the end follows the newest again, as does any new cell.
-- **`[` or `]`:** the same seed is made again at the new difficulty: a new maze, the hero
-  on the start, chalk, strip, badges and a playback cleared, the win screen and map editor
-  closed; telemetry `level_start` with `maze_difficulty`. "Next maze" forgets the change.
+- **`[` or `]`:** the difficulty moves by 10 and the same seed is made again at it: a new
+  maze, the hero on the start, chalk, strip, badges and a playback cleared; telemetry
+  `level_start` with `maze_difficulty`. "Next maze" forgets the change. On the win screen
+  and in the map editor they do nothing, so the win screen waits for her choice.
 - **M:** only the drawing changes; the maze, the hero and the run stay.
-- **V or L:** the lamp starts again from nothing seen; the run stays. The exit lights the
-  whole maze; R and "Play again" forget what the lamp showed.
+- **V or L:** the lamp changes and lights again from the hero; what was seen stays seen,
+  and after the exit the whole maze stays lit. R and "Play again" forget what the lamp
+  showed.
 - **Esc:** waiting Gos dropped, a held Space ended, a running Repeat ends after the pass
   playing now; a note says which.

@@ -63,10 +63,13 @@ func set_style(new_style: MazeStyle) -> void:
 	queue_redraw()
 
 
-## Switches what the player sees (`ADR-0038`); starts from nothing seen.
+## Switches what the player sees (`ADR-0038`), keeping what was seen and the exit's
+## reveal; the lamp lights again from where the hero stands at the next frame.
 func set_sight(sight: Sight) -> void:
+	sight.carry_over(_sight)
 	_sight = sight
-	reset_sight()
+	_lamp_tile = NO_WAY_BACK
+	queue_redraw()
 
 
 func get_sight() -> Sight:

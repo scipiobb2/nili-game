@@ -104,7 +104,8 @@ builds a requirement uses these as its tests.
   stream; Read with no sign gives a friendly "nothing to read".
 - **R20 `if`:** the condition is "the last sign read says X"; the log says, in friendly
   words, whether it was true.
-- **Generated mazes (later):** a seed always gives the same maze; every generated maze is
+- **Generated mazes (later):** a seed always gives the same maze for the same level,
+  difficulty and `config/maze.tres` (`ADR-0036`); every generated maze is
   solvable, checked across many seeds; the imperfection setting adds loops without
   breaking solvability; a level is marked as generated or hand-made.
 - **Juice and settings:** footsteps and animation on each move, unless muted or reduced;

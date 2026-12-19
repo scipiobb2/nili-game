@@ -13,7 +13,8 @@ on, and a lamp that shows only what it lights now. `L` steps the lamp's size thr
 1, 2, 3 and 5 (`config/maze.tres`). The lamp lights every floor tile within that many steps
 of walking, so light follows corridors and never shines through a wall, plus the walls
 touching them. The exit lights the whole maze, so the map editor and the bear's walk work
-as before; a restart forgets what the lamp showed.
+as before; a restart forgets what the lamp showed. Changing the mode or size keeps what was
+seen and the exit's light.
 
 It is a view matter only (`Sight` in `views/world/`, `Lamp` in `logic/`): the core, the
 hero's rules and the run do not change, so determinism holds (core-rule 9). No level

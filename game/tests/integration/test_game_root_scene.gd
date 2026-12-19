@@ -1160,6 +1160,7 @@ func test_lab_keys_remake_the_maze_harder_from_the_same_seed():
 	game_root.progress_directory = "user://test_progress"
 	game_root._ready()
 	assert_eq(game_root._world.get_walls(), level.create_world(0, 50).get_walls())
+	assert_eq(game_root._maze_seed, 7, "a level's fixed seed is the one telemetry gets")
 	game_root._unhandled_key_input(_key(KEY_BRACKETRIGHT))
 	assert_eq(game_root._maze_lab.effective_difficulty(), 60)
 	assert_eq(game_root._world.get_walls(), level.create_world(0, 60).get_walls(), "remade at 60")
@@ -1186,6 +1187,17 @@ func test_lab_keys_change_the_look_and_the_sight():
 	assert_true(world_view.get_sight().is_hidden(goal), "the goal is out of the lamp's reach")
 	_win_demo_level(game_root)
 	assert_false(world_view.get_sight().is_hidden(goal), "the exit lights the whole maze")
+	game_root._unhandled_key_input(_key(KEY_L))
+	world_view._process(0.0)
+	# The hero stands on the goal; the start is 7 steps away, beyond the new lamp's 3.
+	assert_false(
+		world_view.get_sight().is_hidden(Vector2i(1, 1)), "a new lamp size keeps the exit's light"
+	)
+	var walls_before: Array[Vector2i] = game_root._world.get_walls()
+	game_root._unhandled_key_input(_key(KEY_BRACKETRIGHT))
+	assert_true(game_root._has_won, "the win state stays: ] waits for her choice")
+	assert_eq(game_root._maze_lab.effective_difficulty(), LevelData.LEGACY, "no change")
+	assert_eq(game_root._world.get_walls(), walls_before)
 	game_root._on_replay_requested()
 	world_view._process(0.0)
 	assert_true(world_view.get_sight().is_hidden(goal), "a new run forgets it")

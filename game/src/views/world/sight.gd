@@ -44,6 +44,13 @@ func look_from(world: GridWorld, tile: Vector2i) -> void:
 		_seen[lit_tile] = true
 
 
+## Keeps what an earlier sight on the same run had seen, and its exit reveal, so changing
+## the lamp's size or mode never hides the map (design review, 2026-12-19).
+func carry_over(previous: Sight) -> void:
+	_seen = previous._seen.duplicate()
+	_all_revealed = previous._all_revealed
+
+
 ## Forget everything seen, for a restart or a new maze.
 func reset() -> void:
 	_lit = {}

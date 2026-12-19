@@ -12,24 +12,28 @@ colours, grid lines, and which `WallPainter` draws the walls, with its stroke wi
 wobble. Two painters exist: blocks (each wall tile a square, the old look) and lines
 (strokes through the wall tiles' centres, joined to their neighbours, with an optional
 hand-drawn wobble fixed by position). Four looks ship: Blocks, Lines, Hedge and Sketch.
-A new design is a new file, or a new painter subclass when no painter draws it.
+A new design is a new file listed in the maze lab's `STYLE_PATHS`; a look no painter draws
+also needs a `MazeStyle.Painter` entry, a `WallPainter` subclass and a case in
+`WallPainter.for_style`.
 
-Every look is a skin: it keeps the square grid and its four ways, so the hero's rules and
-chalk work unchanged. Each look keeps walls and floor far apart in lightness, checked in
-greyscale (`game/tests/visual/play-check-maze.md`). The level stays in Blocks; `M` in the
-maze lab switches looks. Which level uses which look is for the teaching ladder (4.1x) and
-the art sources.
+A style changes only the drawing: every walkable tile and every move stays as it was, so
+the hero's rules and chalk work unchanged. Each look keeps walls and floor far apart in
+lightness, checked in greyscale for all four looks (`game/tests/visual/play-check-maze.md`).
+The level stays in Blocks; `M` in the maze lab switches looks. Which level uses which look
+is for the teaching ladder (4.1x) and the art sources.
 
 **Now and later, from the research's catalogue (`design/maze-research.md`).**
 - Now: the style format and four drawn-by-code looks.
-- Next, when wanted: a picture mask (the maze fills an outline), patterned or op-art
-  walls, sparse decoy islands. All are skins; the mask is a generator change.
+- Next, when wanted, as a style: patterned or op-art walls.
+- Next, when wanted, as a generator change, not a style, since they change which tiles are
+  walkable: a picture mask (the maze fills an outline) and sparse decoy islands.
 - With art (the plan's open decision on art sources, block 4.4): themed paths such as
   roads, pipes and rivers with scenery, and tiles drawn in a `TileMapLayer`.
 - Much later, each its own decision: new shapes (hex cells, rings, bridges, floors,
   one-way doors, teleports). Each changes what "the way ahead" means for the rules.
-- Point of view stays top-down: it fits plan-then-run, and isometric or three-quarter views
-  hide tiles she needs to plan.
+- Point of view stays top-down for these prototypes: it is the maze-book standard and
+  fits plan-then-run. That isometric or three-quarter views would hide tiles she needs to
+  plan is a hypothesis, not a finding (core-rule 11).
 
 **Why.** The owner, 2026-12-19: the clean drawing makes mazes easy, maze books look more
 interesting and harder, and they want a stack of designs and a way to deliver them.

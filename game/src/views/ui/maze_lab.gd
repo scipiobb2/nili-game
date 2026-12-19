@@ -87,13 +87,17 @@ func get_style() -> MazeStyle:
 ##
 ## Args:
 ##     keycode: The key.
+##     can_remake: False while the maze must not change, such as on the win screen; the
+##         difficulty keys are then taken and ignored.
 ## Returns:
 ##     True when it was a lab key.
-func handle_key(keycode: int) -> bool:
+func handle_key(keycode: int, can_remake: bool = true) -> bool:
 	match keycode:
 		KEY_PANEL:
 			visible = not visible
 		KEY_EASIER, KEY_HARDER:
+			if not can_remake:
+				return true
 			var base := maxi(effective_difficulty(), MazeMaker.EASIEST)
 			var step := _config.lab_difficulty_step * (1 if keycode == KEY_HARDER else -1)
 			_override = clampi(base + step, MazeMaker.EASIEST, MazeMaker.HARDEST)

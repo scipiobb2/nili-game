@@ -21,6 +21,7 @@ before looking at the shots.
 | Shot | Pass when |
 |---|---|
 | `m01-old-maze` | The 21 x 12 maze in blocks, the goal's flag in the bottom-right corner; no lab panel |
+| `m01-old-maze-grey` | Walls and floor told apart at a glance; the hero and the flag show |
 | `m02-lab-old-maze` | The lab panel sits bottom-left above the strip and does not cover the hero; it reads "Difficulty none (old maze), level", "Look: Blocks", "Sight: full map", then the six measures |
 | `m03-difficulty-80` | A different, branchier maze; the flag is no longer in the corner; the panel reads "Difficulty 80, lab", a score near 80 and a decoy depth, not "none" |
 | `m04-difficulty-20` | Longer corridors and fewer branches than `m03`; the flag back in the far corner; "Difficulty 20, lab" |

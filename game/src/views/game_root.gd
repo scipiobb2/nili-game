@@ -140,7 +140,9 @@ func _connect_input() -> void:
 func _initialize_world(keep_seed: bool = false) -> void:
 	_level_config = _load_level_data()
 	if not keep_seed:
-		_maze_seed = _new_seed() if _level_config.wants_random_seed() else 0
+		# The seed the maze is built from, also when the level fixes it, so telemetry can
+		# rebuild it (design review, 2026-12-19); 0 for a hand-made level.
+		_maze_seed = (_new_seed() if _level_config.wants_random_seed() else _level_config.maze_seed)
 		_maze_lab.use_level(_level_config.difficulty)
 	_world = _level_config.create_world(_maze_seed, _maze_lab.get_difficulty_override())
 	_manual_play = ManualPlay.new(_world, MovementService.new())
@@ -665,7 +667,9 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	elif event.keycode >= KEY_1 and event.keycode <= KEY_9:
 		_rule_panel.toggle_rule(event.keycode - KEY_1)
 		return
-	if _maze_lab.handle_key(event.keycode):
+	# The win screen stays until she chooses (requirement R10), so the lab does not remake
+	# the maze under it.
+	if _maze_lab.handle_key(event.keycode, not _has_won):
 		return
 	if event.keycode in [KEY_MINUS, KEY_KP_SUBTRACT]:
 		_change_speed(-1)

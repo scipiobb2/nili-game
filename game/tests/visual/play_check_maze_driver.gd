@@ -39,7 +39,7 @@ func _run() -> void:
 	_game.progress_directory = "user://test_progress"
 	root.add_child(_game)
 	await _settle(0.3)
-	await _shot("m01-old-maze")
+	await _shot("m01-old-maze", true)
 	await _key(KEY_I)
 	await _shot("m02-lab-old-maze")
 
