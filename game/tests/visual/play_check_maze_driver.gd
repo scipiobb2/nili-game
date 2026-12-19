@@ -40,47 +40,71 @@ func _run() -> void:
 	root.add_child(_game)
 	await _settle(0.3)
 	await _shot("m01-old-maze", true)
-	await _key(KEY_I)
+	var lab: MazeLab = _game._maze_lab
+	await _click(lab.get_open_button())
 	await _shot("m02-lab-old-maze")
 
-	# From the old maze, the first ] gives 10; eight presses reach 80.
-	for press in 8:
-		await _key(KEY_BRACKETRIGHT)
+	# Block 4.13: the panel's buttons, clicked as the owner would. From the old maze, the
+	# first "Harder" gives 10; eight clicks reach 80.
+	for click in 8:
+		await _click(lab.get_harder_button())
 	await _settle(0.2)
-	print("LAB DIFFICULTY ", _game._maze_lab.effective_difficulty())
+	print("LAB DIFFICULTY ", lab.effective_difficulty())
 	await _shot("m03-difficulty-80")
-	for press in 6:
-		await _key(KEY_BRACKETLEFT)
+	for click in 6:
+		await _click(lab.get_easier_button())
 	await _settle(0.2)
-	print("LAB DIFFICULTY ", _game._maze_lab.effective_difficulty())
+	print("LAB DIFFICULTY ", lab.effective_difficulty())
 	await _shot("m04-difficulty-20")
-	for press in 6:
-		await _key(KEY_BRACKETRIGHT)
-	await _key(KEY_I)
+	for click in 6:
+		await _click(lab.get_harder_button())
 
-	for look in ["m05-look-lines", "m06-look-hedge", "m07-look-sketch"]:
-		await _key(KEY_M)
+	# Each look: chosen on the panel, then the panel closed by its shortcut for the shot.
+	var looks := {1: "m05-look-lines", 2: "m06-look-hedge", 3: "m07-look-sketch"}
+	for index in looks:
+		await _click(lab.get_style_buttons()[index])
+		await _key(KEY_I)
 		await _settle(0.1)
-		await _shot(look, true)
+		await _shot(looks[index], true)
+		await _key(KEY_I)
 	print("STYLE ", _game._world_view.style.display_name)
-	await _key(KEY_M)
+	await _click(lab.get_style_buttons()[0])
 
-	await _key(KEY_V)
+	await _click(lab.get_sight_buttons()[1])
+	await _click(lab.get_open_button())
 	for direction in [KEY_DOWN, KEY_DOWN, KEY_RIGHT, KEY_RIGHT, KEY_DOWN, KEY_DOWN]:
 		await _key(direction)
 		await _settle(0.12)
 	await _settle(0.2)
 	await _shot("m08-lamp-remembered-2", true)
-	await _key(KEY_L)
+	await _click(lab.get_open_button())
+	await _click(lab.get_lamp_buttons()[2])
 	await _settle(0.1)
-	await _shot("m09-lamp-remembered-3")
-	await _key(KEY_V)
+	await _shot("m09-lamp-remembered-3-panel")
+	await _click(lab.get_sight_buttons()[2])
+	await _click(lab.get_open_button())
 	await _settle(0.1)
 	print("SIGHT ", _game._world_view.get_sight().describe())
 	await _shot("m10-lamp-only-3")
 	var hero: GridPos = _game.get_current_grid_position()
 	print("PLAY CHECK DONE at %d,%d" % [hero.x, hero.y])
 	quit()
+
+
+## A left click on a button's centre, through the viewport's input, as a mouse would.
+func _click(button: Button) -> void:
+	await process_frame
+	var at := button.get_global_rect().get_center()
+	for pressed in [true, false]:
+		var event := InputEventMouseButton.new()
+		event.button_index = MOUSE_BUTTON_LEFT
+		event.pressed = pressed
+		event.button_mask = MOUSE_BUTTON_MASK_LEFT if pressed else 0
+		event.position = at
+		event.global_position = at
+		root.push_input(event, true)
+		await process_frame
+	await _settle(0.1)
 
 
 ## One key press and release through the input pipeline.

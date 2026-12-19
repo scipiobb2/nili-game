@@ -37,7 +37,9 @@ class_name MazeConfig
 @export var dead_end_weight: float = 1.0
 
 @export_group("Maze lab")
-## How much `[` and `]` change the difficulty.
+## Whether the "Maze lab" button shows. Off before she plays; the `I` key still opens it.
+@export var lab_button_visible: bool = true
+## How much "Easier" and "Harder" change the difficulty.
 @export var lab_difficulty_step: int = 10
 ## The lamp sizes `L` steps through, in steps of walking distance (`ADR-0038`).
 @export var lamp_radii: Array[int] = [1, 2, 3, 5]

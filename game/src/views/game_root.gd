@@ -452,6 +452,9 @@ func _rebuild_maze(_difficulty: int) -> void:
 ## The hero reached the exit: the player cleans the route (E3 B), then gives it to the bear.
 func _hand_over_to_bear() -> void:
 	_has_won = true
+	# The map editor and the win screen wait for her choice (requirement R10), so the lab
+	# does not remake the maze under them.
+	_maze_lab.set_can_remake(false)
 	_walked_route = Route.from_events(_manual_play.get_events())
 	_bear_route = _walked_route
 	_route_history.clear()
@@ -573,6 +576,7 @@ func get_current_grid_position() -> GridPos:
 
 func _hide_win_overlay() -> void:
 	_has_won = false
+	_maze_lab.set_can_remake(true)
 	if _win_overlay != null:
 		_win_overlay.hide_overlay()
 
@@ -667,9 +671,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	elif event.keycode >= KEY_1 and event.keycode <= KEY_9:
 		_rule_panel.toggle_rule(event.keycode - KEY_1)
 		return
-	# The win screen stays until she chooses (requirement R10), so the lab does not remake
-	# the maze under it.
-	if _maze_lab.handle_key(event.keycode, not _has_won):
+	if _maze_lab.handle_key(event.keycode):
 		return
 	if event.keycode in [KEY_MINUS, KEY_KP_SUBTRACT]:
 		_change_speed(-1)
@@ -795,12 +797,13 @@ func _close_map_editor() -> void:
 	_world_view.set_route([])
 
 
-## The maze lab (blocks 4.8 to 4.10): the owner's tool, so the hint leaves it out. Its
-## panel, closed until `I` opens it, sits bottom-left just above the log strip, away from
-## the start in the top-left corner.
+## The maze lab (blocks 4.8 to 4.10, 4.13): the owner's tool, so the hint leaves it out.
+## Its "Maze lab" button sits bottom-left just above the log strip, away from the start in
+## the top-left corner, and the panel opens upward from it.
 func _build_maze_lab() -> void:
 	var config: MazeConfig = load(MAZE_CONFIG_PATH)
 	_maze_lab = MazeLab.new(config, MazeAnalyzer.new(config))
+	_maze_lab.set_button_visible(config.lab_button_visible)
 	_maze_lab.anchor_top = 1.0
 	_maze_lab.anchor_bottom = 1.0
 	_maze_lab.offset_left = MARGIN

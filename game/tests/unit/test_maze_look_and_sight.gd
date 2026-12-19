@@ -139,9 +139,69 @@ func test_lab_cycles_looks_and_sight() -> void:
 	lab.handle_key(KEY_V)
 	assert_eq(lab.make_sight().mode, Sight.Mode.FULL, "wraps round")
 	assert_false(lab.handle_key(KEY_Q), "not a lab key")
-	assert_false(lab.visible, "the panel stays closed until I")
+	assert_false(lab.is_panel_open(), "the panel stays closed until opened")
 	lab.handle_key(KEY_I)
-	assert_true(lab.visible)
+	assert_true(lab.is_panel_open())
+	lab.free()
+
+
+# Block 4.13: every setting is a button that shows its state, so nothing must be remembered.
+func test_lab_buttons_do_what_the_keys_do_and_show_the_choice() -> void:
+	var lab := _lab()
+	watch_signals(lab)
+	lab.use_level(50)
+	assert_true(lab.get_open_button().visible, "the Maze lab button shows")
+	assert_eq(lab.get_open_button().text, MazeLab.OPEN_TEXT)
+	lab.get_open_button().pressed.emit()
+	assert_true(lab.is_panel_open())
+	assert_eq(lab.get_open_button().text, MazeLab.CLOSE_TEXT)
+	assert_true(lab.get_level_button().disabled, "already the level's own")
+	lab.get_harder_button().pressed.emit()
+	assert_eq(lab.effective_difficulty(), 60)
+	assert_signal_emitted_with_parameters(lab, "difficulty_changed", [60])
+	lab.get_easier_button().pressed.emit()
+	lab.get_easier_button().pressed.emit()
+	assert_eq(lab.effective_difficulty(), 40)
+	assert_false(lab.get_level_button().disabled)
+	lab.get_level_button().pressed.emit()
+	assert_eq(lab.get_difficulty_override(), LevelData.LEVEL_DIFFICULTY, "back to the level's")
+	assert_eq(lab.effective_difficulty(), 50)
+	lab.get_style_buttons()[2].pressed.emit()
+	assert_eq(lab.get_style().display_name, "Hedge")
+	assert_eq(
+		lab.get_style_buttons()[2].text, MazeLab.CHOSEN_MARK + "Hedge", "marked, not only coloured"
+	)
+	assert_eq(lab.get_style_buttons()[0].text, "Blocks")
+	assert_true(lab.get_lamp_buttons()[0].disabled, "lamp sizes wait for a lamp")
+	lab.get_sight_buttons()[2].pressed.emit()
+	assert_eq(lab.make_sight().mode, Sight.Mode.LAMP_ONLY)
+	assert_false(lab.get_lamp_buttons()[0].disabled)
+	lab.get_lamp_buttons()[3].pressed.emit()
+	assert_eq(lab.make_sight().describe(), "lamp only, 5")
+	assert_eq(lab.get_lamp_buttons()[3].text, MazeLab.CHOSEN_MARK + "5")
+	lab.free()
+
+
+func test_no_lab_button_takes_keyboard_focus() -> void:
+	var lab := _lab()
+	for button in lab.find_children("*", "Button", true, false):
+		assert_eq(button.focus_mode, Control.FOCUS_NONE, "%s keeps Space for Go" % button.text)
+	lab.free()
+
+
+func test_lab_cannot_remake_the_maze_while_she_must_choose() -> void:
+	var lab := _lab()
+	watch_signals(lab)
+	lab.use_level(50)
+	lab.set_can_remake(false)
+	assert_true(lab.get_harder_button().disabled)
+	assert_true(lab.get_easier_button().disabled)
+	lab.get_harder_button().pressed.emit()
+	assert_true(lab.handle_key(KEY_BRACKETRIGHT), "the key is taken")
+	assert_eq(lab.effective_difficulty(), 50, "and does nothing")
+	assert_signal_not_emitted(lab, "difficulty_changed")
+	lab.set_can_remake(true)
+	assert_false(lab.get_harder_button().disabled)
 	lab.free()
 
 
@@ -151,6 +211,7 @@ func test_lab_readout_shows_the_measures() -> void:
 	lab.show_maze(world_from(BRANCH_ROWS))
 	var text := lab.get_text()
 	assert_string_contains(text, "Difficulty 40, level")
+	assert_string_contains(text, "Score ")
 	assert_string_contains(text, "Route 6 steps")
 	assert_string_contains(text, "Deepest false path 4")
 	lab.free()

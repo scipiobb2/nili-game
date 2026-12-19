@@ -313,6 +313,11 @@ with a use-case class and a DTO (a plain copy of state passed between layers).
 - [ ] 4.11 Loops in mazes (braiding): knock out a share of dead ends. Set aside by the owner,
   2026-12-19, until the teaching ladder (4.1x) says where loops come in, since they change
   how the hero's rules behave (`ADR-0036`).
+- [x] 4.13 The maze lab as a panel of buttons (the owner, 2026-12-19: too many keys to
+  remember). Done 2026-12-19: a "Maze lab" button opens rows of buttons for difficulty,
+  look, sight and lamp size, the chosen one marked "▶"; the keys stay as shortcuts;
+  `lab_button_visible` in `config/maze.tres` hides the button before she plays. Unit and
+  scene tests, each seen to fail on a planted break; play-check shots m01 to m03 and m09.
 - [ ] 4.12 Play the maze lab (the owner): harder mazes, the four looks and the lamp. Then
   tune `config/maze.tres`, nominate looks and sights to try further, or reverse any of
   `ADR-0036` to `ADR-0038`. Which level she meets them on is the teaching ladder's (4.1x).

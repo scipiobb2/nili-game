@@ -30,11 +30,14 @@ the recipe and then picks a maze:
   now set a difficulty (tested on `e1_maze_1`). A newer maze is rebuilt from its seed, its
   difficulty, and the level file and `config/maze.tres` of the build its `app_version`
   names, since tuning the config changes which maze a seed and difficulty give.
-- The maze lab (`I` for the readout; `[` and `]` change the difficulty by 10 and remake the
-  maze from the same seed, the hero back on the start) lets the owner try the dial on the
-  maze in front of them; "Next maze" returns to the level's own. The difficulty keys do
-  nothing on the win screen, which waits for her choice (requirement R10). It is the
-  owner's tool and the controls hint does not name it.
+- The maze lab lets the owner try the dial on the maze in front of them: "Easier" and
+  "Harder" (or `[` and `]`) change the difficulty by 10 and remake the maze from the same
+  seed, the hero back on the start; "Level's own" goes back; "Next maze" returns to the
+  level's own too. Since block 4.13 (the owner, 2026-12-19: too many keys to remember) it
+  is a panel of buttons behind a "Maze lab" button, the keys kept as shortcuts. The
+  difficulty buttons grey out on the win screen and in the map editor, which wait for her
+  choice (requirement R10). It is the owner's tool: the controls hint does not name it,
+  and `lab_button_visible` in `config/maze.tres` hides its button before she plays.
 
 All tunables are in `config/maze.tres`; the score's caps and weights are first guesses.
 The score measures the generator's formula; whether a higher score is harder for her is a
