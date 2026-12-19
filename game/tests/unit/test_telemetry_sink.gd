@@ -198,23 +198,52 @@ func test_rule_moves_are_recorded_as_auto_move_and_checks_are_not_sent():
 
 func test_level_start_carries_the_maze_seed_when_there_is_one():
 	var sink := _sink()
-	sink.change_level("maze-1", MazeSpec.new(10, 6, 4242, MazeSpec.LEGACY))
+	sink.change_level("maze-1", MazeSpec.new(10, 6, 4242, MazeSpec.LEGACY, 1))
 	sink.record(_play().take_new_events())
-	var records := _read(sink)
-	assert_eq(records[1]["maze_seed"], 4242)
-	assert_false(records[1].has("maze_difficulty"), "no difficulty for a legacy maze")
+	var starts := _starts(sink)
+	assert_eq(starts[0]["maze_seed"], 4242)
+	assert_false(starts[0].has("maze_difficulty"), "no difficulty for a legacy maze")
 	sink.change_level("hand-made")
 	sink.record(_play().take_new_events())
-	assert_false(_read(sink)[2].has("maze_seed"), "no seed for a hand-made level")
-	assert_false(_read(sink)[2].has("maze_cols"), "no size for a hand-made level")
-	sink.change_level("maze-3", MazeSpec.new(35, 20, 99, 80))
+	assert_false(_starts(sink)[1].has("maze_seed"), "no seed for a hand-made level")
+	assert_false(_starts(sink)[1].has("maze_cols"), "no size for a hand-made level")
+	sink.change_level("maze-3", MazeSpec.new(35, 20, 99, 80, 7))
 	sink.record(_play().take_new_events())
-	var harder: Dictionary = _read(sink)[3]
+	var harder: Dictionary = _starts(sink)[2]
 	assert_true(harder.has("maze_difficulty"), "seed, size and difficulty rebuild the maze")
 	# JSON numbers come back as floats.
 	assert_eq(int(harder.get("maze_difficulty", -1)), 80)
 	assert_eq(int(harder.get("maze_cols", -1)), 35)
 	assert_eq(int(harder.get("maze_rows", -1)), 20)
+	assert_eq(int(harder.get("maze_version", -1)), 7, "the settings' version too")
+
+
+# Push review, 2026-12-19: a maze remade by the lab closes the attempt left unfinished.
+func test_a_remade_maze_closes_the_unfinished_attempt():
+	var sink := _sink()
+	sink.change_level("maze-1", MazeSpec.new(10, 6, 1, 50, 1))
+	sink.record(_play().take_new_events())
+	sink.abandon_attempt()
+	sink.abandon_attempt()
+	sink.change_level("maze-1", MazeSpec.new(15, 9, 1, 50, 1))
+	var names: Array = []
+	var fail: Dictionary = {}
+	for record in _read(sink):
+		names.append(record["event_name"])
+		if record["event_name"] == "level_fail":
+			fail = record
+	assert_eq(names, ["session_start", "level_start", "level_fail"])
+	assert_eq(fail.get("reason", ""), "other")
+	assert_eq(fail.get("level_id", ""), "maze-1")
+
+
+## The `level_start` records, in order.
+func _starts(sink: TelemetrySink) -> Array:
+	var starts := []
+	for record in _read(sink):
+		if record["event_name"] == "level_start":
+			starts.append(record)
+	return starts
 
 
 func test_rule_changes_record_the_switched_on_rules_by_name():

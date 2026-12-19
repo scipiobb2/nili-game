@@ -1,0 +1,741 @@
+diff --git a/game/tests/integration/test_game_root_scene.gd b/game/tests/integration/test_game_root_scene.gd
+index 474cedf..b41e3ee 100644
+--- a/game/tests/integration/test_game_root_scene.gd
++++ b/game/tests/integration/test_game_root_scene.gd
+@@ -1143,3 +1143,132 @@ func test_shift_click_stretches_from_the_line_the_keys_chose():
+ 	click.position = list.get_item_rect(4).get_center()
+ 	editor._on_list_input(click)
+ 	assert_eq(Array(list.get_selected_items()), [2, 3, 4], "lines 3 to 5")
++
++
++# Block 4.8 (`ADR-0036`): the maze lab's ] makes the same seed again, harder.
++func test_lab_keys_remake_the_maze_harder_from_the_same_seed():
++	var scene: PackedScene = load("res://src/views/game_root.tscn")
++	var game_root: Node2D = scene.instantiate()
++	var level := LevelData.new()
++	level.maze_cols = 10
++	level.maze_rows = 6
++	level.maze_seed = 7
++	level.difficulty = 50
++	level.tile_size = 0.0
++	game_root.level_data = level
++	game_root.telemetry_enabled = false
++	game_root.progress_directory = "user://test_progress"
++	game_root._ready()
++	assert_eq(game_root._world.get_walls(), level.create_world(0, 50).get_walls())
++	assert_eq(game_root._maze_seed, 7, "a level's fixed seed is the one telemetry gets")
++	game_root._unhandled_key_input(_key(KEY_BRACKETRIGHT))
++	assert_eq(game_root._maze_lab.effective_difficulty(), 60)
++	assert_eq(game_root._world.get_walls(), level.create_world(0, 60).get_walls(), "remade at 60")
++	assert_true(game_root._maze_lab.is_panel_open(), "the readout opens to show the new number")
++	var hero: GridPos = game_root.get_current_grid_position()
++	assert_eq(Vector2i(hero.x, hero.y), Vector2i(1, 1), "the hero starts again")
++	# Block 4.14: Bigger keeps the seed and the lab's 60.
++	game_root._maze_lab.get_bigger_button().pressed.emit()
++	assert_eq(game_root._world.width, 2 * 15 + 1, "15 cells across")
++	assert_eq(game_root._world.get_walls(), level.create_world(7, 60, Vector2i(15, 9)).get_walls())
++	assert_true(game_root._maze_lab.get_new_maze_button().disabled, "the level fixes its seed")
++	game_root.free()
++
++
++# Block 4.14: New maze draws a fresh seed and keeps the lab's size and difficulty.
++func test_lab_new_maze_keeps_the_lab_size_and_difficulty():
++	var scene: PackedScene = load("res://src/views/game_root.tscn")
++	var game_root: Node2D = scene.instantiate()
++	var level := LevelData.new()
++	level.maze_cols = 10
++	level.maze_rows = 6
++	level.difficulty = 50
++	level.tile_size = 0.0
++	game_root.level_data = level
++	game_root.telemetry_enabled = false
++	game_root.progress_directory = "user://test_progress"
++	game_root._ready()
++	var lab: MazeLab = game_root._maze_lab
++	lab.get_bigger_button().pressed.emit()
++	lab.get_harder_button().pressed.emit()
++	var first: int = game_root._maze_seed
++	lab.get_new_maze_button().pressed.emit()
++	var fresh: int = game_root._maze_seed
++	assert_ne(fresh, first, "a fresh seed")
++	assert_eq(lab.effective_size(), Vector2i(15, 9), "the lab's size stays")
++	assert_eq(lab.effective_difficulty(), 60, "the lab's difficulty stays")
++	assert_eq(
++		game_root._world.get_walls(), level.create_world(fresh, 60, Vector2i(15, 9)).get_walls()
++	)
++	assert_string_contains(lab.get_text(), "seed %d" % fresh)
++	game_root.free()
++
++
++# Blocks 4.9 and 4.10 (`ADR-0037`, `ADR-0038`): M changes the look; V turns on the lamp,
++# the exit lights the whole maze, and a restart forgets what the lamp showed.
++func test_lab_keys_change_the_look_and_the_sight():
++	var game_root: Node2D = _create_game_root()
++	var world_view: WorldView = game_root._world_view
++	game_root._unhandled_key_input(_key(KEY_M))
++	assert_eq(world_view.style.display_name, "Lines")
++	assert_true(world_view._painter is LineWallPainter)
++	game_root._unhandled_key_input(_key(KEY_V))
++	world_view._process(0.0)
++	# Demo level: start (1, 1), goal (4, 3); the lamp's 2 steps do not reach the goal.
++	var goal := Vector2i(4, 3)
++	assert_eq(world_view.get_sight().mode, Sight.Mode.LAMP_REMEMBERED)
++	assert_false(world_view.get_sight().is_hidden(Vector2i(1, 2)), "lit next to the hero")
++	assert_true(world_view.get_sight().is_hidden(goal), "the goal is out of the lamp's reach")
++	_win_demo_level(game_root)
++	assert_false(world_view.get_sight().is_hidden(goal), "the exit lights the whole maze")
++	game_root._unhandled_key_input(_key(KEY_L))
++	world_view._process(0.0)
++	# The hero stands on the goal; the start is 7 steps away, beyond the new lamp's 3.
++	assert_false(
++		world_view.get_sight().is_hidden(Vector2i(1, 1)), "a new lamp size keeps the exit's light"
++	)
++	var walls_before: Array[Vector2i] = game_root._world.get_walls()
++	game_root._unhandled_key_input(_key(KEY_BRACKETRIGHT))
++	assert_true(game_root._has_won, "the win state stays: ] waits for her choice")
++	assert_eq(game_root._maze_lab.effective_difficulty(), LevelData.LEGACY, "no change")
++	assert_eq(game_root._world.get_walls(), walls_before)
++	assert_false(game_root._maze_lab.can_remake(), "the lab waits meanwhile")
++	game_root._on_replay_requested()
++	assert_true(game_root._maze_lab.can_remake(), "and is free again on replay")
++	world_view._process(0.0)
++	assert_true(world_view.get_sight().is_hidden(goal), "a new run forgets it")
++	game_root.free()
++
++
++# Blocks 4.18 and 4.19 (`ADR-0039`): each angle turns the board and keeps it, wall tops
++# included, inside the area beside the program; the 3D peek covers that area instead.
++func test_lab_views_turn_the_board_and_keep_it_on_screen():
++	var scene: PackedScene = load("res://src/views/game_root.tscn")
++	var game_root: Node2D = scene.instantiate()
++	var level := LevelData.new()
++	level.maze_cols = 21
++	level.maze_rows = 12
++	level.maze_seed = 7
++	level.tile_size = 0.0
++	game_root.level_data = level
++	game_root.telemetry_enabled = false
++	game_root.progress_directory = "user://test_progress"
++	game_root._ready()
++	var lab: MazeLab = game_root._maze_lab
++	var board: WorldView = game_root._world_view
++	var area := Rect2(Vector2(game_root.MARGIN, game_root.MARGIN), game_root._available_area())
++	for kind in [ViewAngle.Kind.TOP, ViewAngle.Kind.TILTED, ViewAngle.Kind.DIAMOND]:
++		lab.get_view_buttons()[kind].pressed.emit()
++		var size := Vector2(game_root._world.width, game_root._world.height) * board.tile_size
++		var shown: Rect2 = game_root._view.screen_bounds(size, board.tile_size)
++		shown.position += board.position
++		assert_eq(board.transform.x, game_root._view.basis.x, "turned: %d" % kind)
++		assert_true(area.grow(0.5).encloses(shown), "on screen: %d" % kind)
++	lab.get_view_buttons()[MazeLab.VIEW_PEEK].pressed.emit()
++	assert_true(game_root._maze_3d.visible)
++	assert_false(board.visible, "the peek covers the board")
++	assert_eq(game_root._maze_3d.wall_count(), game_root._world.get_walls().size())
++	lab.get_view_buttons()[ViewAngle.Kind.TOP].pressed.emit()
++	assert_false(game_root._maze_3d.visible)
++	assert_true(board.visible)
++	game_root.free()
+diff --git a/game/tests/regression/golden/maze_generator.txt b/game/tests/regression/golden/maze_generator.txt
+new file mode 100644
+index 0000000..f8c44c2
+--- /dev/null
++++ b/game/tests/regression/golden/maze_generator.txt
+@@ -0,0 +1,67 @@
++# Generated by tests/regression/test_maze_generator_golden.gd with NILI_REGENERATE_GOLDEN=1; do not edit.
++seed 1, 2 x 2 cells
++#####
++#S#.#
++#.#.#
++#..G#
++#####
++seed 42, 10 x 6 cells
++#####################
++#S#.................#
++#.###.###########.#.#
++#...#.#...........#.#
++###.#.#.###########.#
++#.#.#.#...#.#.......#
++#.#.#.###.#.#.#######
++#.#.#...#.#...#.....#
++#.#.#####.#.###.###.#
++#.#.......#.#.....#.#
++#.#########.#######.#
++#..................G#
++#####################
++seed 123456, 15 x 9 cells
++###############################
++#S..#...#.#.....#...#.........#
++###.#.#.#.#.#.#.#.#.#####.###.#
++#.#...#.#.#.#.#...#.......#.#.#
++#.#####.#.#.#.#############.#.#
++#.......#...#.......#.#...#...#
++#.#######.#########.#.#.#.#.###
++#.....#.#.......#...#.#.#...#.#
++#####.#.#.#####.#.###.#.#####.#
++#...#.#...#...#.#...#.........#
++#.###.#.###.#.#####.#########.#
++#.#...#...#.#.....#...#.......#
++#.#.#######.#####.#.#.#####.###
++#.#.....#...#.....#.#.....#...#
++#.#####.#.###.#########.#.###.#
++#.....#...#.#.#.......#.#...#.#
++#.#########.#.#.#####.#####.#.#
++#...............#...........#G#
++###############################
++seed 2000000000, 21 x 12 cells
++###########################################
++#S#.......#.......#.......#...#.......#...#
++#.#.#####.#.#####.###.###.#.#.#.#.###.#.#.#
++#...#...#...#...#.....#.#.#.#...#.#.#.#.#.#
++#####.#.#####.#########.#.#.#####.#.#.#.#.#
++#.....#.#...........#.....#...#...#...#.#.#
++#.#.###.#.#########.#.#######.#.###.#####.#
++#.#...#.#.#.........#.#...#...#...#.#.....#
++#.###.###.#.#####.###.#.###.#####.#.###.#.#
++#...#...#.#.....#.#...#.#.....#...#.....#.#
++###.###.#.#####.###.###.#.#####.#########.#
++#...#...#.#...#...#...#...#...#.#.......#.#
++#.###.###.#.#####.###.#####.#.#.###.###.#.#
++#...#...#...#.....#...#.....#.#...#.#...#.#
++###.###.#.###.###.#.###.#####.###.###.###.#
++#...#.#...#...#...#.#.....#.#...#...#.....#
++#.###.#####.#######.#####.#.###.###.#.#####
++#.#.......#.#.....#...#...#...#.#...#.#...#
++#.#.#####.#.#.###.###.#.###.###.#.###.#.#.#
++#...#.....#.#.#.#...#.#...#.#...#.#...#.#.#
++#####.#####.#.#.###.#.###.#.#.###.#.#####.#
++#...#.....#.#...#.#.#...#.#.#.#...#.......#
++#.#.#####.#.###.#.#.###.#.#.#.###.#######.#
++#.#.......#.......#.......#.......#......G#
++###########################################
+diff --git a/game/tests/regression/golden_test.gd b/game/tests/regression/golden_test.gd
+new file mode 100644
+index 0000000..c914f99
+--- /dev/null
++++ b/game/tests/regression/golden_test.gd
+@@ -0,0 +1,31 @@
++extends GutTest
++class_name GoldenTest
++## Base for golden tests: compares a test's output with a stored file.
++##
++## To regenerate after an intended change: run the suite with NILI_REGENERATE_GOLDEN=1.
++## The test then rewrites the file and still fails, so a regeneration can never pass as a
++## green run. Rerun without the variable and review the diff.
++
++const REGENERATE_ENV := "NILI_REGENERATE_GOLDEN"
++
++
++## Compares `actual` with the golden file, or rewrites the file when regenerating.
++##
++## Args:
++##     actual: The text the test produced.
++##     golden_path: The `res://` path of the stored file.
++func compare_with_golden(actual: String, golden_path: String) -> void:
++	var golden_file := ProjectSettings.globalize_path(golden_path)
++	if OS.get_environment(REGENERATE_ENV) == "1":
++		var file := FileAccess.open(golden_file, FileAccess.WRITE)
++		assert(file != null, "Cannot write %s" % golden_file)
++		file.store_string(actual)
++		file.close()
++		fail_test(
++			"Regenerated %s. Rerun without %s and review the diff." % [golden_path, REGENERATE_ENV]
++		)
++		return
++	if not FileAccess.file_exists(golden_file):
++		fail_test("Missing %s. Run once with %s=1 to create it." % [golden_path, REGENERATE_ENV])
++		return
++	assert_eq(actual, FileAccess.get_file_as_string(golden_file), "output matches %s" % golden_path)
+diff --git a/game/tests/regression/golden_test.gd.uid b/game/tests/regression/golden_test.gd.uid
+new file mode 100644
+index 0000000..794b703
+--- /dev/null
++++ b/game/tests/regression/golden_test.gd.uid
+@@ -0,0 +1 @@
++uid://c7sy6so6x6y1f
+diff --git a/game/tests/regression/test_maze_generator_golden.gd b/game/tests/regression/test_maze_generator_golden.gd
+new file mode 100644
+index 0000000..13b9ee0
+--- /dev/null
++++ b/game/tests/regression/test_maze_generator_golden.gd
+@@ -0,0 +1,64 @@
++extends GoldenTest
++## Pins the mazes the recursive backtracker made before the difficulty dial (block 4.8,
++## `ADR-0036`). Seeds already played, and the ones telemetry recorded, must keep rebuilding
++## the same maze, so a level with no difficulty set must give exactly these walls.
++
++const GOLDEN_PATH := "res://tests/regression/golden/maze_generator.txt"
++const HEADER := "# Generated by tests/regression/test_maze_generator_golden.gd with NILI_REGENERATE_GOLDEN=1; do not edit."
++## Seed and size triples: [seed, cols, rows]. The sizes are the three E1 mazes and a tiny one.
++const CASES: Array = [
++	[1, 2, 2],
++	[42, 10, 6],
++	[123456, 15, 9],
++	[2_000_000_000, 21, 12],
++]
++
++
++func test_legacy_mazes_match_golden() -> void:
++	var lines: Array[String] = [HEADER]
++	for case in CASES:
++		var rng := RandomNumberGenerator.new()
++		rng.seed = case[0]
++		var world := MazeGenerator.new(rng).generate(case[1], case[2])
++		lines.append("seed %d, %d x %d cells" % [case[0], case[1], case[2]])
++		lines.append_array(_picture(world))
++	compare_with_golden("\n".join(lines) + "\n", GOLDEN_PATH)
++
++
++func test_level_without_difficulty_gives_the_legacy_maze() -> void:
++	var level := LevelData.new()
++	level.maze_cols = 10
++	level.maze_rows = 6
++	var from_level := level.create_world(42)
++	var rng := RandomNumberGenerator.new()
++	rng.seed = 42
++	var legacy := MazeGenerator.new(rng).generate(10, 6)
++	assert_eq(_picture(from_level), _picture(legacy))
++
++
++## A `level_start` recorded before 2026-12-19 has no `maze_difficulty`; read as `LEGACY`, the
++## campaign level rebuilds the maze that was played, though the level now sets 20.
++func test_a_record_without_difficulty_rebuilds_the_old_campaign_maze() -> void:
++	var level: LevelData = load("res://src/data/levels/e1_maze_1.tres")
++	var rng := RandomNumberGenerator.new()
++	rng.seed = 42
++	var played := MazeGenerator.new(rng).generate(level.maze_cols, level.maze_rows)
++	assert_eq(_picture(level.create_world(42, LevelData.LEGACY)), _picture(played))
++	assert_ne(_picture(level.create_world(42)), _picture(played), "the level's own 20 differs")
++
++
++## The maze as text rows: `#` wall, `.` floor, `S` start, `G` goal.
++func _picture(world: GridWorld) -> Array[String]:
++	var rows: Array[String] = []
++	for y in world.height:
++		var row := ""
++		for x in world.width:
++			var tile := Vector2i(x, y)
++			if world.start.equals(GridPos.new(x, y)):
++				row += "S"
++			elif world.goal.equals(GridPos.new(x, y)):
++				row += "G"
++			else:
++				row += "#" if world.is_wall(tile) else "."
++		rows.append(row)
++	return rows
+diff --git a/game/tests/regression/test_maze_generator_golden.gd.uid b/game/tests/regression/test_maze_generator_golden.gd.uid
+new file mode 100644
+index 0000000..b6355e7
+--- /dev/null
++++ b/game/tests/regression/test_maze_generator_golden.gd.uid
+@@ -0,0 +1 @@
++uid://bprf7362dhxpp
+diff --git a/game/tests/visual/game-screen-map.md b/game/tests/visual/game-screen-map.md
+index df61f41..3b76e8b 100644
+--- a/game/tests/visual/game-screen-map.md
++++ b/game/tests/visual/game-screen-map.md
+@@ -4,7 +4,7 @@ What a play-check driver can touch on the game screen (`game/src/views/game_root
+ and what each control changes. Written from the code on 2026-12-04, before the first
+ driver (`~/.claude/CLAUDE.md` § Working a task, map a page before automating it). Update
+ it when a control is added or removed. Updated 2026-12-07 for blocks 4.1h, 4.1r, 4.1s, 4.1t
+-and 4.1u.
++and 4.1u, and 2026-12-19 for the maze lab (blocks 4.8 to 4.10).
+ 
+ ## Structure: controls and indicators, by state
+ 
+@@ -17,6 +17,7 @@ and 4.1u.
+ | **Edit mode** ("Edit rules", `ADR-0023`) | Tray: three "When" pieces and three "Do" pieces (drag onto a rule, or tap, then tap a rule). Per rule: checkbox "N", an edit card (drop target, drag source), "otherwise" (every rule but the first), Up, Down, Delete. "+ Repeat" and "+ Until stuck", or the loop line's "-", "+" (Repeat ×N only) and "Remove". "+ Add rule", "Done" | Help line above the tray; a chosen piece has a heavy frame and the others fade, with a note; Python text under the rules |
+ | **Map editor** (hero on the goal) | Route lines (select a stretch by click and shift-click, or Down, Up and Shift with them; the list has the keys when it opens), "Cut", "Undo", "Give the map to the bear" | Route drawn on the maze, status line; rule panel and strip hidden |
+ | **Bear walking** | Speed buttons and keys | Bear on the maze; the strip shows its route and lights the current step |
++| **Maze lab** (the owner's tool, any state; the hint does not name it) | Button "Maze lab ▲" (bottom-left above the strip; "▼" while open) opens the panel above it. Rows of buttons: Maze "New maze" (a fresh seed; greyed when the level fixes its seed); Size "Smaller", "Bigger" (through the preset sizes), "Level's own"; Difficulty "Easier", "Harder" (10 a step), "Level's own"; Look "Blocks", "Lines", "Hedge", "Sketch"; Sight "Full map", "Lamp, remembered", "Lamp only"; Lamp size "1", "2", "3", "5"; View "Top", "Tilted", "Diamond", "3D peek". None takes keyboard focus. Shortcut keys for the same: I (panel), `[` `]` (difficulty; opens the panel), M (next look), V (next sight), L (next lamp size) | The chosen button in each row starts with "▶"; the seed reads "seed N" or "seed N, fixed", the size "21 x 12, level" or "35 x 20, lab", the difficulty "80, lab" or "20, level"; Smaller and Bigger grey out at the smallest and largest preset; every maze button greys out on a hand-made level; New maze, the size and difficulty buttons grey out on the win screen and in the map editor, Level's own also while the level's own is in use, the lamp sizes while the full map is on. Then the maze's six measures and a shortcuts line. With a lamp, unlit tiles are black and remembered ones dimmed. In the Diamond view a compass beside the button names where each arrow key goes on screen |
+ | **Win overlay** | "Play again (R)", "Next maze (Enter)"; neither takes focus, so Space does nothing | Stars, presses, the bear's cost line by line (moves, bumps, Cuts) against the best, and honey jars: this walk and the saved total (`ADR-0033`) |
+ 
+ ## Duplicated labels (findings)
+@@ -42,5 +43,19 @@ and 4.1u.
+   in place.
+ - **Log cell tap:** a card above the strip says what happened in words and code, and its cause: the rule's own card as it fired, a key cap, or nothing; the cell gets a middle frame; telemetry `log_cell_opened`. A new cell, R or the bear's walk closes the scroll-back; R and the bear also close the card.
+ - **Wheel, drag or "more" button on the strip:** older or newer cells come in; reaching the end follows the newest again, as does any new cell.
++- **"New maze":** a fresh seed at the lab's size and difficulty: a new maze, the hero on the start, chalk, strip and badges cleared; telemetry `level_start` with the new seed, size and difficulty.
++- **"Smaller" or "Bigger":** the same seed at the next preset size, fitted to the screen; otherwise as `[` or `]`. "Level's own" goes back.
++- **A lab button does what its key does:** "Easier" and "Harder" are `[` and `]`, "Level's
++  own" remakes the same seed at the level's difficulty, a Look, Sight or Lamp size button
++  chooses that one directly.
++- **`[` or `]`:** the difficulty moves by 10 and the same seed is made again at it: a new
++  maze, the hero on the start, chalk, strip, badges and a playback cleared; telemetry
++  `level_start` with `maze_difficulty`. "Next maze" forgets the change. On the win screen
++  and in the map editor they do nothing, so the win screen waits for her choice.
++- **M:** only the drawing changes; the maze, the hero and the run stay.
++- **A View button:** the board turns and refits; the hero, chalk, route and fog turn with it; the keys still move along the grid. "3D peek" covers the board with the maze in 3D, its camera circling (drag to turn, the wheel to come closer), the hero ball following play; "Top" brings the board back.
++- **V or L:** the lamp changes and lights again from the hero; what was seen stays seen,
++  and after the exit the whole maze stays lit. R and "Play again" forget what the lamp
++  showed.
+ - **Esc:** waiting Gos dropped, a held Space ended, a running Repeat ends after the pass
+   playing now; a note says which.
+diff --git a/game/tests/visual/play-check-maze.md b/game/tests/visual/play-check-maze.md
+new file mode 100644
+index 0000000..dc34edb
+--- /dev/null
++++ b/game/tests/visual/play-check-maze.md
+@@ -0,0 +1,49 @@
++# Play check: the maze lab
++
++The visual half of the maze tests (blocks 4.8 to 4.10, 4.13, 4.14, 4.18 and 4.19; `ADR-0036` to `ADR-0038`). The
++automated tests prove what the generator, the lamp and the lab decide; this check proves
++the screen shows it. Controls are mapped in `game-screen-map.md`.
++
++## Run
++
++From the repository root. A game window opens for about 15 seconds.
++
++```bash
++~/.local/bin/godot --path game --resolution 1600x900 --script res://tests/visual/play_check_maze_driver.gd -- /tmp/nili-maze-check
++```
++
++The driver prints `LAB DIFFICULTY 80`, `LAB DIFFICULTY 20`, `STYLE Sketch`,
++`SIGHT lamp only, 3`, `LAB SIZE 35 x 20`, `NEW MAZE GREYED true SEED KEPT true`, `COMPASS SHOWN true`, `DIAMOND STYLE Hedge`, `PEEK WALLS 572 OF 572`, and ends with
++`PLAY CHECK DONE at 1,3`. Any other value is a fail
++before looking at the shots.
++
++## Look at, and what counts as a pass
++
++| Shot | Pass when |
++|---|---|
++| `m01-old-maze` | The 21 x 12 maze in blocks, the goal's flag in the bottom-right corner; only the "Maze lab ▲" button, bottom-left above the strip |
++| `m01-old-maze-grey` | Walls and floor told apart at a glance; the hero and the flag show |
++| `m02-lab-old-maze` | The panel opens upward from the button, which now reads "Maze lab ▼", and does not cover the hero. Rows: Difficulty "Easier none (old maze), level Harder Level's own"; Look with "▶ Blocks"; Sight with "▶ Full map"; Lamp size 1 2 3 5 greyed; the six measures; the shortcuts line |
++| `m03-difficulty-80` | A different, branchier maze; the flag is no longer in the corner; the difficulty reads "80, lab", a score near 80 and a decoy depth, not "none" |
++| `m04-difficulty-20` | Longer corridors and fewer branches than `m03`; the flag back in the far corner; "20, lab" |
++| `m05-look-lines` | The same maze as `m03`, panel closed, walls drawn as thin straight strokes with closed corners, no grid |
++| `m06-look-hedge` | Thick dark green walls with rounded, slightly uneven edges on a sand floor |
++| `m07-look-sketch` | Thin wavering strokes, as if drawn by hand; the corners still meet |
++| `m05` to `m07` `-grey` | In each greyscale copy, walls and floor are told apart at a glance, and the hero and flag still show |
++| `m08-lamp-remembered-2` | Black everywhere but a small lit patch round the hero, following the corridor, not through walls; the tiles lit at the start stay, dimmed |
++| `m08-lamp-remembered-2-grey` | The lit patch, the dimmed tiles and the black still read as three levels |
++| `m09-lamp-remembered-3-panel` | The panel is open: "▶ Blocks", "▶ Lamp, remembered", "▶ 3", lamp sizes not greyed; the lit patch reaches one step further along the corridor |
++| `m10-lamp-only-3` | Panel closed; only the lit patch shows; the start tiles are black again. The driver prints `SIGHT lamp only, 3` |
++| `m11-size-35x20` | A larger, finer maze filling the same area; the panel reads "35 x 20, lab" with Bigger greyed, "▶ Full map", and the measures of the new maze |
++| `m12-new-maze-greyed` | The same maze as `m11` (this level fixes seed 4242); "New maze" greyed beside "seed 4242, fixed" |
++| `m13-view-tilted` | The 21 x 12 maze squashed top to bottom; walls stand up with lighter tops and darker near sides; the hero two tiles down from the start |
++| `m13-view-tilted-grey` | Floor, wall tops and wall sides read as three levels of grey |
++| `m14-view-diamond` | The maze turned to a diamond with standing walls; beside "Maze lab ▲" a compass with Up pointing up and right, Right down and right |
++| `m15-view-diamond-hedge` | The same diamond in the Hedge look: flat green strokes, turned, no standing walls |
++| `m16-3d-peek` | The maze in 3D: shaded grey blocks on a light floor, seen at a slant, a blue goal post; the yellow hero ball near the start corner |
++| `m17-3d-peek-turned` | Two seconds later, the camera has circled: the same maze from another side |
++| every shot | The speed row is at the top of the right column; the rule cards are as before |
++
++## Records
++
++One dated file per run in `records/`: what was seen, and what was fixed.
+diff --git a/game/tests/visual/play_check_maze_driver.gd b/game/tests/visual/play_check_maze_driver.gd
+new file mode 100644
+index 0000000..a0842e7
+--- /dev/null
++++ b/game/tests/visual/play_check_maze_driver.gd
+@@ -0,0 +1,201 @@
++extends SceneTree
++## Drives the real game window through the maze lab's play check
++## (`game/tests/visual/play-check-maze.md`, blocks 4.8 to 4.10) and saves a screenshot at
++## each step. Keys go through Godot's input pipeline, as a player's would. A few shots also
++## get a greyscale copy, to check that each look reads without colour.
++##
++## Run from the repository root:
++##     ~/.local/bin/godot --path game --resolution 1600x900 \
++##         --script res://tests/visual/play_check_maze_driver.gd -- <output folder>
++
++## The third E1 maze's size, with a fixed seed so every run shows the same maze.
++const COLS := 21
++const ROWS := 12
++const SEED := 4242
++## A greyscale copy is made at this width, which keeps the per-pixel loop quick.
++const GREY_WIDTH := 800
++
++var _out := ""
++var _game: Node
++
++
++func _initialize() -> void:
++	var args := OS.get_cmdline_user_args()
++	_out = args[0] if args.size() > 0 else OS.get_user_data_dir().path_join("play_check_maze")
++	DirAccess.make_dir_recursive_absolute(_out)
++	_run.call_deferred()
++
++
++func _run() -> void:
++	var level := LevelData.new()
++	level.maze_cols = COLS
++	level.maze_rows = ROWS
++	level.maze_seed = SEED
++	level.tile_size = 0.0
++	var scene: PackedScene = load("res://src/views/game_root.tscn")
++	_game = scene.instantiate()
++	_game.level_data = level
++	_game.telemetry_enabled = false
++	_game.progress_directory = "user://test_progress"
++	root.add_child(_game)
++	await _settle(0.3)
++	await _shot("m01-old-maze", true)
++	var lab: MazeLab = _game._maze_lab
++	await _click(lab.get_open_button())
++	await _shot("m02-lab-old-maze")
++
++	# Block 4.13: the panel's buttons, clicked as the owner would. From the old maze, the
++	# first "Harder" gives 10; eight clicks reach 80.
++	for click in 8:
++		await _click(lab.get_harder_button())
++	await _settle(0.2)
++	print("LAB DIFFICULTY ", lab.effective_difficulty())
++	await _shot("m03-difficulty-80")
++	for click in 6:
++		await _click(lab.get_easier_button())
++	await _settle(0.2)
++	print("LAB DIFFICULTY ", lab.effective_difficulty())
++	await _shot("m04-difficulty-20")
++	for click in 6:
++		await _click(lab.get_harder_button())
++
++	# Each look: chosen on the panel, then the panel closed by its shortcut for the shot.
++	var looks := {1: "m05-look-lines", 2: "m06-look-hedge", 3: "m07-look-sketch"}
++	for index in looks:
++		await _click(lab.get_style_buttons()[index])
++		await _key(KEY_I)
++		await _settle(0.1)
++		await _shot(looks[index], true)
++		await _key(KEY_I)
++	print("STYLE ", _game._world_view.style.display_name)
++	await _click(lab.get_style_buttons()[0])
++
++	await _click(lab.get_sight_buttons()[1])
++	await _click(lab.get_open_button())
++	for direction in [KEY_DOWN, KEY_DOWN, KEY_RIGHT, KEY_RIGHT, KEY_DOWN, KEY_DOWN]:
++		await _key(direction)
++		await _settle(0.12)
++	await _settle(0.2)
++	await _shot("m08-lamp-remembered-2", true)
++	await _click(lab.get_open_button())
++	await _click(lab.get_lamp_buttons()[2])
++	await _settle(0.1)
++	await _shot("m09-lamp-remembered-3-panel")
++	await _click(lab.get_sight_buttons()[2])
++	await _click(lab.get_open_button())
++	await _settle(0.1)
++	print("SIGHT ", _game._world_view.get_sight().describe())
++	await _shot("m10-lamp-only-3")
++
++	# Block 4.14: back to the full map, two sizes bigger. This level fixes its seed so every
++	# run shows the same maze, so "New maze" must be greyed; the scene test
++	# `test_lab_new_maze_keeps_the_lab_size_and_difficulty` covers a random-seed level.
++	await _click(lab.get_open_button())
++	await _click(lab.get_sight_buttons()[0])
++	await _click(lab.get_bigger_button())
++	await _click(lab.get_bigger_button())
++	await _settle(0.3)
++	var size := lab.effective_size()
++	print("LAB SIZE %d x %d" % [size.x, size.y])
++	await _shot("m11-size-35x20")
++	var before: int = _game._maze_seed
++	await _click(lab.get_new_maze_button())
++	await _settle(0.3)
++	print(
++		"NEW MAZE GREYED ",
++		lab.get_new_maze_button().disabled,
++		" SEED KEPT ",
++		_game._maze_seed == before
++	)
++	await _shot("m12-new-maze-greyed")
++
++	# Blocks 4.18 and 4.19 (`ADR-0039`): back to the level's size, then each angle, walking
++	# a few steps so the hero shows away from the corner, then the 3D peek.
++	await _click(lab.get_level_size_button())
++	for direction in [KEY_DOWN, KEY_DOWN, KEY_RIGHT, KEY_RIGHT]:
++		await _key(direction)
++		await _settle(0.12)
++	await _click(lab.get_view_buttons()[1])
++	await _click(lab.get_open_button())
++	await _settle(0.2)
++	await _shot("m13-view-tilted", true)
++	await _click(lab.get_open_button())
++	await _click(lab.get_view_buttons()[2])
++	await _click(lab.get_open_button())
++	await _settle(0.2)
++	print("COMPASS SHOWN ", lab.get_compass().visible)
++	await _shot("m14-view-diamond")
++	await _click(lab.get_open_button())
++	await _click(lab.get_style_buttons()[2])
++	await _click(lab.get_open_button())
++	await _settle(0.2)
++	print("DIAMOND STYLE ", _game._world_view.style.display_name)
++	await _shot("m15-view-diamond-hedge")
++	await _click(lab.get_open_button())
++	await _click(lab.get_style_buttons()[0])
++	await _click(lab.get_view_buttons()[3])
++	await _click(lab.get_open_button())
++	await _settle(1.5)
++	print("PEEK WALLS ", _game._maze_3d.wall_count(), " OF ", _game._world.get_walls().size())
++	await _shot("m16-3d-peek")
++	await _settle(2.0)
++	await _shot("m17-3d-peek-turned")
++	await _click(lab.get_open_button())
++	await _click(lab.get_view_buttons()[0])
++	var hero: GridPos = _game.get_current_grid_position()
++	print("PLAY CHECK DONE at %d,%d" % [hero.x, hero.y])
++	quit()
++
++
++## A left click on a button's centre, through the viewport's input, as a mouse would.
++func _click(button: Button) -> void:
++	await process_frame
++	var at := button.get_global_rect().get_center()
++	for pressed in [true, false]:
++		var event := InputEventMouseButton.new()
++		event.button_index = MOUSE_BUTTON_LEFT
++		event.pressed = pressed
++		event.button_mask = MOUSE_BUTTON_MASK_LEFT if pressed else 0
++		event.position = at
++		event.global_position = at
++		root.push_input(event, true)
++		await process_frame
++	await _settle(0.1)
++
++
++## One key press and release through the input pipeline.
++func _key(keycode: Key) -> void:
++	for pressed in [true, false]:
++		var event := InputEventKey.new()
++		event.keycode = keycode
++		event.physical_keycode = keycode
++		event.pressed = pressed
++		Input.parse_input_event(event)
++		await process_frame
++
++
++func _settle(seconds: float) -> void:
++	await create_timer(seconds).timeout
++
++
++## Saves the window; with `grey`, also a smaller greyscale copy.
++func _shot(name: String, grey: bool = false) -> void:
++	await RenderingServer.frame_post_draw
++	var image := root.get_texture().get_image()
++	var path := _out.path_join(name + ".png")
++	image.save_png(path)
++	print("shot ", path)
++	if grey:
++		_save_grey(image, _out.path_join(name + "-grey.png"))
++
++
++func _save_grey(image: Image, path: String) -> void:
++	var copy := image.duplicate() as Image
++	var height := roundi(copy.get_height() * float(GREY_WIDTH) / copy.get_width())
++	copy.resize(GREY_WIDTH, height)
++	for y in copy.get_height():
++		for x in copy.get_width():
++			var luminance := copy.get_pixel(x, y).get_luminance()
++			copy.set_pixel(x, y, Color(luminance, luminance, luminance))
++	copy.save_png(path)
++	print("shot ", path)
+diff --git a/game/tests/visual/play_check_maze_driver.gd.uid b/game/tests/visual/play_check_maze_driver.gd.uid
+new file mode 100644
+index 0000000..a743d95
+--- /dev/null
++++ b/game/tests/visual/play_check_maze_driver.gd.uid
+@@ -0,0 +1 @@
++uid://cigfkq48dk4k7
+diff --git a/game/tests/visual/records/2026-12-19-maze.md b/game/tests/visual/records/2026-12-19-maze.md
+new file mode 100644
+index 0000000..805bb18
+--- /dev/null
++++ b/game/tests/visual/records/2026-12-19-maze.md
+@@ -0,0 +1,94 @@
++# Maze lab play check, 2026-12-19
++
++First run of `play-check-maze.md`, for blocks 4.8 to 4.10 (`ADR-0036` to `ADR-0038`).
++Godot 4.7.2, 1600x900.
++
++## Printed lines
++
++All matched the procedure: `LAB DIFFICULTY 80`, `LAB DIFFICULTY 20`, `STYLE Sketch`,
++`SIGHT lamp only, 3`, `PLAY CHECK DONE at 1,3`.
++
++## Seen
++
++- m01: pass. The old maze in blocks, flag bottom-right.
++- m02: pass. Panel bottom-left above the strip; "Difficulty none (old maze), level";
++  score 39, 4 choices on the route, deepest false path 114, no decoy, dead ends 4%.
++- m03: pass. Branchier maze; the flag moved to the middle right. "Difficulty 80, lab";
++  score 79, 20 choices, decoy 50.
++- m04: pass. Longer corridors; flag back in the corner; "Difficulty 20, lab", score 41.
++  At this size no candidate scores much below about 27, so 20 gets the lowest found.
++- m05 to m07: pass. Lines: thin strokes, closed corners. Hedge: thick green, rounded,
++  uneven. Sketch: thin wavering strokes. The greyscale copies of all three read at a
++  glance, with hero and flag visible.
++- m08: pass. Black but a small patch round the hero along the corridor; the two tiles lit
++  at the start stay, dimmed grey. The greyscale copy keeps three levels.
++- m09: pass. The patch reaches one step further.
++- m10: pass. Only the patch; the start tiles are black again.
++
++## Found while building the check
++
++- The lab panel first sat top-left over the maze and covered the hero at the start. It
++  now sits bottom-left above the strip.
++- "I: maze lab" at the end of the controls hint was cut off by the program column at
++  1600 wide. The lab is the owner's tool, so the hint leaves it out (`ADR-0036`).
++- The driver first pressed `]` nine times expecting 80; from an old maze the first press
++  gives 10, so it took 90. The driver now presses eight times.
++
++## Second run, after the design review (same day)
++
++Printed lines matched again. Added shot `m01-old-maze-grey`: pass, the Blocks look reads
++in greyscale with hero and flag visible, so all four looks are now checked without colour.
++The other shots were not looked at again, since their printed values matched; the review's code fixes (a lamp change keeps what
++was seen, the difficulty keys wait on the win screen) are pinned by automated tests, each
++seen to fail on a planted break.
++
++## Third run, block 4.13: the lab as a panel of buttons (same day)
++
++The owner asked for buttons instead of keys to remember. The driver now clicks the
++panel's buttons through the viewport. Printed lines matched.
++
++- m01: pass. Only the "Maze lab ▲" button shows, bottom-left above the strip.
++- m02: pass. The panel opens upward; "Level's own" and the lamp sizes are greyed; ▶ marks
++  Blocks and Full map.
++- m03: pass. "80, lab", score 79, decoy 50.
++- m09: pass. ▶ on Blocks, "Lamp, remembered" and 3; lamp sizes not greyed.
++- Found: the panel's default background let the maze show through the text. It now has a
++  solid dark background; m03, taken after the change, reads cleanly over the maze. m02 and
++  m09 above were seen before it.
++- m04 to m08 and m10 were not looked at again; their printed values matched and only
++  the panel changed.
++
++## Fourth run, block 4.14: new maze and sizes (same day)
++
++Printed lines matched, with the new `LAB SIZE 35 x 20` and
++`NEW MAZE GREYED true SEED KEPT true`.
++
++- m11: pass. A 35 x 20 maze fills the same area; "35 x 20, lab", Bigger greyed, the
++  measures of the bigger maze (route 244 steps, 38 choices).
++- m12: pass. The same maze; "New maze" greyed beside "seed 4242, fixed". This check's level
++  fixes its seed, so a working New maze is covered by the scene test on a random-seed
++  level instead.
++- Found: the first driver expected New maze to work here; a level that fixes its seed
++  keeps it (pinned by `test_hand_over.gd`), so the button now greys out on such levels.
++- Desktop time to make one maze, 3 seeds each: 21 x 12 about 80 to 90 ms, 28 x 16 about
++  150 to 225 ms, 35 x 20 about 330 ms. The web build is not timed.
++- m01 to m10 were not looked at again; their printed values matched.
++
++## Fifth run, blocks 4.18 and 4.19: view angles and the 3D peek (same day)
++
++Printed lines matched, with the new `COMPASS SHOWN true`, `DIAMOND STYLE Hedge` and
++`PEEK WALLS 572 OF 572`.
++
++- m13: pass. The maze squashed top to bottom, walls standing with lighter tops and dark
++  near sides. The greyscale copy keeps floor, tops and sides as three greys.
++- m14: pass. The diamond with standing walls; the compass shows Up to the upper right,
++  Right to the lower right, Left to the upper left, Down to the lower left.
++- m15: pass. The Hedge look flat and turned, no standing walls.
++- m16, m17: pass. Shaded blocks in perspective, the goal post, the hero ball small near
++  the far start corner; two seconds later the camera has circled to another side.
++- Found: the first peek stood too far off, its walls were one dark shade and the hero was
++  hard to find. The camera now sits closer, the walls are lighter so their faces shade,
++  and the hero ball is bigger and unlit.
++- Found: the driver first clicked the Hedge button with the panel closed, so m15 showed
++  Blocks. It now opens the panel first and prints the look.
++- m01 to m12 were not looked at again; their printed values matched.

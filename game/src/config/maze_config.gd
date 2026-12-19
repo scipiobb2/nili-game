@@ -4,6 +4,13 @@ class_name MazeConfig
 ## lab's lamp sizes (`ADR-0036`, `ADR-0038`). Values live in `config/maze.tres`. The score's
 ## caps and weights are first guesses, to be tuned by play (`design/maze-research.md`).
 
+## Which version of the settings below that decide a maze (the dial, the decoy, the score).
+## Raise it whenever one of them changes: telemetry records it with each maze, so a seed
+## is rebuilt with the settings it was made with, and
+## `tests/regression/test_maze_config_version.gd` fails until the new version and its
+## settings are added there.
+@export var generator_version: int = 1
+
 @export_group("Difficulty dial")
 ## How many mazes are made from one seed; the one nearest the target is kept.
 @export var candidates: int = 12
@@ -62,3 +69,33 @@ class_name MazeConfig
 	Vector2i(28, 16),
 	Vector2i(35, 20),
 ]
+
+
+## What is wrong with these settings, one line each; empty when they can be used. The
+## analyzer refuses to score with any problem (push review, 2026-12-19: a tortuosity cap
+## of 1 divided by zero).
+func problems() -> Array[String]:
+	var found: Array[String] = []
+	if candidates < 1:
+		found.append("candidates must be at least 1")
+	for share in [newest_chance_easy, newest_chance_hard]:
+		if share < 0.0 or share > 1.0:
+			found.append("newest_chance_easy and _hard must be 0 to 1")
+	if tortuosity_cap <= 1.0:
+		found.append("tortuosity_cap must be above 1")
+	for cap in [decisions_cap, deepest_branch_cap, decoy_cap]:
+		if cap <= 0:
+			found.append("decisions_cap, deepest_branch_cap and decoy_cap must be above 0")
+	if dead_end_cap <= 0.0:
+		found.append("dead_end_cap must be above 0")
+	var weights := [
+		tortuosity_weight, decisions_weight, deepest_branch_weight, decoy_weight, dead_end_weight
+	]
+	var total := 0.0
+	for weight in weights:
+		if weight < 0.0:
+			found.append("score weights must not be negative")
+		total += weight
+	if total <= 0.0:
+		found.append("at least one score weight must be above 0")
+	return found

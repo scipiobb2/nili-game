@@ -1,0 +1,409 @@
+commit 540900e981b762aa2dddb36a5166ba17c0223dd0
+Author: boris <scipiobb2@gmail.com>
+Date:   Sat Dec 19 14:31:53 2026 -0500
+
+    Note that ADR-0040 joins block 4.21's design review
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+ _meta/plans/bootstrap.md | 4 +++-
+ 1 file changed, 3 insertions(+), 1 deletion(-)
+
+commit 35a097fd3c52d0a848a04e59c843b2a47845dbeb
+Author: boris <scipiobb2@gmail.com>
+Date:   Sat Dec 19 14:31:45 2026 -0500
+
+    Record the capabilities roadmap: ADR-0040 and blocks 4.21 to 4.27
+    
+    The owner accepted the catalogue's five recommendations and asked for
+    the whole catalogue step by step, with a comfortable UX. ADR-0040 records
+    it; ADR-0010 is marked reopened in part (facing and turns). The plan
+    starts with 4.21, the rule editor at scale, then the first slice in
+    order, each block closed by a UX review.
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+ _meta/decisions/ADR-0010-moves-and-facing.md     |  5 ++
+ _meta/decisions/ADR-0040-capabilities-roadmap.md | 63 ++++++++++++++++++++++++
+ _meta/plans/bootstrap.md                         | 42 ++++++++++++++--
+ 3 files changed, 106 insertions(+), 4 deletions(-)
+
+commit 0123ec060d6fc0d6551318dc6227225822f5cdc2
+Author: boris <scipiobb2@gmail.com>
+Date:   Sat Dec 19 14:26:13 2026 -0500
+
+    Revise the capabilities catalogue after two Codex reviews
+    
+    Run 1 found 20 problems, run 2 found 11 more in the revision; all fixed.
+    Random choice now comes with the crossroads condition and shared seeded
+    draws; the exit sense steps out; breadcrumbs and passage marks are kept
+    apart; an execution family (X1 progress, X2 turn clock, X3 world replay)
+    records what several capabilities reopen. Evidence and dispositions in
+    _meta/audits/design-batch-review-2026-12-19-b/.
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+ .../design-batch-review-2026-12-19-b/brief-2.txt   |    9 +
+ .../design-batch-review-2026-12-19-b/brief.txt     |   21 +
+ .../design-batch-review-2026-12-19-b/console-2.log |    3 +
+ .../design-batch-review-2026-12-19-b/console.log   |    3 +
+ .../design-batch-review-2026-12-19-b/review.md     |   70 +
+ .../root-request.jsonl                             |    4 +
+ .../run-1/reads.jsonl                              |    1 +
+ .../run-1/request.txt                              |   25 +
+ .../run-1/result.md                                |  169 +
+ .../run-1/run.json                                 |   67 +
+ .../run-1/snapshots.json                           |   12 +
+ .../run-1/stderr.txt                               | 4967 ++++++++++++++++++++
+ .../run-1/stdout.txt                               |  169 +
+ .../run-2/reads.jsonl                              |    2 +
+ .../run-2/request.txt                              |   13 +
+ .../run-2/result.md                                |   61 +
+ .../run-2/run.json                                 |   73 +
+ .../run-2/snapshots.json                           |   17 +
+ .../run-2/stderr.txt                               | 3301 +++++++++++++
+ .../run-2/stdout.txt                               |   61 +
+ _meta/plans/bootstrap.md                           |    2 +-
+ design/capabilities.md                             |  415 +-
+ 22 files changed, 9286 insertions(+), 179 deletions(-)
+
+commit a8eb8f37e9f79c212f2e567aad21b4ea11704e04
+Author: boris <scipiobb2@gmail.com>
+Date:   Sat Dec 19 14:18:19 2026 -0500
+
+    Draft the capabilities catalogue; plan memory and exploring in the dark
+    
+    design/capabilities.md (block 4.16): the hero's senses, actions, memory,
+    random choice, structures and later world elements, from four research
+    passes, with a recommended first slice and open decisions. Codex review
+    running. Block 4.20 records the owner's next topic: data structures with
+    everyday pictures, and exploring in the dark with helpers.
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+ INDEX.md                 |   3 +-
+ _meta/plans/bootstrap.md |  20 ++++
+ design/capabilities.md   | 295 +++++++++++++++++++++++++++++++++++++++++++++++
+ 3 files changed, 317 insertions(+), 1 deletion(-)
+
+commit edf3b93291e3e2e5e199ee73655191c2ca82d7bd
+Author: boris <scipiobb2@gmail.com>
+Date:   Sat Dec 19 13:58:49 2026 -0500
+
+    Add view angles and a 3D peek to the maze lab (blocks 4.18, 4.19)
+    
+    The owner wanted to see mazes from other angles, and a peek at 3D.
+    
+    - View row: Top, Tilted, Diamond. One linear map turns the board, so the
+      hero, chalk, route and fog turn with it; Blocks walls stand up, far
+      first, darker sides and lighter tops; hidden walls stay out of the fog.
+    - The keys still move along the grid; a compass names where each goes
+      in the Diamond view.
+    - 3D peek: the maze built from blocks in Godot 3D, a circling camera
+      (drag, wheel) and a hero ball that follows play. A look only.
+    
+    ADR-0039. Each new check was seen to fail on a planted break; play-check
+    shots m13 to m17.
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+ _meta/decisions/ADR-0037-maze-styles.md            |   4 +-
+ .../decisions/ADR-0039-view-angles-and-3d-peek.md  |  51 ++++++
+ _meta/plans/bootstrap.md                           |   8 +
+ game/src/config/maze.tres                          |   3 +
+ game/src/config/maze_config.gd                     |   8 +
+ game/src/views/game_root.gd                        |  58 ++++++-
+ game/src/views/ui/maze_lab.gd                      |  47 +++++-
+ game/src/views/ui/view_compass.gd                  |  51 ++++++
+ game/src/views/ui/view_compass.gd.uid              |   1 +
+ game/src/views/world/maze_3d_peek.gd               | 179 +++++++++++++++++++++
+ game/src/views/world/maze_3d_peek.gd.uid           |   1 +
+ .../src/views/world/painters/block_wall_painter.gd |  56 ++++++-
+ game/src/views/world/painters/wall_painter.gd      |  20 +++
+ game/src/views/world/view_angle.gd                 |  81 ++++++++++
+ game/src/views/world/view_angle.gd.uid             |   1 +
+ game/src/views/world/world_view.gd                 |  43 ++++-
+ game/tests/integration/test_game_root_scene.gd     |  34 ++++
+ game/tests/unit/test_maze_views.gd                 | 106 ++++++++++++
+ game/tests/unit/test_maze_views.gd.uid             |   1 +
+ game/tests/visual/game-screen-map.md               |   3 +-
+ game/tests/visual/play-check-maze.md               |  12 +-
+ game/tests/visual/play_check_maze_driver.gd        |  34 ++++
+ game/tests/visual/records/2026-12-19-maze.md       |  19 +++
+ 23 files changed, 807 insertions(+), 14 deletions(-)
+
+commit bbdc85f25ffe1f68d4d817399004cc87c5fd3a9b
+Author: boris <scipiobb2@gmail.com>
+Date:   Sat Dec 19 13:46:47 2026 -0500
+
+    Correct the cost of other maze shapes; add them to the backlog
+    
+    The owner challenged ADR-0037's claim that new shapes change the rules.
+    They do not: every rule is relative to the hero. The cost is the world
+    model, the controls and the direction names in log, code and cards.
+    Block 4.17 records it.
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+ _meta/decisions/ADR-0037-maze-styles.md | 9 +++++++--
+ _meta/plans/bootstrap.md                | 5 +++++
+ 2 files changed, 12 insertions(+), 2 deletions(-)
+
+commit 5c6bf5f964fbce94db3a28a54f9328fbe49eaeba
+Author: boris <scipiobb2@gmail.com>
+Date:   Sat Dec 19 13:43:56 2026 -0500
+
+    Put the look-back missed mark on the backlog; plan the capabilities design
+    
+    Block 4.15 records why chalk failed to seal branches in the owner's play
+    (take it moves the hero before chalk it looks; 0 too-late marks) and
+    the four options weighed, set aside by the owner. Block 4.16 is the
+    owner's next step: a /design catalogue of the hero's capabilities.
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+ _meta/plans/bootstrap.md | 21 ++++++++++++++++++++-
+ 1 file changed, 20 insertions(+), 1 deletion(-)
+
+commit 37eae388ebf0efa3431328140b38bca2a5165fee
+Author: boris <scipiobb2@gmail.com>
+Date:   Sat Dec 19 13:21:35 2026 -0500
+
+    Add New maze and maze sizes to the maze lab (block 4.14)
+    
+    The owner wanted to redraw a maze easily and to try different sizes.
+    
+    - "New maze": a fresh seed at the lab's size and difficulty; greyed on a
+      level that fixes its seed, which keeps it.
+    - "Smaller", "Bigger", "Level's own": the same seed through six preset
+      sizes, 6 x 4 to 35 x 20 (lab_sizes in config/maze.tres).
+    - MazeSpec carries size, seed and difficulty to the builder and to
+      telemetry; level_start now records maze_cols and maze_rows.
+    
+    A 35 x 20 maze takes about 330 ms on the desktop. Each new check was
+    seen to fail on a planted break; play-check shots m11 and m12.
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+ _meta/decisions/ADR-0036-maze-difficulty-dial.md |   4 +-
+ _meta/plans/bootstrap.md                         |   8 ++
+ design/telemetry.md                              |   2 +-
+ game/src/config/maze.tres                        |   1 +
+ game/src/config/maze_config.gd                   |  11 ++
+ game/src/data/level_data.gd                      |  60 +++++++---
+ game/src/data/telemetry_sink.gd                  |  28 ++---
+ game/src/entities/maze_spec.gd                   |  30 +++++
+ game/src/entities/maze_spec.gd.uid               |   1 +
+ game/src/views/game_root.gd                      |  51 +++++---
+ game/src/views/ui/maze_lab.gd                    | 143 ++++++++++++++++++++---
+ game/tests/integration/test_game_root_scene.gd   |  38 +++++-
+ game/tests/unit/test_maze_look_and_sight.gd      |  87 ++++++++++++--
+ game/tests/unit/test_telemetry_sink.gd           |   9 +-
+ game/tests/visual/game-screen-map.md             |   4 +-
+ game/tests/visual/play-check-maze.md             |   7 +-
+ game/tests/visual/play_check_maze_driver.gd      |  22 ++++
+ game/tests/visual/records/2026-12-19-maze.md     |  16 +++
+ 18 files changed, 444 insertions(+), 78 deletions(-)
+
+commit 50fcec2d503371527ebe6f9a76463527153ee655
+Author: boris <scipiobb2@gmail.com>
+Date:   Sat Dec 19 12:33:04 2026 -0500
+
+    Make the maze lab a panel of buttons (block 4.13)
+    
+    The owner found the lab's keys too many to remember. A "Maze lab" button
+    now opens rows of buttons for difficulty, look, sight and lamp size; the
+    chosen one is marked with a triangle, so it reads without colour. The keys
+    stay as shortcuts. No button takes keyboard focus. The difficulty buttons
+    grey out on the win screen and in the map editor. lab_button_visible in
+    config/maze.tres hides the button before she plays.
+    
+    Each new check was seen to fail on a planted break; the play check now
+    clicks the buttons.
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+ _meta/decisions/ADR-0036-maze-difficulty-dial.md |  13 +-
+ _meta/plans/bootstrap.md                         |   5 +
+ game/src/config/maze.tres                        |   1 +
+ game/src/config/maze_config.gd                   |   4 +-
+ game/src/views/game_root.gd                      |  15 +-
+ game/src/views/ui/maze_lab.gd                    | 266 +++++++++++++++++++----
+ game/tests/integration/test_game_root_scene.gd   |   4 +-
+ game/tests/unit/test_maze_look_and_sight.gd      |  65 +++++-
+ game/tests/visual/game-screen-map.md             |   5 +-
+ game/tests/visual/play-check-maze.md             |  16 +-
+ game/tests/visual/play_check_maze_driver.gd      |  64 ++++--
+ game/tests/visual/records/2026-12-19-maze.md     |  16 ++
+ 12 files changed, 387 insertions(+), 87 deletions(-)
+
+commit 5f360591c53374d7cd6b5fdc701e967e84c83239
+Author: boris <scipiobb2@gmail.com>
+Date:   Sat Dec 19 12:05:55 2026 -0500
+
+    Fix the maze design review's fourteen findings
+    
+    Codex reviewed ADR-0036 to ADR-0038 and the maze research (core-rule 12).
+    
+    - Replay: a record without maze_difficulty rebuilds the old maze; a
+      fixed-seed level now records its seed; rebuild names the build's config.
+    - A lamp change keeps what was seen and the exit's light.
+    - The difficulty keys do nothing on the win screen (R10).
+    - Wording: decoy definition, hypotheses labelled, masks are generator
+      changes, chalk and loops, style registration, unmeasured web timing.
+    - Greyscale Blocks shot added to the maze play check.
+    
+    Each code fix's test was seen to fail on a planted break.
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+ .../design-batch-review-2026-12-19/brief.txt       |   22 +
+ .../design-batch-review-2026-12-19/console.log     |    3 +
+ .../design-batch-review-2026-12-19/review.md       |   36 +
+ .../root-request.jsonl                             |    4 +
+ .../run-1/reads.jsonl                              |    4 +
+ .../run-1/request.txt                              |   26 +
+ .../design-batch-review-2026-12-19/run-1/result.md |   39 +
+ .../design-batch-review-2026-12-19/run-1/run.json  |   85 +
+ .../run-1/snapshots.json                           |   27 +
+ .../run-1/stderr.txt                               | 6256 ++++++++++++++++++++
+ .../run-1/stdout.txt                               |   39 +
+ _meta/decisions/ADR-0036-maze-difficulty-dial.md   |   32 +-
+ _meta/decisions/ADR-0037-maze-styles.md            |   24 +-
+ _meta/decisions/ADR-0038-lamp-sight-prototype.md   |    3 +-
+ _meta/plans/bootstrap.md                           |    9 +-
+ design/maze-research.md                            |   29 +-
+ design/requirements.md                             |    3 +-
+ design/telemetry.md                                |    2 +-
+ game/src/data/maze_style.gd                        |    5 +-
+ game/src/views/game_root.gd                        |    8 +-
+ game/src/views/ui/maze_lab.gd                      |    6 +-
+ game/src/views/world/sight.gd                      |    7 +
+ game/src/views/world/world_view.gd                 |    7 +-
+ game/tests/integration/test_game_root_scene.gd     |   12 +
+ .../tests/regression/test_maze_generator_golden.gd |   11 +
+ game/tests/unit/test_maze_look_and_sight.gd        |   14 +
+ game/tests/visual/game-screen-map.md               |   12 +-
+ game/tests/visual/play-check-maze.md               |    1 +
+ game/tests/visual/play_check_maze_driver.gd        |    2 +-
+ game/tests/visual/records/2026-12-19-maze.md       |    8 +
+ 30 files changed, 6684 insertions(+), 52 deletions(-)
+
+commit 9ad839b55423bef11685847ddca653d7e8c06bb8
+Author: boris <scipiobb2@gmail.com>
+Date:   Sat Dec 19 11:57:37 2026 -0500
+
+    Make mazes harder, give them looks, and try a lamp (blocks 4.8-4.10)
+    
+    The owner found even the big maze too clear to solve and asked for
+    harder mazes on a dial, maze-book looks, and a try at limiting sight.
+    
+    - Difficulty 0-100 per level: a growing-tree generator, the goal at the
+      farthest tile, decoys near the exit, best of 12 measured candidates
+      (ADR-0036). E1 mazes at 20, 50, 80; old seeds keep their mazes,
+      pinned by a golden test. Telemetry adds maze_difficulty.
+    - Looks as MazeStyle files with two painters: Blocks, Lines, Hedge,
+      Sketch (ADR-0037).
+    - A lamp prototype, full map still the default (ADR-0038).
+    - The maze lab keys I, [ ], M, V, L for the owner; a new play check.
+    
+    Every new check was seen to fail on a planted break. Taken on
+    recommendation; the owner reviews ADR-0036 to ADR-0038.
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+ _meta/decisions/ADR-0036-maze-difficulty-dial.md   |  64 ++++++++
+ _meta/decisions/ADR-0037-maze-styles.md            |  48 ++++++
+ _meta/decisions/ADR-0038-lamp-sight-prototype.md   |  48 ++++++
+ _meta/plans/bootstrap.md                           |  28 +++-
+ design/maze-research.md                            |   3 +-
+ design/telemetry.md                                |   2 +-
+ game/src/config/maze.tres                          |  25 +++
+ game/src/config/maze_config.gd                     |  43 ++++++
+ game/src/config/maze_config.gd.uid                 |   1 +
+ game/src/data/level_data.gd                        |  26 +++-
+ game/src/data/levels/e1_maze_1.tres                |   1 +
+ game/src/data/levels/e1_maze_2.tres                |   1 +
+ game/src/data/levels/e1_maze_3.tres                |   1 +
+ game/src/data/maze_style.gd                        |  30 ++++
+ game/src/data/maze_style.gd.uid                    |   1 +
+ game/src/data/styles/blocks.tres                   |  12 ++
+ game/src/data/styles/hedge.tres                    |  13 ++
+ game/src/data/styles/lines.tres                    |  13 ++
+ game/src/data/styles/sketch.tres                   |  13 ++
+ game/src/data/telemetry_sink.gd                    |  13 +-
+ game/src/entities/maze_metrics.gd                  |  73 +++++++++
+ game/src/entities/maze_metrics.gd.uid              |   1 +
+ game/src/logic/lamp.gd                             |  36 +++++
+ game/src/logic/lamp.gd.uid                         |   1 +
+ game/src/logic/maze_analyzer.gd                    | 132 ++++++++++++++++
+ game/src/logic/maze_analyzer.gd.uid                |   1 +
+ game/src/logic/maze_generator.gd                   |  31 +++-
+ game/src/logic/maze_maker.gd                       |  70 +++++++++
+ game/src/logic/maze_maker.gd.uid                   |   1 +
+ game/src/logic/path_finder.gd                      |  36 ++++-
+ game/src/views/game_root.gd                        |  52 ++++++-
+ game/src/views/ui/maze_lab.gd                      | 133 ++++++++++++++++
+ game/src/views/ui/maze_lab.gd.uid                  |   1 +
+ .../src/views/world/painters/block_wall_painter.gd |   9 ++
+ .../views/world/painters/block_wall_painter.gd.uid |   1 +
+ game/src/views/world/painters/line_wall_painter.gd |  51 +++++++
+ .../views/world/painters/line_wall_painter.gd.uid  |   1 +
+ game/src/views/world/painters/wall_painter.gd      |  26 ++++
+ game/src/views/world/painters/wall_painter.gd.uid  |   1 +
+ game/src/views/world/sight.gd                      |  70 +++++++++
+ game/src/views/world/sight.gd.uid                  |   1 +
+ game/src/views/world/world_view.gd                 | 107 ++++++++++---
+ game/tests/integration/test_game_root_scene.gd     |  47 ++++++
+ game/tests/regression/golden/maze_generator.txt    |  67 ++++++++
+ game/tests/regression/golden_test.gd               |  31 ++++
+ game/tests/regression/golden_test.gd.uid           |   1 +
+ .../tests/regression/test_maze_generator_golden.gd |  53 +++++++
+ .../regression/test_maze_generator_golden.gd.uid   |   1 +
+ game/tests/unit/maze_test.gd                       |  34 +++++
+ game/tests/unit/maze_test.gd.uid                   |   1 +
+ game/tests/unit/test_maze_difficulty.gd            | 170 +++++++++++++++++++++
+ game/tests/unit/test_maze_difficulty.gd.uid        |   1 +
+ game/tests/unit/test_maze_look_and_sight.gd        | 147 ++++++++++++++++++
+ game/tests/unit/test_maze_look_and_sight.gd.uid    |   1 +
+ game/tests/unit/test_telemetry_sink.gd             |   7 +
+ game/tests/visual/game-screen-map.md               |   9 +-
+ game/tests/visual/play-check-maze.md               |  39 +++++
+ game/tests/visual/play_check_maze_driver.gd        | 121 +++++++++++++++
+ game/tests/visual/play_check_maze_driver.gd.uid    |   1 +
+ game/tests/visual/records/2026-12-19-maze.md       |  35 +++++
+ 60 files changed, 1941 insertions(+), 46 deletions(-)
+
+commit e569d87e8f72b6ee871d189da37513b34a128ecf
+Author: boris <scipiobb2@gmail.com>
+Date:   Sat Dec 19 11:28:04 2026 -0500
+
+    Record the maze research: difficulty, style and visibility
+    
+    The owner finds the mazes too easy and too plain. Three research passes
+    on 2026-12-19, kept as reference in design/maze-research.md: generator
+    levers and metrics, a catalogue of maze-book styles (skin or new shape),
+    and a visibility dial. No decision yet.
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+ INDEX.md                |   3 +-
+ design/maze-research.md | 133 ++++++++++++++++++++++++++++++++++++++++++++++++
+ 2 files changed, 135 insertions(+), 1 deletion(-)
+
+commit 5e0f34e3df9e59059bd82b2feeb8e8c6e7092abf
+Author: boris <scipiobb2@gmail.com>
+Date:   Wed Dec 9 13:14:48 2026 -0500
+
+    Hand off session 5: resume pointer, brief and plan status
+    
+    Session 5 closed: the governance revisit, blocks 4.1m to 4.1q, 4.6 and 4.7,
+    pushed to 1b208d7 with CI green. The pointer says what waits on the owner and
+    that 4.1x is next once the owner has played.
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+ _meta/brief.md           |  2 +-
+ _meta/plans/bootstrap.md |  2 +-
+ _meta/session-state.md   | 58 +++++++++++++++++++-----------------------------
+ 3 files changed, 25 insertions(+), 37 deletions(-)

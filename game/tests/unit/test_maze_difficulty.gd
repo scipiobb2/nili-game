@@ -168,3 +168,75 @@ func _floor_tiles(world: GridWorld) -> Array[Vector2i]:
 			if world.is_walkable(Vector2i(x, y)):
 				tiles.append(Vector2i(x, y))
 	return tiles
+
+
+# Push review, 2026-12-19: the maker keeps exactly the nearest score, the first of equals,
+# and a wanted decoy before a nearer score; shown with scores the test chooses.
+func test_maker_keeps_the_nearest_score_and_a_wanted_decoy_first() -> void:
+	assert_eq(
+		_winner([70, 51, 49], [false, false, false], 50, false), 1, "51 is nearest; 49 ties later"
+	)
+	assert_eq(
+		_winner([50, 90, 30], [false, true, true], 50, true), 2, "a decoy first, then nearest"
+	)
+	assert_eq(
+		_winner([80, 52, 60], [false, false, false], 50, true), 1, "no decoy anywhere: nearest"
+	)
+	assert_eq(_winner([50, 90, 30], [false, true, true], 50, false), 0, "decoys not wanted")
+
+
+func test_config_problems_are_named_and_the_shipped_config_has_none() -> void:
+	var shipped: MazeConfig = load("res://src/config/maze.tres")
+	assert_eq(shipped.problems(), [] as Array[String])
+	var broken := MazeConfig.new()
+	broken.tortuosity_cap = 1.0
+	broken.decisions_cap = 0
+	broken.candidates = 0
+	var problems := broken.problems()
+	assert_has(problems, "tortuosity_cap must be above 1")
+	assert_has(problems, "decisions_cap, deepest_branch_cap and decoy_cap must be above 0")
+	assert_has(problems, "candidates must be at least 1")
+	var weightless := MazeConfig.new()
+	for field in [
+		"tortuosity_weight",
+		"decisions_weight",
+		"deepest_branch_weight",
+		"decoy_weight",
+		"dead_end_weight"
+	]:
+		weightless.set(field, 0.0)
+	assert_has(weightless.problems(), "at least one score weight must be above 0")
+
+
+## Which candidate the maker keeps, by index, when the analyzer reports these scores.
+func _winner(scores: Array, decoys: Array, difficulty: int, wants_decoy: bool) -> int:
+	var config: MazeConfig = load("res://src/config/maze.tres").duplicate()
+	config.candidates = scores.size()
+	config.farthest_goal_from = MazeMaker.HARDEST + 1
+	config.decoy_from = 0 if wants_decoy else MazeMaker.HARDEST + 1
+	var analyzer := FakeAnalyzer.new(config, scores, decoys)
+	var kept := MazeMaker.new(config, analyzer).make(10, 6, 3, difficulty)
+	for index in analyzer.worlds.size():
+		if is_same(analyzer.worlds[index], kept):
+			return index
+	return -1
+
+
+## An analyzer that reports the scores and decoys it is given, in turn, and keeps the
+## worlds it was shown.
+class FakeAnalyzer:
+	extends MazeAnalyzer
+	var worlds: Array[GridWorld] = []
+	var _scores: Array
+	var _decoys: Array
+
+	func _init(config: MazeConfig, scores: Array, decoys: Array):
+		super(config)
+		_scores = scores
+		_decoys = decoys
+
+	func measure(world: GridWorld) -> MazeMetrics:
+		var index := worlds.size()
+		worlds.append(world)
+		var decoy_depth := 20 if _decoys[index] else 0
+		return MazeMetrics.new(10, 5, 0, 0, decoy_depth, 0.0, _scores[index])

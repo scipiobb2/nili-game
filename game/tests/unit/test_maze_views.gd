@@ -104,3 +104,43 @@ func test_peek_builds_every_wall_and_the_ball_follows_the_hero() -> void:
 
 func _config() -> MazeConfig:
 	return load("res://src/config/maze.tres")
+
+
+# Push review, 2026-12-19: over standing walls, chalk and the route come after the walls;
+# flat, the old order holds.
+func test_standing_walls_never_hide_chalk_or_the_route() -> void:
+	var view := WorldView.new()
+	view.set_world(world_from(BRANCH_ROWS))
+	var flat := view.draw_layers()
+	assert_lt(flat.find(WorldView.LAYER_WALLS), flat.find(WorldView.LAYER_CHALK))
+	assert_eq(flat[-1], WorldView.LAYER_FOG, "flat: fog over everything")
+	view.set_view(ViewAngle.of(ViewAngle.Kind.DIAMOND, _config()))
+	var raised := view.draw_layers()
+	var walls := raised.find(WorldView.LAYER_RAISED_WALLS)
+	assert_gt(walls, raised.find(WorldView.LAYER_FOG), "walls after the fog")
+	assert_gt(raised.find(WorldView.LAYER_CHALK), walls, "chalk above the walls")
+	assert_gt(raised.find(WorldView.LAYER_ROUTE), walls, "the route above the walls")
+	assert_false(raised.has(WorldView.LAYER_WALLS), "no flat walls under the standing ones")
+	view.free()
+
+
+# Push review, 2026-12-19: every tile walked is remembered, however fast the walk is drawn,
+# and the lamp follows a hero that is not a child of the board.
+func test_the_lamp_remembers_every_tile_walked_and_follows_a_watched_hero() -> void:
+	var world := world_from(BRANCH_ROWS)
+	var board := WorldView.new()
+	board.tile_size = 10.0
+	board.set_world(world)
+	board.set_sight(Sight.new(Sight.Mode.LAMP_REMEMBERED, Lamp.new(1)))
+	var hero := HeroView.new()
+	hero.tile_size = 10.0
+	board.watch_hero(hero)
+	var walk: Array[GridPos] = [GridPos.new(2, 1), GridPos.new(3, 1), GridPos.new(4, 1)]
+	hero.move_along(walk, 0.0)
+	assert_false(board.get_sight().is_hidden(Vector2i(3, 2)), "the branch passed at (3, 1)")
+	assert_true(board.get_sight().is_hidden(Vector2i(4, 3)), "never in reach")
+	board._process(0.0)
+	assert_false(board.get_sight().is_dimmed(Vector2i(5, 1)), "lit now: the lamp is at (4, 1)")
+	assert_true(board.get_sight().is_dimmed(Vector2i(2, 1)), "passed: remembered, dimmed")
+	hero.free()
+	board.free()

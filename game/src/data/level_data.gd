@@ -60,7 +60,8 @@ func maze_spec(
 	var size := get_size() if size_override == LEVEL_SIZE else size_override
 	var chosen_seed := maze_seed if maze_seed != 0 else seed_override
 	var chosen := difficulty if difficulty_override == LEVEL_DIFFICULTY else difficulty_override
-	return MazeSpec.new(size.x, size.y, chosen_seed, chosen)
+	var config: MazeConfig = load(MAZE_CONFIG_PATH)
+	return MazeSpec.new(size.x, size.y, chosen_seed, chosen, config.generator_version)
 
 
 ## Builds the level's world; the arguments are `maze_spec`'s.

@@ -103,6 +103,8 @@ var _maze_config: MazeConfig
 var _view := ViewAngle.new(ViewAngle.Kind.TOP, Transform2D.IDENTITY, 0.0)
 ## The 3D sneak peek over the board (block 4.19), hidden until the lab shows it.
 var _maze_3d: Maze3DPeek
+## Where the scene places the board; a fixed-size level is drawn from here.
+var _board_home := Vector2.ZERO
 
 @onready var _input_adapter: ManualInputAdapter = $ManualInputAdapter
 @onready var _world_view: WorldView = $WorldView
@@ -120,6 +122,8 @@ func _ready() -> void:
 	_bear_view = BearView.new()
 	_bear_view.visible = false
 	_world_view.add_child(_bear_view)
+	_world_view.watch_hero(_hero_view)
+	_board_home = _world_view.position
 	_bear_view.step_started.connect(_on_bear_step_started)
 	_bear_view.walk_finished.connect(_on_bear_finished)
 	_build_speed_control()
@@ -204,11 +208,14 @@ func _apply_layout() -> void:
 ## the margin. The 3D peek takes the same area.
 func _fit_to_screen() -> void:
 	var tile := _level_config.tile_size
-	var origin := _world_view.position
+	var home := _board_home
 	if tile <= 0.0:
 		tile = _fitted_tile_size(_world)
-		var size := Vector2(_world.width, _world.height) * tile
-		origin = Vector2(MARGIN, MARGIN) - _view.screen_bounds(size, tile).position
+		home = Vector2(MARGIN, MARGIN)
+	# A turned board is shifted so its top-left corner, wall tops included, lands at home;
+	# fixed-size levels too (push review, 2026-12-19). From above the shift is zero.
+	var size := Vector2(_world.width, _world.height) * tile
+	var origin := home - _view.screen_bounds(size, tile).position
 	_world_view.transform = Transform2D(_view.basis.x, _view.basis.y, origin)
 	if _maze_3d != null:
 		_maze_3d.position = Vector2(MARGIN, MARGIN)
@@ -479,6 +486,8 @@ func _new_lab_maze() -> void:
 
 
 func _remake_maze(seed_mode: int) -> void:
+	if _telemetry != null:
+		_telemetry.abandon_attempt()
 	_hide_win_overlay()
 	_close_map_editor()
 	_initialize_world(seed_mode)
@@ -855,9 +864,11 @@ func _build_maze_lab() -> void:
 	_maze_lab.sight_changed.connect(_world_view.set_sight)
 	_maze_lab.view_changed.connect(_on_lab_view_changed)
 	_maze_config = config
-	# The 3D peek sits under the lab, so the lab's panel stays on top of it.
+	# The 3D peek is drawn first in the HUD, under the win screen and every panel; the lab
+	# comes last, on top (push review, 2026-12-19: the peek covered the score).
 	_maze_3d = Maze3DPeek.new()
 	$HUD.add_child(_maze_3d)
+	$HUD.move_child(_maze_3d, 0)
 	$HUD.add_child(_maze_lab)
 
 

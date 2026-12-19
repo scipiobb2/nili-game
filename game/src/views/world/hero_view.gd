@@ -9,6 +9,10 @@ class_name HeroView
 @export_range(0.0, 1.0, 0.01) var bonk_out_duration: float = 0.06
 @export_range(0.0, 1.0, 0.01) var bonk_return_duration: float = 0.08
 
+## Every tile the hero is put on or walks through, in order, as soon as the move is known,
+## so the lamp's memory never depends on how fast the walk is drawn (`ADR-0038`).
+signal tiles_entered(tiles: Array[Vector2i])
+
 var _grid_position := GridPos.new(0, 0)
 var _base_position := Vector2.ZERO
 var _bonk_tween: Tween
@@ -16,6 +20,7 @@ var _walk_tween: Tween
 
 
 func set_grid_position(_position: GridPos) -> void:
+	tiles_entered.emit([Vector2i(_position.x, _position.y)] as Array[Vector2i])
 	_grid_position = GridPos.new(_position.x, _position.y)
 	_base_position = _grid_to_local(_grid_position)
 	_cancel_bonk()
@@ -28,6 +33,10 @@ func set_grid_position(_position: GridPos) -> void:
 ## Walks through tiles one by one (reflex moves), ending on the last; the grid position
 ## is the last tile at once, so game logic never waits for the animation.
 func move_along(tiles: Array[GridPos], seconds_per_tile: float) -> void:
+	var entered: Array[Vector2i] = []
+	for tile in tiles:
+		entered.append(Vector2i(tile.x, tile.y))
+	tiles_entered.emit(entered)
 	_cancel_bonk()
 	if _walk_tween != null and _walk_tween.is_running():
 		_walk_tween.kill()

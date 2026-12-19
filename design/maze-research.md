@@ -82,8 +82,8 @@ A difficulty score is a weighted sum of the normalised metrics; no published wei
 Source for the classes: Walter Pullen's Think Labyrinth
 ([classification](https://www.astrolog.org/labyrnth/algrithm.htm),
 [maze types](https://www.astrolog.org/labyrnth/maze.htm)). **Skin** keeps the square grid
-and the hero's up/right/down/left; **shape** changes the neighbours, so rules and chalk
-must change.
+and the hero's up/right/down/left; **shape** changes the neighbours. The rules are relative to the
+hero and work on any shape; the world model, the controls and the pictures must change (`ADR-0037`).
 
 | Style | Class | Why it is harder or more fun |
 |---|---|---|

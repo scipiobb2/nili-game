@@ -211,14 +211,22 @@ func toggle_panel() -> void:
 
 ## Makes the maze 10 easier (-1) or harder (+1) from the same seed.
 func step_difficulty(direction: int) -> void:
-	if not _can_remake or not _is_maze:
+	var next := _next_difficulty(direction)
+	# At 0 or 100 there is nothing to change, so the run is not thrown away (push review,
+	# 2026-12-19).
+	if not _can_remake or not _is_maze or next == effective_difficulty():
 		return
-	var base := maxi(effective_difficulty(), MazeMaker.EASIEST)
-	var step := _config.lab_difficulty_step * signi(direction)
-	_override = clampi(base + step, MazeMaker.EASIEST, MazeMaker.HARDEST)
+	_override = next
 	_panel.visible = true
 	_refresh()
 	difficulty_changed.emit(_override)
+
+
+## The difficulty one step that way; an old maze starts the dial from 0.
+func _next_difficulty(direction: int) -> int:
+	var base := maxi(effective_difficulty(), MazeMaker.EASIEST)
+	var step := _config.lab_difficulty_step * signi(direction)
+	return clampi(base + step, MazeMaker.EASIEST, MazeMaker.HARDEST)
 
 
 ## Back to the level's own difficulty, from the same seed.
@@ -251,6 +259,8 @@ func choose_lamp(index: int) -> void:
 ## Another angle (`ADR-0039`) or the 3D peek. The compass beside the "Maze lab" button shows
 ## where the arrow keys go in the Diamond view.
 func choose_view(index: int) -> void:
+	if not _can_remake:
+		return
 	_view_index = posmod(index, VIEW_LABELS.size())
 	var flat := _view_index == VIEW_PEEK
 	_compass.set_view(ViewAngle.of(_view_index if not flat else ViewAngle.Kind.TOP, _config))
@@ -446,8 +456,8 @@ func _refresh() -> void:
 	var source := "level" if _override == LevelData.LEVEL_DIFFICULTY else "lab"
 	_difficulty_label.text = "%s, %s" % [shown, source]
 	var can_change := _can_remake and _is_maze
-	_easier_button.disabled = not can_change
-	_harder_button.disabled = not can_change
+	_easier_button.disabled = not can_change or _next_difficulty(-1) == difficulty
+	_harder_button.disabled = not can_change or _next_difficulty(1) == difficulty
 	_level_button.disabled = not can_change or _override == LevelData.LEVEL_DIFFICULTY
 	_new_maze_button.disabled = not can_change or _fixed_seed
 	_seed_label.text = "hand-made"
@@ -469,6 +479,9 @@ func _refresh() -> void:
 		_lamp_buttons[index].disabled = SIGHT_ORDER[_sight_index] == Sight.Mode.FULL
 	for index in _view_buttons.size():
 		_mark(_view_buttons[index], VIEW_LABELS[index], index == _view_index)
+		# The bear walks in pixels; a new angle mid-walk would send it to old positions
+		# (push review, 2026-12-19). So the view waits, like the maze, until she chooses.
+		_view_buttons[index].disabled = not _can_remake
 	_measures.text = "\n".join(_metrics.describe()) if _metrics != null else ""
 	_open_button.text = CLOSE_TEXT if _panel.visible else OPEN_TEXT
 

@@ -398,7 +398,7 @@ in brackets.
   Shots m16 and m17.
 - [ ] 4.20 `/design` memory and data structures, and exploring in the dark (the owner,
   2026-12-19: "once you start dealing with memory, that quickly becomes an interesting
-  part"). On the backlog, after the first slice of 4.16. The owner leans towards the lamp
+  part"). On the backlog: run after 4.25 (facing and turns) and before 4.26 (looking ahead), which waits for it. The owner leans towards the lamp
   as the game's normal mode, since hiding the maze is what a paper maze cannot do; that
   revisits `ADR-0011` and is not yet decided. Questions to settle:
   - How each structure looks and which everyday thing it is: a list (the step log, a

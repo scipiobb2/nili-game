@@ -289,3 +289,37 @@ func _maze_level(difficulty: int, cols: int = 21, rows: int = 12) -> LevelData:
 	level.maze_rows = rows
 	level.difficulty = difficulty
 	return level
+
+
+# Push review, 2026-12-19: at 0 or 100 the difficulty keys and buttons do nothing, so the
+# run is not thrown away; the view waits like the maze while she must choose.
+func test_difficulty_at_its_limits_changes_nothing() -> void:
+	var lab := _lab()
+	watch_signals(lab)
+	lab.use_level(_maze_level(100))
+	assert_true(lab.get_harder_button().disabled, "nothing harder than 100")
+	assert_false(lab.get_easier_button().disabled)
+	lab.get_harder_button().pressed.emit()
+	assert_true(lab.handle_key(KEY_BRACKETRIGHT), "the key is still taken")
+	assert_signal_not_emitted(lab, "difficulty_changed")
+	lab.use_level(_maze_level(0))
+	assert_true(lab.get_easier_button().disabled, "nothing easier than 0")
+	lab.handle_key(KEY_BRACKETLEFT)
+	assert_signal_not_emitted(lab, "difficulty_changed")
+	lab.use_level(_maze_level(LevelData.LEGACY))
+	assert_false(lab.get_easier_button().disabled, "an old maze can still go to 0")
+	lab.free()
+
+
+func test_the_view_waits_while_she_must_choose() -> void:
+	var lab := _lab()
+	watch_signals(lab)
+	lab.set_can_remake(false)
+	for button in lab.get_view_buttons():
+		assert_true(button.disabled, button.text)
+	lab.get_view_buttons()[ViewAngle.Kind.DIAMOND].pressed.emit()
+	assert_signal_not_emitted(lab, "view_changed")
+	assert_eq(lab.get_view_index(), ViewAngle.Kind.TOP)
+	lab.set_can_remake(true)
+	assert_false(lab.get_view_buttons()[ViewAngle.Kind.DIAMOND].disabled)
+	lab.free()

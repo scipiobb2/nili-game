@@ -17,12 +17,15 @@ const GREY_WIDTH := 800
 
 var _out := ""
 var _game: Node
+## Set when a write failed; the check then never reports done.
+var _failed := false
 
 
 func _initialize() -> void:
 	var args := OS.get_cmdline_user_args()
 	_out = args[0] if args.size() > 0 else OS.get_user_data_dir().path_join("play_check_maze")
-	DirAccess.make_dir_recursive_absolute(_out)
+	# A write that fails stops the check: a clean finish must mean every shot exists.
+	_check(DirAccess.make_dir_recursive_absolute(_out), _out)
 	_run.call_deferred()
 
 
@@ -143,7 +146,8 @@ func _run() -> void:
 	await _click(lab.get_open_button())
 	await _click(lab.get_view_buttons()[0])
 	var hero: GridPos = _game.get_current_grid_position()
-	print("PLAY CHECK DONE at %d,%d" % [hero.x, hero.y])
+	if not _failed:
+		print("PLAY CHECK DONE at %d,%d" % [hero.x, hero.y])
 	quit()
 
 
@@ -183,7 +187,7 @@ func _shot(name: String, grey: bool = false) -> void:
 	await RenderingServer.frame_post_draw
 	var image := root.get_texture().get_image()
 	var path := _out.path_join(name + ".png")
-	image.save_png(path)
+	_check(image.save_png(path), path)
 	print("shot ", path)
 	if grey:
 		_save_grey(image, _out.path_join(name + "-grey.png"))
@@ -197,5 +201,13 @@ func _save_grey(image: Image, path: String) -> void:
 		for x in copy.get_width():
 			var luminance := copy.get_pixel(x, y).get_luminance()
 			copy.set_pixel(x, y, Color(luminance, luminance, luminance))
-	copy.save_png(path)
+	_check(copy.save_png(path), path)
 	print("shot ", path)
+
+
+## Stops the check with a failing exit code when a write failed (push review, 2026-12-19).
+func _check(result: Error, path: String) -> void:
+	if result != OK:
+		_failed = true
+		printerr("PLAY CHECK FAILED: cannot write %s (%s)" % [path, error_string(result)])
+		quit(1)

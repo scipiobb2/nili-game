@@ -26,7 +26,16 @@ const ALLOWED_PROPERTIES := {
 	"log_cell_opened": ["kind", "cause"],
 	"bear_scored": ["level_id", "attempt_id", "stars", "cuts", "bear_cost", "best_steps"],
 	"level_start":
-	["level_id", "attempt_id", "entry", "maze_seed", "maze_difficulty", "maze_cols", "maze_rows"],
+	[
+		"level_id",
+		"attempt_id",
+		"entry",
+		"maze_seed",
+		"maze_difficulty",
+		"maze_cols",
+		"maze_rows",
+		"maze_version"
+	],
 	"level_win": ["level_id", "attempt_id", "steps_taken", "attempt_elapsed_ms"],
 	"level_fail": ["level_id", "attempt_id", "attempt_elapsed_ms", "reason"],
 	"manual_move":
@@ -200,6 +209,18 @@ func change_level(level_id: String, maze_spec: MazeSpec = null) -> void:
 	_attempt_id = ""
 
 
+## The maze lab is remaking the maze under an attempt not yet won: that attempt ends as a
+## `level_fail` with reason "other", so its start has an end (push review, 2026-12-19;
+## `design/telemetry.md`). Moving on to the next level records no fail.
+func abandon_attempt() -> void:
+	if _attempt_id == "" or _attempt_won:
+		return
+	_emit(
+		"level_fail", _attempt_fields({"attempt_elapsed_ms": _attempt_elapsed(), "reason": "other"})
+	)
+	_attempt_id = ""
+
+
 ## Where this session's events are written.
 func get_session_path() -> String:
 	return _session_path
@@ -219,6 +240,7 @@ func _start_attempt(entry: String) -> void:
 		start_fields["maze_seed"] = _maze_spec.maze_seed
 		start_fields["maze_cols"] = _maze_spec.cols
 		start_fields["maze_rows"] = _maze_spec.rows
+		start_fields["maze_version"] = _maze_spec.generator_version
 		if not _maze_spec.is_legacy():
 			start_fields["maze_difficulty"] = _maze_spec.difficulty
 	_emit("level_start", _attempt_fields(start_fields))

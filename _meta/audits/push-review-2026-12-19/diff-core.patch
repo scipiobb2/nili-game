@@ -1,0 +1,931 @@
+diff --git a/game/src/config/maze.tres b/game/src/config/maze.tres
+new file mode 100644
+index 0000000..e97f754
+--- /dev/null
++++ b/game/src/config/maze.tres
+@@ -0,0 +1,30 @@
++[gd_resource type="Resource" script_class="MazeConfig" load_steps=2 format=3]
++
++[ext_resource type="Script" path="res://src/config/maze_config.gd" id="1_cfg"]
++
++[resource]
++script = ExtResource("1_cfg")
++candidates = 12
++newest_chance_easy = 1.0
++newest_chance_hard = 0.5
++farthest_goal_from = 30
++decoy_from = 60
++decoy_min_depth = 12
++decoy_radius = 4
++tortuosity_cap = 4.0
++decisions_cap = 30
++deepest_branch_cap = 60
++decoy_cap = 40
++dead_end_cap = 0.12
++tortuosity_weight = 1.0
++decisions_weight = 2.0
++deepest_branch_weight = 2.0
++decoy_weight = 2.0
++dead_end_weight = 1.0
++tilted_squash = 0.62
++diamond_squash = 0.55
++wall_height = 0.45
++lab_button_visible = true
++lab_difficulty_step = 10
++lamp_radii = Array[int]([1, 2, 3, 5])
++lab_sizes = Array[Vector2i]([Vector2i(6, 4), Vector2i(10, 6), Vector2i(15, 9), Vector2i(21, 12), Vector2i(28, 16), Vector2i(35, 20)])
+diff --git a/game/src/config/maze_config.gd b/game/src/config/maze_config.gd
+new file mode 100644
+index 0000000..c15dd27
+--- /dev/null
++++ b/game/src/config/maze_config.gd
+@@ -0,0 +1,64 @@
++extends Resource
++class_name MazeConfig
++## Tunables for generated mazes: the difficulty dial, how a maze is measured, and the maze
++## lab's lamp sizes (`ADR-0036`, `ADR-0038`). Values live in `config/maze.tres`. The score's
++## caps and weights are first guesses, to be tuned by play (`design/maze-research.md`).
++
++@export_group("Difficulty dial")
++## How many mazes are made from one seed; the one nearest the target is kept.
++@export var candidates: int = 12
++## The growing tree's chance of carving on from the newest cell, at difficulty 0 and 100.
++## 1.0 is the recursive backtracker's long corridors.
++@export var newest_chance_easy: float = 1.0
++@export var newest_chance_hard: float = 0.5
++## From this difficulty on, the goal is the tile farthest from the start.
++@export var farthest_goal_from: int = 30
++## From this difficulty on, a maze with a decoy is preferred.
++@export var decoy_from: int = 60
++
++@export_group("Decoy")
++## A decoy is a false branch at least this many tiles deep, leaving the route at least this
++## many steps before the goal...
++@export var decoy_min_depth: int = 12
++## ...that comes within this many tiles (in straight steps) of the goal.
++@export var decoy_radius: int = 4
++
++@export_group("Score")
++## Each measure counts fully at its cap; the score is the weighted share, 0 to 100.
++@export var tortuosity_cap: float = 4.0
++@export var decisions_cap: int = 30
++@export var deepest_branch_cap: int = 60
++@export var decoy_cap: int = 40
++@export var dead_end_cap: float = 0.12
++@export var tortuosity_weight: float = 1.0
++@export var decisions_weight: float = 2.0
++@export var deepest_branch_weight: float = 2.0
++@export var decoy_weight: float = 2.0
++@export var dead_end_weight: float = 1.0
++
++@export_group("View angles")
++## How flat the Tilted and Diamond views squash the maze top to bottom (`ADR-0039`):
++## 1.0 is seen from straight above, smaller is a lower angle.
++@export var tilted_squash: float = 0.62
++@export var diamond_squash: float = 0.55
++## How tall walls stand in the Tilted and Diamond views, as a share of a tile.
++@export var wall_height: float = 0.45
++
++@export_group("Maze lab")
++## Whether the "Maze lab" button shows. Off before she plays; the `I` key still opens it.
++@export var lab_button_visible: bool = true
++## How much "Easier" and "Harder" change the difficulty.
++@export var lab_difficulty_step: int = 10
++## The lamp sizes `L` steps through, in steps of walking distance (`ADR-0038`).
++@export var lamp_radii: Array[int] = [1, 2, 3, 5]
++## The maze sizes "Smaller" and "Bigger" step through, in cells across and down, from
++## smallest to largest. Each keeps roughly the window's shape; the middle three are the E1
++## mazes' sizes.
++@export var lab_sizes: Array[Vector2i] = [
++	Vector2i(6, 4),
++	Vector2i(10, 6),
++	Vector2i(15, 9),
++	Vector2i(21, 12),
++	Vector2i(28, 16),
++	Vector2i(35, 20),
++]
+diff --git a/game/src/config/maze_config.gd.uid b/game/src/config/maze_config.gd.uid
+new file mode 100644
+index 0000000..e859459
+--- /dev/null
++++ b/game/src/config/maze_config.gd.uid
+@@ -0,0 +1 @@
++uid://dqs3kfp6mwmip
+diff --git a/game/src/data/level_data.gd b/game/src/data/level_data.gd
+index d81917a..d03e2ad 100644
+--- a/game/src/data/level_data.gd
++++ b/game/src/data/level_data.gd
+@@ -14,6 +14,18 @@ class_name LevelData
+ @export var maze_cols: int = 0
+ @export var maze_rows: int = 0
+ @export var maze_seed: int = 0
++## The maze's difficulty, 0 (easy) to 100 (hard), for `MazeMaker` (`ADR-0036`). `LEGACY`
++## (-1) keeps the recursive backtracker's maze with the goal in the far corner, exactly as
++## before the dial, so seeds already played rebuild the same maze.
++@export_range(-1, 100) var difficulty: int = LEGACY
++
++## No difficulty: the maze as made before the dial.
++const LEGACY := MazeSpec.LEGACY
++## `create_world`'s default: use the level's own difficulty.
++const LEVEL_DIFFICULTY := -2
++## `create_world`'s default: use the level's own size.
++const LEVEL_SIZE := Vector2i.ZERO
++const MAZE_CONFIG_PATH := "res://src/config/maze.tres"
+ 
+ 
+ func is_maze() -> bool:
+@@ -25,17 +37,51 @@ func wants_random_seed() -> bool:
+ 	return is_maze() and maze_seed == 0
+ 
+ 
+-## Builds the level's world.
++func get_size() -> Vector2i:
++	return Vector2i(maze_cols, maze_rows)
++
++
++## The spec of the maze this level makes, with the maze lab's changes.
+ ##
+ ## Args:
+-##     seed_override: The seed to use for a random maze; ignored when the level fixes one.
++##     seed_override: The seed for a random maze; a level that fixes its seed keeps it.
++##     difficulty_override: A difficulty instead of the level's; `LEVEL_DIFFICULTY` keeps
++##         the level's, `LEGACY` the old maze.
++##     size_override: Cells across and down instead of the level's; `LEVEL_SIZE` keeps them.
+ ## Returns:
+-##     The `GridWorld`.
+-func create_world(seed_override: int = 0) -> GridWorld:
++##     The `MazeSpec`, or null for a hand-made level.
++func maze_spec(
++	seed_override: int = 0,
++	difficulty_override: int = LEVEL_DIFFICULTY,
++	size_override: Vector2i = LEVEL_SIZE
++) -> MazeSpec:
++	if not is_maze():
++		return null
++	var size := get_size() if size_override == LEVEL_SIZE else size_override
++	var chosen_seed := maze_seed if maze_seed != 0 else seed_override
++	var chosen := difficulty if difficulty_override == LEVEL_DIFFICULTY else difficulty_override
++	return MazeSpec.new(size.x, size.y, chosen_seed, chosen)
++
++
++## Builds the level's world; the arguments are `maze_spec`'s.
++func create_world(
++	seed_override: int = 0,
++	difficulty_override: int = LEVEL_DIFFICULTY,
++	size_override: Vector2i = LEVEL_SIZE
++) -> GridWorld:
+ 	if is_maze():
+-		var rng := RandomNumberGenerator.new()
+-		rng.seed = maze_seed if maze_seed != 0 else seed_override
+-		return MazeGenerator.new(rng).generate(maze_cols, maze_rows)
++		return world_for(maze_spec(seed_override, difficulty_override, size_override))
+ 	var start_pos := GridPos.new(start.x, start.y)
+ 	var goal_pos := GridPos.new(goal.x, goal.y)
+ 	return GridWorld.new(width, height, start_pos, goal_pos, walls)
++
++
++## Builds the maze a spec describes.
++func world_for(spec: MazeSpec) -> GridWorld:
++	if spec.is_legacy():
++		var rng := RandomNumberGenerator.new()
++		rng.seed = spec.maze_seed
++		return MazeGenerator.new(rng).generate(spec.cols, spec.rows)
++	var config: MazeConfig = load(MAZE_CONFIG_PATH)
++	var maker := MazeMaker.new(config, MazeAnalyzer.new(config))
++	return maker.make(spec.cols, spec.rows, spec.maze_seed, spec.difficulty)
+diff --git a/game/src/data/levels/e1_maze_1.tres b/game/src/data/levels/e1_maze_1.tres
+index be9b6b1..7e85923 100644
+--- a/game/src/data/levels/e1_maze_1.tres
++++ b/game/src/data/levels/e1_maze_1.tres
+@@ -8,3 +8,4 @@ tile_size = 0.0
+ maze_cols = 10
+ maze_rows = 6
+ maze_seed = 0
++difficulty = 20
+diff --git a/game/src/data/levels/e1_maze_2.tres b/game/src/data/levels/e1_maze_2.tres
+index fbbbbae..4a6f59d 100644
+--- a/game/src/data/levels/e1_maze_2.tres
++++ b/game/src/data/levels/e1_maze_2.tres
+@@ -8,3 +8,4 @@ tile_size = 0.0
+ maze_cols = 15
+ maze_rows = 9
+ maze_seed = 0
++difficulty = 50
+diff --git a/game/src/data/levels/e1_maze_3.tres b/game/src/data/levels/e1_maze_3.tres
+index a6c5efa..24e083e 100644
+--- a/game/src/data/levels/e1_maze_3.tres
++++ b/game/src/data/levels/e1_maze_3.tres
+@@ -8,3 +8,4 @@ tile_size = 0.0
+ maze_cols = 21
+ maze_rows = 12
+ maze_seed = 0
++difficulty = 80
+diff --git a/game/src/data/maze_style.gd b/game/src/data/maze_style.gd
+new file mode 100644
+index 0000000..4018f14
+--- /dev/null
++++ b/game/src/data/maze_style.gd
+@@ -0,0 +1,31 @@
++extends Resource
++class_name MazeStyle
++## One look for a maze (`ADR-0037`): how the same walls and floor are drawn. A style is a
++## file in `data/styles/`, listed in `MazeLab.STYLE_PATHS`. A look no painter draws yet
++## also needs a `Painter` entry here, a `WallPainter` subclass and a case in
++## `WallPainter.for_style`. A style never changes the maze itself, so the hero's rules and
++## chalk work the same in every style.
++##
++## Colours keep walls and floor far apart in lightness, so a style still reads in greyscale
++## and with a red-green colour weakness.
++
++enum Painter {
++	## Each wall tile a filled square: walls as wide as the paths.
++	BLOCKS,
++	## Walls as strokes through the wall tiles' centres, joined to their neighbours.
++	LINES,
++}
++
++## The name the maze lab shows.
++@export var display_name: String = "Blocks"
++@export var painter: Painter = Painter.BLOCKS
++@export var floor_color: Color = Color(0.93, 0.91, 0.85)
++@export var wall_color: Color = Color(0.16, 0.16, 0.22)
++## Faint lines between tiles, drawn only when tiles are big enough to need them.
++@export var show_grid: bool = true
++@export var grid_line_color: Color = Color(0.84, 0.82, 0.76)
++## For `LINES`: the stroke's width, as a share of a tile.
++@export_range(0.02, 1.0, 0.01) var wall_width: float = 0.15
++## For `LINES`: how far each joint may shift, as a share of a tile; 0 draws straight lines.
++## The shift comes from the tile's position, so a maze always looks the same.
++@export_range(0.0, 0.4, 0.01) var wobble: float = 0.0
+diff --git a/game/src/data/maze_style.gd.uid b/game/src/data/maze_style.gd.uid
+new file mode 100644
+index 0000000..dcbea7b
+--- /dev/null
++++ b/game/src/data/maze_style.gd.uid
+@@ -0,0 +1 @@
++uid://ckkbh13he7nx1
+diff --git a/game/src/data/styles/blocks.tres b/game/src/data/styles/blocks.tres
+new file mode 100644
+index 0000000..8004e8d
+--- /dev/null
++++ b/game/src/data/styles/blocks.tres
+@@ -0,0 +1,12 @@
++[gd_resource type="Resource" script_class="MazeStyle" load_steps=2 format=3]
++
++[ext_resource type="Script" path="res://src/data/maze_style.gd" id="1_sty"]
++
++[resource]
++script = ExtResource("1_sty")
++display_name = "Blocks"
++painter = 0
++floor_color = Color(0.93, 0.91, 0.85, 1)
++wall_color = Color(0.16, 0.16, 0.22, 1)
++show_grid = true
++grid_line_color = Color(0.84, 0.82, 0.76, 1)
+diff --git a/game/src/data/styles/hedge.tres b/game/src/data/styles/hedge.tres
+new file mode 100644
+index 0000000..6bb50ac
+--- /dev/null
++++ b/game/src/data/styles/hedge.tres
+@@ -0,0 +1,13 @@
++[gd_resource type="Resource" script_class="MazeStyle" load_steps=2 format=3]
++
++[ext_resource type="Script" path="res://src/data/maze_style.gd" id="1_sty"]
++
++[resource]
++script = ExtResource("1_sty")
++display_name = "Hedge"
++painter = 1
++floor_color = Color(0.9, 0.86, 0.74, 1)
++wall_color = Color(0.12, 0.3, 0.16, 1)
++show_grid = false
++wall_width = 0.78
++wobble = 0.06
+diff --git a/game/src/data/styles/lines.tres b/game/src/data/styles/lines.tres
+new file mode 100644
+index 0000000..615d71e
+--- /dev/null
++++ b/game/src/data/styles/lines.tres
+@@ -0,0 +1,13 @@
++[gd_resource type="Resource" script_class="MazeStyle" load_steps=2 format=3]
++
++[ext_resource type="Script" path="res://src/data/maze_style.gd" id="1_sty"]
++
++[resource]
++script = ExtResource("1_sty")
++display_name = "Lines"
++painter = 1
++floor_color = Color(0.96, 0.95, 0.91, 1)
++wall_color = Color(0.1, 0.1, 0.14, 1)
++show_grid = false
++wall_width = 0.14
++wobble = 0.0
+diff --git a/game/src/data/styles/sketch.tres b/game/src/data/styles/sketch.tres
+new file mode 100644
+index 0000000..46a6bac
+--- /dev/null
++++ b/game/src/data/styles/sketch.tres
+@@ -0,0 +1,13 @@
++[gd_resource type="Resource" script_class="MazeStyle" load_steps=2 format=3]
++
++[ext_resource type="Script" path="res://src/data/maze_style.gd" id="1_sty"]
++
++[resource]
++script = ExtResource("1_sty")
++display_name = "Sketch"
++painter = 1
++floor_color = Color(0.97, 0.96, 0.92, 1)
++wall_color = Color(0.2, 0.2, 0.28, 1)
++show_grid = false
++wall_width = 0.1
++wobble = 0.16
+diff --git a/game/src/data/telemetry_sink.gd b/game/src/data/telemetry_sink.gd
+index 801aec6..f1c1bec 100644
+--- a/game/src/data/telemetry_sink.gd
++++ b/game/src/data/telemetry_sink.gd
+@@ -25,7 +25,8 @@ const ALLOWED_PROPERTIES := {
+ 	"rules_changed": ["rules", "otherwise", "loop", "repeat_count"],
+ 	"log_cell_opened": ["kind", "cause"],
+ 	"bear_scored": ["level_id", "attempt_id", "stars", "cuts", "bear_cost", "best_steps"],
+-	"level_start": ["level_id", "attempt_id", "entry", "maze_seed"],
++	"level_start":
++	["level_id", "attempt_id", "entry", "maze_seed", "maze_difficulty", "maze_cols", "maze_rows"],
+ 	"level_win": ["level_id", "attempt_id", "steps_taken", "attempt_elapsed_ms"],
+ 	"level_fail": ["level_id", "attempt_id", "attempt_elapsed_ms", "reason"],
+ 	"manual_move":
+@@ -54,7 +55,8 @@ const ALLOWED_PROPERTIES := {
+ 
+ var _directory: String
+ var _level_id: String
+-var _maze_seed := 0
++## What rebuilds the level's maze (`ADR-0036`); null for a hand-made level.
++var _maze_spec: MazeSpec
+ var _clock
+ var _ids
+ var _app_version: String
+@@ -190,10 +192,11 @@ func close(reason: String) -> void:
+ 
+ 
+ ## Switches to another level within the same session; the next `run_started` opens an
+-## attempt on it.
+-func change_level(level_id: String, maze_seed: int = 0) -> void:
++## attempt on it. A generated maze's spec goes into each `level_start`, so the maze can be
++## rebuilt (`ADR-0036`).
++func change_level(level_id: String, maze_spec: MazeSpec = null) -> void:
+ 	_level_id = level_id
+-	_maze_seed = maze_seed
++	_maze_spec = maze_spec
+ 	_attempt_id = ""
+ 
+ 
+@@ -212,8 +215,12 @@ func _start_attempt(entry: String) -> void:
+ 	_attempt_start_ms = _clock.now_ms()
+ 	_attempt_won = false
+ 	var start_fields := {"entry": ENTRY_NAMES.get(entry, "select")}
+-	if _maze_seed != 0:
+-		start_fields["maze_seed"] = _maze_seed
++	if _maze_spec != null:
++		start_fields["maze_seed"] = _maze_spec.maze_seed
++		start_fields["maze_cols"] = _maze_spec.cols
++		start_fields["maze_rows"] = _maze_spec.rows
++		if not _maze_spec.is_legacy():
++			start_fields["maze_difficulty"] = _maze_spec.difficulty
+ 	_emit("level_start", _attempt_fields(start_fields))
+ 
+ 
+diff --git a/game/src/entities/maze_metrics.gd b/game/src/entities/maze_metrics.gd
+new file mode 100644
+index 0000000..1dc6398
+--- /dev/null
++++ b/game/src/entities/maze_metrics.gd
+@@ -0,0 +1,73 @@
++extends RefCounted
++class_name MazeMetrics
++## What a maze measures (`design/maze-research.md`, metrics M1 to M5; `ADR-0036`). A value:
++## fields are set once in `_init`. All counts are in tiles.
++
++## Moves on the best route from start to goal.
++var route_length: int
++## Straight steps from start to goal, ignoring walls.
++var straight_distance: int
++## Route tiles where the walker has a choice of way (M2).
++var decisions: int
++## The longest walk into any false branch off the route (M3).
++var deepest_branch: int
++## The deepest false branch that comes close to the goal, or 0 when none does (M4).
++var decoy_depth: int
++## Dead-end tiles as a share of all floor tiles (M5).
++var dead_end_share: float
++## The weighted difficulty score, 0 to 100.
++var score: int
++
++
++func _init(
++	_route_length: int,
++	_straight_distance: int,
++	_decisions: int,
++	_deepest_branch: int,
++	_decoy_depth: int,
++	_dead_end_share: float,
++	_score: int = 0
++):
++	route_length = _route_length
++	straight_distance = _straight_distance
++	decisions = _decisions
++	deepest_branch = _deepest_branch
++	decoy_depth = _decoy_depth
++	dead_end_share = _dead_end_share
++	score = _score
++
++
++## The same measures with a score.
++func with_score(new_score: int) -> MazeMetrics:
++	return MazeMetrics.new(
++		route_length,
++		straight_distance,
++		decisions,
++		deepest_branch,
++		decoy_depth,
++		dead_end_share,
++		new_score
++	)
++
++
++## How winding the route is: route length over straight distance (M1); 1.0 is straight.
++func tortuosity() -> float:
++	if straight_distance == 0:
++		return 1.0
++	return float(route_length) / straight_distance
++
++
++func has_decoy() -> bool:
++	return decoy_depth > 0
++
++
++## The measures as short lines for the maze lab's readout.
++func describe() -> Array[String]:
++	return [
++		"Score %d / 100" % score,
++		"Route %d steps (%.1fx straight)" % [route_length, tortuosity()],
++		"Choices on the route %d" % decisions,
++		"Deepest false path %d" % deepest_branch,
++		"Decoy near the exit %s" % (str(decoy_depth) if has_decoy() else "none"),
++		"Dead ends %d%%" % roundi(dead_end_share * 100.0),
++	]
+diff --git a/game/src/entities/maze_metrics.gd.uid b/game/src/entities/maze_metrics.gd.uid
+new file mode 100644
+index 0000000..77fff91
+--- /dev/null
++++ b/game/src/entities/maze_metrics.gd.uid
+@@ -0,0 +1 @@
++uid://wbfd81ov3n0j
+diff --git a/game/src/entities/maze_spec.gd b/game/src/entities/maze_spec.gd
+new file mode 100644
+index 0000000..fd4a829
+--- /dev/null
++++ b/game/src/entities/maze_spec.gd
+@@ -0,0 +1,30 @@
++extends RefCounted
++class_name MazeSpec
++## Everything that rebuilds one generated maze (`ADR-0036`): its size in cells, its seed and
++## its difficulty. With the level file and `config/maze.tres` of the same build, a spec
++## always gives the same maze (core-rule 9). A value: fields are set once in `_init`.
++
++## No difficulty: the recursive backtracker's maze, as before the dial.
++const LEGACY := -1
++
++var cols: int
++var rows: int
++var maze_seed: int
++var difficulty: int
++
++
++func _init(_cols: int, _rows: int, _maze_seed: int, _difficulty: int):
++	assert(_cols >= 2 and _rows >= 2, "A maze needs at least 2x2 cells")
++	assert(_difficulty == LEGACY or (_difficulty >= 0 and _difficulty <= 100), "0 to 100, or -1")
++	cols = _cols
++	rows = _rows
++	maze_seed = _maze_seed
++	difficulty = _difficulty
++
++
++func is_legacy() -> bool:
++	return difficulty == LEGACY
++
++
++func size() -> Vector2i:
++	return Vector2i(cols, rows)
+diff --git a/game/src/entities/maze_spec.gd.uid b/game/src/entities/maze_spec.gd.uid
+new file mode 100644
+index 0000000..acc075e
+--- /dev/null
++++ b/game/src/entities/maze_spec.gd.uid
+@@ -0,0 +1 @@
++uid://bvseg6eythtww
+diff --git a/game/src/logic/lamp.gd b/game/src/logic/lamp.gd
+new file mode 100644
+index 0000000..20379ab
+--- /dev/null
++++ b/game/src/logic/lamp.gd
+@@ -0,0 +1,36 @@
++extends RefCounted
++class_name Lamp
++## What a lamp lights in a maze (`ADR-0038`): every floor tile within `radius` steps of
++## walking, so light follows the corridors and never shines through a wall, and every wall
++## tile touching a lit floor tile, corners included, so the corridor's sides show. Pure.
++
++var radius: int
++var _paths: PathFinder
++
++
++func _init(_radius: int, paths: PathFinder = PathFinder.new()):
++	assert(_radius >= 0, "A lamp's radius is at least 0")
++	radius = _radius
++	_paths = paths
++
++
++## The lit tiles, as keys.
++##
++## Args:
++##     world: The maze.
++##     from: Where the lamp is.
++## Returns:
++##     A dictionary whose keys are the lit tiles (`Vector2i`).
++func lit_tiles(world: GridWorld, from: Vector2i) -> Dictionary:
++	var lit := {}
++	var walk := _paths.distances_from(world, from)
++	for tile in walk:
++		if walk[tile] > radius:
++			continue
++		lit[tile] = true
++		for dx in [-1, 0, 1]:
++			for dy in [-1, 0, 1]:
++				var side: Vector2i = tile + Vector2i(dx, dy)
++				if world.is_within_bounds(side) and world.is_wall(side):
++					lit[side] = true
++	return lit
+diff --git a/game/src/logic/lamp.gd.uid b/game/src/logic/lamp.gd.uid
+new file mode 100644
+index 0000000..b6c7a4a
+--- /dev/null
++++ b/game/src/logic/lamp.gd.uid
+@@ -0,0 +1 @@
++uid://o62w2qe8ppry
+diff --git a/game/src/logic/maze_analyzer.gd b/game/src/logic/maze_analyzer.gd
+new file mode 100644
+index 0000000..b2cd881
+--- /dev/null
++++ b/game/src/logic/maze_analyzer.gd
+@@ -0,0 +1,132 @@
++extends RefCounted
++class_name MazeAnalyzer
++## Measures how hard a maze is to solve by eye (`design/maze-research.md`, metrics M1 to M5;
++## `ADR-0036`). Pure: it reads a `GridWorld` and returns a `MazeMetrics`.
++##
++## The route is the best walk from start to goal. A false branch is everything reachable
++## from a route tile through a side exit without stepping back onto the route; its depth is
++## its longest walk, counting the first tile. A decoy is a deep false branch that leaves the
++## route well before the goal and then comes close to it, so the eye says "almost there".
++
++var _config: MazeConfig
++var _paths: PathFinder
++
++
++func _init(config: MazeConfig, paths: PathFinder = PathFinder.new()):
++	assert(config != null, "MazeAnalyzer requires a MazeConfig")
++	_config = config
++	_paths = paths
++
++
++## Measures one maze.
++##
++## Args:
++##     world: A maze whose goal can be reached from its start.
++## Returns:
++##     The `MazeMetrics`, with its score from the config's caps and weights.
++func measure(world: GridWorld) -> MazeMetrics:
++	var start := Vector2i(world.start.x, world.start.y)
++	var goal := Vector2i(world.goal.x, world.goal.y)
++	var to_goal := _paths.distances_from(world, goal)
++	assert(to_goal.has(start), "MazeAnalyzer needs a goal reachable from the start")
++	var route := _route(world, start, to_goal)
++	var on_route := {}
++	for tile in route:
++		on_route[tile] = true
++
++	var decisions := 0
++	var deepest := 0
++	var decoy := 0
++	for index in route.size() - 1:
++		var tile: Vector2i = route[index]
++		var exits := _exits(world, tile)
++		# At the start every way is a choice; further on, one way is where the walker came from.
++		if exits.size() >= (2 if index == 0 else 3):
++			decisions += 1
++		var steps_to_goal := route.size() - 1 - index
++		for exit in exits:
++			if on_route.has(exit):
++				continue
++			var branch := _paths.distances_from(world, exit, on_route)
++			var depth := 0
++			var nearest := GridPos.UNREACHABLE_DISTANCE
++			for branch_tile in branch:
++				depth = maxi(depth, branch[branch_tile] + 1)
++				nearest = mini(nearest, _straight(branch_tile, goal))
++			deepest = maxi(deepest, depth)
++			if (
++				steps_to_goal >= _config.decoy_min_depth
++				and depth >= _config.decoy_min_depth
++				and nearest <= _config.decoy_radius
++			):
++				decoy = maxi(decoy, depth)
++
++	var dead_end_share := _dead_end_share(world, start, goal)
++	var metrics := MazeMetrics.new(
++		route.size() - 1, _straight(start, goal), decisions, deepest, decoy, dead_end_share
++	)
++	return metrics.with_score(_score(metrics))
++
++
++## The best route as tiles from start to goal, always stepping to a neighbour one move
++## nearer the goal; neighbours are tried in `MazeGenerator.DIRECTIONS` order.
++func _route(world: GridWorld, start: Vector2i, to_goal: Dictionary) -> Array[Vector2i]:
++	var route: Array[Vector2i] = [start]
++	var tile := start
++	while to_goal[tile] > 0:
++		for exit in _exits(world, tile):
++			if to_goal.get(exit, -1) == to_goal[tile] - 1:
++				tile = exit
++				break
++		route.append(tile)
++	return route
++
++
++func _exits(world: GridWorld, tile: Vector2i) -> Array[Vector2i]:
++	var exits: Array[Vector2i] = []
++	for direction in MazeGenerator.DIRECTIONS:
++		if world.is_walkable(tile + direction):
++			exits.append(tile + direction)
++	return exits
++
++
++func _dead_end_share(world: GridWorld, start: Vector2i, goal: Vector2i) -> float:
++	var floor_tiles := 0
++	var dead_ends := 0
++	for y in world.height:
++		for x in world.width:
++			var tile := Vector2i(x, y)
++			if not world.is_walkable(tile):
++				continue
++			floor_tiles += 1
++			if tile != start and tile != goal and _exits(world, tile).size() == 1:
++				dead_ends += 1
++	return float(dead_ends) / floor_tiles if floor_tiles > 0 else 0.0
++
++
++func _straight(a: Vector2i, b: Vector2i) -> int:
++	return absi(a.x - b.x) + absi(a.y - b.y)
++
++
++## The weighted share of each measure against its cap, as 0 to 100.
++func _score(metrics: MazeMetrics) -> int:
++	var parts := [
++		[
++			clampf((metrics.tortuosity() - 1.0) / (_config.tortuosity_cap - 1.0), 0.0, 1.0),
++			_config.tortuosity_weight
++		],
++		[_share(metrics.decisions, _config.decisions_cap), _config.decisions_weight],
++		[_share(metrics.deepest_branch, _config.deepest_branch_cap), _config.deepest_branch_weight],
++		[_share(metrics.decoy_depth, _config.decoy_cap), _config.decoy_weight],
++		[minf(metrics.dead_end_share / _config.dead_end_cap, 1.0), _config.dead_end_weight],
++	]
++	var total := 0.0
++	var weights := 0.0
++	for part in parts:
++		total += part[0] * part[1]
++		weights += part[1]
++	return roundi(100.0 * total / weights) if weights > 0.0 else 0
++
++
++func _share(value: int, cap: int) -> float:
++	return minf(float(value) / cap, 1.0) if cap > 0 else 0.0
+diff --git a/game/src/logic/maze_analyzer.gd.uid b/game/src/logic/maze_analyzer.gd.uid
+new file mode 100644
+index 0000000..08dac7b
+--- /dev/null
++++ b/game/src/logic/maze_analyzer.gd.uid
+@@ -0,0 +1 @@
++uid://b3jyqexxppyu
+diff --git a/game/src/logic/maze_generator.gd b/game/src/logic/maze_generator.gd
+index 587e2ef..37feb5b 100644
+--- a/game/src/logic/maze_generator.gd
++++ b/game/src/logic/maze_generator.gd
+@@ -1,14 +1,23 @@
+ extends RefCounted
+ class_name MazeGenerator
+-## Builds perfect mazes (one route between any two tiles) with the recursive backtracker
+-## (`design/vision.md`, Later). Deterministic: the caller passes a seeded generator, so the
++## Builds perfect mazes (one route between any two tiles) with the growing-tree method
++## (`design/maze-research.md`). Deterministic: the caller passes a seeded generator, so the
+ ## same seed always gives the same maze (core-rule 9).
+ ##
++## The growing tree keeps a list of cells still being carved and, each step, carves on from
++## one of them. Which one is the `newest_chance` dial (`ADR-0036`): always the newest gives
++## the recursive backtracker's long winding corridors; a random one gives many short side
++## branches, like Prim's method. At 1.0 the generator draws no extra random numbers, so it
++## makes exactly the mazes the backtracker made before the dial (pinned by
++## `tests/regression/test_maze_generator_golden.gd`).
++##
+ ## A maze of `cols` x `rows` cells is a grid of (2 * cols + 1) x (2 * rows + 1) tiles: cells
+ ## sit on odd coordinates, walls fill the rest, and carving opens the wall between two cells.
+ 
+ ## Neighbour order is fixed so the seed alone decides the maze.
+ const DIRECTIONS: Array[Vector2i] = [Vector2i.UP, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT]
++## Always carve on from the newest cell: the recursive backtracker.
++const BACKTRACKER := 1.0
+ 
+ var _rng: RandomNumberGenerator
+ 
+@@ -23,10 +32,13 @@ func _init(rng: RandomNumberGenerator):
+ ## Args:
+ ##     cols: Cells across, at least 2.
+ ##     rows: Cells down, at least 2.
++##     newest_chance: From 0.0 to 1.0, the chance of carving on from the newest cell rather
++##         than a random one. 1.0 (the default) is the recursive backtracker.
+ ## Returns:
+ ##     A `GridWorld` with start (1, 1) and goal at the opposite corner.
+-func generate(cols: int, rows: int) -> GridWorld:
++func generate(cols: int, rows: int, newest_chance: float = BACKTRACKER) -> GridWorld:
+ 	assert(cols >= 2 and rows >= 2, "A maze needs at least 2x2 cells")
++	assert(newest_chance >= 0.0 and newest_chance <= 1.0, "newest_chance is a share, 0 to 1")
+ 	var width := 2 * cols + 1
+ 	var height := 2 * rows + 1
+ 	var open_tiles := {Vector2i(1, 1): true}
+@@ -34,7 +46,8 @@ func generate(cols: int, rows: int) -> GridWorld:
+ 	var stack: Array[Vector2i] = [Vector2i.ZERO]
+ 
+ 	while not stack.is_empty():
+-		var cell: Vector2i = stack.back()
++		var index := _pick_index(stack.size(), newest_chance)
++		var cell: Vector2i = stack[index]
+ 		var choices: Array[Vector2i] = []
+ 		for direction in DIRECTIONS:
+ 			var next := cell + direction
+@@ -47,7 +60,7 @@ func generate(cols: int, rows: int) -> GridWorld:
+ 			):
+ 				choices.append(direction)
+ 		if choices.is_empty():
+-			stack.pop_back()
++			stack.remove_at(index)
+ 			continue
+ 		var step: Vector2i = choices[_rng.randi_range(0, choices.size() - 1)]
+ 		var next_cell := cell + step
+@@ -66,5 +79,13 @@ func generate(cols: int, rows: int) -> GridWorld:
+ 	)
+ 
+ 
++## Which cell in the growing list to carve on from. At `BACKTRACKER` it is always the newest
++## and no random number is drawn, which keeps the old mazes.
++func _pick_index(size: int, newest_chance: float) -> int:
++	if newest_chance >= BACKTRACKER or _rng.randf() < newest_chance:
++		return size - 1
++	return _rng.randi_range(0, size - 1)
++
++
+ static func _cell_to_tile(cell: Vector2i) -> Vector2i:
+ 	return cell * 2 + Vector2i.ONE
+diff --git a/game/src/logic/maze_maker.gd b/game/src/logic/maze_maker.gd
+new file mode 100644
+index 0000000..1b896f1
+--- /dev/null
++++ b/game/src/logic/maze_maker.gd
+@@ -0,0 +1,70 @@
++extends RefCounted
++class_name MazeMaker
++## Makes a maze for a difficulty from 0 to 100 (`ADR-0036`). Deterministic: one seed and one
++## difficulty always give the same maze (core-rule 9).
++##
++## The difficulty sets the recipe: how branchy the growing tree is, whether the goal moves
++## to the tile farthest from the start, and whether a decoy is wanted. Then it makes
++## `candidates` mazes, each from a seed drawn from the maze's seed, measures each, and keeps
++## the one whose score is nearest the difficulty. A wanted decoy comes first: a maze without
++## one is kept only when no candidate has one.
++
++const EASIEST := 0
++const HARDEST := 100
++
++var _config: MazeConfig
++var _analyzer: MazeAnalyzer
++var _paths: PathFinder
++
++
++func _init(config: MazeConfig, analyzer: MazeAnalyzer, paths: PathFinder = PathFinder.new()):
++	assert(config != null and analyzer != null, "MazeMaker requires a config and an analyzer")
++	assert(config.candidates >= 1, "MazeMaker needs at least one candidate")
++	_config = config
++	_analyzer = analyzer
++	_paths = paths
++
++
++## Makes the maze.
++##
++## Args:
++##     cols: Cells across, at least 2.
++##     rows: Cells down, at least 2.
++##     maze_seed: The maze's seed.
++##     difficulty: From `EASIEST` (0) to `HARDEST` (100).
++## Returns:
++##     The chosen `GridWorld`, start at (1, 1).
++func make(cols: int, rows: int, maze_seed: int, difficulty: int) -> GridWorld:
++	assert(difficulty >= EASIEST and difficulty <= HARDEST, "Difficulty runs from 0 to 100")
++	var seeds := RandomNumberGenerator.new()
++	seeds.seed = maze_seed
++	var share := float(difficulty) / HARDEST
++	var newest_chance := lerpf(_config.newest_chance_easy, _config.newest_chance_hard, share)
++	var wants_decoy := difficulty >= _config.decoy_from
++
++	var best: GridWorld = null
++	var best_rank := []
++	for candidate in _config.candidates:
++		var rng := RandomNumberGenerator.new()
++		rng.seed = seeds.randi()
++		var world := MazeGenerator.new(rng).generate(cols, rows, newest_chance)
++		if difficulty >= _config.farthest_goal_from:
++			world = _with_goal_farthest(world)
++		var metrics := _analyzer.measure(world)
++		var missing_decoy := 1 if wants_decoy and not metrics.has_decoy() else 0
++		var rank := [missing_decoy, absi(metrics.score - difficulty)]
++		if best == null or rank < best_rank:
++			best = world
++			best_rank = rank
++	return best
++
++
++func _with_goal_farthest(world: GridWorld) -> GridWorld:
++	var farthest := _paths.farthest_from(world, Vector2i(world.start.x, world.start.y))
++	return GridWorld.new(
++		world.width,
++		world.height,
++		world.start,
++		GridPos.new(farthest.x, farthest.y),
++		world.get_walls()
++	)
+diff --git a/game/src/logic/maze_maker.gd.uid b/game/src/logic/maze_maker.gd.uid
+new file mode 100644
+index 0000000..b3c6749
+--- /dev/null
++++ b/game/src/logic/maze_maker.gd.uid
+@@ -0,0 +1 @@
++uid://ddf2mprrt2xha
+diff --git a/game/src/logic/path_finder.gd b/game/src/logic/path_finder.gd
+index 7207ae0..d488118 100644
+--- a/game/src/logic/path_finder.gd
++++ b/game/src/logic/path_finder.gd
+@@ -15,19 +15,39 @@ const UNREACHABLE := -1
+ ## Returns:
+ ##     The number of moves, or `UNREACHABLE` (-1) when no route exists.
+ func shortest_steps(world: GridWorld, from: GridPos, to: GridPos) -> int:
+-	var start := Vector2i(from.x, from.y)
+-	var target := Vector2i(to.x, to.y)
+-	var distance := {start: 0}
+-	var queue: Array[Vector2i] = [start]
++	var distance := distances_from(world, Vector2i(from.x, from.y))
++	return distance.get(Vector2i(to.x, to.y), UNREACHABLE)
++
++
++## The tile farthest from `from` by walking; of two equally far, the first one found.
++func farthest_from(world: GridWorld, from: Vector2i) -> Vector2i:
++	var distance := distances_from(world, from)
++	var farthest := from
++	for tile in distance:
++		if distance[tile] > distance[farthest]:
++			farthest = tile
++	return farthest
++
++
++## Walking distance from one tile to every tile it can reach.
++##
++## Args:
++##     world: The level, for walls and bounds.
++##     from: Where the walks start.
++##     blocked: Tiles the walks may not enter, as keys (the start may be one of them).
++## Returns:
++##     A dictionary from each reachable tile (`Vector2i`) to its number of moves. Its keys
++##     come in breadth-first order, so the first of two equally far tiles is fixed.
++func distances_from(world: GridWorld, from: Vector2i, blocked: Dictionary = {}) -> Dictionary:
++	var distance := {from: 0}
++	var queue: Array[Vector2i] = [from]
+ 	var head := 0
+ 	while head < queue.size():
+ 		var tile := queue[head]
+ 		head += 1
+-		if tile == target:
+-			return distance[tile]
+ 		for direction in MazeGenerator.DIRECTIONS:
+ 			var next := tile + direction
+-			if not distance.has(next) and world.is_walkable(next):
++			if not distance.has(next) and not blocked.has(next) and world.is_walkable(next):
+ 				distance[next] = distance[tile] + 1
+ 				queue.append(next)
+-	return UNREACHABLE
++	return distance

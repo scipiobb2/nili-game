@@ -1262,7 +1262,12 @@ func test_lab_views_turn_the_board_and_keep_it_on_screen():
 		var size := Vector2(game_root._world.width, game_root._world.height) * board.tile_size
 		var shown: Rect2 = game_root._view.screen_bounds(size, board.tile_size)
 		shown.position += board.position
-		assert_eq(board.transform.x, game_root._view.basis.x, "turned: %d" % kind)
+		# The angle each button asks for, worked out here, not read back from the game
+		# (push review, 2026-12-19).
+		var expected: Array = _expected_axes(kind, game_root._maze_config)
+		assert_eq(game_root._view.kind, kind, "the angle asked for: %d" % kind)
+		assert_almost_eq(board.transform.x, expected[0], Vector2(0.0001, 0.0001))
+		assert_almost_eq(board.transform.y, expected[1], Vector2(0.0001, 0.0001))
 		assert_true(area.grow(0.5).encloses(shown), "on screen: %d" % kind)
 	lab.get_view_buttons()[MazeLab.VIEW_PEEK].pressed.emit()
 	assert_true(game_root._maze_3d.visible)
@@ -1272,3 +1277,87 @@ func test_lab_views_turn_the_board_and_keep_it_on_screen():
 	assert_false(game_root._maze_3d.visible)
 	assert_true(board.visible)
 	game_root.free()
+
+
+# Push review, 2026-12-19: the 3D peek is drawn under the win screen and the panels.
+func test_the_peek_is_drawn_under_the_win_screen():
+	var game_root: Node2D = _create_game_root()
+	var hud: Node = game_root.get_node("HUD")
+	var peek_at: int = game_root._maze_3d.get_index()
+	assert_eq(peek_at, 0, "first in the HUD")
+	assert_lt(peek_at, hud.get_node("WinOverlay").get_index())
+	assert_lt(peek_at, game_root._maze_lab.get_index())
+	game_root.free()
+
+
+# Push review, 2026-12-19: a fixed-size level turned to Diamond stays on its home side,
+# wall tops included; from above it is where the scene puts it.
+func test_a_fixed_size_level_turned_stays_in_place():
+	var game_root: Node2D = _create_game_root()
+	var board: WorldView = game_root._world_view
+	var home: Vector2 = game_root._board_home
+	assert_eq(board.position, home, "from above, unmoved")
+	game_root._maze_lab.get_view_buttons()[ViewAngle.Kind.DIAMOND].pressed.emit()
+	var size := Vector2(game_root._world.width, game_root._world.height) * board.tile_size
+	var shown: Rect2 = game_root._view.screen_bounds(size, board.tile_size)
+	shown.position += board.position
+	assert_almost_eq(shown.position.x, home.x, 0.01, "the left corner at home, not off screen")
+	assert_almost_eq(shown.position.y, home.y, 0.01)
+	game_root.free()
+
+
+# Push review, 2026-12-19: the seed, size, difficulty and settings' version reach telemetry.
+func test_a_fixed_seed_maze_reaches_telemetry_whole():
+	var directory := "user://test_scene_telemetry"
+	var scene: PackedScene = load("res://src/views/game_root.tscn")
+	var game_root: Node2D = scene.instantiate()
+	var level := LevelData.new()
+	level.maze_cols = 10
+	level.maze_rows = 6
+	level.maze_seed = 7
+	level.difficulty = 50
+	level.tile_size = 0.0
+	game_root.level_data = level
+	game_root.progress_directory = "user://test_progress"
+	game_root._telemetry = TelemetrySink.new(
+		directory, "maze", SteadyClock.new(), UuidSource.new(), "test", "desktop"
+	)
+	game_root._ready()
+	game_root._on_move_attempted(Vector2i.DOWN)
+	var start := {}
+	var path: String = game_root._telemetry.get_session_path()
+	for line in FileAccess.get_file_as_string(path).split("\n", false):
+		var record: Dictionary = JSON.parse_string(line)
+		if record["event_name"] == "level_start":
+			start = record
+	assert_eq(int(start.get("maze_seed", -1)), 7)
+	assert_eq(int(start.get("maze_cols", -1)), 10)
+	assert_eq(int(start.get("maze_rows", -1)), 6)
+	assert_eq(int(start.get("maze_difficulty", -1)), 50)
+	assert_eq(int(start.get("maze_version", -1)), 1)
+	# The lab remakes the maze under the unfinished attempt: it ends as a level_fail.
+	game_root._maze_lab.get_bigger_button().pressed.emit()
+	var names: Array = []
+	for line in FileAccess.get_file_as_string(path).split("\n", false):
+		var record: Dictionary = JSON.parse_string(line)
+		if record["event_name"] in ["level_start", "level_fail"]:
+			names.append("%s %s" % [record["event_name"], record.get("reason", "")])
+	assert_eq(names, ["level_start ", "level_fail other", "level_start "])
+	game_root.free()
+	var absolute := ProjectSettings.globalize_path(directory)
+	for file in DirAccess.get_files_at(absolute):
+		DirAccess.remove_absolute(absolute.path_join(file))
+	DirAccess.remove_absolute(absolute)
+
+
+## The board's two axes on screen for a view: Top unchanged, Tilted squashed top to
+## bottom, Diamond turned 45 degrees and then squashed.
+func _expected_axes(kind: int, config: MazeConfig) -> Array:
+	var half := sqrt(0.5)
+	match kind:
+		ViewAngle.Kind.TILTED:
+			return [Vector2(1, 0), Vector2(0, config.tilted_squash)]
+		ViewAngle.Kind.DIAMOND:
+			var squash := config.diamond_squash
+			return [Vector2(half, half * squash), Vector2(-half, half * squash)]
+	return [Vector2(1, 0), Vector2(0, 1)]

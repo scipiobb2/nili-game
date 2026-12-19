@@ -38,6 +38,18 @@ var _way_back := NO_WAY_BACK
 var _painter: WallPainter
 var _sight := Sight.new()
 var _view := ViewAngle.new(ViewAngle.Kind.TOP, Transform2D.IDENTITY, 0.0)
+## The hero view the lamp follows (`watch_hero`), cached so no frame looks it up.
+var _hero: HeroView
+
+## The board's layers, drawn in the order `draw_layers` gives.
+const LAYER_TILES := "tiles"
+const LAYER_WALLS := "walls"
+const LAYER_RAISED_WALLS := "raised walls"
+const LAYER_GOAL := "goal"
+const LAYER_WAY_BACK := "way back"
+const LAYER_CHALK := "chalk"
+const LAYER_ROUTE := "route"
+const LAYER_FOG := "fog"
 ## The tile the lamp was last at; it follows the hero view as it walks.
 var _lamp_tile := NO_WAY_BACK
 
@@ -96,14 +108,27 @@ func _process(_delta: float) -> void:
 	_follow_hero()
 
 
+## Follows a hero view: the lamp moves with it as it is drawn walking, and every tile it
+## walks through is remembered at once, however fast the walk is drawn (push review,
+## 2026-12-19). The scene's caller wires it once.
+func watch_hero(hero: HeroView) -> void:
+	_hero = hero
+	hero.tiles_entered.connect(_on_hero_tiles_entered)
+
+
+func _on_hero_tiles_entered(tiles: Array[Vector2i]) -> void:
+	if _world == null or _sight.mode == Sight.Mode.FULL:
+		return
+	for tile in tiles:
+		_sight.remember_from(_world, tile)
+	queue_redraw()
+
+
 ## Moves the lamp to the hero view's tile as it walks, including mid-walk.
 func _follow_hero() -> void:
-	if _world == null or _sight.mode == Sight.Mode.FULL or tile_size <= 0.0:
+	if _world == null or _sight.mode == Sight.Mode.FULL or tile_size <= 0.0 or _hero == null:
 		return
-	var hero := get_node_or_null("HeroView") as Node2D
-	if hero == null:
-		return
-	var tile := Vector2i((hero.position / tile_size).floor())
+	var tile := Vector2i((_hero.position / tile_size).floor())
 	if tile == _lamp_tile:
 		return
 	_lamp_tile = tile
@@ -116,20 +141,52 @@ func _draw() -> void:
 		return
 	_ensure_style()
 
-	_draw_tiles()
+	for layer in draw_layers():
+		match layer:
+			LAYER_TILES:
+				_draw_tiles()
+			LAYER_WALLS:
+				_painter.paint(self, _walls, tile_size, style)
+			LAYER_RAISED_WALLS:
+				_painter.paint_raised(
+					self, raised_walls_in_order(), tile_size, style, _view.wall_lift(tile_size)
+				)
+			LAYER_GOAL:
+				_draw_goal()
+			LAYER_WAY_BACK:
+				_draw_way_back()
+			LAYER_CHALK:
+				_draw_chalk()
+			LAYER_ROUTE:
+				_draw_route()
+			LAYER_FOG:
+				_draw_fog()
+
+
+## The order the board is drawn in. Flat: as before. Standing walls (`ADR-0039`): the floor
+## and fog first, then the walls far first, so they cover the floor behind them (walls the
+## lamp hides are left out, or their tops would show through the fog), then chalk and the
+## route on top, so a wall never hides what she needs to read (push review, 2026-12-19).
+func draw_layers() -> Array[String]:
 	if not draws_raised_walls():
-		_painter.paint(self, _walls, tile_size, style)
-	_draw_goal()
-	_draw_way_back()
-	_draw_chalk()
-	_draw_route()
-	_draw_fog()
-	# Standing walls come last, far first, so they cover the floor behind them; walls the
-	# lamp hides are left out, or their tops would show through the fog.
-	if draws_raised_walls():
-		_painter.paint_raised(
-			self, raised_walls_in_order(), tile_size, style, _view.wall_lift(tile_size)
-		)
+		return [
+			LAYER_TILES,
+			LAYER_WALLS,
+			LAYER_GOAL,
+			LAYER_WAY_BACK,
+			LAYER_CHALK,
+			LAYER_ROUTE,
+			LAYER_FOG
+		]
+	return [
+		LAYER_TILES,
+		LAYER_GOAL,
+		LAYER_WAY_BACK,
+		LAYER_FOG,
+		LAYER_RAISED_WALLS,
+		LAYER_CHALK,
+		LAYER_ROUTE
+	]
 
 
 ## Turns the drawing to another angle (`ADR-0039`); the caller places and sizes it.
@@ -264,6 +321,9 @@ func _draw_chalk() -> void:
 	var inset := tile_size * 0.25
 	var width := maxf(tile_size * 0.1, 1.5)
 	for tile in _chalk:
+		# Over standing walls the fog is already drawn, so chalk in the dark is left out.
+		if _sight.is_hidden(tile):
+			continue
 		var corner := Vector2(tile.x * tile_size, tile.y * tile_size)
 		var a := corner + Vector2(inset, inset)
 		var b := corner + Vector2(tile_size - inset, tile_size - inset)

@@ -4,6 +4,7 @@
 
 [resource]
 script = ExtResource("1_cfg")
+generator_version = 1
 candidates = 12
 newest_chance_easy = 1.0
 newest_chance_hard = 0.5

@@ -14,6 +14,10 @@ var _paths: PathFinder
 
 func _init(config: MazeConfig, paths: PathFinder = PathFinder.new()):
 	assert(config != null, "MazeAnalyzer requires a MazeConfig")
+	var problems := config.problems()
+	for problem in problems:
+		push_error("Maze config: %s" % problem)
+	assert(problems.is_empty(), "MazeAnalyzer refuses maze settings with problems")
 	_config = config
 	_paths = paths
 

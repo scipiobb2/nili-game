@@ -11,15 +11,19 @@ var cols: int
 var rows: int
 var maze_seed: int
 var difficulty: int
+## Which settings of `config/maze.tres` made it (`MazeConfig.generator_version`), so a
+## recorded maze is rebuilt with the settings it was made with.
+var generator_version: int
 
 
-func _init(_cols: int, _rows: int, _maze_seed: int, _difficulty: int):
+func _init(_cols: int, _rows: int, _maze_seed: int, _difficulty: int, _generator_version: int):
 	assert(_cols >= 2 and _rows >= 2, "A maze needs at least 2x2 cells")
 	assert(_difficulty == LEGACY or (_difficulty >= 0 and _difficulty <= 100), "0 to 100, or -1")
 	cols = _cols
 	rows = _rows
 	maze_seed = _maze_seed
 	difficulty = _difficulty
+	generator_version = _generator_version
 
 
 func is_legacy() -> bool:

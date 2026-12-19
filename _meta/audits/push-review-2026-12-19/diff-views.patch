@@ -1,0 +1,1571 @@
+diff --git a/game/src/views/game_root.gd b/game/src/views/game_root.gd
+index a1eeb54..c1d7550 100644
+--- a/game/src/views/game_root.gd
++++ b/game/src/views/game_root.gd
+@@ -14,6 +14,11 @@ const LEVEL_PATHS: Array[String] = [
+ const SCORING_PATH := "res://src/config/scoring.tres"
+ const CONTROLS_PATH := "res://src/config/controls.tres"
+ const PROGRAM_PATH := "res://src/config/program.tres"
++const MAZE_CONFIG_PATH := "res://src/config/maze.tres"
++## How `_initialize_world` picks the maze's seed.
++const SEED_NEW_LEVEL := 0
++const SEED_KEEP := 1
++const SEED_NEW_LAB := 2
+ const NO_RULES_NOTE := "No rule is switched on. Press 1-9 or Edit rules to switch one on."
+ ## Screen space kept free for the program column on the right (`ADR-0016`), and the margin
+ ## round the maze.
+@@ -91,6 +96,13 @@ var _go_hit_limit := false
+ var _pass_generation := 0
+ ## The chalk the maze shows, which a playback reveals mark by mark.
+ var _shown_chalk: Array[Vector2i] = []
++## The owner's test keys for the maze's difficulty, look and sight (blocks 4.8 to 4.10).
++var _maze_lab: MazeLab
++var _maze_config: MazeConfig
++## The angle the board is seen from (`ADR-0039`); the hero still moves along the grid.
++var _view := ViewAngle.new(ViewAngle.Kind.TOP, Transform2D.IDENTITY, 0.0)
++## The 3D sneak peek over the board (block 4.19), hidden until the lab shows it.
++var _maze_3d: Maze3DPeek
+ 
+ @onready var _input_adapter: ManualInputAdapter = $ManualInputAdapter
+ @onready var _world_view: WorldView = $WorldView
+@@ -115,6 +127,7 @@ func _ready() -> void:
+ 	_build_log_strip()
+ 	_build_map_editor()
+ 	_build_controls_hint()
++	_build_maze_lab()
+ 	if is_inside_tree():
+ 		get_viewport().size_changed.connect(_apply_layout)
+ 	_connect_input()
+@@ -130,10 +143,24 @@ func _connect_input() -> void:
+ 		_win_overlay.next_pressed.connect(_on_next_requested)
+ 
+ 
+-func _initialize_world() -> void:
++## Builds the level's maze, in one of three ways:
++## - `SEED_KEEP`: the same seed again, at the maze lab's new difficulty or size.
++## - `SEED_NEW_LAB`: a fresh seed, keeping the lab's difficulty and size ("New maze").
++## - `SEED_NEW_LEVEL` (the default): the level's next maze, a new seed when it is random,
++##   and the lab back to the level's own settings.
++func _initialize_world(seed_mode: int = SEED_NEW_LEVEL) -> void:
+ 	_level_config = _load_level_data()
+-	_maze_seed = _new_seed() if _level_config.wants_random_seed() else 0
+-	_world = _level_config.create_world(_maze_seed)
++	if seed_mode == SEED_NEW_LAB and _level_config.wants_random_seed():
++		_maze_seed = _new_seed()
++	elif seed_mode == SEED_NEW_LEVEL:
++		# The seed the maze is built from, also when the level fixes it, so telemetry can
++		# rebuild it (design review, 2026-12-19); 0 for a hand-made level.
++		_maze_seed = (_new_seed() if _level_config.wants_random_seed() else _level_config.maze_seed)
++		_maze_lab.use_level(_level_config)
++	var spec := _level_config.maze_spec(
++		_maze_seed, _maze_lab.get_difficulty_override(), _maze_lab.get_size_override()
++	)
++	_world = _level_config.world_for(spec) if spec != null else _level_config.create_world()
+ 	_manual_play = ManualPlay.new(_world, MovementService.new())
+ 	_manual_play.set_rules(_rule_book)
+ 	if program_config == null:
+@@ -142,12 +169,15 @@ func _initialize_world() -> void:
+ 	if telemetry_enabled:
+ 		if _telemetry == null:
+ 			_telemetry = TelemetrySink.for_this_build(_level_id())
+-		_telemetry.change_level(_level_id(), _maze_seed)
++		_telemetry.change_level(_level_id(), spec)
+ 	_forward_events()
+ 
+ 	_world_view.set_world(_world)
++	if spec != null:
++		_maze_lab.show_maze(_world, spec.maze_seed)
+ 	_stop_pass()
+ 	_fit_to_screen()
++	_show_peek_if_open()
+ 	_bear_view.hide_bear()
+ 	_log_strip.clear()
+ 
+@@ -169,12 +199,20 @@ func _apply_layout() -> void:
+ 	_fit_to_screen()
+ 
+ 
+-## Sizes the maze to the screen (levels with tile size 0), also after a window resize.
++## Sizes the maze to the screen (levels with tile size 0), also after a window resize, and
++## turns it to the lab's angle (`ADR-0039`): the turned maze, wall tops included, starts at
++## the margin. The 3D peek takes the same area.
+ func _fit_to_screen() -> void:
+ 	var tile := _level_config.tile_size
++	var origin := _world_view.position
+ 	if tile <= 0.0:
+ 		tile = _fitted_tile_size(_world)
+-		_world_view.position = Vector2(MARGIN, MARGIN)
++		var size := Vector2(_world.width, _world.height) * tile
++		origin = Vector2(MARGIN, MARGIN) - _view.screen_bounds(size, tile).position
++	_world_view.transform = Transform2D(_view.basis.x, _view.basis.y, origin)
++	if _maze_3d != null:
++		_maze_3d.position = Vector2(MARGIN, MARGIN)
++		_maze_3d.size = _available_area()
+ 	_world_view.tile_size = tile
+ 	_world_view.queue_redraw()
+ 	_hero_view.tile_size = tile
+@@ -188,10 +226,17 @@ func _fit_to_screen() -> void:
+ 		_sync_hero_to_state()
+ 
+ 
++## The largest whole tile size at which the maze, turned to the lab's angle, fits.
+ func _fitted_tile_size(world: GridWorld) -> float:
++	var available := _available_area()
++	var bounds := _view.screen_bounds(Vector2(world.width, world.height), 1.0).size
++	return maxf(floorf(minf(available.x / bounds.x, available.y / bounds.y)), MIN_TILE_SIZE)
++
++
++## The screen area left for the maze beside the program column and above the strip.
++func _available_area() -> Vector2:
+ 	var viewport := get_viewport_rect().size if is_inside_tree() else FALLBACK_VIEWPORT
+-	var available := viewport - Vector2(_side_width + 2 * MARGIN, BOTTOM_RESERVED + MARGIN)
+-	return maxf(floorf(minf(available.x / world.width, available.y / world.height)), MIN_TILE_SIZE)
++	return viewport - Vector2(_side_width + 2 * MARGIN, BOTTOM_RESERVED + MARGIN)
+ 
+ 
+ func _load_level_data() -> LevelData:
+@@ -420,6 +465,24 @@ func _reset_run() -> void:
+ 	_log_strip.clear()
+ 	_world_view.clear_way_back()
+ 	_sync_hero_to_state()
++	_world_view.reset_sight()
++
++
++## The maze lab changed the difficulty: the same seed, made again at the new difficulty.
++func _rebuild_maze() -> void:
++	_remake_maze(SEED_KEEP)
++
++
++## The maze lab's "New maze": a fresh seed at the lab's size and difficulty (block 4.14).
++func _new_lab_maze() -> void:
++	_remake_maze(SEED_NEW_LAB)
++
++
++func _remake_maze(seed_mode: int) -> void:
++	_hide_win_overlay()
++	_close_map_editor()
++	_initialize_world(seed_mode)
++	_sync_hero_to_state()
+ 
+ 
+ ## The hero reached the exit: the bear walks the route the player took, and the log
+@@ -427,12 +490,16 @@ func _reset_run() -> void:
+ ## The hero reached the exit: the player cleans the route (E3 B), then gives it to the bear.
+ func _hand_over_to_bear() -> void:
+ 	_has_won = true
++	# The map editor and the win screen wait for her choice (requirement R10), so the lab
++	# does not remake the maze under them.
++	_maze_lab.set_can_remake(false)
+ 	_walked_route = Route.from_events(_manual_play.get_events())
+ 	_bear_route = _walked_route
+ 	_route_history.clear()
+ 	_rule_panel.visible = false
+ 	_log_strip.visible = false
+ 	_world_view.clear_way_back()
++	_world_view.reveal_all()
+ 	_show_route_for_editing()
+ 
+ 
+@@ -547,6 +614,7 @@ func get_current_grid_position() -> GridPos:
+ 
+ func _hide_win_overlay() -> void:
+ 	_has_won = false
++	_maze_lab.set_can_remake(true)
+ 	if _win_overlay != null:
+ 		_win_overlay.hide_overlay()
+ 
+@@ -641,6 +709,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
+ 	elif event.keycode >= KEY_1 and event.keycode <= KEY_9:
+ 		_rule_panel.toggle_rule(event.keycode - KEY_1)
+ 		return
++	if _maze_lab.handle_key(event.keycode):
++		return
+ 	if event.keycode in [KEY_MINUS, KEY_KP_SUBTRACT]:
+ 		_change_speed(-1)
+ 	elif event.keycode in [KEY_EQUAL, KEY_PLUS, KEY_KP_ADD]:
+@@ -765,6 +835,54 @@ func _close_map_editor() -> void:
+ 	_world_view.set_route([])
+ 
+ 
++## The maze lab (blocks 4.8 to 4.10, 4.13): the owner's tool, so the hint leaves it out.
++## Its "Maze lab" button sits bottom-left just above the log strip, away from the start in
++## the top-left corner, and the panel opens upward from it.
++func _build_maze_lab() -> void:
++	var config: MazeConfig = load(MAZE_CONFIG_PATH)
++	_maze_lab = MazeLab.new(config, MazeAnalyzer.new(config))
++	_maze_lab.set_button_visible(config.lab_button_visible)
++	_maze_lab.anchor_top = 1.0
++	_maze_lab.anchor_bottom = 1.0
++	_maze_lab.offset_left = MARGIN
++	_maze_lab.offset_bottom = STRIP_TOP - 8.0
++	_maze_lab.offset_top = STRIP_TOP - 8.0
++	_maze_lab.grow_vertical = Control.GROW_DIRECTION_BEGIN
++	_maze_lab.difficulty_changed.connect(_rebuild_maze.unbind(1))
++	_maze_lab.size_changed.connect(_rebuild_maze.unbind(1))
++	_maze_lab.new_maze_requested.connect(_new_lab_maze)
++	_maze_lab.style_changed.connect(_on_lab_style_changed)
++	_maze_lab.sight_changed.connect(_world_view.set_sight)
++	_maze_lab.view_changed.connect(_on_lab_view_changed)
++	_maze_config = config
++	# The 3D peek sits under the lab, so the lab's panel stays on top of it.
++	_maze_3d = Maze3DPeek.new()
++	$HUD.add_child(_maze_3d)
++	$HUD.add_child(_maze_lab)
++
++
++func _on_lab_style_changed(style: MazeStyle) -> void:
++	_world_view.set_style(style)
++	_show_peek_if_open()
++
++
++## Another angle (`ADR-0039`), or the 3D peek in place of the board (block 4.19).
++func _on_lab_view_changed(index: int) -> void:
++	var peek := index == MazeLab.VIEW_PEEK
++	_maze_3d.visible = peek
++	_world_view.visible = not peek
++	if not peek:
++		_view = ViewAngle.of(index, _maze_config)
++		_world_view.set_view(_view)
++	_fit_to_screen()
++	_show_peek_if_open()
++
++
++func _show_peek_if_open() -> void:
++	if _maze_3d.visible and _world != null:
++		_maze_3d.show_world(_world, _world_view.style, _hero_view, _world_view)
++
++
+ ## The controls, always on screen under the maze.
+ func _build_controls_hint() -> void:
+ 	var hint := Label.new()
+diff --git a/game/src/views/ui/maze_lab.gd b/game/src/views/ui/maze_lab.gd
+new file mode 100644
+index 0000000..cb99cf9
+--- /dev/null
++++ b/game/src/views/ui/maze_lab.gd
+@@ -0,0 +1,477 @@
++extends VBoxContainer
++class_name MazeLab
++## The owner's maze lab (blocks 4.8 to 4.10, 4.13, 4.14): a panel of buttons that draw a new
++## maze and change its size, its difficulty, its look and what the player sees, and a readout of what the maze
++## measures. A tool for trying the three dials (`ADR-0036` to `ADR-0038`), not part of her
++## game. A "Maze lab" button opens it, so nothing has to be remembered; the keys `I`, `[`,
++## `]`, `M`, `V` and `L` are shortcuts for the same buttons, listed in the panel. No button
++## takes keyboard focus, so Space stays her Go key.
++
++signal difficulty_changed(difficulty: int)
++## The same seed at another size (block 4.14).
++signal size_changed(size: Vector2i)
++## A fresh seed, keeping the lab's size and difficulty (block 4.14).
++signal new_maze_requested
++signal style_changed(style: MazeStyle)
++signal sight_changed(sight: Sight)
++## Another angle, or the 3D peek (`ADR-0039`, blocks 4.18 and 4.19): an index into
++## `VIEW_LABELS`; `VIEW_PEEK` is the 3D peek, the others are `ViewAngle.Kind` values.
++signal view_changed(index: int)
++
++## The looks, in order (`ADR-0037`).
++const STYLE_PATHS: Array[String] = [
++	"res://src/data/styles/blocks.tres",
++	"res://src/data/styles/lines.tres",
++	"res://src/data/styles/hedge.tres",
++	"res://src/data/styles/sketch.tres",
++]
++const KEY_PANEL := KEY_I
++const KEY_EASIER := KEY_BRACKETLEFT
++const KEY_HARDER := KEY_BRACKETRIGHT
++const KEY_STYLE := KEY_M
++const KEY_SIGHT := KEY_V
++const KEY_LAMP := KEY_L
++const SIGHT_ORDER: Array[Sight.Mode] = [
++	Sight.Mode.FULL, Sight.Mode.LAMP_REMEMBERED, Sight.Mode.LAMP_ONLY
++]
++const SIGHT_LABELS: Array[String] = ["Full map", "Lamp, remembered", "Lamp only"]
++## The View row: the three angles in `ViewAngle.Kind` order, then the 3D peek.
++const VIEW_LABELS: Array[String] = ["Top", "Tilted", "Diamond", "3D peek"]
++const VIEW_PEEK := 3
++## Marks the chosen button in each row, so the choice reads without colour.
++const CHOSEN_MARK := "▶ "
++const FONT_SIZE := 15
++const PANEL_COLOR := Color(0.13, 0.13, 0.16)
++const OPEN_TEXT := "Maze lab ▲"
++const CLOSE_TEXT := "Maze lab ▼"
++const SHORTCUTS := "Shortcuts: I panel   [ ] difficulty   M look   V sight   L lamp size"
++
++var _config: MazeConfig
++var _analyzer: MazeAnalyzer
++var _level_difficulty := LevelData.LEGACY
++var _override := LevelData.LEVEL_DIFFICULTY
++var _is_maze := false
++## A level that fixes its seed keeps it, so "New maze" waits (`LevelData.maze_spec`).
++var _fixed_seed := false
++var _level_size := LevelData.LEVEL_SIZE
++var _size_override := LevelData.LEVEL_SIZE
++var _maze_seed := 0
++var _style_index := 0
++var _sight_index := 0
++var _lamp_index := 1
++var _view_index := 0
++var _view_buttons: Array[Button] = []
++var _compass: ViewCompass
++var _can_remake := true
++var _metrics: MazeMetrics
++
++var _panel: PanelContainer
++var _open_button: Button
++var _new_maze_button: Button
++var _seed_label: Label
++var _smaller_button: Button
++var _bigger_button: Button
++var _level_size_button: Button
++var _size_label: Label
++var _difficulty_label: Label
++var _easier_button: Button
++var _harder_button: Button
++var _level_button: Button
++var _style_buttons: Array[Button] = []
++var _sight_buttons: Array[Button] = []
++var _lamp_buttons: Array[Button] = []
++var _measures: Label
++
++
++func _init(config: MazeConfig, analyzer: MazeAnalyzer):
++	assert(config != null and analyzer != null, "MazeLab requires a config and an analyzer")
++	assert(not config.lamp_radii.is_empty(), "MazeLab needs at least one lamp size")
++	_config = config
++	_analyzer = analyzer
++	_lamp_index = mini(_lamp_index, config.lamp_radii.size() - 1)
++	_build()
++	_refresh()
++
++
++## A new level: its own difficulty and size again, and the lab's changes forgotten.
++func use_level(level: LevelData) -> void:
++	_is_maze = level.is_maze()
++	_fixed_seed = _is_maze and not level.wants_random_seed()
++	_level_difficulty = level.difficulty
++	_level_size = level.get_size()
++	_override = LevelData.LEVEL_DIFFICULTY
++	_size_override = LevelData.LEVEL_SIZE
++	_refresh()
++
++
++## The size `LevelData.maze_spec` should use: the lab's, or `LEVEL_SIZE` for the level's.
++func get_size_override() -> Vector2i:
++	return _size_override
++
++
++## The size the maze is made at, in cells.
++func effective_size() -> Vector2i:
++	return _level_size if _size_override == LevelData.LEVEL_SIZE else _size_override
++
++
++## The difficulty `LevelData.create_world` should use: the lab's, or the level's.
++func get_difficulty_override() -> int:
++	return _override
++
++
++## The difficulty the maze was made at; `LevelData.LEGACY` for an old-style maze.
++func effective_difficulty() -> int:
++	return _level_difficulty if _override == LevelData.LEVEL_DIFFICULTY else _override
++
++
++## Whether the maze may be remade now. False on the win screen and in the map editor,
++## which wait for her choice (requirement R10): the difficulty buttons grey out and their
++## keys do nothing.
++func set_can_remake(can_remake: bool) -> void:
++	_can_remake = can_remake
++	_refresh()
++
++
++func can_remake() -> bool:
++	return _can_remake
++
++
++## Measures the maze shown now, for the readout, and shows its seed.
++func show_maze(world: GridWorld, maze_seed: int) -> void:
++	_metrics = _analyzer.measure(world)
++	_maze_seed = maze_seed
++	_refresh()
++
++
++## A fresh random maze at the lab's size and difficulty.
++func new_maze() -> void:
++	if not _can_remake or not _is_maze or _fixed_seed:
++		return
++	new_maze_requested.emit()
++
++
++## The same seed one preset size smaller (-1) or bigger (+1) (`MazeConfig.lab_sizes`);
++## nothing when no preset lies that way.
++func step_size(direction: int) -> void:
++	var next := _next_size(direction)
++	if not _can_remake or not _is_maze or next == LevelData.LEVEL_SIZE:
++		return
++	_size_override = next
++	_panel.visible = true
++	_refresh()
++	size_changed.emit(next)
++
++
++## Back to the level's own size, from the same seed.
++func use_level_size() -> void:
++	if not _can_remake or _size_override == LevelData.LEVEL_SIZE:
++		return
++	_size_override = LevelData.LEVEL_SIZE
++	_refresh()
++	size_changed.emit(_level_size)
++
++
++## The next preset by cell count that way from the size in use, or `LEVEL_SIZE` for none.
++func _next_size(direction: int) -> Vector2i:
++	var area := effective_size().x * effective_size().y
++	var sizes := _config.lab_sizes.duplicate()
++	if direction < 0:
++		sizes.reverse()
++	for size: Vector2i in sizes:
++		var other := size.x * size.y
++		if (direction > 0 and other > area) or (direction < 0 and other < area):
++			return size
++	return LevelData.LEVEL_SIZE
++
++
++## What the player sees, as the lab is set.
++func make_sight() -> Sight:
++	var radius: int = _config.lamp_radii[_lamp_index]
++	return Sight.new(SIGHT_ORDER[_sight_index], Lamp.new(radius))
++
++
++func get_style() -> MazeStyle:
++	return load(STYLE_PATHS[_style_index])
++
++
++func is_panel_open() -> bool:
++	return _panel.visible
++
++
++## Shows or hides the "Maze lab" button; the panel and the keys work either way
++## (`MazeConfig.lab_button_visible`).
++func set_button_visible(shown: bool) -> void:
++	_open_button.visible = shown
++
++
++func toggle_panel() -> void:
++	_panel.visible = not _panel.visible
++	_refresh()
++
++
++## Makes the maze 10 easier (-1) or harder (+1) from the same seed.
++func step_difficulty(direction: int) -> void:
++	if not _can_remake or not _is_maze:
++		return
++	var base := maxi(effective_difficulty(), MazeMaker.EASIEST)
++	var step := _config.lab_difficulty_step * signi(direction)
++	_override = clampi(base + step, MazeMaker.EASIEST, MazeMaker.HARDEST)
++	_panel.visible = true
++	_refresh()
++	difficulty_changed.emit(_override)
++
++
++## Back to the level's own difficulty, from the same seed.
++func use_level_difficulty() -> void:
++	if not _can_remake or _override == LevelData.LEVEL_DIFFICULTY:
++		return
++	_override = LevelData.LEVEL_DIFFICULTY
++	_refresh()
++	difficulty_changed.emit(effective_difficulty())
++
++
++func choose_style(index: int) -> void:
++	_style_index = posmod(index, STYLE_PATHS.size())
++	_refresh()
++	style_changed.emit(get_style())
++
++
++func choose_sight(index: int) -> void:
++	_sight_index = posmod(index, SIGHT_ORDER.size())
++	_refresh()
++	sight_changed.emit(make_sight())
++
++
++func choose_lamp(index: int) -> void:
++	_lamp_index = posmod(index, _config.lamp_radii.size())
++	_refresh()
++	sight_changed.emit(make_sight())
++
++
++## Another angle (`ADR-0039`) or the 3D peek. The compass beside the "Maze lab" button shows
++## where the arrow keys go in the Diamond view.
++func choose_view(index: int) -> void:
++	_view_index = posmod(index, VIEW_LABELS.size())
++	var flat := _view_index == VIEW_PEEK
++	_compass.set_view(ViewAngle.of(_view_index if not flat else ViewAngle.Kind.TOP, _config))
++	_compass.visible = _view_index == ViewAngle.Kind.DIAMOND
++	_refresh()
++	view_changed.emit(_view_index)
++
++
++func get_view_index() -> int:
++	return _view_index
++
++
++func get_view_buttons() -> Array[Button]:
++	return _view_buttons
++
++
++func get_compass() -> ViewCompass:
++	return _compass
++
++
++## Handles a shortcut key.
++##
++## Args:
++##     keycode: The key.
++## Returns:
++##     True when it was a lab key, also when it did nothing (a difficulty key on the win
++##     screen).
++func handle_key(keycode: int) -> bool:
++	match keycode:
++		KEY_PANEL:
++			toggle_panel()
++		KEY_EASIER:
++			step_difficulty(-1)
++		KEY_HARDER:
++			step_difficulty(1)
++		KEY_STYLE:
++			choose_style(_style_index + 1)
++		KEY_SIGHT:
++			choose_sight(_sight_index + 1)
++		KEY_LAMP:
++			choose_lamp(_lamp_index + 1)
++		_:
++			return false
++	return true
++
++
++## The panel's text: the maze, size and difficulty lines and the measures, for tests and
++## the play check.
++func get_text() -> String:
++	return (
++		"Maze %s\nSize %s\nDifficulty %s\n%s"
++		% [_seed_label.text, _size_label.text, _difficulty_label.text, _measures.text]
++	)
++
++
++func get_new_maze_button() -> Button:
++	return _new_maze_button
++
++
++func get_smaller_button() -> Button:
++	return _smaller_button
++
++
++func get_bigger_button() -> Button:
++	return _bigger_button
++
++
++func get_level_size_button() -> Button:
++	return _level_size_button
++
++
++func get_open_button() -> Button:
++	return _open_button
++
++
++func get_easier_button() -> Button:
++	return _easier_button
++
++
++func get_harder_button() -> Button:
++	return _harder_button
++
++
++func get_level_button() -> Button:
++	return _level_button
++
++
++func get_style_buttons() -> Array[Button]:
++	return _style_buttons
++
++
++func get_sight_buttons() -> Array[Button]:
++	return _sight_buttons
++
++
++func get_lamp_buttons() -> Array[Button]:
++	return _lamp_buttons
++
++
++func _build() -> void:
++	_panel = PanelContainer.new()
++	_panel.visible = false
++	# Solid, so the maze's pattern never shows through the text.
++	var background := StyleBoxFlat.new()
++	background.bg_color = PANEL_COLOR
++	background.set_content_margin_all(8.0)
++	_panel.add_theme_stylebox_override("panel", background)
++	var rows := VBoxContainer.new()
++	_panel.add_child(rows)
++
++	_new_maze_button = _button("New maze", new_maze)
++	_seed_label = _label("")
++	rows.add_child(_row("Maze", [_new_maze_button, _seed_label]))
++
++	_size_label = _label("")
++	_smaller_button = _button("Smaller", step_size.bind(-1))
++	_bigger_button = _button("Bigger", step_size.bind(1))
++	_level_size_button = _button("Level's own", use_level_size)
++	rows.add_child(_row("Size", [_smaller_button, _size_label, _bigger_button, _level_size_button]))
++
++	_difficulty_label = _label("")
++	_easier_button = _button("Easier", step_difficulty.bind(-1))
++	_harder_button = _button("Harder", step_difficulty.bind(1))
++	_level_button = _button("Level's own", use_level_difficulty)
++	rows.add_child(
++		_row("Difficulty", [_easier_button, _difficulty_label, _harder_button, _level_button])
++	)
++
++	for index in STYLE_PATHS.size():
++		var style: MazeStyle = load(STYLE_PATHS[index])
++		_style_buttons.append(_button(style.display_name, choose_style.bind(index)))
++	rows.add_child(_row("Look", _style_buttons))
++
++	for index in SIGHT_LABELS.size():
++		_sight_buttons.append(_button(SIGHT_LABELS[index], choose_sight.bind(index)))
++	rows.add_child(_row("Sight", _sight_buttons))
++
++	for index in _config.lamp_radii.size():
++		_lamp_buttons.append(_button(str(_config.lamp_radii[index]), choose_lamp.bind(index)))
++	rows.add_child(_row("Lamp size", _lamp_buttons))
++
++	for index in VIEW_LABELS.size():
++		_view_buttons.append(_button(VIEW_LABELS[index], choose_view.bind(index)))
++	rows.add_child(_row("View", _view_buttons))
++
++	_measures = _label("")
++	rows.add_child(_measures)
++	var shortcuts := _label(SHORTCUTS)
++	shortcuts.add_theme_font_size_override("font_size", FONT_SIZE - 3)
++	rows.add_child(shortcuts)
++	add_child(_panel)
++
++	_open_button = _button(OPEN_TEXT, toggle_panel)
++	_open_button.size_flags_vertical = Control.SIZE_SHRINK_END
++	_compass = ViewCompass.new()
++	_compass.visible = false
++	var bottom := HBoxContainer.new()
++	bottom.add_child(_open_button)
++	bottom.add_child(_compass)
++	add_child(bottom)
++
++
++func _row(title: String, controls: Array) -> HBoxContainer:
++	var row := HBoxContainer.new()
++	var name := _label(title)
++	name.custom_minimum_size = Vector2(90, 0)
++	row.add_child(name)
++	for control in controls:
++		row.add_child(control)
++	return row
++
++
++func _label(text: String) -> Label:
++	var label := Label.new()
++	label.text = text
++	label.add_theme_font_size_override("font_size", FONT_SIZE)
++	return label
++
++
++## A button that never takes keyboard focus, so Space and the arrows stay with the game.
++func _button(text: String, action: Callable) -> Button:
++	var button := Button.new()
++	button.text = text
++	button.focus_mode = Control.FOCUS_NONE
++	button.add_theme_font_size_override("font_size", FONT_SIZE)
++	button.pressed.connect(action)
++	return button
++
++
++func _refresh() -> void:
++	var difficulty := effective_difficulty()
++	var shown := "none (old maze)" if difficulty == LevelData.LEGACY else str(difficulty)
++	var source := "level" if _override == LevelData.LEVEL_DIFFICULTY else "lab"
++	_difficulty_label.text = "%s, %s" % [shown, source]
++	var can_change := _can_remake and _is_maze
++	_easier_button.disabled = not can_change
++	_harder_button.disabled = not can_change
++	_level_button.disabled = not can_change or _override == LevelData.LEVEL_DIFFICULTY
++	_new_maze_button.disabled = not can_change or _fixed_seed
++	_seed_label.text = "hand-made"
++	if _is_maze:
++		_seed_label.text = "seed %d%s" % [_maze_seed, ", fixed" if _fixed_seed else ""]
++	var size := effective_size()
++	var size_source := "level" if _size_override == LevelData.LEVEL_SIZE else "lab"
++	_size_label.text = "%d x %d, %s" % [size.x, size.y, size_source] if _is_maze else "fixed"
++	_smaller_button.disabled = not can_change or _next_size(-1) == LevelData.LEVEL_SIZE
++	_bigger_button.disabled = not can_change or _next_size(1) == LevelData.LEVEL_SIZE
++	_level_size_button.disabled = not can_change or _size_override == LevelData.LEVEL_SIZE
++	for index in _style_buttons.size():
++		var style: MazeStyle = load(STYLE_PATHS[index])
++		_mark(_style_buttons[index], style.display_name, index == _style_index)
++	for index in _sight_buttons.size():
++		_mark(_sight_buttons[index], SIGHT_LABELS[index], index == _sight_index)
++	for index in _lamp_buttons.size():
++		_mark(_lamp_buttons[index], str(_config.lamp_radii[index]), index == _lamp_index)
++		_lamp_buttons[index].disabled = SIGHT_ORDER[_sight_index] == Sight.Mode.FULL
++	for index in _view_buttons.size():
++		_mark(_view_buttons[index], VIEW_LABELS[index], index == _view_index)
++	_measures.text = "\n".join(_metrics.describe()) if _metrics != null else ""
++	_open_button.text = CLOSE_TEXT if _panel.visible else OPEN_TEXT
++
++
++func _mark(button: Button, text: String, chosen: bool) -> void:
++	button.text = CHOSEN_MARK + text if chosen else text
+diff --git a/game/src/views/ui/maze_lab.gd.uid b/game/src/views/ui/maze_lab.gd.uid
+new file mode 100644
+index 0000000..086b2d6
+--- /dev/null
++++ b/game/src/views/ui/maze_lab.gd.uid
+@@ -0,0 +1 @@
++uid://bitan5pquf6my
+diff --git a/game/src/views/ui/view_compass.gd b/game/src/views/ui/view_compass.gd
+new file mode 100644
+index 0000000..11f6dcc
+--- /dev/null
++++ b/game/src/views/ui/view_compass.gd
+@@ -0,0 +1,51 @@
++extends Control
++class_name ViewCompass
++## Shows where each arrow key moves the hero on screen when the maze is seen at an angle
++## (`ADR-0039`): the keys move along the grid, so in the Diamond view "Up" goes up and to
++## the right. Each arrow is named, so the compass reads without colour.
++
++const KEYS := {
++	Vector2i.UP: "Up",
++	Vector2i.RIGHT: "Right",
++	Vector2i.DOWN: "Down",
++	Vector2i.LEFT: "Left",
++}
++const ARROW_LENGTH := 22.0
++const HEAD := 6.0
++const FONT_SIZE := 12
++const INK := Color(0.92, 0.92, 0.95)
++const SIZE := Vector2(120, 92)
++
++var _view: ViewAngle
++
++
++func _init() -> void:
++	custom_minimum_size = SIZE
++	mouse_filter = Control.MOUSE_FILTER_IGNORE
++
++
++func set_view(view: ViewAngle) -> void:
++	_view = view
++	queue_redraw()
++
++
++## The screen direction the compass draws for an arrow key's grid step.
++func arrow_direction(step: Vector2i) -> Vector2:
++	return _view.screen_direction(step) if _view != null else Vector2(step)
++
++
++func _draw() -> void:
++	var centre := size * 0.5
++	var font := ThemeDB.fallback_font
++	for step: Vector2i in KEYS:
++		var direction := arrow_direction(step)
++		var tip := centre + direction * ARROW_LENGTH
++		draw_line(centre, tip, INK, 2.0)
++		var side := direction.orthogonal() * HEAD * 0.6
++		draw_colored_polygon(
++			PackedVector2Array([tip + direction * HEAD, tip + side, tip - side]), INK
++		)
++		var label: String = KEYS[step]
++		var width := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE).x
++		var at := tip + direction * (HEAD + 9.0) + Vector2(-width * 0.5, FONT_SIZE * 0.35)
++		draw_string(font, at, label, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE, INK)
+diff --git a/game/src/views/ui/view_compass.gd.uid b/game/src/views/ui/view_compass.gd.uid
+new file mode 100644
+index 0000000..9258ad9
+--- /dev/null
++++ b/game/src/views/ui/view_compass.gd.uid
+@@ -0,0 +1 @@
++uid://05m0nqjfo7ym
+diff --git a/game/src/views/world/maze_3d_peek.gd b/game/src/views/world/maze_3d_peek.gd
+new file mode 100644
+index 0000000..725c4d6
+--- /dev/null
++++ b/game/src/views/world/maze_3d_peek.gd
+@@ -0,0 +1,179 @@
++extends SubViewportContainer
++class_name Maze3DPeek
++## A sneak peek of the maze in real 3D (block 4.19, `ADR-0039`): the same maze built from
++## blocks, the hero as a ball that follows the 2D hero live, and a camera that circles the
++## maze. Drag sideways to turn it, the wheel to come closer. A look only: play stays on the
++## 2D board underneath, which it covers while shown, and the arrow keys still move along
++## the grid. It shows no chalk, route, lamp or bear.
++
++## How tall walls stand, in tiles; the hero ball's radius; the goal post's height.
++const WALL_HEIGHT := 1.0
++const HERO_RADIUS := 0.42
++const GOAL_HEIGHT := 1.4
++## How fast the camera circles, in radians a second, and how far a drag turns it.
++const ORBIT_SPEED := 0.2
++const DRAG_TURN := 0.01
++## The camera's distance as a share of the maze's longer side, its limits for the wheel,
++## and its height as a share of that distance.
++const DISTANCE_SHARE := 0.55
++const ZOOM_STEP := 0.9
++const MIN_DISTANCE_SHARE := 0.3
++const MAX_DISTANCE_SHARE := 1.6
++const HEIGHT_SHARE := 0.8
++const HERO_COLOR := Color(0.98, 0.78, 0.15)
++const WALL_LIGHTEN := 0.35
++const GOAL_COLOR := Color(0.20, 0.55, 0.85)
++const SKY_COLOR := Color(0.32, 0.33, 0.38)
++
++var _viewport: SubViewport
++var _maze: Node3D
++var _camera: Camera3D
++var _walls: MultiMeshInstance3D
++var _hero: MeshInstance3D
++var _hero_view: Node2D
++var _world_view: WorldView
++var _centre := Vector3.ZERO
++var _longest := 1.0
++var _distance_share := DISTANCE_SHARE
++var _angle := 0.6
++var _dragging := false
++
++
++func _init() -> void:
++	stretch = true
++	visible = false
++	_viewport = SubViewport.new()
++	_viewport.own_world_3d = true
++	add_child(_viewport)
++	var environment := WorldEnvironment.new()
++	environment.environment = Environment.new()
++	environment.environment.background_mode = Environment.BG_COLOR
++	environment.environment.background_color = SKY_COLOR
++	environment.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
++	environment.environment.ambient_light_color = Color(0.55, 0.55, 0.6)
++	_viewport.add_child(environment)
++	var sun := DirectionalLight3D.new()
++	sun.rotation = Vector3(deg_to_rad(-55.0), deg_to_rad(35.0), 0.0)
++	_viewport.add_child(sun)
++	_camera = Camera3D.new()
++	_viewport.add_child(_camera)
++
++
++## Builds the maze in 3D and follows the given hero.
++##
++## Args:
++##     world: The maze.
++##     style: Its look, for the floor and wall colours.
++##     hero_view: The 2D hero; the ball follows its position.
++##     world_view: The 2D board, for its tile size.
++func show_world(
++	world: GridWorld, style: MazeStyle, hero_view: Node2D, world_view: WorldView
++) -> void:
++	_hero_view = hero_view
++	_world_view = world_view
++	if _maze != null:
++		_maze.queue_free()
++	_maze = Node3D.new()
++	_viewport.add_child(_maze)
++	_centre = Vector3(world.width * 0.5, 0.0, world.height * 0.5)
++	_longest = maxf(world.width, world.height)
++
++	var floor_mesh := PlaneMesh.new()
++	floor_mesh.size = Vector2(world.width, world.height)
++	_add_mesh(floor_mesh, style.floor_color, _centre)
++
++	var box := BoxMesh.new()
++	box.size = Vector3(1.0, WALL_HEIGHT, 1.0)
++	# Lighter than the 2D walls, so the light and shade on each block's faces show.
++	box.material = _material(style.wall_color.lightened(WALL_LIGHTEN))
++	var multimesh := MultiMesh.new()
++	multimesh.transform_format = MultiMesh.TRANSFORM_3D
++	multimesh.mesh = box
++	var walls := world.get_walls()
++	multimesh.instance_count = walls.size()
++	for index in walls.size():
++		var at := Vector3(walls[index].x + 0.5, WALL_HEIGHT * 0.5, walls[index].y + 0.5)
++		multimesh.set_instance_transform(index, Transform3D(Basis.IDENTITY, at))
++	_walls = MultiMeshInstance3D.new()
++	_walls.multimesh = multimesh
++	_maze.add_child(_walls)
++
++	var post := CylinderMesh.new()
++	post.top_radius = 0.18
++	post.bottom_radius = 0.18
++	post.height = GOAL_HEIGHT
++	_add_mesh(post, GOAL_COLOR, Vector3(world.goal.x + 0.5, GOAL_HEIGHT * 0.5, world.goal.y + 0.5))
++
++	var ball := SphereMesh.new()
++	ball.radius = HERO_RADIUS
++	ball.height = HERO_RADIUS * 2.0
++	_hero = _add_mesh(
++		ball, HERO_COLOR, Vector3(world.start.x + 0.5, HERO_RADIUS, world.start.y + 0.5)
++	)
++	# Unlit, so the hero stays bright on the shaded side of the maze.
++	(_hero.material_override as StandardMaterial3D).shading_mode = (
++		BaseMaterial3D.SHADING_MODE_UNSHADED
++	)
++	_place_camera()
++
++
++func wall_count() -> int:
++	return _walls.multimesh.instance_count if _walls != null else 0
++
++
++## Where the hero ball stands, in tiles on the floor.
++func hero_tile_position() -> Vector2:
++	return (
++		Vector2(_hero.position.x - 0.5, _hero.position.z - 0.5) if _hero != null else Vector2.ZERO
++	)
++
++
++func _process(delta: float) -> void:
++	if not visible or _maze == null:
++		return
++	if not _dragging:
++		_angle += delta * ORBIT_SPEED
++	follow_hero()
++	_place_camera()
++
++
++## Moves the ball to where the 2D hero stands, mid-walk included.
++func follow_hero() -> void:
++	if _hero == null or _hero_view == null or _world_view.tile_size <= 0.0:
++		return
++	var at := _hero_view.position / _world_view.tile_size
++	_hero.position = Vector3(at.x, HERO_RADIUS, at.y)
++
++
++func _gui_input(event: InputEvent) -> void:
++	if event is InputEventMouseButton:
++		if event.button_index == MOUSE_BUTTON_LEFT:
++			_dragging = event.pressed
++		elif event.button_index == MOUSE_BUTTON_WHEEL_UP and event.pressed:
++			_distance_share = maxf(_distance_share * ZOOM_STEP, MIN_DISTANCE_SHARE)
++		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN and event.pressed:
++			_distance_share = minf(_distance_share / ZOOM_STEP, MAX_DISTANCE_SHARE)
++	elif event is InputEventMouseMotion and _dragging:
++		_angle += event.relative.x * DRAG_TURN
++
++
++func _place_camera() -> void:
++	var distance := _longest * _distance_share
++	var offset := Vector3(cos(_angle) * distance, distance * HEIGHT_SHARE, sin(_angle) * distance)
++	# A transform rather than `look_at`, which needs the camera in the scene tree.
++	_camera.transform = Transform3D(Basis.looking_at(-offset, Vector3.UP), _centre + offset)
++
++
++func _add_mesh(mesh: Mesh, color: Color, at: Vector3) -> MeshInstance3D:
++	var instance := MeshInstance3D.new()
++	instance.mesh = mesh
++	instance.material_override = _material(color)
++	instance.position = at
++	_maze.add_child(instance)
++	return instance
++
++
++func _material(color: Color) -> StandardMaterial3D:
++	var material := StandardMaterial3D.new()
++	material.albedo_color = color
++	return material
+diff --git a/game/src/views/world/maze_3d_peek.gd.uid b/game/src/views/world/maze_3d_peek.gd.uid
+new file mode 100644
+index 0000000..3750c47
+--- /dev/null
++++ b/game/src/views/world/maze_3d_peek.gd.uid
+@@ -0,0 +1 @@
++uid://ba61yhtpwf51p
+diff --git a/game/src/views/world/painters/block_wall_painter.gd b/game/src/views/world/painters/block_wall_painter.gd
+new file mode 100644
+index 0000000..218eee9
+--- /dev/null
++++ b/game/src/views/world/painters/block_wall_painter.gd
+@@ -0,0 +1,63 @@
++extends WallPainter
++class_name BlockWallPainter
++## Each wall tile a filled square, the look before styles existed. In a tilted view each
++## wall stands up as a block: darker sides, a lighter top (`ADR-0039`), so a wall's height
++## reads by lightness, not by colour alone.
++
++## How much darker a block's sides are, and how much lighter its top, than the wall colour.
++const SIDE_DARKEN := 0.35
++const TOP_LIGHTEN := 0.3
++## A face thinner than this many square pixels is seen edge-on and not drawn.
++const MIN_FACE_AREA := 0.5
++
++
++func paint(canvas: CanvasItem, walls: Array[Vector2i], tile_size: float, style: MazeStyle) -> void:
++	for wall in walls:
++		var rect := Rect2(Vector2(wall) * tile_size, Vector2(tile_size, tile_size))
++		canvas.draw_rect(rect, style.wall_color, true)
++
++
++func can_raise() -> bool:
++	return true
++
++
++func paint_raised(
++	canvas: CanvasItem, walls: Array[Vector2i], tile_size: float, style: MazeStyle, lift: Vector2
++) -> void:
++	var side := style.wall_color.darkened(SIDE_DARKEN)
++	var top := style.wall_color.lightened(TOP_LIGHTEN)
++	for wall in walls:
++		var faces := raised_faces(wall, tile_size, lift)
++		for index in faces.size():
++			var color := top if index == faces.size() - 1 else side
++			canvas.draw_colored_polygon(faces[index], color)
++
++
++## A standing block's faces in maze pixels: the sides seen face-on, then the top, last.
++##
++## Args:
++##     wall: The wall tile.
++##     tile_size: Pixels per tile.
++##     lift: The top's offset from the floor.
++## Returns:
++##     Quads; sides seen edge-on are left out.
++func raised_faces(wall: Vector2i, tile_size: float, lift: Vector2) -> Array[PackedVector2Array]:
++	var corner := Vector2(wall) * tile_size
++	var base := [
++		corner,
++		corner + Vector2(tile_size, 0.0),
++		corner + Vector2(tile_size, tile_size),
++		corner + Vector2(0.0, tile_size),
++	]
++	var faces: Array[PackedVector2Array] = []
++	for index in 4:
++		var a: Vector2 = base[index]
++		var b: Vector2 = base[(index + 1) % 4]
++		# The quad's area is the edge crossed with the lift; zero means edge-on.
++		if absf((b - a).cross(lift)) < MIN_FACE_AREA:
++			continue
++		faces.append(PackedVector2Array([a, b, b + lift, a + lift]))
++	faces.append(
++		PackedVector2Array([base[0] + lift, base[1] + lift, base[2] + lift, base[3] + lift])
++	)
++	return faces
+diff --git a/game/src/views/world/painters/block_wall_painter.gd.uid b/game/src/views/world/painters/block_wall_painter.gd.uid
+new file mode 100644
+index 0000000..bd0a915
+--- /dev/null
++++ b/game/src/views/world/painters/block_wall_painter.gd.uid
+@@ -0,0 +1 @@
++uid://wsyybeecqgeh
+diff --git a/game/src/views/world/painters/line_wall_painter.gd b/game/src/views/world/painters/line_wall_painter.gd
+new file mode 100644
+index 0000000..3895e2c
+--- /dev/null
++++ b/game/src/views/world/painters/line_wall_painter.gd
+@@ -0,0 +1,51 @@
++extends WallPainter
++class_name LineWallPainter
++## Walls as strokes, as in a maze book: each wall tile's centre is a joint, joined to the
++## wall tiles to its right and below. Round joints keep corners closed. With `wobble`, each
++## joint and each stroke's middle shift a little, so the walls look drawn by hand; the shift
++## comes from the tile's position alone, so the same maze always looks the same.
++
++## Large primes for the position hash that sets each joint's shift.
++const HASH_X := 73856093
++const HASH_Y := 19349663
++const HASH_SALT := 83492791
++
++
++func paint(canvas: CanvasItem, walls: Array[Vector2i], tile_size: float, style: MazeStyle) -> void:
++	var is_wall := {}
++	for wall in walls:
++		is_wall[wall] = true
++	var width := maxf(style.wall_width * tile_size, 1.0)
++	var shift := style.wobble * tile_size
++	for wall in walls:
++		var joint := _joint(wall, tile_size, shift)
++		canvas.draw_circle(joint, width * 0.5, style.wall_color)
++		for step in [Vector2i.RIGHT, Vector2i.DOWN]:
++			var neighbour: Vector2i = wall + step
++			if not is_wall.has(neighbour):
++				continue
++			var end := _joint(neighbour, tile_size, shift)
++			var middle := (joint + end) * 0.5 + _offset(wall * 2 + step, shift * 0.6)
++			canvas.draw_polyline(
++				PackedVector2Array([joint, middle, end]), style.wall_color, width, true
++			)
++			canvas.draw_circle(middle, width * 0.5, style.wall_color)
++
++
++func _joint(tile: Vector2i, tile_size: float, shift: float) -> Vector2:
++	return (Vector2(tile) + Vector2(0.5, 0.5)) * tile_size + _offset(tile * 2, shift)
++
++
++## A fixed shift of up to `size` pixels for a point; the point is in half-tile units, so
++## joints (even) and stroke middles (odd) get their own.
++func _offset(point: Vector2i, size: float) -> Vector2:
++	if size <= 0.0:
++		return Vector2.ZERO
++	var hash_x := (point.x * HASH_X) ^ (point.y * HASH_Y)
++	var hash_y := (point.x * HASH_Y) ^ (point.y * HASH_X) ^ HASH_SALT
++	return Vector2(_unit(hash_x), _unit(hash_y)) * size
++
++
++## Maps a hash to -1.0 .. 1.0.
++func _unit(value: int) -> float:
++	return float(posmod(value, 2001) - 1000) / 1000.0
+diff --git a/game/src/views/world/painters/line_wall_painter.gd.uid b/game/src/views/world/painters/line_wall_painter.gd.uid
+new file mode 100644
+index 0000000..e0fcd6e
+--- /dev/null
++++ b/game/src/views/world/painters/line_wall_painter.gd.uid
+@@ -0,0 +1 @@
++uid://brhskw4x17veh
+diff --git a/game/src/views/world/painters/wall_painter.gd b/game/src/views/world/painters/wall_painter.gd
+new file mode 100644
+index 0000000..6f2a2c9
+--- /dev/null
++++ b/game/src/views/world/painters/wall_painter.gd
+@@ -0,0 +1,46 @@
++extends RefCounted
++class_name WallPainter
++## Draws a maze's walls in one style (`ADR-0037`). Each `MazeStyle.Painter` has a subclass;
++## `for_style` picks it. Painters only draw: they never change the maze.
++
++
++## The painter for a style.
++static func for_style(style: MazeStyle) -> WallPainter:
++	match style.painter:
++		MazeStyle.Painter.LINES:
++			return LineWallPainter.new()
++		MazeStyle.Painter.BLOCKS:
++			return BlockWallPainter.new()
++	push_error("No painter for style %s" % style.display_name)
++	return BlockWallPainter.new()
++
++
++## Draws the walls on a canvas.
++##
++## Args:
++##     canvas: The node whose `_draw` is running.
++##     walls: The wall tiles.
++##     tile_size: Pixels per tile.
++##     style: Colours and sizes.
++func paint(canvas: CanvasItem, walls: Array[Vector2i], tile_size: float, style: MazeStyle) -> void:
++	push_error("WallPainter.paint is abstract; use for_style")
++
++
++## Whether this painter draws walls standing up in a tilted view (`ADR-0039`); the others
++## draw them flat, turned with the view.
++func can_raise() -> bool:
++	return false
++
++
++## Draws walls standing up. The caller passes them far first, so near walls cover far ones.
++##
++## Args:
++##     canvas: The node whose `_draw` is running.
++##     walls: The wall tiles, far first.
++##     tile_size: Pixels per tile.
++##     style: Colours.
++##     lift: A wall top's offset in maze pixels (`ViewAngle.wall_lift`).
++func paint_raised(
++	canvas: CanvasItem, walls: Array[Vector2i], tile_size: float, style: MazeStyle, lift: Vector2
++) -> void:
++	paint(canvas, walls, tile_size, style)
+diff --git a/game/src/views/world/painters/wall_painter.gd.uid b/game/src/views/world/painters/wall_painter.gd.uid
+new file mode 100644
+index 0000000..f922672
+--- /dev/null
++++ b/game/src/views/world/painters/wall_painter.gd.uid
+@@ -0,0 +1 @@
++uid://cts3v1iswpsgc
+diff --git a/game/src/views/world/sight.gd b/game/src/views/world/sight.gd
+new file mode 100644
+index 0000000..e40599c
+--- /dev/null
++++ b/game/src/views/world/sight.gd
+@@ -0,0 +1,77 @@
++extends RefCounted
++class_name Sight
++## What the player sees of the maze (`ADR-0038`, a prototype for the owner): the whole map,
++## or only what the hero's lamp lights, remembered or not. A view matter only: the hero's
++## rules and the run do not change with it (core-rule 9).
++
++enum Mode {
++	## The whole maze, as before (`ADR-0011`).
++	FULL,
++	## Lit tiles stay on the map once seen, dimmed when the lamp moves on.
++	LAMP_REMEMBERED,
++	## Only what the lamp lights now.
++	LAMP_ONLY,
++}
++
++const MODE_NAMES := {
++	Mode.FULL: "full map",
++	Mode.LAMP_REMEMBERED: "lamp, remembered",
++	Mode.LAMP_ONLY: "lamp only",
++}
++
++var mode: Mode
++var _lamp: Lamp
++var _lit := {}
++var _seen := {}
++var _all_revealed := false
++
++
++func _init(_mode: Mode = Mode.FULL, lamp: Lamp = Lamp.new(2)):
++	mode = _mode
++	_lamp = lamp
++
++
++func describe() -> String:
++	if mode == Mode.FULL:
++		return MODE_NAMES[mode]
++	return "%s, %d" % [MODE_NAMES[mode], _lamp.radius]
++
++
++## The lamp is at `tile` now.
++func look_from(world: GridWorld, tile: Vector2i) -> void:
++	_lit = _lamp.lit_tiles(world, tile)
++	for lit_tile in _lit:
++		_seen[lit_tile] = true
++
++
++## Keeps what an earlier sight on the same run had seen, and its exit reveal, so changing
++## the lamp's size or mode never hides the map (design review, 2026-12-19).
++func carry_over(previous: Sight) -> void:
++	_seen = previous._seen.duplicate()
++	_all_revealed = previous._all_revealed
++
++
++## Forget everything seen, for a restart or a new maze.
++func reset() -> void:
++	_lit = {}
++	_seen = {}
++	_all_revealed = false
++
++
++## Show the whole maze, as at the exit.
++func reveal_all() -> void:
++	_all_revealed = true
++
++
++## Whether a tile is hidden.
++func is_hidden(tile: Vector2i) -> bool:
++	if mode == Mode.FULL or _all_revealed or _lit.has(tile):
++		return false
++	return mode == Mode.LAMP_ONLY or not _seen.has(tile)
++
++
++## Whether a tile is shown dimmed: seen before, not lit now.
++func is_dimmed(tile: Vector2i) -> bool:
++	if mode != Mode.LAMP_REMEMBERED or _all_revealed:
++		return false
++	return _seen.has(tile) and not _lit.has(tile)
+diff --git a/game/src/views/world/sight.gd.uid b/game/src/views/world/sight.gd.uid
+new file mode 100644
+index 0000000..a1d5694
+--- /dev/null
++++ b/game/src/views/world/sight.gd.uid
+@@ -0,0 +1 @@
++uid://d13o176b8ptdm
+diff --git a/game/src/views/world/view_angle.gd b/game/src/views/world/view_angle.gd
+new file mode 100644
+index 0000000..d7b1591
+--- /dev/null
++++ b/game/src/views/world/view_angle.gd
+@@ -0,0 +1,81 @@
++extends RefCounted
++class_name ViewAngle
++## The angle the maze is seen from (`ADR-0039`, block 4.18): straight from above, tilted,
++## or turned to a diamond. A 2D projection: a linear map from the maze's own pixels to the
++## screen, plus how tall walls stand. The maze, the hero's moves and the arrow keys stay on
++## the grid; only the drawing turns. A value: fields are set once in `_init`.
++
++enum Kind { TOP, TILTED, DIAMOND }
++
++const NAMES := {Kind.TOP: "Top", Kind.TILTED: "Tilted", Kind.DIAMOND: "Diamond"}
++
++var kind: Kind
++## The map from maze pixels to screen pixels, with no offset.
++var basis: Transform2D
++## How tall walls stand, as a share of a tile; 0 for flat.
++var wall_height: float
++
++
++func _init(_kind: Kind, _basis: Transform2D, _wall_height: float):
++	kind = _kind
++	basis = _basis
++	wall_height = _wall_height
++
++
++## The angle of a kind, with the squash and wall height from the config.
++static func of(view_kind: Kind, config: MazeConfig) -> ViewAngle:
++	match view_kind:
++		Kind.TILTED:
++			var tilted := Transform2D.IDENTITY.scaled(Vector2(1.0, config.tilted_squash))
++			return ViewAngle.new(view_kind, tilted, config.wall_height)
++		Kind.DIAMOND:
++			var turned := Transform2D(PI / 4.0, Vector2.ZERO)
++			return ViewAngle.new(
++				view_kind, turned.scaled(Vector2(1.0, config.diamond_squash)), config.wall_height
++			)
++	return ViewAngle.new(Kind.TOP, Transform2D.IDENTITY, 0.0)
++
++
++func display_name() -> String:
++	return NAMES[kind]
++
++
++func is_flat() -> bool:
++	return wall_height <= 0.0
++
++
++## Where a point of the maze, in its own pixels, lands on the screen (before the offset).
++func project(point: Vector2) -> Vector2:
++	return basis.basis_xform(point)
++
++
++## A wall top's offset in the maze's own pixels: whatever moves it straight up the screen
++## by the wall's height.
++##
++## Args:
++##     tile_size: Pixels per tile.
++## Returns:
++##     The offset in maze pixels.
++func wall_lift(tile_size: float) -> Vector2:
++	return basis.affine_inverse().basis_xform(Vector2(0.0, -wall_height * tile_size))
++
++
++## The screen direction a grid step goes, unit length: for the key compass.
++func screen_direction(step: Vector2i) -> Vector2:
++	return project(Vector2(step)).normalized()
++
++
++## The screen rectangle a maze of `size` pixels covers, wall tops included.
++func screen_bounds(size: Vector2, tile_size: float) -> Rect2:
++	var corners := [Vector2.ZERO, Vector2(size.x, 0.0), size, Vector2(0.0, size.y)]
++	var bounds := Rect2(project(corners[0]), Vector2.ZERO)
++	for corner in corners:
++		bounds = bounds.expand(project(corner))
++	if not is_flat():
++		bounds = bounds.expand(bounds.position - Vector2(0.0, wall_height * tile_size))
++	return bounds
++
++
++## How far down the screen a maze point lies, for drawing far walls first.
++func depth(point: Vector2) -> float:
++	return project(point).y
+diff --git a/game/src/views/world/view_angle.gd.uid b/game/src/views/world/view_angle.gd.uid
+new file mode 100644
+index 0000000..4b934f6
+--- /dev/null
++++ b/game/src/views/world/view_angle.gd.uid
+@@ -0,0 +1 @@
++uid://di5j8ya5yeh5i
+diff --git a/game/src/views/world/world_view.gd b/game/src/views/world/world_view.gd
+index fa02c18..2bf535f 100644
+--- a/game/src/views/world/world_view.gd
++++ b/game/src/views/world/world_view.gd
+@@ -2,12 +2,15 @@ extends Node2D
+ class_name WorldView
+ 
+ @export var tile_size: float = 64.0
+-## Dark walls on a light, paper-like floor, as in a maze book; the contrast holds in
+-## greyscale, and the exit is marked by a flag shape, not by colour alone.
+-@export var tile_color: Color = Color(0.93, 0.91, 0.85)
+-@export var grid_line_color: Color = Color(0.84, 0.82, 0.76)
+-@export var wall_color: Color = Color(0.16, 0.16, 0.22)
++## How floor and walls look (`ADR-0037`): dark walls on a light floor, as in a maze book;
++## the contrast holds in greyscale. The exit is marked by a flag shape, not by colour alone.
++const DEFAULT_STYLE_PATH := "res://src/data/styles/blocks.tres"
++@export var style: MazeStyle
+ @export var goal_color: Color = Color(0.20, 0.55, 0.85)
++## What the lamp has not lit (`ADR-0038`): near black, and a dimming veil over tiles seen
++## before but not lit now.
++@export var fog_color: Color = Color(0.08, 0.08, 0.1)
++@export var dim_color: Color = Color(0.08, 0.08, 0.1, 0.5)
+ @export var flag_color: Color = Color(1.0, 1.0, 1.0)
+ ## Grid lines only when tiles are big enough to need them.
+ @export var min_tile_for_grid: float = 24.0
+@@ -32,25 +35,147 @@ const NO_WAY_BACK := Vector2i(-1, -1)
+ const WAY_BACK_INSET := 0.12
+ 
+ var _way_back := NO_WAY_BACK
++var _painter: WallPainter
++var _sight := Sight.new()
++var _view := ViewAngle.new(ViewAngle.Kind.TOP, Transform2D.IDENTITY, 0.0)
++## The tile the lamp was last at; it follows the hero view as it walks.
++var _lamp_tile := NO_WAY_BACK
++
++
++func _ensure_style() -> void:
++	if style == null:
++		style = load(DEFAULT_STYLE_PATH)
++	if _painter == null:
++		_painter = WallPainter.for_style(style)
+ 
+ 
+ func set_world(world: GridWorld) -> void:
+ 	_world = world
+ 	_walls = world.get_walls()
+ 	_way_back = NO_WAY_BACK
++	_ensure_style()
++	reset_sight()
++
++
++## Draws the maze in another style; the maze itself does not change.
++func set_style(new_style: MazeStyle) -> void:
++	style = new_style
++	_painter = WallPainter.for_style(style)
++	queue_redraw()
++
++
++## Switches what the player sees (`ADR-0038`), keeping what was seen and the exit's
++## reveal; the lamp lights again from where the hero stands at the next frame.
++func set_sight(sight: Sight) -> void:
++	sight.carry_over(_sight)
++	_sight = sight
++	_lamp_tile = NO_WAY_BACK
++	queue_redraw()
++
++
++func get_sight() -> Sight:
++	return _sight
++
++
++## Forgets what the lamp has shown, for a restart or a new maze.
++func reset_sight() -> void:
++	# The lamp moves to the hero at the next frame, once the hero view stands where the
++	# new run starts; lighting it now would remember the old run's tile.
++	_sight.reset()
++	_lamp_tile = NO_WAY_BACK
++	queue_redraw()
++
++
++## Shows the whole maze, as when the hero reaches the exit.
++func reveal_all() -> void:
++	_sight.reveal_all()
++	queue_redraw()
++
++
++func _process(_delta: float) -> void:
++	_follow_hero()
++
++
++## Moves the lamp to the hero view's tile as it walks, including mid-walk.
++func _follow_hero() -> void:
++	if _world == null or _sight.mode == Sight.Mode.FULL or tile_size <= 0.0:
++		return
++	var hero := get_node_or_null("HeroView") as Node2D
++	if hero == null:
++		return
++	var tile := Vector2i((hero.position / tile_size).floor())
++	if tile == _lamp_tile:
++		return
++	_lamp_tile = tile
++	_sight.look_from(_world, tile)
+ 	queue_redraw()
+ 
+ 
+ func _draw() -> void:
+ 	if _world == null:
+ 		return
++	_ensure_style()
+ 
+ 	_draw_tiles()
+-	_draw_walls()
++	if not draws_raised_walls():
++		_painter.paint(self, _walls, tile_size, style)
+ 	_draw_goal()
+ 	_draw_way_back()
+ 	_draw_chalk()
+ 	_draw_route()
++	_draw_fog()
++	# Standing walls come last, far first, so they cover the floor behind them; walls the
++	# lamp hides are left out, or their tops would show through the fog.
++	if draws_raised_walls():
++		_painter.paint_raised(
++			self, raised_walls_in_order(), tile_size, style, _view.wall_lift(tile_size)
++		)
++
++
++## Turns the drawing to another angle (`ADR-0039`); the caller places and sizes it.
++func set_view(view: ViewAngle) -> void:
++	_view = view
++	queue_redraw()
++
++
++func get_view() -> ViewAngle:
++	return _view
++
++
++## Whether walls are drawn standing up: a tilted view and a painter that can.
++func draws_raised_walls() -> bool:
++	_ensure_style()
++	return not _view.is_flat() and _painter.can_raise()
++
++
++## The walls to draw standing up: those the lamp shows, far ones first.
++func raised_walls_in_order() -> Array[Vector2i]:
++	var shown: Array[Vector2i] = []
++	for wall in _walls:
++		if not _sight.is_hidden(wall):
++			shown.append(wall)
++	var view := _view
++	var half := Vector2(0.5, 0.5)
++	shown.sort_custom(
++		func(a: Vector2i, b: Vector2i):
++			var depth_a := view.depth(Vector2(a) + half)
++			var depth_b := view.depth(Vector2(b) + half)
++			return depth_a < depth_b or (depth_a == depth_b and a.x < b.x)
++	)
++	return shown
++
++
++func _draw_fog() -> void:
++	if _sight.mode == Sight.Mode.FULL:
++		return
++	var size := Vector2(tile_size, tile_size)
++	for y in _world.height:
++		for x in _world.width:
++			var tile := Vector2i(x, y)
++			if _sight.is_hidden(tile):
++				draw_rect(Rect2(Vector2(tile) * tile_size, size), fog_color, true)
++			elif _sight.is_dimmed(tile):
++				draw_rect(Rect2(Vector2(tile) * tile_size, size), dim_color, true)
+ 
+ 
+ func _draw_tiles() -> void:
+@@ -58,7 +183,7 @@ func _draw_tiles() -> void:
+ 	var full_height := _world.height * tile_size
+ 
+ 	var total_rect := Rect2(0, 0, full_width, full_height)
+-	draw_rect(total_rect, tile_color, true)
++	draw_rect(total_rect, style.floor_color, true)
+ 
+ 	var lines := PackedVector2Array()
+ 
+@@ -72,16 +197,8 @@ func _draw_tiles() -> void:
+ 		lines.append(Vector2(0, y_px))
+ 		lines.append(Vector2(full_width, y_px))
+ 
+-	if not lines.is_empty() and tile_size >= min_tile_for_grid:
+-		draw_multiline(lines, grid_line_color)
+-
+-
+-func _draw_walls() -> void:
+-	for wall in _walls:
+-		var rect := Rect2(
+-			Vector2(wall.x * tile_size, wall.y * tile_size), Vector2(tile_size, tile_size)
+-		)
+-		draw_rect(rect, wall_color, true)
++	if not lines.is_empty() and style.show_grid and tile_size >= min_tile_for_grid:
++		draw_multiline(lines, style.grid_line_color)
+ 
+ 
+ func _draw_goal() -> void:

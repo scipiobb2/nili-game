@@ -48,8 +48,8 @@ interesting and harder, and they want a stack of designs and a way to deliver th
 **Alternatives weighed.**
 - Look and maze in one file per level: couples a drawing to a level and repeats it.
 - Shader or texture looks now: need art and tools the project has not chosen.
-- Hex or bridge mazes first: the most different, but they change the rules engine and
-  what she programs, which belongs to the teaching ladder.
+- Hex or bridge mazes first: the most different, but they need a new world model,
+  controls for more ways than four, and new pictures (block 4.17), before any of it plays.
 
 **Forecloses.** Nothing; the old look is the Blocks file.
 

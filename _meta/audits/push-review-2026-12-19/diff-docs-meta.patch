@@ -1,0 +1,600 @@
+diff --git a/_meta/brief.md b/_meta/brief.md
+index d59895a..54b52ae 100644
+--- a/_meta/brief.md
++++ b/_meta/brief.md
+@@ -41,7 +41,7 @@ can try.
+ | B5 | Room to ingest references | `/ingest`, `Input/`, `Raw/` | done |
+ | B6 | Install Godot | Godot 4.7.2 at `~/.local/bin/godot` (`ADR-0001`, Version) | done |
+ | B7 | Repo visibility and hosting, a few dollars acceptable | `_meta/decisions/ADR-0005` | done |
+-| B8 | The daughter learns programming by playing | `design/concept.md`, `design/curriculum.md`; experiments E1–E3, the rule model (4.1k, 4.1l), picture-card editing (4.1h) and prototypes of Repeat ×N, Repeat until stuck and "otherwise" (4.1u–4.1w), the browsable log, the way back, the hero's library in real Python, Workshop and scoring with honey jars (4.1m–4.1q) built; plan Phase 4–5 | in progress; the owner plays the loop prototypes before the ladder (4.1x); her first playtest waits (4.1b) |
++| B8 | The daughter learns programming by playing | `design/concept.md`, `design/curriculum.md`; experiments E1–E3, the rule model (4.1k, 4.1l), picture-card editing (4.1h) and prototypes of Repeat ×N, Repeat until stuck and "otherwise" (4.1u–4.1w), the browsable log, the way back, the hero's library in real Python, Workshop and scoring with honey jars (4.1m–4.1q), and the "too late" mark (4.7) built; plan Phase 4–5 | in progress; the owner plays the loop prototypes and the "too late" mark before the ladder (4.1x); her first playtest waits (4.1b) |
+ | B9 | Telemetry to learn how the game is played | `ADR-0003`, `ADR-0009`; `design/telemetry.md`; local sink | in progress: local only |
+ | B10 | Maybe Steam, as an indie example | `ADR-0002`: a later gate | parked |
+ | B11 | Say when to switch to the new folder | `_meta/plans/bootstrap.md`, You are here | done |
+diff --git a/_meta/decisions/ADR-0010-moves-and-facing.md b/_meta/decisions/ADR-0010-moves-and-facing.md
+index 1162a61..ab06955 100644
+--- a/_meta/decisions/ADR-0010-moves-and-facing.md
++++ b/_meta/decisions/ADR-0010-moves-and-facing.md
+@@ -10,6 +10,11 @@ date_added: 2026-12-03
+ > **Amended 2026-12-08 by `ADR-0030`:** the rules no longer read facing. Their "way back"
+ > is the tile the hero came from, so a bump changes nothing for them. Facing still follows
+ > every attempt and waits for interactions with the tile in front.
++>
++> **Reopened in part 2026-12-19 by `ADR-0040`:** the owner chose a visible facing with
++> turns and "left, ahead, right" cards beside the "ways on" cards. "No turn-and-forward
++> movement" no longer holds once that block is built; absolute moves stay for now, and
++> whether the arrow keys stay absolute is decided in that block.
+ 
+ **Decision.** Movement uses absolute commands: `move_up`, `move_down`, `move_left`,
+ `move_right`, matching the arrow keys (`ADR-0008`). There is no turn-and-forward
+diff --git a/_meta/decisions/ADR-0036-maze-difficulty-dial.md b/_meta/decisions/ADR-0036-maze-difficulty-dial.md
+new file mode 100644
+index 0000000..621bdd6
+--- /dev/null
++++ b/_meta/decisions/ADR-0036-maze-difficulty-dial.md
+@@ -0,0 +1,79 @@
++---
++title: ADR-0036 A difficulty dial for generated mazes
++type: decision
++status: accepted (taken on recommendation, owner to review)
++date_added: 2026-12-19
++---
++
++# ADR-0036: A difficulty dial for generated mazes
++
++**Decision.** A generated level carries a `difficulty` from 0 to 100 (`LevelData`). It sets
++the recipe and then picks a maze:
++
++- The generator is a growing tree whose one number, the chance of carving on from the
++  newest cell, runs from the backtracker's long corridors (1.0 at difficulty 0) to a
++  branchier mix (0.5 at 100).
++- From 30, the goal moves to the tile farthest from the start by walking.
++- From 60, a maze with a decoy is preferred: a false branch at least 12 tiles deep that
++  leaves the route at least 12 steps before the goal and at some tile comes within 4
++  straight steps of it (it may pass the exit and then lead away, which misleads as well).
++- `MazeMaker` makes 12 candidates from seeds drawn from the maze's seed, measures each
++  (`MazeAnalyzer`: route length and how winding it is, choices on the route, deepest false
++  branch, decoy depth, dead-end share), and keeps the one whose score is nearest the
++  difficulty. A wanted decoy comes first; when none of the 12 has one, the nearest score
++  wins and the lab's readout says "Decoy near the exit none".
++- The three E1 mazes are set to 20, 50 and 80. A level without the field (`-1`) makes
++  exactly the maze it made before, pinned by a golden test.
++- Telemetry's `level_start` carries `maze_difficulty` beside `maze_seed`, since a seed
++  alone no longer rebuilds a maze. A record without `maze_difficulty` (all records before
++  2026-12-19) is read as `-1`, which rebuilds the maze played then, although the E1 levels
++  now set a difficulty (tested on `e1_maze_1`). A newer maze is rebuilt from its seed, its
++  difficulty, and the level file and `config/maze.tres` of the build its `app_version`
++  names, since tuning the config changes which maze a seed and difficulty give.
++- The maze lab lets the owner try the dial on the maze in front of them: "Easier" and
++  "Harder" (or `[` and `]`) change the difficulty by 10 and remake the maze from the same
++  seed, the hero back on the start; "Level's own" goes back; "Next maze" returns to the
++  level's own too. Since block 4.13 (the owner, 2026-12-19: too many keys to remember) it
++  is a panel of buttons behind a "Maze lab" button, the keys kept as shortcuts. Since block
++  4.14 it also has "New maze" (a fresh seed at the lab's settings) and preset sizes from
++  6 x 4 to 35 x 20, so telemetry's `level_start` also carries `maze_cols` and `maze_rows`. The
++  difficulty buttons grey out on the win screen and in the map editor, which wait for her
++  choice (requirement R10). It is the owner's tool: the controls hint does not name it,
++  and `lab_button_visible` in `config/maze.tres` hides its button before she plays.
++
++All tunables are in `config/maze.tres`; the score's caps and weights are first guesses.
++The score measures the generator's formula; whether a higher score is harder for her is a
++hypothesis for play (core-rule 11).
++
++**Why.** The owner, 2026-12-19: even the biggest maze was "super clear how to solve". The
++backtracker makes the fewest dead ends of the common methods, about 10% of cells, so the
++eye follows one long corridor to a goal always in the far corner
++(`design/maze-research.md`). The owner asked for longer, more complex false paths that
++come near the goal, and a way to make a maze harder on a ladder.
++
++Measured on 2026-12-19, 10 seeds each: on 21 x 12 the chosen maze's mean score was 27 at
++difficulty 0, 51 at 50 and 88 at 100, with a decoy in 10 of 10 from 60. Small mazes
++saturate: 10 x 6 tops out near 54, so size is part of difficulty. A 21 x 12 maze took
++about 160 to 250 ms to make with 20 candidates on the desktop; 12 cuts that by about 40%.
++The web build's time is not measured yet; the expectation that it stays quick is a guess
++until a browser run records it.
++
++**Alternatives weighed.**
++- Keep the backtracker and only move the goal: longer routes, but still one obvious
++  corridor, and no control over how often a decoy occurs (one can occur by chance).
++- Swap in Prim's method: many short dead ends, which the eye rules out quickly, and no
++  dial between the two.
++- Carve decoys by hand after generating: more control, more code; picking among
++  candidates reached decoys in every measured case from 60.
++- Loops (braiding): left out on the owner's word, 2026-12-19. They change how the hero's
++  rules behave ("at a dead end, turn back" rarely fires; a wall follower can circle), so
++  where loops come in is for the teaching ladder (block 4.1x).
++
++**Forecloses.** Nothing. Old seeds keep their mazes.
++
++**Reversible?** Yes: set a level's difficulty back to -1.
++
++**Source.** The owner, 2026-12-19: "make a specific maze just more difficult", the
++research note, and "That's always recommended ... if you make any decisions, record them,
++and I'll review them". Whether harder mazes are more fun for her is untested
++(core-rule 11).
+diff --git a/_meta/decisions/ADR-0037-maze-styles.md b/_meta/decisions/ADR-0037-maze-styles.md
+new file mode 100644
+index 0000000..b583309
+--- /dev/null
++++ b/_meta/decisions/ADR-0037-maze-styles.md
+@@ -0,0 +1,59 @@
++---
++title: ADR-0037 Maze looks are style files over the same grid
++type: decision
++status: accepted (taken on recommendation, owner to review)
++date_added: 2026-12-19
++---
++
++# ADR-0037: Maze looks are style files over the same grid
++
++**Decision.** How a maze is drawn is a `MazeStyle` file in `data/styles/`: floor and wall
++colours, grid lines, and which `WallPainter` draws the walls, with its stroke width and
++wobble. Two painters exist: blocks (each wall tile a square, the old look) and lines
++(strokes through the wall tiles' centres, joined to their neighbours, with an optional
++hand-drawn wobble fixed by position). Four looks ship: Blocks, Lines, Hedge and Sketch.
++A new design is a new file listed in the maze lab's `STYLE_PATHS`; a look no painter draws
++also needs a `MazeStyle.Painter` entry, a `WallPainter` subclass and a case in
++`WallPainter.for_style`.
++
++A style changes only the drawing: every walkable tile and every move stays as it was, so
++the hero's rules and chalk work unchanged. Each look keeps walls and floor far apart in
++lightness, checked in greyscale for all four looks (`game/tests/visual/play-check-maze.md`).
++The level stays in Blocks; `M` in the maze lab switches looks. Which level uses which look
++is for the teaching ladder (4.1x) and the art sources.
++
++**Now and later, from the research's catalogue (`design/maze-research.md`).**
++- Now: the style format and four drawn-by-code looks.
++- Next, when wanted, as a style: patterned or op-art walls.
++- Next, when wanted, as a generator change, not a style, since they change which tiles are
++  walkable: a picture mask (the maze fills an outline) and sparse decoy islands.
++- With art (the plan's open decision on art sources, block 4.4): themed paths such as
++  roads, pipes and rivers with scenery, and tiles drawn in a `TileMapLayer`.
++- Later, each its own decision: new shapes (hex cells, rings, bridges, floors, one-way
++  doors, teleports). Corrected 2026-12-19 on the owner's challenge: the rules are already
++  relative to the hero ("one way on", "dead end", "take it", "turn back", "chalk it"), so
++  they work on any shape unchanged. The cost is elsewhere: the world model stores walls as
++  tiles of a square grid and needs cells and links; four arrow keys cannot name six
++  directions; and the log strip, the Code view's `hero.move_up()`, the bear's route and the
++  rule-card pictures name compass directions. Block 4.17.
++- Point of view stays top-down for these prototypes: it is the maze-book standard and
++  fits plan-then-run. That isometric or three-quarter views would hide tiles she needs to
++  plan is a hypothesis, not a finding (core-rule 11). Since 2026-12-19 the maze lab also
++  offers Tilted and Diamond views and a 3D peek for the owner to try (`ADR-0039`); Top
++  stays the default.
++
++**Why.** The owner, 2026-12-19: the clean drawing makes mazes easy, maze books look more
++interesting and harder, and they want a stack of designs and a way to deliver them.
++
++**Alternatives weighed.**
++- Look and maze in one file per level: couples a drawing to a level and repeats it.
++- Shader or texture looks now: need art and tools the project has not chosen.
++- Hex or bridge mazes first: the most different, but they change the rules engine and
++  what she programs, which belongs to the teaching ladder.
++
++**Forecloses.** Nothing; the old look is the Blocks file.
++
++**Reversible?** Yes.
++
++**Source.** The owner, 2026-12-19, and "That's always recommended ... record them, and
++I'll review them".
+diff --git a/_meta/decisions/ADR-0038-lamp-sight-prototype.md b/_meta/decisions/ADR-0038-lamp-sight-prototype.md
+new file mode 100644
+index 0000000..c075319
+--- /dev/null
++++ b/_meta/decisions/ADR-0038-lamp-sight-prototype.md
+@@ -0,0 +1,49 @@
++---
++title: ADR-0038 A lamp that limits what the player sees, as an owner prototype
++type: decision
++status: accepted (owner prototype, taken on recommendation, owner to review)
++date_added: 2026-12-19
++---
++
++# ADR-0038: A lamp that limits what the player sees, as an owner prototype
++
++**Decision.** The maze lab's `V` switches what the player sees between the full map (the
++default, `ADR-0011` unchanged), a lamp whose lit tiles stay on the map dimmed once it moves
++on, and a lamp that shows only what it lights now. `L` steps the lamp's size through
++1, 2, 3 and 5 (`config/maze.tres`). The lamp lights every floor tile within that many steps
++of walking, so light follows corridors and never shines through a wall, plus the walls
++touching them. The exit lights the whole maze, so the map editor and the bear's walk work
++as before; a restart forgets what the lamp showed. Changing the mode or size keeps what was
++seen and the exit's light.
++
++It is a view matter only (`Sight` in `views/world/`, `Lamp` in `logic/`): the core, the
++hero's rules and the run do not change, so determinism holds (core-rule 9). No level
++turns it on.
++
++**Now and later, from the research (`design/maze-research.md`).**
++- Now: the full map, the remembered lamp and the lamp alone, for the owner to play.
++- Later, once the owner has played it: fading memory (seen tiles fade unless chalked),
++  scouts that look ahead and report back, a map as something found or drawn, and whether
++  the hero's rules may read what the player has seen. Each changes what she needs to
++  program, so each is for the teaching ladder (4.1x) and a decision of its own.
++
++**Why.** The owner, 2026-12-19: limiting what you see changes a maze even when it is
++small, and the lamp's size or tools to look ahead are mechanisms worth trying. Playing it
++is cheaper than arguing it: the owner's play settles controls and build order, not
++teaching claims (core-rule 11).
++
++**Alternatives weighed.**
++- Change `ADR-0011` now, so mazes are dark by default: decides a core teaching question
++  before anyone has played it.
++- Light by straight distance: shines through walls, which reads wrong in a maze.
++- Light by line of sight: shows long corridors but needs a ray cast per tile; walking
++  distance is simpler and close enough to try.
++- Build fading or scouts now: they need rules for what the hero knows, which is the
++  ladder's question.
++
++**Forecloses.** Nothing.
++
++**Reversible?** Yes; the default stays the full map.
++
++**Source.** The owner, 2026-12-19, on "whether it's always a full information game or
++not", and "That's always recommended ... record them, and I'll review them".
+diff --git a/_meta/decisions/ADR-0039-view-angles-and-3d-peek.md b/_meta/decisions/ADR-0039-view-angles-and-3d-peek.md
+new file mode 100644
+index 0000000..ca57b8c
+--- /dev/null
++++ b/_meta/decisions/ADR-0039-view-angles-and-3d-peek.md
+@@ -0,0 +1,51 @@
++---
++title: ADR-0039 View angles in 2D, and a 3D peek, as owner prototypes
++type: decision
++status: accepted (owner prototype; the owner's yes to the recommendation)
++date_added: 2026-12-19
++---
++
++# ADR-0039: View angles in 2D, and a 3D peek, as owner prototypes
++
++**Decision.** The maze lab's "View" row offers four views. The default stays Top, so
++`ADR-0037`'s top-down point of view is unchanged for her until play says otherwise.
++
++- **Top:** the board as before.
++- **Tilted:** squashed top to bottom (`tilted_squash`, 0.62), walls standing up
++  (`wall_height`, 0.45 of a tile).
++- **Diamond:** turned 45 degrees and squashed (`diamond_squash`, 0.55), walls standing up.
++- **3D peek:** the same maze built from blocks in Godot's 3D, with a camera that circles
++  it. Drag to turn, the wheel to come closer. The hero is a ball that follows the 2D hero
++  live. It shows no chalk, route, lamp or bear, and it covers the board while shown.
++
++The 2D angles are one linear map applied to the board (`ViewAngle`), so the hero, chalk,
++route, fog and dashed way back turn with it. Only standing walls need their own drawing:
++the Blocks look draws each wall as a block, darker sides and a lighter top, far walls
++first (`BlockWallPainter.paint_raised`). The line looks stay flat and turn with the view.
++Walls the lamp hides are not drawn, so their tops never show through the fog. The hero
++is always drawn on top, even behind a wall.
++
++The arrow keys keep moving along the grid. In the Diamond view a compass beside the
++"Maze lab" button names where each key goes on screen ("Up" points up and to the right).
++All of it is drawing only: the core, the rules and the run do not change (core-rule 9).
++
++**Why.** The owner, 2026-12-19: a view other than from above makes mazes "more cool and
++interesting and not that easy", and they asked for a sneak peek of 3D. They agreed to the
++recommendation: 2D angles first, as about one block of work; 3D only as a peek, since a full
++3D game means rebuilding the hero, bear, chalk, route, fog and way back in 3D (several
++blocks). Whether an angle makes a maze harder or more fun for her is a hypothesis for play
++(core-rule 11), as is whether grid-aligned keys in the Diamond view confuse her.
++
++**Alternatives weighed.**
++- Full 3D now: the real thing, but several blocks before knowing angles are worth it.
++- Arrow keys that follow the screen in the Diamond view: each key would sit between two
++  grid directions, so a press is ambiguous.
++- Walls standing up for the line looks too: strokes with height need their own geometry;
++  left until a look calls for it.
++
++**Forecloses.** Nothing; Top is the default and every view is drawing only.
++
++**Reversible?** Yes.
++
++**Source.** The owner, 2026-12-19: "I agree with all the recommendations ... let's start
++with the 2D angles", and "show me an example of the 3D ... a sneak peek".
+diff --git a/_meta/decisions/ADR-0040-capabilities-roadmap.md b/_meta/decisions/ADR-0040-capabilities-roadmap.md
+new file mode 100644
+index 0000000..9ab1f35
+--- /dev/null
++++ b/_meta/decisions/ADR-0040-capabilities-roadmap.md
+@@ -0,0 +1,63 @@
++---
++title: ADR-0040 The capabilities roadmap: build the catalogue step by step, UX first
++type: decision
++status: accepted (the owner, 2026-12-19)
++date_added: 2026-12-19
++---
++
++# ADR-0040: The capabilities roadmap: build the catalogue step by step, UX first
++
++**Decision.** The owner accepted the five recommendations at the end of
++`design/capabilities.md`, and widened the scope:
++
++1. **The first slice, in this order:** random choice at a crossroads (W4 with D13), then
++   breadcrumbs (K1 with W8), then "the exit is next to me" with a step onto it (W10 with
++   D14), then facing and turns (B1, W5, W6, D4, D5, with X1), then looking ahead (L2,
++   then L1).
++2. **Random device R3:** a coin for two ways and an equal spinner for three or more, each
++   slice marked with its way's arrow; the owner's dice come later as an unlock. The rolls
++   follow the catalogue's R rules: one way order shared by the game and both Python
++   libraries, seeded draws both reproduce, each roll kept in the run's events.
++3. **Looking ahead waits for the lamp:** whether cards may see past the neighbouring tiles
++   (`ADR-0011`) is decided together with the lamp as the normal mode, in block 4.20.
++4. **Facing yes:** the hero gets a visible facing and turns, which reopens `ADR-0010`
++   (absolute moves only). Today's "ways on" cards stay; "left, ahead, right" cards come
++   beside them. The details `ADR-0010` leaves open are decided in that block: the facing at
++   the start, a blocked step, whether the arrow keys stay absolute.
++5. **Prices later.**
++
++Then the rest of the catalogue: "I don't see a big reason to leave things out." Each piece
++is added so it can be played and checked, and retired later if it does not earn its place.
++
++Two working rules come with it:
++
++- **UX first.** Before the first capability, one `/design` settles how the rule editor
++  scales to many cards: how cards are found and grouped, how loops and other structures
++  are added (today's loop line in edit mode is uncomfortable, the owner, 2026-12-19), how
++  a card takes a value, and how new cards appear. Not final art; a comfortable, intuitive
++  way for the owner to test and for her to play.
++- **A UX review after each step.** Every capability block closes with its screens checked
++  for ease of use, not only correctness: the scripted play check against a UX checklist,
++  and the owner's play when available.
++
++Each capability is built as an owner prototype first; where she meets it is the teaching
++ladder's question (4.1x).
++
++**Why.** The owner, 2026-12-19: "let's do all of it kind of step by step", "we still need
++some comfortable design", and "if we do something that doesn't make that much sense, we
++can always retire it". Adding many cards to today's editor would make it harder to use
++with each one, so its shape is settled once, first.
++
++**Alternatives weighed.**
++- Build the first slice into today's editor and redesign later: faster at first, but each
++  card added before the redesign is reworked after it.
++- Only the first slice, the rest left out: the owner prefers to try everything and retire
++  what does not work.
++
++**Forecloses.** Nothing; each capability can be retired.
++
++**Reversible?** Yes.
++
++**Source.** The owner's answer to the five open decisions in `design/capabilities.md`,
++2026-12-19: "about your recommendations, yeah, we can do as recommended for a first step,
++but then probably add all the other pieces".
+diff --git a/_meta/plans/bootstrap.md b/_meta/plans/bootstrap.md
+index 51ca668..77b7861 100644
+--- a/_meta/plans/bootstrap.md
++++ b/_meta/plans/bootstrap.md
+@@ -11,7 +11,7 @@ date_added: 2026-12-02
+ 
+ | | |
+ |---|---|
+-| Phase | 0–3 done (3.4 parked, `ADR-0009`). Phase 4: experiments E1–E3 and rule cards built on 2026-12-03; execution model designed 2026-12-04 (`ADR-0013` to `ADR-0018`); 4.1k and 4.1l built 2026-12-04; outer-loop `/design` closed 2026-12-07 (`ADR-0021`, `ADR-0022`, review dispositioned); 4.1r, 4.1s, 4.1t, 4.1h and 4.1u built 2026-12-07; pushed up to `26a9ed9` 2026-12-08; 4.1v and 4.1w built 2026-12-07; next: 4.1x, the teaching-ladder `/design`, after the owner plays 4.1u to 4.1w |
++| Phase | 0–3 done (3.4 parked, `ADR-0009`). Phase 4: experiments E1–E3 and rule cards built on 2026-12-03; execution model designed 2026-12-04 (`ADR-0013` to `ADR-0018`); 4.1k and 4.1l built 2026-12-04; outer-loop `/design` closed 2026-12-07 (`ADR-0021`, `ADR-0022`, review dispositioned); 4.1r, 4.1s, 4.1t, 4.1h and 4.1u built 2026-12-07; pushed up to `26a9ed9` 2026-12-08; 4.1v and 4.1w built 2026-12-07; Phase 6 done 2026-12-08; 4.1m, 4.1n, 4.1o, 4.1p, 4.1q, 4.6 and 4.7 built 2026-12-08; pushed up to `1b208d7` 2026-12-09; 4.8, 4.9 and 4.10 (the maze's difficulty, looks and lamp), 4.13 and 4.14 (the maze lab's buttons, new maze and sizes) built 2026-12-19; 4.15 (a look-back "missed" mark) put on the backlog; 4.18 and 4.19 (view angles, 3D peek) built and 4.16 (the capabilities catalogue) done 2026-12-19; the owner chose the capabilities roadmap (`ADR-0040`). Next: 4.21, the `/design` of the rule editor at scale, then the capability blocks 4.22 onward in order, one long session, each closed by a UX review. Still waiting on the owner's play: 4.1u to 4.1w, the "too late" mark and the maze lab (4.12) |
+ | Working mode | Plan-wide `auto-start` since 2026-12-02 and backlog mode since 2026-12-08, both the owner's; what each allows and where each still stops is `vector-protocol.md`, Two shortcuts. Decisions taken on recommendation are listed below |
+ | Where to work | `~/claude_projects/Nili game/`. Open sessions here and run `/start` |
+ | Old folder | `~/PycharmProjects/nili-game` is the pre-scaffold clone. Not used any more; the owner may delete it once this folder is confirmed |
+@@ -259,7 +259,8 @@ with a use-case class and a DTO (a plain copy of state passed between layers).
+   method): show each picture and symbol alone, ask what it means.
+ - [ ] 4.2 Recorder: queue moves, press Go, watch them run with the current step highlighted.
+   Parked 2026-12-08 by the owner (`ADR-0029`).
+-- [ ] 4.3 Levels as data, with a simple level select.
++- [ ] 4.3 Levels as data, with a simple level select. Levels were already `Resource` files;
++  4.8 added their difficulty (2026-12-19). The level select is still open.
+ - [ ] 4.4 Bonk, win and step effects; first sounds. The world is drawn with rectangles
+   (`WorldView._draw`); tile art and a `TileMapLayer` replace them here or when levels get
+   art.
+@@ -296,6 +297,127 @@ with a use-case class and a DTO (a plain copy of state passed between layers).
+   and would say yes after a later move in the same Go shows a hollow tick and "too late";
+   the Code view says `# no, then yes: too late`. Three tests, each seen to fail on a planted
+   break; play-check shot 05. When it fades is for 4.1x.
++- [x] 4.8 A difficulty dial for generated mazes (the owner, 2026-12-19: even the big maze
++  was "super clear"; research in `design/maze-research.md`). Done 2026-12-19
++  (`ADR-0036`): a level's `difficulty` 0 to 100 sets a growing-tree generator, the goal at
++  the farthest tile from 30, a decoy near the exit preferred from 60, and keeps the best of
++  12 measured candidates. E1 mazes at 20, 50 and 80; old seeds keep their mazes (golden
++  test). The maze lab's `[` `]` and `I` readout. 15 unit and golden tests, each new check
++  seen to fail on a planted break.
++- [x] 4.9 Maze looks as style files (`ADR-0037`). Done 2026-12-19: `MazeStyle` files and two
++  painters; Blocks, Lines, Hedge and Sketch, switched by the lab's `M`. Each look reads
++  in greyscale (`play-check-maze.md`, shots m05 to m07).
++- [x] 4.10 A lamp that limits what the player sees, as an owner prototype (`ADR-0038`). Done
++  2026-12-19: the lab's `V` (full map, lamp remembered, lamp only) and `L` (lamp size);
++  the full map stays the default. Shots m08 to m10.
++- [ ] 4.11 Loops in mazes (braiding): knock out a share of dead ends. Set aside by the owner,
++  2026-12-19, until the teaching ladder (4.1x) says where loops come in, since they change
++  how the hero's rules behave (`ADR-0036`).
++- [x] 4.13 The maze lab as a panel of buttons (the owner, 2026-12-19: too many keys to
++  remember). Done 2026-12-19: a "Maze lab" button opens rows of buttons for difficulty,
++  look, sight and lamp size, the chosen one marked "▶"; the keys stay as shortcuts;
++  `lab_button_visible` in `config/maze.tres` hides the button before she plays. Unit and
++  scene tests, each seen to fail on a planted break; play-check shots m01 to m03 and m09.
++- [x] 4.14 New maze and maze size in the maze lab (the owner, 2026-12-19: "rerun the maze
++  easily" and "investigate different sizes"). Done 2026-12-19: "New maze" draws a fresh seed
++  at the lab's settings (greyed on a level that fixes its seed); "Smaller" and "Bigger" step
++  the same seed through six preset sizes from 6 x 4 to 35 x 20 (`lab_sizes` in
++  `config/maze.tres`). A `MazeSpec` value carries size, seed and difficulty to the builder
++  and to telemetry, which now records `maze_cols` and `maze_rows`. A 35 x 20 maze takes
++  about 330 ms on the desktop. Unit and scene tests, each seen to fail on a planted break;
++  play-check shots m11 and m12.
++- [ ] 4.15 A "missed" mark that looks back (the owner's play, 2026-12-19; put on the backlog
++  by the owner the same day). With the order take it, chalk it, turn back, only a dead
++  branch's last tile gets chalked: "take it" moves the hero off each corridor tile before
++  "chalk it" looks, so the branch stays open and the hero walks back into it. Replayed on a
++  three-tile branch over 6 Gos: only the tip chalked, and 0 "too late" marks, because
++  `ADR-0035` marks only a yes that comes after a rule's turn, not one that came before it.
++  Works as designed (`ADR-0014`: finding the order is the first puzzle); the gap is the
++  feedback. Options weighed: (1, recommended) mark a rule that says no but would have said
++  yes on a tile the hero left earlier in the same Go, such as "missed: yes one step back";
++  (2) chalk rules check every tile passed, which hides that order matters; (3) ship the
++  working order (chalk it, take it, chalk it, turn back) as the starter, which gives the
++  answer away; (4) leave it to the teaching ladder (4.1x).
++- [x] 4.16 `/design` the catalogue of programming capabilities (the owner, 2026-12-19: "the
++  next thing"). Go through every condition, action, kind of memory and structure the hero
++  could have, as things to play with, and lay out the options: what each lets her do, what
++  it teaches, and what it costs to build. Today's set is in `game/src/entities/rule.gd`
++  (three conditions, three actions), the loop cards (`ADR-0021`, `ADR-0022`, `ADR-0025`)
++  and the ideas in `design/concept.md` and `design/vision.md` (thread, notebook map, end
++  turn, functions). Feeds the teaching ladder (4.1x) and 4.15.
++  Done 2026-12-19: `design/capabilities.md`, from four research passes and two Codex
++  reviews (`_meta/audits/design-batch-review-2026-12-19-b/`). The owner accepted its five
++  recommendations and asked for the whole catalogue, step by step (`ADR-0040`): blocks
++  4.21 onward.
++
++**The capabilities roadmap (`ADR-0040`).** Built in this order, one block at a time, each an
++owner prototype. Every block ends with a UX review of its screens (the play check against
++4.21's checklist, and the owner's play when available), not only the tests. Catalogue ids
++in brackets.
++
++- [ ] 4.21 `/design` the rule editor at scale (first, before any capability). How cards are
++  found and grouped as the set grows from 6 to about 70 (by family: when, do, memory,
++  structures); how loops and other structures are added (today's loop line in edit mode
++  is uncomfortable, the owner, 2026-12-19; a separate window with pictures was talked
++  about); how a card takes a value (a number, a direction, a colour and shape); how a new
++  card appears when it is unlocked; and what every view (Pictures, Symbols, Words, Code)
++  shows for it. Ends in a UX checklist the later blocks use. Its design-batch review
++  (core-rule 12) also covers `ADR-0040`, written at the end of session 6 and not yet
++  reviewed. Inputs: `ADR-0016`,
++  `ADR-0023`, `ADR-0032`, `design/visual-language.md`, the edit-mode screens
++  (`game/tests/visual/play-check-editor.md`).
++- [ ] 4.22 Random choice at a crossroads (W4, D13, R3): "a crossroads" condition and "pick
++  a way at random", a coin for two ways and an equal spinner for three or more. First, one
++  way order shared by the game and both Python libraries, and seeded draws both reproduce,
++  restarted on "Play again", each roll kept in the run's events; a test runs one program
++  in both and compares the moves.
++- [ ] 4.23 Breadcrumbs (K1, W8): every tile walked gets a crumb, kept in the core and drawn
++  on the board; "I was here before" reads visits before this arrival.
++- [ ] 4.24 The exit next to me (W10, D14): sense it, step onto it.
++- [ ] 4.25 Facing and turns (B1, W5, W6, D4, D5, X1): a visible facing, "wall ahead / left /
++  right", "step", "turn left / right", with "ways on" cards kept. Reopens `ADR-0010`:
++  decide the start facing, a blocked step, and whether the arrow keys stay absolute. X1
++  first: turns must count as progress in "repeat until stuck" and the Go queue.
++- [ ] 4.26 Looking ahead (L2, then L1), after 4.20 decides `ADR-0011` and the lamp.
++- [ ] 4.27 The rest of the catalogue, family by family, each family its own block when it
++  starts: the remaining senses and actions (W, D), memory (K, with 4.20), structures (S),
++  the dice unlock (R3), execution (X2, X3), then world elements (E). Order to be set at the
++  end of 4.26.
++- [ ] 4.17 Mazes of other shapes: hex cells, rings, floors joined by ladders (the owner,
++  2026-12-19: "it's still a grid"). On the backlog. The rules already work on any shape;
++  the work is a cells-and-links world model (generator, movement, path finding, analyzer,
++  lamp), controls for more than four directions, and direction-free log, code and card
++  pictures (`ADR-0037`, corrected). Several blocks; plan it before building.
++- [x] 4.18 View angles in the maze lab (the owner, 2026-12-19). Done 2026-12-19
++  (`ADR-0039`): Top, Tilted and Diamond, walls standing up in the Blocks look, a key
++  compass in the Diamond view; tunables in `config/maze.tres`. Tests seen to fail on
++  planted breaks; play-check shots m13 to m15.
++- [x] 4.19 A 3D sneak peek (the owner, 2026-12-19). Done 2026-12-19 (`ADR-0039`): the lab's
++  "3D peek" builds the maze from blocks with a circling camera and a hero ball that follows
++  play. A look only; a full 3D game would rebuild every board view in 3D (several blocks).
++  Shots m16 and m17.
++- [ ] 4.20 `/design` memory and data structures, and exploring in the dark (the owner,
++  2026-12-19: "once you start dealing with memory, that quickly becomes an interesting
++  part"). On the backlog, after the first slice of 4.16. The owner leans towards the lamp
++  as the game's normal mode, since hiding the maze is what a paper maze cannot do; that
++  revisits `ADR-0011` and is not yet decided. Questions to settle:
++  - How each structure looks and which everyday thing it is: a list (the step log, a
++    shopping list), a set (chalk, a sticker album), a counter (tally marks), a stack (a
++    pile of plates, Ariadne's thread), a queue (a line at the ice-cream van, pets waiting
++    their turn), a dictionary (a notebook map, labelled jars), a graph (a map of rooms).
++  - The triggers that exploring in the dark creates: a new tile seen, a crossroads not yet
++    explored, a side way passed by ("missed turn", with 4.15's look-back), the last
++    unexplored crossroads (a stack), a dead end found far away.
++  - Helpers ("little pets") sent down side ways to explore and report back: what they
++    see, what they bring back, and how many run at once (catalogue L7, S14).
++  - Forward and back: going back to a known place, retracing, and what the hero must keep
++    to do it.
++  Inputs: `design/capabilities.md` (K and L families, the research ladder of memory),
++  `design/maze-research.md` (visibility dial), `ADR-0038`.
++- [ ] 4.12 Play the maze lab (the owner): harder mazes, the four looks and the lamp. Then
++  tune `config/maze.tres`, nominate looks and sights to try further, or reverse any of
++  `ADR-0036` to `ADR-0038`. Which level she meets them on is the teaching ladder's (4.1x).
++  Also time "Next maze" on the web build at 21 x 12 (`ADR-0036`).
+ 
+ ### Phase 5 — First playtest
+ 
+@@ -383,6 +505,10 @@ weighed; the owner reviews them together and may reverse any.
+   the rules; Mini postponed to block 4.5 (block 4.1n).
+ - `ADR-0033`: a Cut costs 1, stars stay the grade, honey jars add up on the device, also on
+   retries (block 4.1o).
++- `ADR-0036`: the maze difficulty dial; E1 mazes at 20, 50 and 80; loops left for later
++  (block 4.8).
++- `ADR-0037`: maze looks as style files, four looks, the order of later looks (block 4.9).
++- `ADR-0038`: the lamp as an owner prototype; the full map stays the default (block 4.10).
+ 
+ ## Exit criteria
+ 
+diff --git a/_meta/session-state.md b/_meta/session-state.md
+index 41d8560..ad8110e 100644
+--- a/_meta/session-state.md
++++ b/_meta/session-state.md
+@@ -2,50 +2,38 @@
+ 
+ Resume pointer. When it disagrees with the disk, the disk is right.
+ 
+-- **Date:** 2026-12-08
+-- **Session:** 5 closed (2026-12-08). Next is session 6.
+-- **Working mode:** backlog mode since 2026-12-08 (`_meta/vector-protocol.md`, Two
+-  shortcuts). Pushes, money and anything hard to undo still stop for the owner.
++- **Date:** 2026-12-09
++- **Session:** 5 closed (2026-12-08 to 2026-12-09). Next is session 6.
++- **Working mode:** backlog mode (`_meta/vector-protocol.md`, Two shortcuts). Pushes, money
++  and anything hard to undo still stop for the owner.
+ 
+ ## What is live
+ 
+-- Session 5: Phase 6, the governance revisit (`_meta/audits/governance-revisit-2026-12-08/`);
+-  the Recorder stage parked by the owner (`ADR-0029`); then, in backlog mode, the browsable
+-  log strip (4.1p, `ADR-0027`), the way back from the tile the hero came from (4.1q,
+-  `ADR-0030`), the hero's library in real Python with its check (4.1m, `ADR-0031`), the
+-  Code view's pointer and a first Workshop layout (4.1n, `ADR-0032`), and scoring with
+-  honey jars (4.1o, `ADR-0033`). Two design-batch reviews in
+-  `_meta/audits/design-batch-review-2026-12-08/`.
+-- Commits are made without asking (core-rule 7, 2026-12-07); pushes still need the yes.
+-- Tests: `./game/run_tests.sh` (it prints the count; it also runs the hero library's
+-  Python check). Play checks: `game/tests/visual/`, two drivers; the editor check refuses
+-  below 20 fps, so keep its window visible.
+-- Saved progress: honey jars in `user://progress/progress.json` (its 2 jars, written 2026-12-08 21:52 by no test, are most likely the owner's own
+-  play; kept). Tests and play checks
+-  write to `user://test_progress` instead; a break run in a scratch copy shares the real
+-  `user://` folder, so it must not reach the default.
+-- Pushed on 2026-12-08 after the third Codex push review (`_meta/audits/push-review-2026-12-08-c/`);
+-  later commits, if any, need a Codex
+-  push review and the owner's yes.
+-- Codex reviews: model and time limit are in `review.py`'s config; how to brief one is
++- Session 5: the governance revisit (Phase 6); then blocks 4.1p, 4.1q, 4.1m, 4.1n, 4.1o,
++  and from the owner's play 4.6 (edit tray, Code tab) and 4.7 (the "too late" mark).
++  Decisions `ADR-0028` to `ADR-0035`; reviews in `_meta/audits/` dated 2026-12-08.
++- Pushed to `1b208d7` on 2026-12-09 after the third Codex push review; CI green. Later
++  commits need a push review and the owner's yes. Commits need no ask (core-rule 7).
++- Tests: `./game/run_tests.sh` (it also runs the hero library's Python check). Play checks:
++  `game/tests/visual/`; the editor check needs a visible window.
++- Saved progress: `user://progress/progress.json`. Tests and play checks use
++  `user://test_progress`; a scratch copy shares the real `user://`, so breaks must not
++  reach the default. Its 2 jars (2026-12-08 21:52, written by no test) are most likely
++  the owner's own play; kept.
++- Codex reviews: model and time limit in `review.py`'s config; briefs in
+   `_meta/review-briefs.md`.
+ 
+ ## Waiting on the owner
+ 
+-- Review the decisions under Taken on recommendation in the plan: `ADR-0027`, the
+-  governance revisit's three, `ADR-0030` to `ADR-0033`.
+-- A push of the local commits, after their Codex push review.
+-- Play the loop and chain prototypes (4.1u–4.1w): the teaching ladder `/design` (4.1x)
+-  waits for that play.
+-- Art and sound sources (plan, Open decisions): block 4.4 (effects and first sounds)
+-  waits for them.
++- Play the loop prototypes (4.1u–4.1w) and the "too late" mark: 4.1x waits for it.
++- Review the plan's Taken on recommendation list (`ADR-0027`, the governance revisit's
++  three, `ADR-0030` to `ADR-0033`).
++- Art and sound sources (plan, Open decisions): block 4.4 waits for them.
+ - The session "Define second-opinion points in existing projects": answers on eight
+   projects; its Commerce branch is unmerged.
+-- The player's first playtest (4.1b): postponed until the game is more mature.
++- Her first playtest (4.1b): postponed until the game is more mature.
+ 
+ ## Recommended next
+ 
+-Every backlog block that does not wait on the owner is done; block 4.7 (the "missed" mark, `ADR-0035`) is built as an
+-owner prototype to play. Next: the Codex push review
+-of the local commits, then 4.1x once the owner has played the loop prototypes. After 4.1x:
+-4.1z (pictures for the loop cards) and 4.5 (Mini).
++Every block that does not wait on the owner is done. Next: 4.1x, the teaching ladder,
++once the owner has played; then 4.1z and 4.5 (Mini).

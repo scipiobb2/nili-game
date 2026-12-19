@@ -44,6 +44,13 @@ func look_from(world: GridWorld, tile: Vector2i) -> void:
 		_seen[lit_tile] = true
 
 
+## Remembers what the lamp lights from a tile the hero walked through, without moving the
+## lamp there: the lamp moves with the drawing, memory with the walk.
+func remember_from(world: GridWorld, tile: Vector2i) -> void:
+	for lit_tile in _lamp.lit_tiles(world, tile):
+		_seen[lit_tile] = true
+
+
 ## Keeps what an earlier sight on the same run had seen, and its exit reveal, so changing
 ## the lamp's size or mode never hides the map (design review, 2026-12-19).
 func carry_over(previous: Sight) -> void:
