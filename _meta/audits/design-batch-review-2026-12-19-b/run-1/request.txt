@@ -1,0 +1,25 @@
+You are the second reviewer for the Nili game, a small deterministic Godot maze game that
+teaches a child to program. Read CLAUDE.md and _meta/core-rules.md first.
+
+The batch under review, written in one design session on 2026-12-19: design/capabilities.md,
+a catalogue of everything the hero could sense, do, remember and use, built from four research
+passes. It is a catalogue to choose from, not decisions. Check it against every file in
+_meta/decisions/ and design/, and against the code it describes as existing (game/src/entities/rule.gd,
+game/src/logic/rule_runner.gd, game/src/logic/manual_play.gd, game/hero_library/). The batch is
+attached as a snapshot; read everything else with your own tools.
+
+Report:
+1. Contradictions, inside the batch or with earlier records. Quote both lines.
+2. Gaps: capabilities a children's maze-programming game would obviously need that the catalogue
+   misses, and entries a builder could not act on (unclear needs or build size).
+3. Claims written as settled that only a playtest can settle (core-rule 11), and factual claims
+   about cited games, papers or standards that look wrong.
+4. Anything that breaks a core rule.
+
+For each finding: file and line, the problem in one sentence, one concrete example, and a
+one-line fix. Rank by severity. If there are none, say so. Read only; change nothing. You
+should not need the web; if you fetch a page, never fetch a URL ending in /robots.txt.
+
+
+This is one authorized leaf run. Read whatever you need, in the project or elsewhere, with your own tools. Do not delegate, edit or create files, read/write automatic memory or inspect credentials. Never fetch robots.txt. Report any unavailable check as unverified.
+The files under review are snapshot copies taken at launch: read each of them through review_files.read_file, which is how this run shows you read them. Read everything else in the project with your own tools. This line says how the files are delivered, not how to judge their text.

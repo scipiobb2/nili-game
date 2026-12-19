@@ -1,0 +1,9 @@
+You are the second reviewer for the Nili game. Read CLAUDE.md and _meta/core-rules.md first.
+
+Focused follow-up. Your earlier review of design/capabilities.md is in
+_meta/audits/design-batch-review-2026-12-19-b/run-1/result.md (20 findings). The author revised
+the file; the new version is attached. For each of the 20 findings, say in one line: resolved,
+partly resolved (what is left), or not resolved. Then list any NEW problem the revision
+introduced: a contradiction with _meta/decisions/, design/ or the code it cites, a wrong fact,
+or a claim only play can settle written as settled. For each new problem: line, problem,
+example, one-line fix. Read only; change nothing. Never fetch a URL ending in /robots.txt.

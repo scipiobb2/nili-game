@@ -1,0 +1,3301 @@
+Reading additional input from stdin...
+OpenAI Codex v0.171.0-alpha.13.2
+--------
+workdir: /home/boris/claude_projects/Nili game
+model: gpt-6.3-astra
+provider: openai
+approval: never
+sandbox: read-only
+reasoning effort: high
+reasoning summaries: none
+session id: 01a28fc0-d424-7ca0-a8e5-ad0dbdb09f44
+--------
+user
+You are the second reviewer for the Nili game. Read CLAUDE.md and _meta/core-rules.md first.
+
+Focused follow-up. Your earlier review of design/capabilities.md is in
+_meta/audits/design-batch-review-2026-12-19-b/run-1/result.md (20 findings). The author revised
+the file; the new version is attached. For each of the 20 findings, say in one line: resolved,
+partly resolved (what is left), or not resolved. Then list any NEW problem the revision
+introduced: a contradiction with _meta/decisions/, design/ or the code it cites, a wrong fact,
+or a claim only play can settle written as settled. For each new problem: line, problem,
+example, one-line fix. Read only; change nothing. Never fetch a URL ending in /robots.txt.
+
+
+This is one authorized leaf run. Read whatever you need, in the project or elsewhere, with your own tools. Do not delegate, edit or create files, read/write automatic memory or inspect credentials. Never fetch robots.txt. Report any unavailable check as unverified.
+The files under review are snapshot copies taken at launch: read each of them through review_files.read_file, which is how this run shows you read them. Read everything else in the project with your own tools. This line says how the files are delivered, not how to judge their text.
+warning: Combined user instructions use 41806 bytes, above the 32768-byte `project_doc_max_bytes` setting. The total includes global and thread instructions. The limit applies only to project files.
+codex
+I’ll read the project rules first, then check the snapshot against all 20 findings and the sources it cites. I’ll report new issues separately and leave the files untouched.
+exec
+/bin/bash -lc 'cat .agent-setup.json && cat CLAUDE.md _meta/core-rules.md' in /home/boris/claude_projects/Nili game
+ succeeded in 0ms:
+{
+  "schema_version": 1,
+  "profile": "dual",
+  "canonical_instructions": "CLAUDE.md",
+  "validated": [
+    "canonical-instruction-link",
+    "shared-skills-exposed-through-agents-link",
+    "manual-only-metadata-on-disk-both-clients",
+    "native-claude-loads-router-and-real-state",
+    "native-claude-start-skill-invocation"
+  ],
+  "pending": [
+    "native-codex-start-skill-runs-on-real-state-and-stops",
+    "private-remote-with-allowlist-ignore"
+  ],
+  "evidence": "_meta/audits/governance-revisit-2026-12-08/report.md"
+}
+# Nili game
+
+A small 2D maze game that teaches children to program: instead of steering the hero
+key by key, the player plans its moves, runs them, and fixes what went wrong.
+
+This file loads every session, so it says how to work here and where to look. The
+rest is read on demand.
+
+## What this is
+
+The owner is building the game first for their daughter: she plays it, tests it, and may
+design levels. It is also the owner's learning project in small-scale game development,
+and it may go to Steam once it is fun. Steam is a later gate, not a requirement today
+(`_meta/decisions/ADR-0002-goal.md`).
+
+The teaching spine first planned was Manual, Recorder, Editor, Automation: press keys,
+then queue moves and press Go, then fix a broken program, then use repeat and if. The
+Recorder stage is parked (`ADR-0029`); the teaching order is set in `design/curriculum.md`. The engine is Godot 4
+with GDScript. The player sees "Simulated Python", blocks that look like Python and that
+the game runs itself (`_meta/decisions/ADR-0001-engine.md`).
+
+Done, for now, means she plays a build on her own and wants another level. The owner's
+words and the coverage checklist are in `_meta/brief.md`.
+
+## How this differs from Insurance data service
+
+Both ship software under the same governance. This one is a game: its claims are tested
+by a child playing, not by a frozen numeric test, so `/playtest` takes the place of
+`/experiment`. Machinery and product share one `/build` verb until the work shows they
+need two.
+
+## The rules that override everything
+
+1. **Raw material and recordings never reach a remote.** `.gitignore` is an allowlist.
+   Her name and age may appear where they help explain the game; photos, video, voice
+   and her school never go into a tracked file (core-rule 5).
+2. **Nothing is pushed while the repo is public,** unless the owner says so for that push
+   (core-rule 7).
+3. **The simulation is deterministic.** Same level and same program give the same run.
+   Replay, tests and telemetry all depend on it.
+4. **Telemetry serves learning and carries no personal data:** random IDs, no names, no
+   free text, internal use only, and it never changes the game (`ADR-0003`).
+5. **Played beats planned.** A design question is not settled until a build was played and
+   `/playtest` recorded it.
+
+The project's other rules are in `_meta/core-rules.md`.
+
+## The verbs
+
+Claude Code uses `/name`. Codex uses `$name`. Both read the same skill files.
+
+| Verb | Starts from | Answers |
+|---|---|---|
+| **`/start`** | nothing | Where are we, and what are the next blocks? Read only |
+| **`/build [block]`** | an approved block | Does the game, or its machinery, do this, with tests? |
+| **`/design [topic]`** | a level, mechanic or concept | What does this teach, and how will the player meet it? |
+| **`/playtest`** | a build and one question | What did the player do, and what do we change? |
+| **`/ingest [source]`** | a source file or archived doc | What is in it, what still holds, and where does it live now? |
+| **`/handoff`** | the end of a session | Can a cold session pick up from the files alone? |
+
+Add a verb only when the same kind of work has repeated. Every verb obeys
+`_meta/vector-protocol.md`: load, present the choices, stop.
+
+**Decisions are interviewed, in every verb.** The mechanic is `~/.claude/CLAUDE.md`
+§ Decisions. In backlog mode, reversible ones are taken on recommendation instead
+(`_meta/vector-protocol.md`). Claude and Codex review each other's governance changes under the same file's
+§ Independent governance reviews, and each design batch and push under core-rule 12.
+
+## Opening and closing a session
+
+Run `/start`, or `$start` in Codex. `_meta/session-state.md` is the resume pointer. When it
+disagrees with the disk, the disk is right. `/handoff` closes the session.
+
+## Map
+
+- `~/.claude/CLAUDE.md` — the portable rules, and the authority for them
+- `_meta/brief.md` — the owner's words and the coverage checklist
+- `_meta/core-rules.md` — this project's own rules
+- `_meta/vector-protocol.md` — how a verb enters and presents work
+- `_meta/architecture.md` — the deterministic core, the Godot views, the event log
+- `_meta/engineering-standard.md` — Godot version, GDScript habits, tests
+- `_meta/playtest-standard.md` — how one playtest runs and is recorded
+- `_meta/planning-method.md`, `_meta/ingestion-standard.md` — plans; sources into records
+- `_meta/ingestion-queue.md` — sources waiting for `/ingest`
+- `_meta/decisions/` — decision records
+- `_meta/plans/bootstrap.md` — the build plan and the current blocks
+- `_meta/audits/` — reviews, with their evidence
+- `_meta/archive/` — superseded documents, kept as sources
+- `INDEX.md` — the longer map
+- `game/` — the Godot project. `.github/workflows/` — CI and web deploy
+- `design/` — the game's knowledge: vision, curriculum, levels, telemetry events
+- `Raw/`, `Input/` — originals and the intake queue, gitignored
+
+## Conventions
+
+- Dates are `YYYY-MM-DD`.
+- Tests: `./game/run_tests.sh` from the repository root. Godot is `~/.local/bin/godot`.
+- Commit named paths only (`~/.claude/CLAUDE.md` § Project governance).
+- In chat, expand every id on first use: what it is, plus one example.
+---
+title: Core rules, this project's own rules
+type: note
+status: active
+date_added: 2026-12-02
+---
+
+# Core rules
+
+The rules every write in this project obeys, in any verb. The universal rules (absolute
+dates, flag don't normalize, archive never delete, point at the authority, commit named
+paths) live in `~/.claude/CLAUDE.md` § Project governance and are not restated here.
+Engineering rules live in `~/.claude/CLAUDE.md` § Code and `engineering-standard.md`.
+
+## Sources and records
+
+1. **Originals stay untouched.** `Raw/` holds them as they arrived. A record summarizes
+   and points back to its original; it never replaces it.
+2. **Old documents are sources, never live rules.** Anything in `_meta/archive/` or `Raw/`
+   becomes live only by `/ingest`: read, judged, and recreated in this project's own
+   shape. Nothing is copied across as it was.
+3. **Game knowledge lives in `design/`.** Vision, curriculum, levels and the telemetry
+   event list. A rule about how we work lives in `_meta/`. One home per fact.
+4. **A decided fork is a decision record** in `_meta/decisions/`, numbered `ADR-NNNN`.
+   Plans close; decisions stay.
+
+## Privacy and publication
+
+5. **Name and age yes; recordings and location no** (`ADR-0006`). Records may name the
+   player and give her age where it helps explain the game. No tracked file holds a photo,
+   video or voice recording of a child, a school, or anything that locates her. Other
+   children are "player 2", "player 3".
+6. **Raw material never reaches a remote.** `.gitignore` is an allowlist, so a new
+   top-level folder stays local until named there.
+7. **No push while the repo is public,** unless the owner says so for that push. Bootstrap
+   Phase 1 settles visibility and hosting. **Commits need no ask** (the owner, 2026-12-07):
+   a finished unit of work with a green suite is committed by named paths in the session
+   that made it. Only the push waits for the owner.
+8. **Other children play only with their parent's agreement,** and their sessions follow
+   the same telemetry rules (`ADR-0003`).
+
+## The game
+
+9. **Deterministic simulation.** Same level and same program give the same run. No frame
+   time, wall clock or unseeded randomness inside the core (`architecture.md`).
+10. **Telemetry never changes the game** and never blocks it. A failed send is a debug
+    line, not an error the player sees.
+11. **Played beats planned.** A design or teaching claim is settled only by a recorded
+    playtest (`playtest-standard.md`). Until then it is a hypothesis, and records say so.
+    The owner's play of a prototype settles controls and build order, never a teaching
+    claim (`playtest-standard.md`, Owner play).
+
+## Second opinion
+
+12. **The other model reviews each design batch and each push** (`ADR-0020`): at the close
+    of a `/design` session, and before any push, the model that did not write the work
+    reviews it with a brief from `review-briefs.md`. Findings are dispositioned first; a
+    push request carries them. Governance changes keep their own review
+    (`~/.claude/CLAUDE.md` § Independent governance reviews).
+
+mcp: review_files/read_file started
+mcp: review_files/read_file (completed)
+mcp: review_files/read_file started
+mcp: review_files/read_file (completed)
+exec
+/bin/bash -lc "set -o pipefail
+ls _meta/decisions design; ls game/src/{logic,entities} game/hero_library; ls -R game | grep -E '(\\.py"'$|library|/src/[''^/]+:$)'"'" in /home/boris/claude_projects/Nili game
+ succeeded in 0ms:
+_meta/decisions:
+ADR-0001-engine.md
+ADR-0002-goal.md
+ADR-0003-telemetry.md
+ADR-0004-governance.md
+ADR-0005-repo-and-hosting.md
+ADR-0006-player-details.md
+ADR-0007-test-framework.md
+ADR-0008-grid-coordinates.md
+ADR-0009-telemetry-stays-local.md
+ADR-0010-moves-and-facing.md
+ADR-0011-visible-maze.md
+ADR-0012-rule-cards.md
+ADR-0013-go-runs-once.md
+ADR-0014-rules-as-plain-ifs.md
+ADR-0015-pointer-steps-through-rules.md
+ADR-0016-three-program-layouts.md
+ADR-0017-log-of-causes-and-effects.md
+ADR-0018-hero-library-in-real-python.md
+ADR-0019-log-strip-follows-the-view.md
+ADR-0020-second-opinion-points.md
+ADR-0021-go-queue-and-first-repeat-card.md
+ADR-0022-mechanics-first-ladder-later.md
+ADR-0023-cards-drag-or-tap.md
+ADR-0024-repeat-until-stuck.md
+ADR-0025-otherwise-per-rule.md
+ADR-0026-go-shows-it-ran.md
+ADR-0027-log-strip-scrolls-and-opens.md
+ADR-0028-backlog-stays-in-the-plan.md
+ADR-0029-recorder-parked.md
+ADR-0030-way-back-is-where-the-hero-came-from.md
+ADR-0031-hero-library-files-and-check.md
+ADR-0032-workshop-first-version-and-code-pointer.md
+ADR-0033-scoring-cuts-cost-and-honey.md
+ADR-0034-chalk-only-by-rules.md
+ADR-0035-missed-mark.md
+ADR-0036-maze-difficulty-dial.md
+ADR-0037-maze-styles.md
+ADR-0038-lamp-sight-prototype.md
+ADR-0039-view-angles-and-3d-peek.md
+
+design:
+capabilities.md
+concept.md
+curriculum.md
+maze-research.md
+requirements.md
+research-notes.md
+telemetry.md
+vision.md
+visual-language.md
+game/hero_library:
+child.py
+child_givens.py
+full.py
+hero_body.py
+
+game/src/entities:
+chalk.gd
+chalk.gd.uid
+grid_pos.gd
+grid_pos.gd.uid
+grid_world.gd
+grid_world.gd.uid
+hand_over_score.gd
+hand_over_score.gd.uid
+happening.gd
+happening.gd.uid
+maze_metrics.gd
+maze_metrics.gd.uid
+maze_spec.gd
+maze_spec.gd.uid
+move_result.gd
+move_result.gd.uid
+route.gd
+route.gd.uid
+rule.gd
+rule.gd.uid
+rule_book.gd
+rule_book.gd.uid
+run_event.gd
+run_event.gd.uid
+
+game/src/logic:
+lamp.gd
+lamp.gd.uid
+manual_play.gd
+manual_play.gd.uid
+maze_analyzer.gd
+maze_analyzer.gd.uid
+maze_generator.gd
+maze_generator.gd.uid
+maze_maker.gd
+maze_maker.gd.uid
+movement_service.gd
+movement_service.gd.uid
+path_finder.gd
+path_finder.gd.uid
+rule_runner.gd
+rule_runner.gd.uid
+hero_library
+game/hero_library:
+child.py
+child_givens.py
+full.py
+hero_body.py
+game/src/config:
+game/src/data:
+hero_library_source.gd
+hero_library_source.gd.uid
+game/src/entities:
+game/src/logic:
+game/src/views:
+hero_library
+test_hero_library.py
+test_hero_library_runs.gd
+test_hero_library_runs.gd.uid
+hero_library_runs.json
+game/tests/regression/hero_library:
+
+exec
+/bin/bash -lc 'set -o pipefail
+cat -n game/src/logic/rule_runner.gd; cat -n game/src/logic/manual_play.gd; cat -n game/src/entities/rule.gd; cat -n game/hero_library/{hero_body,full,child,child_givens}.py' in /home/boris/claude_projects/Nili game
+ succeeded in 0ms:
+     1	extends RefCounted
+     2	class_name RuleRunner
+     3	## What the hero's rules sense and do (`ADR-0014`). It answers two questions for one rule
+     4	## where the hero stands: does its condition hold, and which way does its action move the
+     5	## hero. `ManualPlay` runs the pass itself: every switched-on rule, top to bottom, once per
+     6	## Go (`ADR-0013`), each checked where the previous rule left the hero.
+     7	##
+     8	## "Ways on" are the open neighbours except the way back and chalked tiles.
+     9	
+    10	
+    11	## Whether `rule`'s condition holds where the hero stands. Never on the goal.
+    12	##
+    13	## Args:
+    14	##     rule: The rule to check.
+    15	##     world: The level, for walls and bounds.
+    16	##     chalk: The marks; chalked tiles count as walls.
+    17	##     position: Where the hero stands.
+    18	##     way_back: The way to the tile the hero came from, or `Vector2i.ZERO` before its
+    19	##         first move (`ADR-0030`).
+    20	## Returns:
+    21	##     True when the condition holds.
+    22	func holds(
+    23		rule: Rule, world: GridWorld, chalk: Chalk, position: GridPos, way_back: Vector2i
+    24	) -> bool:
+    25		if world.is_goal(position):
+    26			return false
+    27		var tile := Vector2i(position.x, position.y)
+    28		match rule.condition:
+    29			Rule.CONDITION_ONE_WAY_ON:
+    30				return ways_on(world, chalk, tile, way_back).size() == 1
+    31			Rule.CONDITION_DEAD_END:
+    32				return ways_on(world, chalk, tile, way_back).is_empty()
+    33			Rule.CONDITION_LEADS_NOWHERE:
+    34				var unchalked := 0
+    35				for direction in MazeGenerator.DIRECTIONS:
+    36					var next := tile + direction
+    37					if world.is_walkable(next) and not chalk.is_marked(next):
+    38						unchalked += 1
+    39				return unchalked <= 1
+    40		return false
+    41	
+    42	
+    43	## The way `rule`'s action moves the hero, or `Vector2i.ZERO` for no move: a chalk action,
+    44	## "take it" with no single way on, or "turn back" with no way back.
+    45	func move_for(
+    46		rule: Rule, world: GridWorld, chalk: Chalk, position: GridPos, way_back: Vector2i
+    47	) -> Vector2i:
+    48		var tile := Vector2i(position.x, position.y)
+    49		match rule.action:
+    50			Rule.ACTION_TAKE_THAT_WAY:
+    51				var ways := ways_on(world, chalk, tile, way_back)
+    52				if ways.size() == 1:
+    53					return ways[0]
+    54			Rule.ACTION_TURN_BACK:
+    55				if way_back != Vector2i.ZERO and world.is_walkable(tile + way_back):
+    56					return way_back
+    57		return Vector2i.ZERO
+    58	
+    59	
+    60	## Whether `rule`'s action chalks the hero's tile: a chalk action on an unmarked tile that
+    61	## is not the goal.
+    62	func chalks(rule: Rule, world: GridWorld, chalk: Chalk, position: GridPos) -> bool:
+    63		return (
+    64			rule.action == Rule.ACTION_CHALK_HERE
+    65			and not chalk.is_marked(Vector2i(position.x, position.y))
+    66			and not world.is_goal(position)
+    67		)
+    68	
+    69	
+    70	## The open neighbours except the way back and chalked tiles.
+    71	func ways_on(world: GridWorld, chalk: Chalk, tile: Vector2i, way_back: Vector2i) -> Array[Vector2i]:
+    72		var ways: Array[Vector2i] = []
+    73		for direction in MazeGenerator.DIRECTIONS:
+    74			var next := tile + direction
+    75			if direction != way_back and world.is_walkable(next) and not chalk.is_marked(next):
+    76				ways.append(direction)
+    77		return ways
+     1	extends RefCounted
+     2	class_name ManualPlay
+     3	## One manual-play run on a level: where the hero is and faces, moving it, restarting it,
+     4	## and the run's event stream. A key press moves the hero one tile and runs no rules. Go
+     5	## runs the hero's rules once (`ADR-0013`): every switched-on rule, top to bottom, as a
+     6	## plain `if` checked where the hero stands at that moment (`ADR-0014`). Each check is an
+     7	## event (`ADR-0015`), and each move or chalk mark names the rule that made it (`ADR-0017`).
+     8	##
+     9	## Holds a copy of the start position and restores it on reset (`_meta/architecture.md`,
+    10	## Restart). Every action adds to the event stream (`RunEvent`); a reset starts a new run.
+    11	## Pure core: no Node, Input or clock.
+    12	
+    13	var _world: GridWorld
+    14	var _movement_service: MovementService
+    15	var _start_position: GridPos
+    16	var _current_position: GridPos
+    17	var _events: Array[RunEvent] = []
+    18	var _undelivered_from := 0
+    19	var _moves_in_run := 0
+    20	## The way the hero faces: the last direction it tried, even when blocked (`ADR-0010`).
+    21	var _facing := Vector2i.ZERO
+    22	## The way back for the rules: the opposite of the last move that succeeded, so a bump
+    23	## leaves it; `Vector2i.ZERO` before the first move (`ADR-0030`).
+    24	var _way_back := Vector2i.ZERO
+    25	var _rules: RuleBook
+    26	var _runner := RuleRunner.new()
+    27	var _chalk := Chalk.new()
+    28	## A loop run in progress: the last pass run, and the most it may run: N for Repeat ×N
+    29	## (`ADR-0021`), the round limit for "repeat until stuck" (`ADR-0024`). 0 of 0 for none.
+    30	var _pass := 0
+    31	var _passes := 0
+    32	## Whether the run in progress repeats until stuck, and whether its last pass changed
+    33	## anything (a move or a chalk mark): `hero.stuck()` is its opposite.
+    34	var _until_stuck := false
+    35	var _last_changed := false
+    36	## Whether a pass has run since the last Go began or the last restart: `is_stuck()` is
+    37	## false before any pass, with or without a loop card.
+    38	var _ran_pass := false
+    39	## The most rounds a "repeat until stuck" run may take (`config/program.tres`).
+    40	var _round_limit := 0
+    41	
+    42	
+    43	func _init(world: GridWorld, movement_service: MovementService):
+    44		assert(world != null, "ManualPlay requires a world")
+    45		assert(movement_service != null, "ManualPlay requires a movement_service")
+    46		_world = world
+    47		_movement_service = movement_service
+    48		_start_position = GridPos.new(world.start.x, world.start.y)
+    49		_current_position = GridPos.new(_start_position.x, _start_position.y)
+    50		assert(
+    51			_world.is_within_bounds(Vector2i(_start_position.x, _start_position.y)),
+    52			"Start position must be within world bounds"
+    53		)
+    54		_start_run(RunEvent.ENTRY_START)
+    55	
+    56	
+    57	## Tries one move and updates the hero's position when it succeeds.
+    58	##
+    59	## Args:
+    60	##     direction: One of the four unit offsets (`ADR-0008`).
+    61	## Returns:
+    62	##     The `MoveResult`, moved or blocked with its reason.
+    63	func try_move(direction: Vector2i) -> MoveResult:
+    64		return _apply_move(direction, 0)
+    65	
+    66	
+    67	## Sets the hero's rules (a `RuleBook`), or none with `null`. The book is shared with the
+    68	## rule panel, so switching a rule there takes effect on the next Go.
+    69	func set_rules(rules: RuleBook) -> void:
+    70		_rules = rules
+    71		# A loop run belongs to the book it started from; a new or cleared book ends it.
+    72		_end_loop()
+    73	
+    74	
+    75	## The most rounds a "repeat until stuck" run may take before it is stopped (`ADR-0024`).
+    76	func set_round_limit(rounds: int) -> void:
+    77		_round_limit = rounds
+    78	
+    79	
+    80	## Go: runs the hero's rules once, from where it stands. Every switched-on rule is checked
+    81	## in order where the previous one left the hero; each whose condition holds acts. The pass
+    82	## ends early only when the hero reaches the goal. A rule in an "otherwise" chain is skipped
+    83	## once an earlier rule in its chain held (`ADR-0025`). With a Repeat ×N card this is pass 1 of
+    84	## N; `run_next_pass` runs the others, one per call, so the views can play each back and
+    85	## Esc can stop between them (`ADR-0021`).
+    86	##
+    87	## Returns:
+    88	##     How many moves the rules made.
+    89	func run_rules() -> int:
+    90		_end_loop()
+    91		if _rules == null or is_at_goal():
+    92			return 0
+    93		if _rules.get_repeat() > 0:
+    94			_passes = _rules.get_repeat()
+    95			return run_next_pass()
+    96		if _rules.is_until_stuck():
+    97			assert(_round_limit > 0, "A repeat-until-stuck run needs a round limit")
+    98			_until_stuck = true
+    99			_passes = _round_limit
+   100			return run_next_pass()
+   101		return _run_pass()
+   102	
+   103	
+   104	## Whether a loop run has passes left. Reaching the goal ends it; a "repeat until stuck"
+   105	## run also ends after a pass that changed nothing.
+   106	func has_passes_left() -> bool:
+   107		if _rules == null or _pass >= _passes or is_at_goal():
+   108			return false
+   109		return _pass == 0 or not _until_stuck or _last_changed
+   110	
+   111	
+   112	## `hero.stuck()`: the last pass changed nothing (`ADR-0024`).
+   113	func is_stuck() -> bool:
+   114		return _ran_pass and not _last_changed
+   115	
+   116	
+   117	## Runs the next pass of a Repeat run and records where it starts.
+   118	##
+   119	## Returns:
+   120	##     How many moves the rules made; 0 when no pass is left.
+   121	func run_next_pass() -> int:
+   122		if not has_passes_left():
+   123			return 0
+   124		_pass += 1
+   125		_events.append(RunEvent.pass_started(_pass, 0 if _until_stuck else _passes))
+   126		var moves := _run_pass()
+   127		if _until_stuck and _pass == _passes and _last_changed and not is_at_goal():
+   128			_events.append(RunEvent.loop_limit_reached(_pass))
+   129		return moves
+   130	
+   131	
+   132	## Ends a Repeat run after the pass already run (Esc, `ADR-0021`).
+   133	func stop_repeat() -> void:
+   134		_passes = _pass
+   135	
+   136	
+   137	func _end_loop() -> void:
+   138		_pass = 0
+   139		_passes = 0
+   140		_until_stuck = false
+   141		_last_changed = false
+   142		_ran_pass = false
+   143	
+   144	
+   145	func _run_pass() -> int:
+   146		var moves := 0
+   147		var marks := 0
+   148		var rules := _rules.get_rules()
+   149		# Whether a rule in the current "otherwise" chain has held (`ADR-0025`).
+   150		var chain_held := false
+   151		# Rules that said no this pass, and those already marked missed (`ADR-0035`).
+   152		var said_no: Array[int] = []
+   153		var missed: Array[int] = []
+   154		for index in rules.size():
+   155			var rule := rules[index]
+   156			if not rule.enabled:
+   157				continue
+   158			var number := index + 1
+   159			if not _rules.continues_chain(index):
+   160				chain_held = false
+   161			elif chain_held:
+   162				_events.append(RunEvent.rule_skipped(number))
+   163				continue
+   164			var held := _runner.holds(rule, _world, _chalk, _current_position, _way_back)
+   165			_events.append(RunEvent.rule_checked(number, rule, held))
+   166			if not held:
+   167				said_no.append(index)
+   168				continue
+   169			chain_held = true
+   170			if _runner.chalks(rule, _world, _chalk, _current_position):
+   171				var tile := Vector2i(_current_position.x, _current_position.y)
+   172				_chalk.mark(tile)
+   173				_events.append(RunEvent.chalk_marked(tile, number))
+   174				marks += 1
+   175			var direction := _runner.move_for(rule, _world, _chalk, _current_position, _way_back)
+   176			if direction != Vector2i.ZERO:
+   177				_apply_move(direction, number)
+   178				moves += 1
+   179				_mark_missed(rules, said_no, missed)
+   180			if is_at_goal():
+   181				break
+   182		_last_changed = moves + marks > 0
+   183		_ran_pass = true
+   184		return moves
+   185	
+   186	
+   187	## After a move: each rule that said no earlier in this pass and would say yes here now was
+   188	## checked too early (`ADR-0035`). Each is marked once per pass.
+   189	func _mark_missed(rules: Array[Rule], said_no: Array[int], missed: Array[int]) -> void:
+   190		for index in said_no:
+   191			if missed.has(index):
+   192				continue
+   193			if _runner.holds(rules[index], _world, _chalk, _current_position, _way_back):
+   194				missed.append(index)
+   195				_events.append(RunEvent.rule_missed(index + 1))
+   196	
+   197	
+   198	## The chalked tiles, sorted.
+   199	func get_chalk() -> Array[Vector2i]:
+   200		return _chalk.get_tiles()
+   201	
+   202	
+   203	## The way the hero faces; `Vector2i.ZERO` before its first move.
+   204	func get_facing() -> Vector2i:
+   205		return _facing
+   206	
+   207	
+   208	## The way back to the tile the hero came from; `Vector2i.ZERO` before its first move.
+   209	func get_way_back() -> Vector2i:
+   210		return _way_back
+   211	
+   212	
+   213	## Moves the hero; `rule_number` is the rule that made the move, or 0 for a key press.
+   214	func _apply_move(direction: Vector2i, rule_number: int) -> MoveResult:
+   215		var result := _movement_service.try_move(_world, _current_position, direction)
+   216		if absi(direction.x) + absi(direction.y) == 1:
+   217			_facing = direction
+   218		_events.append(RunEvent.move(_moves_in_run, direction, result, rule_number))
+   219		_moves_in_run += 1
+   220		if result.is_moved():
+   221			_current_position = GridPos.new(result.destination.x, result.destination.y)
+   222			_way_back = -direction
+   223			if is_at_goal():
+   224				_events.append(RunEvent.goal_reached(_moves_in_run))
+   225		return result
+   226	
+   227	
+   228	## Puts the hero back on the start tile and begins a new run in the event stream.
+   229	func reset() -> void:
+   230		_current_position = GridPos.new(_start_position.x, _start_position.y)
+   231		_facing = Vector2i.ZERO
+   232		_way_back = Vector2i.ZERO
+   233		_end_loop()
+   234		_chalk.clear()
+   235		_start_run(RunEvent.ENTRY_RESTART)
+   236	
+   237	
+   238	## Returns a copy, so a caller cannot move the hero by editing it.
+   239	func get_current_position() -> GridPos:
+   240		return GridPos.new(_current_position.x, _current_position.y)
+   241	
+   242	
+   243	func is_at_goal() -> bool:
+   244		return _world.is_goal(_current_position)
+   245	
+   246	
+   247	## The whole event stream since this play began, across restarts.
+   248	func get_events() -> Array[RunEvent]:
+   249		return _events.duplicate()
+   250	
+   251	
+   252	## The events added since the last call, for a sink that forwards them once each.
+   253	func take_new_events() -> Array[RunEvent]:
+   254		var fresh := _events.slice(_undelivered_from)
+   255		_undelivered_from = _events.size()
+   256		return fresh
+   257	
+   258	
+   259	func _start_run(entry: String) -> void:
+   260		_moves_in_run = 0
+   261		_events.append(RunEvent.run_started(_world, entry))
+     1	extends RefCounted
+     2	class_name Rule
+     3	## One reflex rule: "if <condition>: <action>", switched on or off. The hero runs its rules
+     4	## each step, top to bottom (`RuleRunner`). Conditions sense only the tiles next to the
+     5	## hero (`ADR-0011`) and the tile it came from (`ADR-0030`).
+     6	
+     7	const CONDITION_ONE_WAY_ON := "only_one_way_on"
+     8	const CONDITION_DEAD_END := "dead_end"
+     9	const CONDITION_LEADS_NOWHERE := "leads_nowhere"
+    10	const CONDITIONS: Array[String] = [
+    11		CONDITION_ONE_WAY_ON, CONDITION_DEAD_END, CONDITION_LEADS_NOWHERE
+    12	]
+    13	
+    14	const ACTION_TAKE_THAT_WAY := "take_that_way"
+    15	const ACTION_TURN_BACK := "turn_back"
+    16	const ACTION_CHALK_HERE := "chalk_here"
+    17	const ACTIONS: Array[String] = [ACTION_TAKE_THAT_WAY, ACTION_TURN_BACK, ACTION_CHALK_HERE]
+    18	## Actions that move the hero; a move ends the step.
+    19	const MOVING_ACTIONS: Array[String] = [ACTION_TAKE_THAT_WAY, ACTION_TURN_BACK]
+    20	
+    21	## What each condition means, in words the player reads beside the code.
+    22	const CONDITION_WORDS := {
+    23		CONDITION_ONE_WAY_ON: "one way on",
+    24		CONDITION_DEAD_END: "dead end",
+    25		CONDITION_LEADS_NOWHERE: "leads nowhere",
+    26	}
+    27	const ACTION_WORDS := {
+    28		ACTION_TAKE_THAT_WAY: "take it",
+    29		ACTION_TURN_BACK: "turn back",
+    30		ACTION_CHALK_HERE: "chalk it",
+    31	}
+    32	
+    33	var condition: String
+    34	var action: String
+    35	var enabled: bool
+    36	## "Otherwise" (`ADR-0025`): this rule joins the chain of the rule above it, `elif` in code.
+    37	var otherwise := false
+    38	
+    39	
+    40	func _init(rule_condition: String, rule_action: String, is_enabled: bool = true):
+    41		assert(CONDITIONS.has(rule_condition), "Unknown condition %s" % rule_condition)
+    42		assert(ACTIONS.has(rule_action), "Unknown action %s" % rule_action)
+    43		condition = rule_condition
+    44		action = rule_action
+    45		enabled = is_enabled
+    46	
+    47	
+    48	func moves() -> bool:
+    49		return MOVING_ACTIONS.has(action)
+    50	
+    51	
+    52	## The rule as Python, two lines: the hero is an object (`ADR-0018`). `chained` gives the
+    53	## `elif` of a rule in an "otherwise" chain (`ADR-0025`); the card back and the Code view
+    54	## both call this, so they cannot disagree.
+    55	func to_python(chained: bool = false) -> String:
+    56		return "%s hero.%s():\n    hero.%s()" % ["elif" if chained else "if", condition, action]
+    57	
+    58	
+    59	func duplicate_rule() -> Rule:
+    60		var copy := Rule.new(condition, action, enabled)
+    61		copy.otherwise = otherwise
+    62		return copy
+     1	"""The hero's body and a small maze: the primitives the shown library builds on.
+     2	
+     3	Never shown in the game. `full.py` and `child.py` define the hero's conditions and actions
+     4	on top of these (`_meta/decisions/ADR-0031-hero-library-files-and-check.md`). The game does
+     5	not run this file; a test runs it to prove the shown code behaves like the game.
+     6	"""
+     7	
+     8	from __future__ import annotations
+     9	
+    10	UP = (0, -1)
+    11	DOWN = (0, 1)
+    12	LEFT = (-1, 0)
+    13	RIGHT = (1, 0)
+    14	WAY_NAMES = {UP: "up", DOWN: "down", LEFT: "left", RIGHT: "right"}
+    15	
+    16	Tile = tuple[int, int]
+    17	Way = tuple[int, int]
+    18	
+    19	
+    20	class Maze:
+    21	    """A grid of open tiles and walls, with one goal. Outside the grid is a wall."""
+    22	
+    23	    def __init__(self, width: int, height: int, walls: set[Tile], goal: Tile) -> None:
+    24	        """Args:
+    25	        width: Tiles across.
+    26	        height: Tiles down.
+    27	        walls: The wall tiles.
+    28	        goal: The goal tile.
+    29	        """
+    30	        self.width = width
+    31	        self.height = height
+    32	        self.walls = set(walls)
+    33	        self.goal = goal
+    34	
+    35	    @classmethod
+    36	    def from_rows(cls, rows: list[str]) -> tuple[Maze, Tile]:
+    37	        """Reads a maze drawn as text: "#" wall, "." open, "S" start, "G" goal.
+    38	
+    39	        Returns:
+    40	            The maze and the start tile.
+    41	        """
+    42	        width = len(rows[0]) if rows else 0
+    43	        if width == 0 or any(len(row) != width for row in rows):
+    44	            raise ValueError(f"maze rows must be equal and not empty: {rows}")
+    45	        marks = "".join(rows)
+    46	        if set(marks) - set("#.SG"):
+    47	            raise ValueError(f"unknown maze symbol in {rows}")
+    48	        if marks.count("S") != 1 or marks.count("G") != 1:
+    49	            raise ValueError(f"a maze needs exactly one S and one G: {rows}")
+    50	        walls: set[Tile] = set()
+    51	        start = goal = (-1, -1)
+    52	        for y, row in enumerate(rows):
+    53	            for x, mark in enumerate(row):
+    54	                if mark == "#":
+    55	                    walls.add((x, y))
+    56	                elif mark == "S":
+    57	                    start = (x, y)
+    58	                elif mark == "G":
+    59	                    goal = (x, y)
+    60	        return cls(len(rows[0]), len(rows), walls, goal), start
+    61	
+    62	    def is_open(self, tile: Tile) -> bool:
+    63	        """Whether `tile` is inside the grid and not a wall."""
+    64	        x, y = tile
+    65	        inside = 0 <= x < self.width and 0 <= y < self.height
+    66	        return inside and tile not in self.walls
+    67	
+    68	
+    69	class HeroBody:
+    70	    """The hero's body: where it stands, what it can sense next to it, and what it can do.
+    71	
+    72	    Every effect is written to `effects` in the same words the game's check uses, such as
+    73	    "move right (2, 0)", "bump up" or "chalk (1, 0)".
+    74	    """
+    75	
+    76	    UP = UP
+    77	    DOWN = DOWN
+    78	    LEFT = LEFT
+    79	    RIGHT = RIGHT
+    80	    DIRECTIONS = (UP, DOWN, LEFT, RIGHT)
+    81	
+    82	    def __init__(self, maze: Maze, start: Tile, round_limit: int) -> None:
+    83	        """Args:
+    84	        maze: The maze the hero walks.
+    85	        start: Where the hero starts.
+    86	        round_limit: The most rounds a "repeat until stuck" loop runs (`ADR-0024`).
+    87	        """
+    88	        self.maze = maze
+    89	        self.position = start
+    90	        self.round_limit = round_limit
+    91	        self.effects: list[str] = []
+    92	        self._way_back: Way | None = None
+    93	        self._marks: set[Tile] = set()
+    94	        self._rounds = 0
+    95	        self._effects_at_round_start = 0
+    96	
+    97	    def _next(self, way: Way) -> Tile:
+    98	        return (self.position[0] + way[0], self.position[1] + way[1])
+    99	
+   100	    def is_open(self, way: Way) -> bool:
+   101	        """Whether the tile that way is open."""
+   102	        return self.maze.is_open(self._next(way))
+   103	
+   104	    def is_chalked(self, way: Way) -> bool:
+   105	        """Whether the tile that way carries a chalk mark."""
+   106	        return self._next(way) in self._marks
+   107	
+   108	    def back(self) -> Way | None:
+   109	        """The way to the tile the hero came from; None before its first move (`ADR-0030`)."""
+   110	        return self._way_back
+   111	
+   112	    def at_goal(self) -> bool:
+   113	        """Whether the hero stands on the goal."""
+   114	        return self.position == self.maze.goal
+   115	
+   116	    def move(self, way: Way) -> None:
+   117	        """Steps one tile that way, or bumps when it is not open."""
+   118	        if not self.is_open(way):
+   119	            self.effects.append(f"bump {WAY_NAMES[way]}")
+   120	            return
+   121	        self.position = self._next(way)
+   122	        self._way_back = (-way[0], -way[1])
+   123	        self.effects.append(f"move {WAY_NAMES[way]} ({self.position[0]}, {self.position[1]})")
+   124	
+   125	    def chalk(self) -> None:
+   126	        """Marks the hero's tile, unless it is marked already or is the goal."""
+   127	        if self.position in self._marks or self.at_goal():
+   128	            return
+   129	        self._marks.add(self.position)
+   130	        self.effects.append(f"chalk ({self.position[0]}, {self.position[1]})")
+   131	
+   132	    def stuck(self) -> bool:
+   133	        """Whether the last round changed nothing, asked before each round of a loop.
+   134	
+   135	        The game also stops the loop after `round_limit` rounds, so this says stuck then
+   136	        too. Each call that answers no starts a new round.
+   137	        """
+   138	        if self._rounds > 0 and len(self.effects) == self._effects_at_round_start:
+   139	            return True
+   140	        if self._rounds >= self.round_limit or self.at_goal():
+   141	            return True
+   142	        self._rounds += 1
+   143	        self._effects_at_round_start = len(self.effects)
+   144	        return False
+   145	
+   146	    def new_go(self) -> None:
+   147	        """Starts a new Go: a loop's rounds count from zero again."""
+   148	        self._rounds = 0
+   149	        self._effects_at_round_start = len(self.effects)
+   150	# The hero's library, full level.
+   151	# Every rule card's code is defined here,
+   152	# down to the hero's body:
+   153	# is_open, is_chalked, back, move,
+   154	# chalk, at_goal and stuck.
+   155	from hero_body import HeroBody
+   156	
+   157	
+   158	class Hero(HeroBody):
+   159	
+   160	    def ways_on(self):
+   161	        # Open, not back, not chalked.
+   162	        return [
+   163	            way for way in self.DIRECTIONS
+   164	            if way != self.back()
+   165	            and self.is_open(way)
+   166	            and not self.is_chalked(way)
+   167	        ]
+   168	
+   169	    def open_ways(self):
+   170	        # Open and not chalked, back too.
+   171	        return [
+   172	            way for way in self.DIRECTIONS
+   173	            if self.is_open(way)
+   174	            and not self.is_chalked(way)
+   175	        ]
+   176	
+   177	    def only_one_way_on(self):
+   178	        if self.at_goal():
+   179	            return False
+   180	        return len(self.ways_on()) == 1
+   181	
+   182	    def dead_end(self):
+   183	        if self.at_goal():
+   184	            return False
+   185	        return len(self.ways_on()) == 0
+   186	
+   187	    def leads_nowhere(self):
+   188	        if self.at_goal():
+   189	            return False
+   190	        return len(self.open_ways()) <= 1
+   191	
+   192	    def take_that_way(self):
+   193	        ways = self.ways_on()
+   194	        if len(ways) == 1:
+   195	            self.move(ways[0])
+   196	
+   197	    def turn_back(self):
+   198	        if self.back() is not None:
+   199	            self.move(self.back())
+   200	
+   201	    def chalk_here(self):
+   202	        self.chalk()
+   203	
+   204	    # Your arrow keys, as in the log.
+   205	    def move_up(self):
+   206	        self.move(self.UP)
+   207	
+   208	    def move_down(self):
+   209	        self.move(self.DOWN)
+   210	
+   211	    def move_left(self):
+   212	        self.move(self.LEFT)
+   213	
+   214	    def move_right(self):
+   215	        self.move(self.RIGHT)
+   216	# The hero's library, simple level.
+   217	# Given, shown without their insides:
+   218	# - at_goal(): on the goal?
+   219	# - count_ways_on(): ways on, not back,
+   220	#   not chalked
+   221	# - count_open(): open tiles, not chalked
+   222	# - one_way_on(): the one way on
+   223	# - back(): the way it came from
+   224	# - move(way) and chalk()
+   225	from child_givens import Givens
+   226	
+   227	
+   228	class Hero(Givens):
+   229	
+   230	    def only_one_way_on(self):
+   231	        if self.at_goal():
+   232	            return False
+   233	        return self.count_ways_on() == 1
+   234	
+   235	    def dead_end(self):
+   236	        if self.at_goal():
+   237	            return False
+   238	        return self.count_ways_on() == 0
+   239	
+   240	    def leads_nowhere(self):
+   241	        if self.at_goal():
+   242	            return False
+   243	        return self.count_open() <= 1
+   244	
+   245	    def take_that_way(self):
+   246	        if self.count_ways_on() == 1:
+   247	            self.move(self.one_way_on())
+   248	
+   249	    def turn_back(self):
+   250	        if self.back() is not None:
+   251	            self.move(self.back())
+   252	
+   253	    def chalk_here(self):
+   254	        self.chalk()
+   255	"""The lower methods the Child level counts as given (`ADR-0031`).
+   256	
+   257	Never shown in the game: `child.py` names these in a comment and inherits them, so it runs
+   258	exactly as it is shown. Each one is built on the Full level's definitions.
+   259	"""
+   260	
+   261	from __future__ import annotations
+   262	
+   263	from full import Hero as FullHero
+   264	from hero_body import Way
+   265	
+   266	
+   267	class Givens(FullHero):
+   268	    """The Full hero, plus the counting helpers the Child level reads."""
+   269	
+   270	    def count_ways_on(self) -> int:
+   271	        """How many ways on there are: open, not back, not chalked."""
+   272	        return len(self.ways_on())
+   273	
+   274	    def count_open(self) -> int:
+   275	        """How many open, unchalked tiles are next to the hero, back included."""
+   276	        return len(self.open_ways())
+   277	
+   278	    def one_way_on(self) -> Way | None:
+   279	        """The way on when there is exactly one; else None."""
+   280	        ways = self.ways_on()
+   281	        return ways[0] if len(ways) == 1 else None
+
+exec
+/bin/bash -lc 'set -o pipefail
+cat _meta/decisions/ADR-{0010,0011,0014,0015,0018,0021,0024,0025,0030,0031,0033,0034,0038}-*.md' in /home/boris/claude_projects/Nili game
+ succeeded in 0ms:
+---
+title: ADR-0010 Absolute moves, and a hero that faces the way it last tried to go
+type: decision
+status: accepted
+date_added: 2026-12-03
+---
+
+# ADR-0010: Absolute moves, and a hero that faces the way it last tried to go
+
+> **Amended 2026-12-08 by `ADR-0030`:** the rules no longer read facing. Their "way back"
+> is the tile the hero came from, so a bump changes nothing for them. Facing still follows
+> every attempt and waits for interactions with the tile in front.
+
+**Decision.** Movement uses absolute commands: `move_up`, `move_down`, `move_left`,
+`move_right`, matching the arrow keys (`ADR-0008`). There is no turn-and-forward
+movement. The hero also has a **facing**: one of up, down, left, right. Every move
+attempt turns the hero to face that direction, including a blocked one, so bumping into a
+wall leaves the hero facing it.
+
+**Why.** Absolute moves are the intuitive choice for an 8-year-old: arrow keys and commands
+match one to one, and the recorder stage adds one idea, not two. The owner wants a world
+where orientation matters later: pressing a button means facing it, reading a sign means
+facing it, effects can come from the front, back or sides. Facing gives that without
+making movement relative.
+
+**What it enables later.** Interactions with the tile in front (press, read, open);
+"walk into the button" works as a blocked move that leaves the hero facing it. Sensors
+such as `look_ahead()` read the tile the hero faces.
+
+**Alternatives weighed.**
+- Turn and forward (Lightbot, Python's `turtle`): teaches relative direction, but breaks
+  the arrow-key match and adds a known stumbling point at this age.
+- Absolute moves with no facing: simplest, but forecloses front-facing interactions.
+
+**Open.** Facing is stored and follows every attempt (built 2026-12-03); no rule reads it since `ADR-0030`. Showing it on the hero comes with the
+hero's art (block 4.4) or the first interaction with the tile in front. Its event fields are added then
+(`design/telemetry.md`).
+
+**Reversible?** Yes until levels rely on facing.
+
+**Source.** The owner's answer to design question 1 on 2026-12-03. That a blocked move
+also turns the hero is the agent's recommendation, a reversible detail.
+---
+title: ADR-0011 The player sees the whole maze; the hero senses only its neighbours
+type: decision
+status: accepted
+date_added: 2026-12-03
+---
+
+# ADR-0011: The player sees the whole maze; the hero senses only its neighbours
+
+**Decision.** Mazes are drawn whole, from above, like a maze-book page: the player can
+solve them by eye. The hero's rules, when they arrive, can sense only the tiles next to
+it, and the tile it came from (`ADR-0030`; facing, `ADR-0010`, is kept for later). Programming is teaching a short-sighted hero
+what the player can see.
+
+**Why.** Solving a hard maze by eye is the fun the owner described. The gap between what
+the player sees and what the hero senses gives rules their reason, and makes memory (chalk
+marks, then thread) necessary for far dead ends (`design/concept.md`).
+
+**Alternative weighed.** Fog of war, as in a classic dungeon crawler: stronger exploration,
+but it loses solving by eye and makes the first memory problems harder for the player.
+
+**Forecloses.** Nothing: dark levels with a torch can arrive later as a twist.
+
+**Reversible?** Yes; levels built on it would need redesign.
+
+**Source.** The owner's answer on 2026-12-03 ("visible"), to proposal 1 of
+`design/concept.md`.
+---
+title: ADR-0014 By default every rule runs, in order, as a plain if
+type: decision
+status: accepted
+date_added: 2026-12-04
+---
+
+# ADR-0014: By default every rule runs, in order, as a plain if
+
+**Decision.**
+
+- In one pass (`ADR-0013`), the rules run top to bottom. Each rule checks its condition
+  where the hero stands at that moment. Every rule whose condition holds acts. No rule
+  ends the pass early.
+- The Code view shows exactly that, as plain Python:
+  ```python
+  if hero.leads_nowhere(): hero.chalk_here()
+  if hero.only_one_way_on(): hero.take_that_way()
+  if hero.dead_end(): hero.turn_back()
+  ```
+  The `hero.` calls follow `ADR-0018` (the library is a class).
+- Other ways to combine rules ("end turn" as `return`, "otherwise" as `elif`, repeat as
+  `while`) are not rejected. They are structures the player earns later, one at a time.
+  Their order is an open design question (`_meta/plans/bootstrap.md`, Open decisions).
+
+**Why.** The owner, 2026-12-04: all three structures are valid code and worth teaching.
+The default should be the most natural reading for a layman: one rule acts, then the
+next, then the next. Rules that contradict each other are the player's to notice and fix.
+
+**Consequences.**
+- Reaching the goal ends the pass: the run is over, so later rules are not checked (built
+  and tested in block 4.1k, `test_reaching_the_goal_ends_the_pass_and_is_recorded`). A
+  rule's move never bumps, because "take it" and "turn back" move only onto an open
+  tile; stop-on-bump (`design/requirements.md`, R7) belongs to the recorder. Added after
+  the design-batch review of 2026-12-04.
+- One Go can move the hero several tiles. Showing each rule as it runs is required, not
+  optional (the next decision of the same `/design`).
+- The E3 starter order (chalk, take it, turn back) no longer seals a dead branch: the hero
+  enters the dead end and turns back in the same pass, before the chalk rule runs again.
+  A chalk rule straight after the walker restores the seal: chalk it, take it, chalk it,
+  turn back seals a two-tile branch in two Gos. Both are tested since block 4.1k
+  (`game/tests/unit/test_rules.gd`, `test_the_e3_starter_order_no_longer_seals_a_branch`
+  and `test_a_chalk_rule_after_the_walker_seals_the_branch`).
+- The old behaviour, where a move ended the pass, is replaced (block 4.1k).
+
+**Alternatives weighed.**
+- One move per turn, shown as `return`: keeps the E3 starter rules working, but adds an
+  idea before she needs it. Kept as a later structure.
+- First match wins (`if`/`elif`): the classic lesson, but chalking takes a whole Go and a
+  chalk rule keeps matching a tile it already marked. Kept as a later structure.
+
+**Forecloses.** Nothing. Each structure is a different way to run the same rules.
+
+**Reversible?** Yes.
+
+**Source.** The owner's answer to decision B of the execution-model `/design`,
+2026-12-04 (`design/concept.md`).
+---
+title: ADR-0015 During a Go, a pointer steps through every rule
+type: decision
+status: accepted
+date_added: 2026-12-04
+---
+
+# ADR-0015: During a Go, a pointer steps through every rule
+
+**Decision.**
+
+- During a Go, a pointer moves down the rules one at a time, like a debugger's current
+  line.
+- A rule whose condition holds shows a tick and the word "yes", then its action plays on
+  the maze. A rule whose condition fails dims and shows a cross and "no". Then the
+  pointer moves on.
+- Meaning never rests on colour alone: the tick, the cross and the word carry it.
+- The core records each check as an event (for example "rule 3 checked, did not hold").
+  The views only play those events back, so the simulation stays deterministic and
+  replay and telemetry see what she saw.
+- The pace has a speed control, like the bear's.
+
+**Why.** Under plain `if`s (`ADR-0014`) one Go can move the hero several tiles. Without a
+visible pointer the order of rules, and why a rule did nothing, cannot be seen. The owner
+chose this on 2026-12-04, with one concern: where it is drawn (below).
+
+**Open: where it is drawn.** The owner, 2026-12-04: the rule panel may not have room for
+many rules, and may not be visible enough. The program might need its own area beside the
+maze, with a view for designing, one for running and perhaps one for the bear's replay.
+That layout is the next decision of this `/design`; this record covers only the pointer.
+
+**Alternatives weighed.**
+- Only the rules that act flash: faster, but skipped rules stay invisible.
+- A thought bubble over the hero with the acting rule: keeps eyes on the maze, but hides
+  the order. It may be added on top later.
+
+**Forecloses.** Nothing.
+
+**Reversible?** Yes.
+
+**Source.** The owner's answer to decision C of the execution-model `/design`,
+2026-12-04.
+---
+title: ADR-0018 The hero's library is real Python, proven equal to the game by a test
+type: decision
+status: accepted
+date_added: 2026-12-04
+---
+
+# ADR-0018: The hero's library is real Python, proven equal to the game by a test
+
+**Decision.**
+
+- The Code view has a second page, the hero's library. It defines every condition and
+  action in plain Python, down to the hero's primitives: `is_open`, `is_chalked`, `back`,
+  `move`, `chalk`. The primitives are the hero's body and are not defined further.
+- The library is one `.py` file in the repository. The game displays that file as it is.
+- A CI test runs the program and the library in real Python against a small mock maze,
+  and compares each run with the game's run on the same mazes, event by event. Drift
+  fails the build.
+- The game still interprets the rules itself; no Python runs inside the game
+  (`ADR-0001` holds).
+
+- **The library is a class from the start** (amended 2026-12-04, the owner's choice). The
+  hero is an object; her program calls it: `if hero.only_one_way_on(): hero.take_that_way()`.
+  The maze and the chalk are objects the hero asks, so a reader sees where each answer
+  comes from. Inheritance, a later topic (`design/concept.md`), then has a base.
+
+Example, at the grown-up level:
+
+```python
+class Hero:
+    DIRECTIONS = (UP, DOWN, LEFT, RIGHT)
+
+    def __init__(self, maze, chalk):
+        self.maze = maze
+        self.chalk = chalk
+
+    def ways_on(self):
+        return [d for d in self.DIRECTIONS
+                if d != self.back()
+                and self.maze.is_open(self.position + d)
+                and not self.chalk.is_marked(self.position + d)]
+
+    def only_one_way_on(self):
+        return len(self.ways_on()) == 1
+```
+
+Plain functions were weighed for the library: the shortest program text, but every card's
+code would change at a later switch to classes.
+
+- **The library has levels** (amended 2026-12-04, the owner's choice). Each level is its
+  own real-Python file; the first two are Child and Full. A simpler level zooms out (lower
+  methods count as given, shown without a body) and uses plainer syntax (no `__init__`
+  on show, a loop instead of a comprehension). The CI test runs every level and checks
+  that each gives the same runs as the game, so simplifying stays deterministic.
+
+Example, at the Child level:
+
+```python
+class Hero:
+    def only_one_way_on(self):
+        return self.count_open_ways() == 1
+
+    def turn_back(self):
+        self.move(self.back())
+```
+
+Weighed for the levels: our own simplified language compiled to Python (a compiler to
+keep, and she would learn something that is not Python), and a tool that simplifies the
+full library automatically (fragile, and may read worse than hand-written code).
+
+**Why.** The owner, 2026-12-04: the Code view should be actual Python with proper
+definitions, and deterministic. Only code that runs can prove the shown code behaves like
+the game. CI already has a Python 3.12 job (`.github/workflows/ci.yml`), so nothing new is
+installed.
+
+**Alternatives weighed.**
+- A hand-written library with no executable check: cheaper, but the shown code can drift
+  from the game silently, the fault this `/design` set out to fix.
+- Names with one-line descriptions: cheapest, but not proper definitions.
+
+**Forecloses.** Nothing. It keeps a later desktop "expert mode" with real Python
+(`ADR-0001`, Forecloses) within reach.
+
+**Reversible?** Yes.
+
+**Source.** The owner's answer to decision F of the execution-model `/design`,
+2026-12-04.
+---
+title: ADR-0021 The Go queue stays a control; her first loop is a Repeat card around the rules
+type: decision
+status: accepted
+date_added: 2026-12-07
+---
+
+# ADR-0021: The Go queue stays a control; her first loop is a Repeat card around the rules
+
+**Decision.**
+
+- **The queue of Gos is a game control, not code.** Pressing Space while a pass plays
+  back adds a Go to the queue (block 4.1l). It is never drawn in her program or in the
+  Code view. It works like a game's main loop: it hands control between her and the
+  program.
+- **Her first loop is a card she earns: "Repeat ×N" around the whole rule list.** She
+  sets N before Go. The Code view shows it only once she has the card, as real Python:
+  ```python
+  for _ in range(5):
+      if hero.leads_nowhere(): hero.chalk_here()
+      if hero.only_one_way_on(): hero.take_that_way()
+  ```
+  N never changes while the loop runs, so the screen matches the code.
+- **Pressing Space again and again is the tedium that makes the card wanted**
+  (`design/vision.md`: loops come from tedium). The queue stays after she earns the card,
+  as the hand-made version of the same idea.
+- **The next rung is "repeat until nothing changes"**, a `while` loop. It is the
+  queue's drop rule (a pass that changes nothing ends the queue) made into code she
+  chose.
+
+**Why.** The owner named the queue a global `for` loop on 2026-12-04. Shown as code it
+would be `for go in range(3):` whose count grows while it runs, which a fixed `range(N)`
+never does, so the screen would stop matching the code (`ADR-0013`). (A `for` over a
+list that grows can absorb new items, but that is not the loop she would be shown.)
+Keeping the queue as a control and giving her a real loop later keeps the owner's idea
+as the motivation, and keeps every line of code she sees valid Python. The research of 2026-12-07 found that the games it
+could check teach a fixed-count repeat as the first loop (Code.org Course C, fetched;
+Lightbot, from search snippets). That evidence is medium confidence. Whether the queue's
+tedium makes her ask for repeat is untested until a playtest (core-rule 11).
+
+**Consequences.**
+- `ADR-0013` said repeat would first appear as a `while` loop. The first loop is now a
+  fixed count (`for`); `while` is the rung after it. `ADR-0013` carries a note.
+- The queue lives in the views today (`game_root.gd`, `_queued_gos`). The Repeat card is
+  part of her program, so its loop belongs in the core and its passes are events, like
+  every other run step (core-rule 9; replay and telemetry depend on it).
+- The queue's handling, from the owner's notes of 2026-12-04, is build work under this
+  decision, with these defaults: a larger counter beside Go; Esc drops the waiting Gos
+  and lets the current pass finish (the core has already run it); holding Space adds Gos
+  at the arrow keys' repeat pace.
+- **During a Repeat ×N run** (the owner, 2026-12-07, design-batch review finding 1): one
+  Go always runs her whole program once, so with Repeat ×5 a waiting Go means five more
+  passes. Esc drops the waiting Gos and stops the Repeat after the pass playing now; each
+  pass is complete, so the board stays consistent. The core therefore runs a Repeat pass
+  by pass.
+
+**Open.**
+- Running N passes without the playback: settled 2026-12-07 (the owner, "1, as you
+  recommended"). Every pass plays back at the chosen speed; the speed control covers
+  long runs. A skip-to-the-end control waits until long loops feel slow in play.
+- Where Repeat sits in the teaching ladder: answered as a build order by `ADR-0022`; the
+  teaching order is plan block 4.1x.
+
+**Alternatives weighed.**
+- Show the queue as a loop now, `for go in range(3):` counting down: uses tedium she
+  already feels, but the count grows mid-run, so the code shown is not real Python.
+- Keep the queue a control with no link to loops; repeat arrives later as any card:
+  clean code, but drops the owner's idea that ten Space presses are a hand-made `for`.
+
+**Forecloses.** Showing the queue itself as code.
+
+**Reversible?** Yes. Nothing of the Repeat card is built yet.
+
+**Source.** The owner's answer "3, as you recommended" to the first decision of the
+outer-loop `/design`, 2026-12-07.
+---
+title: ADR-0024 "Repeat until stuck" reads `while not hero.stuck():`; a hidden round limit stops endless loops
+type: decision
+status: accepted
+date_added: 2026-12-07
+---
+
+# ADR-0024: "Repeat until stuck" reads `while not hero.stuck():`; a hidden round limit stops endless loops
+
+**Decision.**
+
+- The second loop card (`ADR-0022`, block 4.1v) runs the whole program again and again
+  until a round changes nothing: no move and no chalk mark. In code it reads:
+  ```python
+  while not hero.stuck():
+      if hero.only_one_way_on(): hero.take_that_way()
+  ```
+  `hero.stuck()` is true when the last round changed nothing; before the first round it is
+  false, so the program always runs at least once.
+- **A round limit stops a loop that never gets stuck,** such as two rules that walk the
+  hero left, then right, for ever. The limit is a number in the program config
+  (`config/program.tres`), 30 rounds to start. It is not shown in her code. When it is
+  reached the run stops after that round with a note: "Stopped after 30 rounds: the hero
+  never got stuck. Is it going back and forth?" The core records the stop as an event.
+- Esc stops it after the round playing now, as with Repeat ×N (`ADR-0021`). Reaching the
+  goal ends it.
+- The level step limit of `design/requirements.md` (R18, a puzzle limit on a level's
+  moves) is a different idea and stays apart.
+
+**Why.** The owner's answer "1, as you recommended" (2026-12-07). The short form reads like
+plain words. Real Python also has limits a program does not show, such as the recursion
+limit; here the game is the one who stops a runaway program, and the note says why.
+Whether she reads `stuck()` as intended is untested until a playtest (core-rule 11).
+
+**Alternatives weighed.**
+- The limit in the code (`for _ in range(30):` with `if hero.stuck(): break`): every line
+  honest, but it brings `break` and a nested loop long before she needs them.
+- Count moves instead of rounds: close to "step limit", but that term already names the
+  level's puzzle limit; mixing them blurs both.
+
+**Consequences.**
+- The hero library (`ADR-0018`, block 4.1m) gains `stuck()` with the meaning above.
+- The program can carry one loop card at a time: Repeat ×N or Repeat until stuck.
+
+**Forecloses.** Nothing.
+
+**Reversible?** Yes.
+
+**Source.** The owner's answer to the step-limit question of block 4.1v, 2026-12-07.
+---
+title: ADR-0025 "Otherwise" is a switch on each rule; a skipped rule shows "skipped"
+type: decision
+status: accepted
+date_added: 2026-12-07
+---
+
+# ADR-0025: "Otherwise" is a switch on each rule; a skipped rule shows "skipped"
+
+**Decision.**
+
+- Every rule has an "otherwise" switch (`ADR-0022`, block 4.1w). A switched-on rule joins
+  the chain of the rule above it: it is checked only if no rule earlier in that chain
+  held. A rule without the switch starts a new chain. In code a chain is `if` followed by
+  `elif` lines:
+  ```python
+  if hero.only_one_way_on(): hero.take_that_way()
+  elif hero.dead_end(): hero.turn_back()
+  if hero.leads_nowhere(): hero.chalk_here()
+  ```
+- The first switched-on rule of the program always starts a chain, whatever its switch
+  says, so the code never begins with `elif`. Switched-off rules are not part of any
+  chain.
+- During a Go a rule that is not checked, because an earlier rule in its chain held,
+  shows a dash and the word "skipped", and the pointer still stops on it. The core records
+  it as an event; the Code view ends its line `# skipped`.
+- In play mode a card in a chain carries a small "otherwise" tag; in edit mode the switch
+  sits beside Up, Down and Delete.
+
+**Why.** The owner's answer "2, as you recommended" (2026-12-07). It is how Python works,
+and switching every rule gives the whole-program "only one rule acts" as a special case.
+The "skipped" mark shows what `elif` means: once one rule in a chain acts, the rest are not
+even asked. Whether she reads it so is untested until a playtest (core-rule 11).
+
+**Alternatives weighed.**
+- One switch for the whole program ("only one rule acts"): simplest, but all or nothing.
+- An "otherwise" piece dragged between two cards: more like building, but more drag code
+  and hard to aim between cards.
+
+**Forecloses.** Nothing.
+
+**Reversible?** Yes.
+
+**Source.** The owner's answer to the "otherwise" question of block 4.1w, 2026-12-07.
+---
+title: ADR-0030 A rule's "way back" is the tile the hero came from, not its facing
+type: decision
+status: accepted, taken on recommendation (owner to review)
+date_added: 2026-12-08
+---
+
+# ADR-0030: A rule's "way back" is the tile the hero came from, not its facing
+
+**Decision.** For block 4.1q:
+
+- The rules' "way back" is the tile the hero last stepped off: the opposite of its last
+  move that succeeded. "Ways on" are the open, unchalked neighbours except that tile, and
+  "turn back" steps onto it.
+- A bump changes nothing for the rules. Facing still follows every attempt, a bump
+  included (`ADR-0010`), and is kept for interactions with the tile in front; no rule reads
+  it now.
+- Before the first move there is no way back, so every open side counts, as before. A
+  rule whose condition holds but whose action is "turn back" then shows "yes", and the
+  hero stays put: no move and no bump enter the log. The hero library's `back()` follows
+  the same case (`ADR-0018`).
+- The board shows the way back: the tile the hero came from gets a dashed outline, the
+  same dashed square the rule cards draw for "the way back" (`design/visual-language.md`).
+  During a playback it follows what is shown, not the core's end state: each successful
+  move shown outlines that move's starting tile; bumps and chalk leave it; a restart
+  clears it.
+
+*Amended 2026-12-08 after the design-batch review (`_meta/audits/design-batch-review-2026-12-08/`):
+added the playback timing and the "turn back" case with no way back.*
+
+**Why.** The owner's report of 2026-12-07: after a bump Up in a left-right corridor, "one
+way on: take it" said no, because the bump had turned the hero and both corridor sides
+counted. Nothing on screen explains that: the hero is a plain circle. The tile she came
+from is something she can see on the board and on the card, and it is the input maze
+methods use (Trémaux's rule, `design/concept.md`). Whether she reads the dashed tile as
+"the way back" is untested until a playtest (core-rule 11).
+
+**Alternatives weighed.**
+- A bump does not turn the hero: one idea fewer, but it undoes `ADR-0010`'s "walk into the
+  button" for later interactions.
+- Keep facing as the input and draw it on the hero: a bump would still change which exits
+  count; the hero's art is block 4.4.
+
+**Forecloses.** Nothing. A later rule that reads facing ("the way ahead") can still come.
+
+**Reversible?** Yes.
+
+**Source.** Block 4.1q, the owner's note of 2026-12-07. Taken in backlog mode
+(`_meta/vector-protocol.md`).
+---
+title: ADR-0031 How the hero's library is laid out, shown and checked
+type: decision
+status: accepted, taken on recommendation (owner to review)
+date_added: 2026-12-08
+---
+
+# ADR-0031: How the hero's library is laid out, shown and checked
+
+**Decision.** For block 4.1m, building `ADR-0018`:
+
+- **Files.** `game/hero_library/` holds real Python:
+  - `hero_body.py`: the hero's body and a small maze, never shown. The primitives are
+    `is_open(way)`, `is_chalked(way)`, `back()`, `move(way)`, `chalk()`, `at_goal()` and
+    `stuck()`. `stuck()` also stops a loop at the game's round limit (`ADR-0024`), which the
+    shown program does not say.
+  - `full.py`: the Full level, `class Hero(HeroBody)`, every condition and action defined
+    from the primitives.
+  - `child.py`: the Child level. Its `Hero` inherits from `Givens` in `child_givens.py`,
+    which defines the lower methods (`count_ways_on()`, `count_open()`, `one_way_on()`) on
+    top of the Full level. `child.py` lists them in a comment as given and never shows
+    their insides, so it runs as it is shown.
+- **Shown.** The Code view gets a second and third page beside the program: "Hero
+  (simple)" shows `child.py`, "Hero (full)" shows `full.py`, each the file as it is, read
+  at run time. The web export includes `hero_library/*.py`.
+- **Checked.** A Godot test plays fixed cases (`game/tests/regression/hero_library/cases.json`:
+  a maze, hand moves, a rule book, a number of Gos) in the core and stores, per case, the
+  program text exactly as the Code view prints it and each effect: moves, bumps and chalk
+  marks. A Python test executes that stored program text with each level's `Hero` on the
+  same maze and asserts the same effects. Drift in either side fails. The Python test runs
+  in CI's Python job and in `run_tests.sh` when Python 3 is installed.
+- **Standards.** The shown files are teaching text: no type hints and short lines, so
+  they read on screen at her level. They still run and are tested. `hero_body.py` and the
+  test follow `~/.claude/CLAUDE.md` § Code.
+
+**Why.** `ADR-0018` asked for real Python proven equal to the game, with levels that zoom
+out. Running the program text the game prints, not a copy of its rules, proves the Code
+view itself. Inheriting the Child level's lower methods is the block's own suggestion
+(design-batch review, 2026-12-04), and it lets the Child file be shown whole. Whether she
+reads either level is untested (core-rule 11).
+
+**Alternatives weighed.**
+- Child methods with `...` bodies in the shown file: shorter, but `...` would override the
+  inherited method and the file would not run as shown.
+- Comparing rule checks too, not only effects: closer to the game, but the library would
+  have to log every check, which is noise in a file she reads.
+- Embedding the files into a GDScript constant by a generator: no export filter, but a
+  second copy to keep in step.
+
+**Forecloses.** Nothing.
+
+**Reversible?** Yes.
+
+**Source.** Block 4.1m. Taken in backlog mode (`_meta/vector-protocol.md`).
+---
+title: ADR-0033 Cutting the route costs, stars stay the grade, honey jars add up
+type: decision
+status: accepted, taken on recommendation (owner to review)
+date_added: 2026-12-08
+---
+
+# ADR-0033: Cutting the route costs, stars stay the grade, honey jars add up
+
+**Decision.** For block 4.1o, the owner's point 5 of 2026-12-04 (`design/concept.md`):
+
+- **The sequence.** The hero reaching the goal records `level_win` and opens the map
+  editor. When the bear's walk ends, the route is scored, jars are added and the win
+  screen shows the result. A restart, or a new maze, before the bear's walk ends scores
+  nothing and adds no jars.
+- **The bear's cost** is its moves, plus `bump_cost` for each bump (as built), plus
+  `cut_cost` for each successful Cut still applied when she hands the map over (new; 1 in
+  `config/scoring.tres`). One Cut is one press of "Cut", whatever it removes, a bump-only
+  stretch included; Undo takes one back. The count goes into the scorer, since the final
+  route alone does not show how many Cuts made it.
+- **Stars stay the grade of one maze**, from that cost: 3 when it equals the best possible
+  route, 2 up to `two_star_ratio` times it, else 1. With today's settings a route that
+  needed a Cut earns at most 2 stars, and only a clean walk earns 3. A Cut always lowers
+  the cost when it removes more steps than `cut_cost` (true for every detour with today's
+  settings); it earns another star only when it crosses a threshold. Example: best route
+  20, a 6-step detour cut: cost 26 becomes 21, 2 stars either way.
+- **Honey jars add up.** Each scored walk's stars become honey jars, added to a running
+  total: a retry of the same maze earns again (2 stars, then 3 stars, makes 5 jars). The
+  total is saved progress under requirement R13: a versioned file on the device; a
+  missing or damaged file, or a missing field, counts as 0. It survives a relaunch. The
+  in-game "reset progress" of the requirements clears it when that control is built.
+  Nothing spends jars yet.
+- **The win screen** shows the cost line by line (moves, bumps, Cuts, against the best),
+  the stars, and the jars for this walk and in total.
+- No timer (as built). Key presses are shown, not scored.
+- **Telemetry** gains `bear_scored` when the bear's walk ends; its fields are in
+  `design/telemetry.md`. The jars never depend on telemetry being on (core-rule 10).
+
+**Why.** The owner: editing was free, which is unfair, and games need winning and rewards,
+perhaps accumulated. Editing the route is the Editor stage of the teaching spine: fixing a
+program. So a Cut costs something small and visible, and never the savings she has earned.
+Jars that add up give the reward that accumulates; spending them (on a new card, a hat for
+the bear) can come with the teaching ladder. All of this is a hypothesis until her
+playtest (core-rule 11): does she try for 3 stars, does she still fix a detour when it
+earns no star, and does the total matter to her?
+
+**Alternatives weighed.**
+- Pay for edits out of the saved total: closer to the owner's "pay points to edit", but it
+  makes fixing a route, the thing the game teaches, cost what she earned before.
+- A points number in place of stars: finer grading. Whether she reads one to three stars
+  more easily than a number is a hypothesis; a playtest can ask her which of two results
+  is better in each form.
+- Score key presses too: rewards automation, which the owner's first brief asked for
+  ("rules that save key presses earn points"), but it mixes two questions; the teaching
+  ladder (4.1x) decides when rules should save presses.
+- Jars only for a maze's best result: no farming by retries, but it needs a best per maze
+  seed, and a retry that improves would earn little.
+
+**Forecloses.** Nothing.
+
+**Reversible?** Yes; the saved total is a small versioned file.
+
+**Source.** Block 4.1o. Taken in backlog mode (`_meta/vector-protocol.md`).
+
+*Amended 2026-12-08 after the design-batch review (`_meta/audits/design-batch-review-2026-12-08/`):
+the sequence, what one Cut is, retries, saved-progress rules, the threshold example, and
+telemetry moved to its home.*
+---
+title: ADR-0034 Only rules chalk, for now
+type: decision
+status: accepted
+date_added: 2026-12-08
+---
+
+# ADR-0034: Only rules chalk, for now
+
+**Decision.** There is no way to chalk by hand. Chalk stays something only the hero's
+rules do.
+
+**Why.** The owner, 2026-12-08: "it's actually interesting that it can only be automatic.
+It's one of the perks of running the automatic." Chalk is the hero's memory, and earning it
+through rules gives automation a reward hand play does not have. The owner may change this
+later.
+
+**Alternatives weighed.**
+- A chalk key for hand play: she would learn what chalk means by doing it first, as the
+  spine does for moves, but automation would lose a perk.
+
+**Forecloses.** Nothing; a chalk key is a small addition.
+
+**Reversible?** Yes.
+
+**Source.** The owner's answer to block 4.7, 2026-12-08.
+---
+title: ADR-0038 A lamp that limits what the player sees, as an owner prototype
+type: decision
+status: accepted (owner prototype, taken on recommendation, owner to review)
+date_added: 2026-12-19
+---
+
+# ADR-0038: A lamp that limits what the player sees, as an owner prototype
+
+**Decision.** The maze lab's `V` switches what the player sees between the full map (the
+default, `ADR-0011` unchanged), a lamp whose lit tiles stay on the map dimmed once it moves
+on, and a lamp that shows only what it lights now. `L` steps the lamp's size through
+1, 2, 3 and 5 (`config/maze.tres`). The lamp lights every floor tile within that many steps
+of walking, so light follows corridors and never shines through a wall, plus the walls
+touching them. The exit lights the whole maze, so the map editor and the bear's walk work
+as before; a restart forgets what the lamp showed. Changing the mode or size keeps what was
+seen and the exit's light.
+
+It is a view matter only (`Sight` in `views/world/`, `Lamp` in `logic/`): the core, the
+hero's rules and the run do not change, so determinism holds (core-rule 9). No level
+turns it on.
+
+**Now and later, from the research (`design/maze-research.md`).**
+- Now: the full map, the remembered lamp and the lamp alone, for the owner to play.
+- Later, once the owner has played it: fading memory (seen tiles fade unless chalked),
+  scouts that look ahead and report back, a map as something found or drawn, and whether
+  the hero's rules may read what the player has seen. Each changes what she needs to
+  program, so each is for the teaching ladder (4.1x) and a decision of its own.
+
+**Why.** The owner, 2026-12-19: limiting what you see changes a maze even when it is
+small, and the lamp's size or tools to look ahead are mechanisms worth trying. Playing it
+is cheaper than arguing it: the owner's play settles controls and build order, not
+teaching claims (core-rule 11).
+
+**Alternatives weighed.**
+- Change `ADR-0011` now, so mazes are dark by default: decides a core teaching question
+  before anyone has played it.
+- Light by straight distance: shines through walls, which reads wrong in a maze.
+- Light by line of sight: shows long corridors but needs a ray cast per tile; walking
+  distance is simpler and close enough to try.
+- Build fading or scouts now: they need rules for what the hero knows, which is the
+  ladder's question.
+
+**Forecloses.** Nothing.
+
+**Reversible?** Yes; the default stays the full map.
+
+**Source.** The owner, 2026-12-19, on "whether it's always a full information game or
+not", and "That's always recommended ... record them, and I'll review them".
+
+exec
+/bin/bash -lc "set -o pipefail
+rg -n -i 'sign|Tarry|Tr.maux|chalk|loop|crossroads|lamp|chance|left hand|random walk|breadth|perfect maze|pledge|depth.first|wall follow|flood fill|shortest|backtrack|compass|tower|pattern|colour|turns' design/{concept,curriculum,maze-research,requirements,research-notes,visual-language,vision}.md; rg -n '4\\.(1x|15|16|17|20)\\b' _meta/plans/bootstrap.md; rg -n 'queued_gos|is_stuck\\(|_pass_changed|DIRECTIONS :|round_limit =' game/src game/config; git log -3 --oneline -- design/capabilities.md" in /home/boris/claude_projects/Nili game
+ succeeded in 0ms:
+/bin/bash: line 2: rg: command not found
+/bin/bash: line 2: rg: command not found
+/bin/bash: line 2: rg: command not found
+a8eb8f3 Draft the capabilities catalogue; plan memory and exploring in the dark
+
+exec
+/bin/bash -lc "set -o pipefail
+grep -Ein 'sign|Tarry|Tr.maux|chalk|loop|crossroads|lamp|chance|left hand|random walk|breadth|perfect maze|pledge|depth.first|wall follow|flood fill|shortest|backtrack|compass|tower|pattern|colour|turns' design/{concept,curriculum,maze-research,requirements,research-notes,visual-language,vision}.md; grep -En '4\\.(1x|15|16|17|20)\\b' _meta/plans/bootstrap.md; grep -rnE 'queued_gos|is_stuck\\(|_pass_changed|DIRECTIONS :|round_limit =' game/src game/config; git show --stat a8eb8f3 -- design/capabilities.md" in /home/boris/claude_projects/Nili game
+ succeeded in 0ms:
+design/concept.md:2:title: Concept, the game loop the programming grows out of
+design/concept.md:3:type: design
+design/concept.md:12:settles it (core-rule 11). Decisions move to `design/vision.md` or a decision record.
+design/concept.md:29:  at a corner with one way on, the hero turns by itself ("if right and ahead are blocked,
+design/concept.md:33:- **Later:** traps, doors, buttons, enemies; loops, control flow, memory and data
+design/concept.md:57:5. **Memory as chalk, then thread.** The hero marks tiles with chalk; rules can read marks
+design/concept.md:58:   ("never enter a tile with two marks"). This is Trémaux's maze-solving method, and it
+design/concept.md:62:6. **The rules run in a loop.** Every step the hero checks its rules in order: that is the
+design/concept.md:63:   body of a `while` loop, made explicit when loops arrive.
+design/concept.md:99:repeat" (`design/requirements.md`, R1).
+design/concept.md:110:generator is our own recursive backtracker (`game/src/logic/maze_generator.gd`): Godot has
+design/concept.md:126:The starter rules are "leads nowhere: chalk it", "one way on: take it", "dead end: turn
+design/concept.md:127:back". Together they seal a dead branch: the hero chalks the dead end, turns back, chalks
+design/concept.md:129:first leaves no chalk), which C lets her discover. All rules start off, so a new game
+design/concept.md:138:C is built: "Edit rules" turns the rule panel into a builder filling the right-hand column.
+design/concept.md:148:1. **The X marks confuse.** With rule 1 ("leads nowhere: chalk it") off, Up onto a chalked
+design/concept.md:150:   (`logic/manual_play.gd`, `try_move`), and rule 3 ("dead end: turn back") treats chalk as
+design/concept.md:156:4. **Go and loops.** The owner's view: one Go is one step in the control flow, "if this,
+design/concept.md:157:   then this". Repeating automatically is a separate thing, a loop, to be introduced on
+design/concept.md:158:   purpose with its own picture or symbol. Rule 2 should become a loop rather than an if.
+design/concept.md:168:what the screen shows. `/design` takes it first; point 5 is a later `/design`; point 3 is a
+design/concept.md:180:changes nothing. The owner then named the queue a global `for` loop, with a global
+design/concept.md:182:Recorded as an open design question (`_meta/plans/bootstrap.md`, Open decisions).
+design/curriculum.md:3:type: design
+design/curriculum.md:16:Settled by the execution-model `/design` of 2026-12-04: `ADR-0013` to `ADR-0018`. The
+design/curriculum.md:17:owner's play that started it is in `design/concept.md`.
+design/curriculum.md:31:  three actions (take it, turn back, chalk it). No step limit at this rung: one Go is one
+design/curriculum.md:35:  branch under plain `if`s (`ADR-0014`, tested); finding an order that does, a chalk rule
+design/curriculum.md:36:  straight after the walker (chalk it, take it, chalk it, turn back), is the first puzzle.
+design/curriculum.md:42:## Repeat ×N, her first loop
+design/curriculum.md:44:Settled by the outer-loop `/design` of 2026-12-07: `ADR-0021`. Built as an owner prototype
+design/curriculum.md:47:- **The concept it teaches:** a loop runs the same instructions a set number of times.
+design/curriculum.md:48:  The count is fixed before the loop starts.
+design/curriculum.md:54:  screen each time round (`design/research-notes.md`, repeat made visible).
+design/curriculum.md:58:  short. Both show on the board. Whether a loop that changes nothing stops early is the
+design/maze-research.md:3:type: design
+design/maze-research.md:13:stack of 10 to 20 maze-book designs, and a look at limiting what the player sees.
+design/maze-research.md:17:2026-12-19: `ADR-0036` (difficulty), `ADR-0037` (looks), `ADR-0038` (the lamp).
+design/maze-research.md:23:| **Difficulty** | The maze graph: branches, dead ends, decoys, loops, where the goal is | `MazeGenerator` only |
+design/maze-research.md:29:Until 2026-12-19, `game/src/logic/maze_generator.gd` was a recursive backtracker on a square
+design/maze-research.md:48:- **Growing tree** with one number, the chance of taking the newest cell versus a random
+design/maze-research.md:49:  one: 1.0 behaves like the backtracker (long rivers), 0.0 like Prim's (many short dead
+design/maze-research.md:51:- **Goal at the farthest cell** by path length (two breadth-first searches).
+design/maze-research.md:55:- **Braiding:** knock out a share of dead ends to make loops. Loops can defeat wall
+design/maze-research.md:56:  following. Trémaux's method still solves them, but it counts how often each passage was
+design/maze-research.md:57:  walked; the game's chalk today is one mark per tile, which cannot tell a first walk from
+design/maze-research.md:58:  a second, so loops would need a richer mark. It can also make a maze easier, since fewer
+design/maze-research.md:85:and the hero's up/right/down/left; **shape** changes the neighbours, so rules and chalk
+design/maze-research.md:90:| Thick walls, wall-as-art (hedge, brick) | Skin | Paths and walls look alike ([Phillips](https://en.wikipedia.org/wiki/Dave_Phillips_(maze_designer))) |
+design/maze-research.md:91:| Op-art, patterned walls | Skin | Pattern camouflages corridors |
+design/maze-research.md:97:| Braid (loops) | Skin in drawing, but changes how rules behave | Defeats wall following |
+design/maze-research.md:132:**Fit with what she programs (reasoning, not sourced):** wall following needs no map at any
+design/maze-research.md:133:level. Chalk becomes wanted under fading memory or a small radius with loops. A map
+design/requirements.md:3:type: design
+design/requirements.md:11:The checkable version of `design/vision.md`: who uses the game, what it must do, the
+design/requirements.md:27:| Goal | Measure (from telemetry, `design/telemetry.md`) | Target |
+design/requirements.md:51:| R11 | **Restart** | One key or click returns the level to its start |
+design/requirements.md:64:| R19 | **Signs and Read** | At least one level has a sign with a readable message |
+design/requirements.md:65:| R20 | **A simple `if`** ("if the sign says X") | A program behaves differently depending on the sign |
+design/requirements.md:103:- **R19 Read:** Read on a sign shows its message and records it in the log and the event
+design/requirements.md:104:  stream; Read with no sign gives a friendly "nothing to read".
+design/requirements.md:105:- **R20 `if`:** the condition is "the last sign read says X"; the log says, in friendly
+design/requirements.md:109:  solvable, checked across many seeds; the imperfection setting adds loops without
+design/requirements.md:122:3. **Loops as a power-up:** Repeat, with levels whose tedium makes it welcome.
+design/requirements.md:123:4. **Automation:** signs, Read, a simple `if`; sensors if needed.
+design/requirements.md:129:the usual way such games fail. Editing, loops and conditions wait until the core loop is
+design/requirements.md:143:- **Private:** the rules in `design/telemetry.md` and `ADR-0003`; telemetry can be turned
+design/requirements.md:157:- **Hints that grow** after repeated failed attempts (`design/research-notes.md`).
+design/requirements.md:184:later, an endless loop (a step limit and a friendly stop message).
+design/requirements.md:192:Beyond `design/vision.md`, What the game stores: tutorial text, an optional prefilled
+design/requirements.md:197:- **First milestone size.** This source: a tutorial of 8–12 levels. The plan: design the
+design/research-notes.md:3:type: design
+design/research-notes.md:11:Background from the two 2025 AI research reports that `design/vision.md` was merged from:
+design/research-notes.md:20:| Lightbot | Later puzzles teach loops and recursion without jargon | A puzzle can carry the idea; the word can come later |
+design/research-notes.md:36:  before the next (`design/requirements.md`, the content rule).
+design/research-notes.md:38:## Design ideas not yet adopted
+design/research-notes.md:40:Listed so they are not lost; each is open until `/design` or a playtest takes it up.
+design/research-notes.md:42:- **`if` grows in steps:** first react to a sign being there, then read its text, then
+design/research-notes.md:44:- **How Read triggers in manual mode:** automatically when the hero walks up to a sign, or
+design/research-notes.md:46:- **Repeat made visible:** the loop count counts down on screen each time round; tests
+design/research-notes.md:51:- **Right-hand rule as a lesson:** perfect mazes can be solved by following one wall. The
+design/research-notes.md:52:  10–15% wall-removal pass in the vision makes loops that break this, so the two fight.
+design/research-notes.md:54:  a "fewest commands" goal. Leaderboards are out (no sharing, `design/requirements.md`).
+design/research-notes.md:61:- **A solver** (breadth-first search or Godot's `AStarGrid2D`) to check generated mazes are
+design/research-notes.md:70:- **Monsters:** turns alternate, hero then monster. A hit could send the hero back to the
+design/research-notes.md:72:- **Sandbox:** she designs a maze, then programs the solution (`ADR-0002` already says she
+design/research-notes.md:73:  may design levels).
+design/research-notes.md:74:- **Themed sign text** made offline by a local model, as packs ("today is pirate day").
+design/research-notes.md:80:- **Readability:** a clear sans-serif font, ideally one designed for dyslexic readers;
+design/research-notes.md:95:  technology beside the engine, the same cost as Blockly (`design/vision.md`).
+design/visual-language.md:3:type: design
+design/visual-language.md:27:4. **Shape carries meaning; colour only helps.** Sensing, moving and memory each have a
+design/visual-language.md:28:   shape family (for example round, arrow, square). Colour repeats it but never carries it
+design/visual-language.md:29:   alone (`design/requirements.md`, Accessible). The check: every screen still reads in
+design/visual-language.md:35:7. **Memory you can see.** Chalk is a mark on the floor; later the thread is a line she
+design/visual-language.md:60:| Leads nowhere | Hero on a tile whose exits are walls or chalk | Round: a 3x3 picture with chalk | "nowhere" | `leads_nowhere()` |
+design/visual-language.md:63:| Chalk here | A chalk stick drawing an X | Square (memory) | "chalk" | `chalk_here()` |
+design/visual-language.md:67:| Cut a detour | Scissors over a loop of path | Tool | "cut" | (an edit) |
+design/visual-language.md:75:  arrow with a stop bar for a bump, a chalk cross, a flag; words or code in those views;
+design/visual-language.md:81:(walls dark, the hero ringed, the one way on an arrow, the way back dashed, chalk as X)
+design/vision.md:3:type: design
+design/vision.md:24:Nili first: she was about 8 in December 2026. She plays, tests, and may design levels
+design/vision.md:28:What her age means for the design: every idea is tied to something she can see, one new
+design/vision.md:34:  loops and conditions); adventure games where you type real code; logic-first
+design/vision.md:54:| 4. Automation | Uses blocks that repeat and blocks that decide (`if`), tied to things she can see, such as signs and monsters | Abstraction and rules |
+design/vision.md:60:**Order of ideas:** sequences, loops (from tedium), conditions (from signs and sensors),
+design/vision.md:74:| A loop | A "repeat" box wrapping blocks | Shows both scope and repetition |
+design/vision.md:84:- Shown on the map: the path taken (a ghost trail), bumps, signs read, which way each `if`
+design/vision.md:100:- **Signs.** The hero reads them, and `if` reacts to them.
+design/vision.md:127:- A step limit stops endless loops.
+design/vision.md:131:- **A level:** grid size, seed, difficulty settings, signs and their messages, start, goal,
+design/vision.md:163:4. **The automation.** Signs, read, `if`; the log shows true or false; sensors if needed.
+design/vision.md:171:- Generated mazes: a recursive backtracker (always solvable), then 10–15% of the
+design/vision.md:172:  remaining walls removed to make loops. When these arrive next to hand-made levels is
+design/vision.md:177:- Sign text and other flavour written on the dev machine by a small local model (for
+design/vision.md:194:| Signs too wordy for early readers | Medium | Icons and short words; read-aloud later |
+design/vision.md:201:The owner's brainstorm of 2026-12-03 reshapes the core loop: hard mazes by hand, a route
+design/vision.md:203:`design/concept.md`, undecided.
+design/vision.md:208:situation) is in `design/visual-language.md`, draft.
+design/vision.md:212:The games to learn from, the teaching theory, and design ideas not yet adopted are in
+design/vision.md:213:`design/research-notes.md`.
+design/vision.md:217:The checkable list, with a success check per requirement, is `design/requirements.md`.
+design/vision.md:222:(`_meta/plans/bootstrap.md`). `/design` takes them up, and playtests settle them.
+14:| Phase | 0–3 done (3.4 parked, `ADR-0009`). Phase 4: experiments E1–E3 and rule cards built on 2026-12-03; execution model designed 2026-12-04 (`ADR-0013` to `ADR-0018`); 4.1k and 4.1l built 2026-12-04; outer-loop `/design` closed 2026-12-07 (`ADR-0021`, `ADR-0022`, review dispositioned); 4.1r, 4.1s, 4.1t, 4.1h and 4.1u built 2026-12-07; pushed up to `26a9ed9` 2026-12-08; 4.1v and 4.1w built 2026-12-07; Phase 6 done 2026-12-08; 4.1m, 4.1n, 4.1o, 4.1p, 4.1q, 4.6 and 4.7 built 2026-12-08; pushed up to `1b208d7` 2026-12-09; 4.8, 4.9 and 4.10 (the maze's difficulty, looks and lamp), 4.13 and 4.14 (the maze lab's buttons, new maze and sizes) built 2026-12-19; 4.15 (a look-back "missed" mark) put on the backlog; next, the owner's choice: 4.16, the `/design` catalogue of programming capabilities; then 4.1x, the teaching ladder, after the owner plays 4.1u to 4.1w, the "too late" mark and the maze lab (4.12) |
+245:- [ ] 4.1x `/design` the teaching ladder (`ADR-0022`): where she meets each structure and
+257:  (`design/visual-language.md`, the method) after the teaching ladder (4.1x).
+269:  ladder (4.1x), which says how long programs get. Also then: whether the Code view needs
+295:  ladder (4.1x), which decides when hints fade.
+299:  break; play-check shot 05. When it fades is for 4.1x.
+314:  2026-12-19, until the teaching ladder (4.1x) says where loops come in, since they change
+329:- [ ] 4.15 A "missed" mark that looks back (the owner's play, 2026-12-19; put on the backlog
+340:  answer away; (4) leave it to the teaching ladder (4.1x).
+341:- [ ] 4.16 `/design` the catalogue of programming capabilities (the owner, 2026-12-19: "the
+347:  turn, functions). Feeds the teaching ladder (4.1x) and 4.15.
+350:- [ ] 4.17 Mazes of other shapes: hex cells, rings, floors joined by ladders (the owner,
+363:- [ ] 4.20 `/design` memory and data structures, and exploring in the dark (the owner,
+365:  part"). On the backlog, after the first slice of 4.16. The owner leans towards the lamp
+373:    explored, a side way passed by ("missed turn", with 4.15's look-back), the last
+383:  `ADR-0036` to `ADR-0038`. Which level she meets them on is the teaching ladder's (4.1x).
+422:    order is block 4.1x, once all of them can be played.
+grep: game/config: No such file or directory
+game/src/views/game_root.gd:86:var _queued_gos := 0
+game/src/views/game_root.gd:279:		_set_queued(_queued_gos + 1)
+game/src/views/game_root.gd:306:	_queued_gos = count
+game/src/views/game_root.gd:409:		if _queued_gos > 0:
+game/src/views/game_root.gd:411:				"Nothing changed, so %d waiting Go presses were dropped. Your move." % _queued_gos
+game/src/views/game_root.gd:418:	elif _queued_gos > 0:
+game/src/views/game_root.gd:419:		_set_queued(_queued_gos - 1)
+game/src/views/game_root.gd:745:	if _queued_gos == 0 and not looping:
+game/src/views/game_root.gd:748:	if _queued_gos > 0:
+game/src/views/game_root.gd:750:			"%d waiting Go press%s dropped" % [_queued_gos, "" if _queued_gos == 1 else "es"]
+game/src/logic/manual_play.gd:36:## Whether a pass has run since the last Go began or the last restart: `is_stuck()` is
+game/src/logic/manual_play.gd:77:	_round_limit = rounds
+game/src/logic/manual_play.gd:113:func is_stuck() -> bool:
+game/src/config/program.tres:7:round_limit = 30
+commit a8eb8f37e9f79c212f2e567aad21b4ea11704e04
+Author: boris <scipiobb2@gmail.com>
+Date:   Sat Dec 19 14:18:19 2026 -0500
+
+    Draft the capabilities catalogue; plan memory and exploring in the dark
+    
+    design/capabilities.md (block 4.16): the hero's senses, actions, memory,
+    random choice, structures and later world elements, from four research
+    passes, with a recommended first slice and open decisions. Codex review
+    running. Block 4.20 records the owner's next topic: data structures with
+    everyday pictures, and exploring in the dark with helpers.
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+ design/capabilities.md | 295 +++++++++++++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 295 insertions(+)
+
+web search: 
+web search: 
+web search: https://pmc.ncbi.nlm.nih.gov/articles/PMC4310748/
+exec
+/bin/bash -lc "set -o pipefail
+nl -ba game/src/views/game_root.gd | sed -n '270,310p;378,424p'; nl -ba game/src/logic/maze_generator.gd | head -64; cat game/src/entities/route.gd; sed -n '327,378p' _meta/plans/bootstrap.md; cat _meta/decisions/ADR-0036-*.md; nl -ba game/hero_library/full.py; nl -ba game/hero_library/child.py; cat _meta/decisions/ADR-0024-*.md" in /home/boris/claude_projects/Nili game
+ succeeded in 0ms:
+   270	
+   271	
+   272	## Go (Space): the hero runs its rules once from where it stands, then the pass plays back.
+   273	## A Go pressed during a playback waits its turn, so no press is lost; the Go button shows
+   274	## how many wait.
+   275	func _on_go_requested() -> void:
+   276		if _manual_play == null or _has_won:
+   277			return
+   278		if _is_playing_pass:
+   279			_set_queued(_queued_gos + 1)
+   280			return
+   281		_rule_panel.set_note("")
+   282		_go_changes = 0
+   283		_go_hit_limit = false
+   284		_log_strip.add_go()
+   285		if not _rule_book.has_enabled_rules():
+   286			_rule_panel.set_note(NO_RULES_NOTE)
+   287		_manual_play.run_rules()
+   288		_play_pass(_forward_events())
+   289	
+   290	
+   291	## The rule numbered `number` (from 1), for the log's details card (`ADR-0027`). The panel
+   292	## is locked while a pass plays back, so this is the rule as it was when it fired; the
+   293	## strip keeps its own copy.
+   294	func _fired_rule(number: int) -> Rule:
+   295		var rules := _rule_book.get_rules()
+   296		if number < 1 or number > rules.size():
+   297			return null
+   298		return rules[number - 1]
+   299	
+   300	
+   301	func _fired_in_chain(number: int) -> bool:
+   302		return number >= 1 and number <= _rule_book.size() and _rule_book.continues_chain(number - 1)
+   303	
+   304	
+   305	func _set_queued(count: int) -> void:
+   306		_queued_gos = count
+   307		if _rule_panel != null:
+   308			_rule_panel.set_queued(count)
+   309	
+   310	
+   378					)
+   379				RunEvent.KIND_GOAL_REACHED:
+   380					_log_strip.add_goal()
+   381				_:
+   382					continue
+   383			if _step_seconds() > 0.0 and is_inside_tree():
+   384				await get_tree().create_timer(_step_seconds()).timeout
+   385				if generation != _pass_generation:
+   386					return
+   387		_go_changes += changes
+   388		_sync_hero_to_state()
+   389		# A Repeat run plays its passes one after another; the core runs each when it is due,
+   390		# so Esc can end the loop between them (`ADR-0021`).
+   391		if _manual_play.has_passes_left():
+   392			_manual_play.run_next_pass()
+   393			_play_pass(_forward_events())
+   394			return
+   395		_rule_panel.end_checks()
+   396		_rule_panel.show_pass(0, 0)
+   397		_is_playing_pass = false
+   398		_rule_panel.set_locked(false)
+   399		if _go_changes == 0:
+   400			_log_strip.mark_last_go_empty()
+   401		if _manual_play.is_at_goal():
+   402			_set_queued(0)
+   403			_hand_over_to_bear()
+   404		elif _go_hit_limit:
+   405			# A held Space would start the loop again at its next repeat (push review follow-up).
+   406			_go_hold.stop()
+   407			_set_queued(0)
+   408		elif _go_changes == 0:
+   409			if _queued_gos > 0:
+   410				var note := (
+   411					"Nothing changed, so %d waiting Go presses were dropped. Your move." % _queued_gos
+   412				)
+   413				# Keep the way out when the cause is that no rule is on (push review follow-up).
+   414				if not _rule_book.has_enabled_rules():
+   415					note += " " + NO_RULES_NOTE
+   416				_rule_panel.set_note(note)
+   417			_set_queued(0)
+   418		elif _queued_gos > 0:
+   419			_set_queued(_queued_gos - 1)
+   420			_on_go_requested()
+   421	
+   422	
+   423	## Stops a playback in progress and clears what it showed: the checks and the chalk.
+   424	func _stop_pass() -> void:
+     1	extends RefCounted
+     2	class_name MazeGenerator
+     3	## Builds perfect mazes (one route between any two tiles) with the growing-tree method
+     4	## (`design/maze-research.md`). Deterministic: the caller passes a seeded generator, so the
+     5	## same seed always gives the same maze (core-rule 9).
+     6	##
+     7	## The growing tree keeps a list of cells still being carved and, each step, carves on from
+     8	## one of them. Which one is the `newest_chance` dial (`ADR-0036`): always the newest gives
+     9	## the recursive backtracker's long winding corridors; a random one gives many short side
+    10	## branches, like Prim's method. At 1.0 the generator draws no extra random numbers, so it
+    11	## makes exactly the mazes the backtracker made before the dial (pinned by
+    12	## `tests/regression/test_maze_generator_golden.gd`).
+    13	##
+    14	## A maze of `cols` x `rows` cells is a grid of (2 * cols + 1) x (2 * rows + 1) tiles: cells
+    15	## sit on odd coordinates, walls fill the rest, and carving opens the wall between two cells.
+    16	
+    17	## Neighbour order is fixed so the seed alone decides the maze.
+    18	const DIRECTIONS: Array[Vector2i] = [Vector2i.UP, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT]
+    19	## Always carve on from the newest cell: the recursive backtracker.
+    20	const BACKTRACKER := 1.0
+    21	
+    22	var _rng: RandomNumberGenerator
+    23	
+    24	
+    25	func _init(rng: RandomNumberGenerator):
+    26		assert(rng != null, "MazeGenerator requires a seeded RandomNumberGenerator")
+    27		_rng = rng
+    28	
+    29	
+    30	## Carves a maze from the top-left cell; the goal is the bottom-right cell.
+    31	##
+    32	## Args:
+    33	##     cols: Cells across, at least 2.
+    34	##     rows: Cells down, at least 2.
+    35	##     newest_chance: From 0.0 to 1.0, the chance of carving on from the newest cell rather
+    36	##         than a random one. 1.0 (the default) is the recursive backtracker.
+    37	## Returns:
+    38	##     A `GridWorld` with start (1, 1) and goal at the opposite corner.
+    39	func generate(cols: int, rows: int, newest_chance: float = BACKTRACKER) -> GridWorld:
+    40		assert(cols >= 2 and rows >= 2, "A maze needs at least 2x2 cells")
+    41		assert(newest_chance >= 0.0 and newest_chance <= 1.0, "newest_chance is a share, 0 to 1")
+    42		var width := 2 * cols + 1
+    43		var height := 2 * rows + 1
+    44		var open_tiles := {Vector2i(1, 1): true}
+    45		var visited := {Vector2i.ZERO: true}
+    46		var stack: Array[Vector2i] = [Vector2i.ZERO]
+    47	
+    48		while not stack.is_empty():
+    49			var index := _pick_index(stack.size(), newest_chance)
+    50			var cell: Vector2i = stack[index]
+    51			var choices: Array[Vector2i] = []
+    52			for direction in DIRECTIONS:
+    53				var next := cell + direction
+    54				if (
+    55					next.x >= 0
+    56					and next.x < cols
+    57					and next.y >= 0
+    58					and next.y < rows
+    59					and not visited.has(next)
+    60				):
+    61					choices.append(direction)
+    62			if choices.is_empty():
+    63				stack.remove_at(index)
+    64				continue
+extends RefCounted
+class_name Route
+## What the hero did in its latest run: every move attempt in order, bumps included. The
+## bear repeats exactly these actions (`design/concept.md`, E1), so detours and bumps cost
+## it too.
+
+
+## One action: the direction tried, and whether the hero moved or bumped.
+class Action:
+	var direction: Vector2i
+	var moved: bool
+	var from: GridPos
+	var to: GridPos
+	## A reflex move: no key press.
+	var automatic: bool
+
+	func _init(
+		_direction: Vector2i, _moved: bool, _from: GridPos, _to: GridPos, _automatic: bool = false
+	):
+		direction = _direction
+		moved = _moved
+		from = _from
+		to = _to
+		automatic = _automatic
+
+
+var _start := GridPos.new()
+var _actions: Array[Action] = []
+
+
+## Builds the route of the latest run in an event stream: the moves read out of the
+## player's log (`Happening`, `ADR-0017`), whatever caused them.
+##
+## Args:
+##     events: A stream from `ManualPlay.get_events()`.
+## Returns:
+##     The start tile and every move attempt since the last `run_started`.
+static func from_events(events: Array[RunEvent]) -> Route:
+	var route := Route.new()
+	for event in events:
+		if event.kind == RunEvent.KIND_RUN_STARTED:
+			route._start = _to_pos(event.get_fields()["start"])
+	for happening in Happening.from_events(events):
+		for effect in happening.effects:
+			if effect.kind == Happening.Effect.KIND_MOVE:
+				route._actions.append(
+					Action.new(
+						effect.direction, effect.moved, effect.from, effect.to, happening.is_rule()
+					)
+				)
+	return route
+
+
+func get_start() -> GridPos:
+	return GridPos.new(_start.x, _start.y)
+
+
+## The actions in order. A copy of the list.
+func get_actions() -> Array[Action]:
+	return _actions.duplicate()
+
+
+## Everything the bear does: every move and every bump.
+func action_count() -> int:
+	return _actions.size()
+
+
+## Key presses: actions that were not automatic.
+func press_count() -> int:
+	var presses := 0
+	for action in _actions:
+		if not action.automatic:
+			presses += 1
+	return presses
+
+
+## Moves the reflex made, with no key press.
+func automatic_count() -> int:
+	return _actions.size() - press_count()
+
+
+## Whether actions `first` to `last` (inclusive) can be cut: the hero ends that stretch on
+## the tile where it started it, so the rest of the route still fits (experiment E3 B).
+func can_cut(first: int, last: int) -> bool:
+	if first < 0 or last >= _actions.size() or first > last:
+		return false
+	return _actions[first].from.equals(_actions[last].to)
+
+
+## A copy of the route without actions `first` to `last`; `null` when `can_cut` is false.
+func cut(first: int, last: int) -> Route:
+	if not can_cut(first, last):
+		return null
+	var shorter := Route.new()
+	shorter._start = get_start()
+	shorter._actions = _actions.slice(0, first) + _actions.slice(last + 1)
+	return shorter
+
+
+## The tiles the route passes, starting with the start tile; a bump adds no tile. Copies,
+## so a caller cannot move the bear's destination by editing one.
+func get_path_tiles() -> Array[GridPos]:
+	var tiles: Array[GridPos] = [get_start()]
+	for action in _actions:
+		if action.moved:
+			tiles.append(GridPos.new(action.to.x, action.to.y))
+	return tiles
+
+
+func bump_count() -> int:
+	var bumps := 0
+	for action in _actions:
+		if not action.moved:
+			bumps += 1
+	return bumps
+
+
+static func _to_pos(point: Dictionary) -> GridPos:
+	return GridPos.new(point["x"], point["y"])
+  about 330 ms on the desktop. Unit and scene tests, each seen to fail on a planted break;
+  play-check shots m11 and m12.
+- [ ] 4.15 A "missed" mark that looks back (the owner's play, 2026-12-19; put on the backlog
+  by the owner the same day). With the order take it, chalk it, turn back, only a dead
+  branch's last tile gets chalked: "take it" moves the hero off each corridor tile before
+  "chalk it" looks, so the branch stays open and the hero walks back into it. Replayed on a
+  three-tile branch over 6 Gos: only the tip chalked, and 0 "too late" marks, because
+  `ADR-0035` marks only a yes that comes after a rule's turn, not one that came before it.
+  Works as designed (`ADR-0014`: finding the order is the first puzzle); the gap is the
+  feedback. Options weighed: (1, recommended) mark a rule that says no but would have said
+  yes on a tile the hero left earlier in the same Go, such as "missed: yes one step back";
+  (2) chalk rules check every tile passed, which hides that order matters; (3) ship the
+  working order (chalk it, take it, chalk it, turn back) as the starter, which gives the
+  answer away; (4) leave it to the teaching ladder (4.1x).
+- [ ] 4.16 `/design` the catalogue of programming capabilities (the owner, 2026-12-19: "the
+  next thing"). Go through every condition, action, kind of memory and structure the hero
+  could have, as things to play with, and lay out the options: what each lets her do, what
+  it teaches, and what it costs to build. Today's set is in `game/src/entities/rule.gd`
+  (three conditions, three actions), the loop cards (`ADR-0021`, `ADR-0022`, `ADR-0025`)
+  and the ideas in `design/concept.md` and `design/vision.md` (thread, notebook map, end
+  turn, functions). Feeds the teaching ladder (4.1x) and 4.15.
+  Catalogue drafted 2026-12-19 from four research passes: `design/capabilities.md`. Open:
+  the owner's choice of first slice and the decisions listed at its end.
+- [ ] 4.17 Mazes of other shapes: hex cells, rings, floors joined by ladders (the owner,
+  2026-12-19: "it's still a grid"). On the backlog. The rules already work on any shape;
+  the work is a cells-and-links world model (generator, movement, path finding, analyzer,
+  lamp), controls for more than four directions, and direction-free log, code and card
+  pictures (`ADR-0037`, corrected). Several blocks; plan it before building.
+- [x] 4.18 View angles in the maze lab (the owner, 2026-12-19). Done 2026-12-19
+  (`ADR-0039`): Top, Tilted and Diamond, walls standing up in the Blocks look, a key
+  compass in the Diamond view; tunables in `config/maze.tres`. Tests seen to fail on
+  planted breaks; play-check shots m13 to m15.
+- [x] 4.19 A 3D sneak peek (the owner, 2026-12-19). Done 2026-12-19 (`ADR-0039`): the lab's
+  "3D peek" builds the maze from blocks with a circling camera and a hero ball that follows
+  play. A look only; a full 3D game would rebuild every board view in 3D (several blocks).
+  Shots m16 and m17.
+- [ ] 4.20 `/design` memory and data structures, and exploring in the dark (the owner,
+  2026-12-19: "once you start dealing with memory, that quickly becomes an interesting
+  part"). On the backlog, after the first slice of 4.16. The owner leans towards the lamp
+  as the game's normal mode, since hiding the maze is what a paper maze cannot do; that
+  revisits `ADR-0011` and is not yet decided. Questions to settle:
+  - How each structure looks and which everyday thing it is: a list (the step log, a
+    shopping list), a set (chalk, a sticker album), a counter (tally marks), a stack (a
+    pile of plates, Ariadne's thread), a queue (a line at the ice-cream van, pets waiting
+    their turn), a dictionary (a notebook map, labelled jars), a graph (a map of rooms).
+  - The triggers that exploring in the dark creates: a new tile seen, a crossroads not yet
+    explored, a side way passed by ("missed turn", with 4.15's look-back), the last
+    unexplored crossroads (a stack), a dead end found far away.
+  - Helpers ("little pets") sent down side ways to explore and report back: what they
+    see, what they bring back, and how many run at once (catalogue L7, S11).
+  - Forward and back: going back to a known place, retracing, and what the hero must keep
+    to do it.
+---
+title: ADR-0036 A difficulty dial for generated mazes
+type: decision
+status: accepted (taken on recommendation, owner to review)
+date_added: 2026-12-19
+---
+
+# ADR-0036: A difficulty dial for generated mazes
+
+**Decision.** A generated level carries a `difficulty` from 0 to 100 (`LevelData`). It sets
+the recipe and then picks a maze:
+
+- The generator is a growing tree whose one number, the chance of carving on from the
+  newest cell, runs from the backtracker's long corridors (1.0 at difficulty 0) to a
+  branchier mix (0.5 at 100).
+- From 30, the goal moves to the tile farthest from the start by walking.
+- From 60, a maze with a decoy is preferred: a false branch at least 12 tiles deep that
+  leaves the route at least 12 steps before the goal and at some tile comes within 4
+  straight steps of it (it may pass the exit and then lead away, which misleads as well).
+- `MazeMaker` makes 12 candidates from seeds drawn from the maze's seed, measures each
+  (`MazeAnalyzer`: route length and how winding it is, choices on the route, deepest false
+  branch, decoy depth, dead-end share), and keeps the one whose score is nearest the
+  difficulty. A wanted decoy comes first; when none of the 12 has one, the nearest score
+  wins and the lab's readout says "Decoy near the exit none".
+- The three E1 mazes are set to 20, 50 and 80. A level without the field (`-1`) makes
+  exactly the maze it made before, pinned by a golden test.
+- Telemetry's `level_start` carries `maze_difficulty` beside `maze_seed`, since a seed
+  alone no longer rebuilds a maze. A record without `maze_difficulty` (all records before
+  2026-12-19) is read as `-1`, which rebuilds the maze played then, although the E1 levels
+  now set a difficulty (tested on `e1_maze_1`). A newer maze is rebuilt from its seed, its
+  difficulty, and the level file and `config/maze.tres` of the build its `app_version`
+  names, since tuning the config changes which maze a seed and difficulty give.
+- The maze lab lets the owner try the dial on the maze in front of them: "Easier" and
+  "Harder" (or `[` and `]`) change the difficulty by 10 and remake the maze from the same
+  seed, the hero back on the start; "Level's own" goes back; "Next maze" returns to the
+  level's own too. Since block 4.13 (the owner, 2026-12-19: too many keys to remember) it
+  is a panel of buttons behind a "Maze lab" button, the keys kept as shortcuts. Since block
+  4.14 it also has "New maze" (a fresh seed at the lab's settings) and preset sizes from
+  6 x 4 to 35 x 20, so telemetry's `level_start` also carries `maze_cols` and `maze_rows`. The
+  difficulty buttons grey out on the win screen and in the map editor, which wait for her
+  choice (requirement R10). It is the owner's tool: the controls hint does not name it,
+  and `lab_button_visible` in `config/maze.tres` hides its button before she plays.
+
+All tunables are in `config/maze.tres`; the score's caps and weights are first guesses.
+The score measures the generator's formula; whether a higher score is harder for her is a
+hypothesis for play (core-rule 11).
+
+**Why.** The owner, 2026-12-19: even the biggest maze was "super clear how to solve". The
+backtracker makes the fewest dead ends of the common methods, about 10% of cells, so the
+eye follows one long corridor to a goal always in the far corner
+(`design/maze-research.md`). The owner asked for longer, more complex false paths that
+come near the goal, and a way to make a maze harder on a ladder.
+
+Measured on 2026-12-19, 10 seeds each: on 21 x 12 the chosen maze's mean score was 27 at
+difficulty 0, 51 at 50 and 88 at 100, with a decoy in 10 of 10 from 60. Small mazes
+saturate: 10 x 6 tops out near 54, so size is part of difficulty. A 21 x 12 maze took
+about 160 to 250 ms to make with 20 candidates on the desktop; 12 cuts that by about 40%.
+The web build's time is not measured yet; the expectation that it stays quick is a guess
+until a browser run records it.
+
+**Alternatives weighed.**
+- Keep the backtracker and only move the goal: longer routes, but still one obvious
+  corridor, and no control over how often a decoy occurs (one can occur by chance).
+- Swap in Prim's method: many short dead ends, which the eye rules out quickly, and no
+  dial between the two.
+- Carve decoys by hand after generating: more control, more code; picking among
+  candidates reached decoys in every measured case from 60.
+- Loops (braiding): left out on the owner's word, 2026-12-19. They change how the hero's
+  rules behave ("at a dead end, turn back" rarely fires; a wall follower can circle), so
+  where loops come in is for the teaching ladder (block 4.1x).
+
+**Forecloses.** Nothing. Old seeds keep their mazes.
+
+**Reversible?** Yes: set a level's difficulty back to -1.
+
+**Source.** The owner, 2026-12-19: "make a specific maze just more difficult", the
+research note, and "That's always recommended ... if you make any decisions, record them,
+and I'll review them". Whether harder mazes are more fun for her is untested
+(core-rule 11).
+     1	# The hero's library, full level.
+     2	# Every rule card's code is defined here,
+     3	# down to the hero's body:
+     4	# is_open, is_chalked, back, move,
+     5	# chalk, at_goal and stuck.
+     6	from hero_body import HeroBody
+     7	
+     8	
+     9	class Hero(HeroBody):
+    10	
+    11	    def ways_on(self):
+    12	        # Open, not back, not chalked.
+    13	        return [
+    14	            way for way in self.DIRECTIONS
+    15	            if way != self.back()
+    16	            and self.is_open(way)
+    17	            and not self.is_chalked(way)
+    18	        ]
+    19	
+    20	    def open_ways(self):
+    21	        # Open and not chalked, back too.
+    22	        return [
+    23	            way for way in self.DIRECTIONS
+    24	            if self.is_open(way)
+    25	            and not self.is_chalked(way)
+    26	        ]
+    27	
+    28	    def only_one_way_on(self):
+    29	        if self.at_goal():
+    30	            return False
+    31	        return len(self.ways_on()) == 1
+    32	
+    33	    def dead_end(self):
+    34	        if self.at_goal():
+    35	            return False
+    36	        return len(self.ways_on()) == 0
+    37	
+    38	    def leads_nowhere(self):
+    39	        if self.at_goal():
+    40	            return False
+    41	        return len(self.open_ways()) <= 1
+    42	
+    43	    def take_that_way(self):
+    44	        ways = self.ways_on()
+    45	        if len(ways) == 1:
+    46	            self.move(ways[0])
+    47	
+    48	    def turn_back(self):
+    49	        if self.back() is not None:
+    50	            self.move(self.back())
+    51	
+    52	    def chalk_here(self):
+    53	        self.chalk()
+    54	
+    55	    # Your arrow keys, as in the log.
+    56	    def move_up(self):
+    57	        self.move(self.UP)
+    58	
+    59	    def move_down(self):
+    60	        self.move(self.DOWN)
+    61	
+    62	    def move_left(self):
+    63	        self.move(self.LEFT)
+    64	
+    65	    def move_right(self):
+    66	        self.move(self.RIGHT)
+     1	# The hero's library, simple level.
+     2	# Given, shown without their insides:
+     3	# - at_goal(): on the goal?
+     4	# - count_ways_on(): ways on, not back,
+     5	#   not chalked
+     6	# - count_open(): open tiles, not chalked
+     7	# - one_way_on(): the one way on
+     8	# - back(): the way it came from
+     9	# - move(way) and chalk()
+    10	from child_givens import Givens
+    11	
+    12	
+    13	class Hero(Givens):
+    14	
+    15	    def only_one_way_on(self):
+    16	        if self.at_goal():
+    17	            return False
+    18	        return self.count_ways_on() == 1
+    19	
+    20	    def dead_end(self):
+    21	        if self.at_goal():
+    22	            return False
+    23	        return self.count_ways_on() == 0
+    24	
+    25	    def leads_nowhere(self):
+    26	        if self.at_goal():
+    27	            return False
+    28	        return self.count_open() <= 1
+    29	
+    30	    def take_that_way(self):
+    31	        if self.count_ways_on() == 1:
+    32	            self.move(self.one_way_on())
+    33	
+    34	    def turn_back(self):
+    35	        if self.back() is not None:
+    36	            self.move(self.back())
+    37	
+    38	    def chalk_here(self):
+    39	        self.chalk()
+---
+title: ADR-0024 "Repeat until stuck" reads `while not hero.stuck():`; a hidden round limit stops endless loops
+type: decision
+status: accepted
+date_added: 2026-12-07
+---
+
+# ADR-0024: "Repeat until stuck" reads `while not hero.stuck():`; a hidden round limit stops endless loops
+
+**Decision.**
+
+- The second loop card (`ADR-0022`, block 4.1v) runs the whole program again and again
+  until a round changes nothing: no move and no chalk mark. In code it reads:
+  ```python
+  while not hero.stuck():
+      if hero.only_one_way_on(): hero.take_that_way()
+  ```
+  `hero.stuck()` is true when the last round changed nothing; before the first round it is
+  false, so the program always runs at least once.
+- **A round limit stops a loop that never gets stuck,** such as two rules that walk the
+  hero left, then right, for ever. The limit is a number in the program config
+  (`config/program.tres`), 30 rounds to start. It is not shown in her code. When it is
+  reached the run stops after that round with a note: "Stopped after 30 rounds: the hero
+  never got stuck. Is it going back and forth?" The core records the stop as an event.
+- Esc stops it after the round playing now, as with Repeat ×N (`ADR-0021`). Reaching the
+  goal ends it.
+- The level step limit of `design/requirements.md` (R18, a puzzle limit on a level's
+  moves) is a different idea and stays apart.
+
+**Why.** The owner's answer "1, as you recommended" (2026-12-07). The short form reads like
+plain words. Real Python also has limits a program does not show, such as the recursion
+limit; here the game is the one who stops a runaway program, and the note says why.
+Whether she reads `stuck()` as intended is untested until a playtest (core-rule 11).
+
+**Alternatives weighed.**
+- The limit in the code (`for _ in range(30):` with `if hero.stuck(): break`): every line
+  honest, but it brings `break` and a nested loop long before she needs them.
+- Count moves instead of rounds: close to "step limit", but that term already names the
+  level's puzzle limit; mixing them blurs both.
+
+**Consequences.**
+- The hero library (`ADR-0018`, block 4.1m) gains `stuck()` with the meaning above.
+- The program can carry one loop card at a time: Repeat ×N or Repeat until stuck.
+
+**Forecloses.** Nothing.
+
+**Reversible?** Yes.
+
+**Source.** The owner's answer to the step-limit question of block 4.1v, 2026-12-07.
+
+exec
+/bin/bash -lc 'git show a8eb8f3:design/capabilities.md' in /home/boris/claude_projects/Nili game
+ succeeded in 0ms:
+---
+title: Capabilities catalogue, everything the hero could sense, do, remember and use
+type: design
+status: draft (block 4.16); every teaching claim is a hypothesis until play (core-rule 11)
+date_added: 2026-12-19
+source: the owner's brief of 2026-12-19; four research passes the same day (maze-solving methods, programming games and concept frameworks, teaching chance, puzzle-world elements); design/concept.md, design/vision.md, design/research-notes.md
+---
+
+# Capabilities catalogue
+
+The owner, 2026-12-19: an exhaustive and creative search of what the hero could have, in
+three groups: the **when** (what it senses), the **do** (what it does), and the special
+things (looking ahead, breadcrumbs, random choice). The basics come first; doors, traps,
+enemies, tools and magic come later but are listed now. Each capability will get a price
+later (the owner's idea); this file gives the cost to build, not the price in the game.
+
+This is a catalogue to choose from, not a plan. What is chosen becomes a decision record
+and plan blocks. Where it meets her is the teaching ladder (block 4.1x).
+
+## How to read an entry
+
+- **Id** for reference: B body, W when, D do, K keeping (memory), R random, L looking
+  ahead, S structures, E world elements.
+- **In her words**: how the card or button would say it. **Code**: the `hero.` call in
+  the Code view (`ADR-0018`).
+- **Unlocks**: what she can solve with it that she could not before.
+- **Teaches**: the programming idea, in the terms of Brennan and Resnick's concepts
+  (sequences, loops, events, parallelism, conditionals, operators, data;
+  [paper](https://scratched.gse.harvard.edu/ct/files/AERA2012.pdf)).
+- **Needs**: other entries that must exist first.
+- **Build**: **S** a new condition or action inside today's rule engine (card picture,
+  Python line, hero library method, tests); **M** new state or a new view (a stored value,
+  an animation, a layer on the board); **L** a new subsystem (a map, objects in the world,
+  generator changes). Every entry also costs a card picture in each view and a method in
+  the hero's Python library (`ADR-0031`).
+
+## Today
+
+Three conditions, **W1** one way on, **W2** dead end, **W3** leads nowhere; three actions,
+**D1** take it, **D2** turn back, **D3** chalk it; and the structures **S1** plain `if`s in
+order, **S2** otherwise (`elif`), **S3** Repeat ×N, **S4** repeat until stuck (`while`).
+The rules sense only the four tiles next to the hero and the tile it came from
+(`ADR-0011`, `ADR-0030`), and they never name a compass direction. The hero has a facing
+in the core (`ManualPlay.get_facing`), which no rule reads yet.
+
+## The ladder the research found
+
+Maze-solving methods line up by how much the hero must remember
+([Wikipedia, maze-solving algorithms](https://en.wikipedia.org/wiki/Maze-solving_algorithm)).
+Each rung fixes the failure of the one before, which is the kind of need that makes a new
+card wanted rather than taught (`design/vision.md`, tedium is the motivation).
+
+| Rung | Method | Remembers | Fails on | New entries it needs |
+|---|---|---|---|---|
+| 1 | Random walk ("random mouse") | nothing | nothing, but it is slow | R1 |
+| 2 | Wall following (keep a hand on the wall) | nothing | loops round the goal, islands | B1, W5, W6, D5 |
+| 3 | Sealing dead ends with chalk | a mark per tile | loops | today's set |
+| 4 | Pledge (wall following plus a turn count) | one number | a goal inside the maze | K4 |
+| 5 | Trémaux (marks on each passage, counted) | a count per passage | nothing; not the shortest | K3 |
+| 6 | Ariadne's thread (depth first, a stack) | a path back | nothing; not the shortest | K5 |
+| 7 | Flood fill (number tiles by distance) | a map with numbers | nothing; finds the shortest | K6, K7 |
+| 8 | Breadth-first planning | a map and a queue | nothing; a planner, not a walker | K7, K8 |
+
+Real maze robots (micromouse) sense the walls ahead, left and right, keep a map of walls
+found, explore once, then run the shortest route
+([Wikipedia, micromouse](https://en.wikipedia.org/wiki/Micromouse)).
+
+## B: the hero's body
+
+| Id | In her words | Code | Unlocks | Teaches | Needs | Build |
+|---|---|---|---|---|---|---|
+| B1 | The hero faces a way; an arrow shows it | `hero.facing` | Left and right make sense | State the hero carries | — | M: the core has it; show it and keep it through rules |
+| B2 | A compass on the hero | `hero.facing_north()` | Pledge's "home direction"; signs that say "go north" | Absolute versus relative | B1 | S |
+
+## W: when, what the hero senses
+
+### Here, on its own tile and the tiles next to it
+
+| Id | In her words | Code | Unlocks | Teaches | Needs | Build |
+|---|---|---|---|---|---|---|
+| W1 | Only one way on | `only_one_way_on()` | Corridors | Conditionals | exists | — |
+| W2 | Dead end | `dead_end()` | Turning round | Conditionals | exists | — |
+| W3 | Leads nowhere | `leads_nowhere()` | Sealing branches | Conditionals | exists | — |
+| W4 | A crossroads (two or more ways on) | `at_junction()` | Choosing at junctions; R1 | Conditionals; the complement of W1 | — | S |
+| W5 | Wall ahead / open ahead | `wall_ahead()` | Walking straight until a wall | Relative sensing (Karel's `front_is_clear`, [Karel](https://en.wikipedia.org/wiki/Karel_(programming_language))) | B1 | S |
+| W6 | Wall on my left / right | `wall_left()` | Wall following | Relative sensing | B1 | S |
+| W7 | Chalk ahead / left / right | `chalk_ahead()` | Rules that read marks, not just avoid them | Data read back | B1, D3 | S |
+| W8 | I have been here (a breadcrumb under me) | `been_here()` | Noticing a loop | Data; memory of the past | K1 | S |
+| W9 | A way I have not walked yet | `new_way_ahead()` | Preferring new ground (Tarry's rule) | Data; choosing by state | K1 or K3 | S |
+| W10 | On the exit | `at_goal()` | Stopping on purpose | Conditionals | — | S |
+| W11 | I just bumped | `bumped()` | Blind walking by touch | Events | — | S |
+
+### Looking ahead (the lamp family)
+
+The owner's question: how many ways are there to look forward? Today the rules see one
+tile; the lamp (`ADR-0038`) only limits what the player sees. These give the hero more
+sight, which revisits `ADR-0011` (the hero sees only its neighbours) for each one.
+
+| Id | In her words | Code | Unlocks | Teaches | Needs | Build |
+|---|---|---|---|---|---|---|
+| L1 | Look N steps ahead | `look(2)` | Spotting a dead end before walking in | Parameters | B1 | S |
+| L2 | Look down the hallway (to its end) | `hallway_ends_in_dead_end()` | Skipping whole dead corridors | Loops hidden in a sensor | B1 | S |
+| L3 | Peek round the corner | `peek_left()` | Choosing a turn by what lies past it | Nested looking | B1, L1 | M |
+| L4 | Can I see the exit from here (straight line)? | `see_goal()` | Running for the goal when in sight | Conditionals on far things | — | S |
+| L5 | Which way is warmer (closer to the exit as the crow flies)? | `warmer_way()` | Greedy walking; and its failure in dead ends | Heuristics, and why they fail | — | S |
+| L6 | Count the ways at the next crossroads | `ways_at_next()` | Avoiding busy junctions | Operators (counting) | L2 | M |
+| L7 | Send a scout that walks ahead and reports | `scout(5)` | Knowing far without walking | Functions that return a value | L1 | M |
+| L8 | Echo: a ping returns the distance to the wall | `echo()` | Measuring corridors | Numbers as data | B1 | S |
+| L9 | A bigger lamp (as an item) | — | Each L-sensor reaches further | Parameters; resources | E-items | M |
+
+Creative variants: a bat that "sees" by echo (L8); a firefly scout (L7) she can watch;
+a smell trail from the exit that grows stronger (L5 as a story); a lantern that runs out
+(L9 with a cost).
+
+## D: do, what the hero does
+
+| Id | In her words | Code | Unlocks | Teaches | Needs | Build |
+|---|---|---|---|---|---|---|
+| D1 | Take it (the one way on) | `take_that_way()` | Corridors | Sequences | exists | — |
+| D2 | Turn back | `turn_back()` | Dead ends | Sequences | exists | — |
+| D3 | Chalk it | `chalk_here()` | Sealing branches | Data written | exists | — |
+| D4 | Step forward | `step()` | Straight walking with W5 | Sequences | B1 | S |
+| D5 | Turn left / turn right | `turn_left()` | Wall following | Sequences; relative moves | B1 | S |
+| D6 | Go left / straight / right at a crossroads | `go_left()` | Fixed preferences ("always right") | Conditionals plus action | B1, W4 | S |
+| D7 | Take a new way (never walked) | `take_new_way()` | Tarry and Trémaux without counting by hand | Choosing by data | W9 | S |
+| D8 | Take the warmer way | `take_warmer_way()` | Greedy walking | Heuristics | L5 | S |
+| D9 | Wait one step | `wait()` | Timing, once things move (E-traps, E-enemies) | Events and time | — | S |
+| D10 | Stop here | `stop()` | Ending a loop on purpose | Control | — | S |
+| D11 | Rub out the chalk here | `erase_chalk()` | Undoing a wrong seal | Data changed | D3 | S |
+| D12 | Draw an arrow on the floor | `mark_arrow()` | Signs for the way back, for the bear | Data with a direction | B1 | M |
+| D13 | Choose randomly | `pick_a_way()` | The random walk; escaping a stuck rule | Randomness | R1 | M |
+
+## K: keeping, how the hero remembers
+
+The research's ladder is a ladder of memory. Chalk is the first rung; the owner's
+breadcrumbs are the next.
+
+| Id | In her words | Code | Unlocks | Teaches | Needs | Build |
+|---|---|---|---|---|---|---|
+| K1 | Breadcrumbs: every tile walked gets a crumb | `hero.crumbs` | Seeing where it has been; W8, W9 | Data, automatic | — | M: a layer on the board, kept in the core |
+| K2 | Coloured chalk (two or three colours) | `chalk_here("red")` | Marks that mean different things | Parameters; categories | D3 | M |
+| K3 | Count marks per passage (0, 1, 2) | `marks_on(way)` | Trémaux; loops solved for sure | Counters; data per place | D3 | M: marks between tiles, not on them |
+| K4 | A turn counter (left adds one, right takes one) | `turns` | Pledge; islands solved | A variable that goes up and down | B1, D5 | M |
+| K5 | Ariadne's thread: lay it going forward, wind it going back | `thread` | Depth-first search; always the way home | A stack | — | M |
+| K6 | Write a number on a tile | `write(3)` | Flood fill by hand | Data on a map | — | M |
+| K7 | A notebook map of what it has seen | `map` | Planning; flood fill; the shortest route | A dictionary | L1 helps | L |
+| K8 | A to-do list of places to look | `queue` | Breadth-first search | A queue | K7 | L |
+| K9 | A backpack (one slot, then more) | `bag` | Keys, items (E-world) | Variables you can hold (`design/vision.md`) | — | M |
+
+A note on chalk (block 4.15): today a mark is one bit per tile, so it cannot count. Trémaux
+needs a count on each passage (K3), which is why loops need more than chalk.
+
+## R: random choice
+
+The owner's idea: a coin for two ways, a six-sided die for three (1-2, 3-4, 5-6), a
+four-sided die for four, and other dice beyond. What the research says:
+
+- Children of 7 to 10 tend to assume every chance device is fair and even
+  ([Gauvrit and Morsanyi](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC4310748/)); the
+  belief that a die "remembers" is common. Schools teach certain, likely and impossible
+  first, then fair and unfair, then coin, dice and spinner experiments. Showing several
+  results in a row is the usual cure for "it remembers" (the researcher's summary of
+  common curricula, not checked against one).
+- Scratch's "pick random" is how most children meet it first, mostly for fun effects
+  ([Scratch forum](https://scratch.mit.edu/discuss/post/5815326)).
+- The random walk solves any maze with no memory at all, slowly
+  ([Wikipedia](https://en.wikipedia.org/wiki/Maze-solving_algorithm)).
+- Device by device (the researcher's judgement, no study found): a coin is instant for
+  two; a die for three needs a pairing rule she must learn; a four-sided die is hard to
+  read in a flat 2D view; an equal spinner shows "one way, one equal slice" for any count
+  and later bridges to unequal chances; a bag or a deck shows "each one once".
+
+| Id | Option | For | Against |
+|---|---|---|---|
+| R1 | Coin for two ways, an equal spinner for three or more, each slice marked with its way | One rule for any count; fair by sight | Leaves out the owner's dice |
+| R2 | The owner's dice: coin, d6 in pairs, d4, then others | Real objects, fun | A pairing rule; d4 hard to read; five ways has no die |
+| R3 | R1 first, dice as a later unlock ("a dice charm") | Simple first, dice kept | Two systems to build |
+| R4 | Draw a card from a small deck, one card per way | Any count; "each once" later | Slower; equal chance less visible |
+
+Rules for any option: the roll comes from the game's seeded generator, so a replay rolls
+the same (core-rule 9); the log keeps what was rolled; the animation is drawing only.
+Later, "the same seed gives the same rolls" can itself be a lesson. Unequal slices
+("likely") are a later rung.
+
+## S: structures, how rules combine
+
+| Id | In her words | Code | Unlocks | Teaches | Needs | Build |
+|---|---|---|---|---|---|---|
+| S1 | Rules run in order, each a plain `if` | `if` | Everything above | Sequences, conditionals | exists | — |
+| S2 | Otherwise | `elif` | One rule per chain | Conditionals | exists | — |
+| S3 | Repeat ×N | `for` | Long walks in one Go | Loops | exists | — |
+| S4 | Repeat until nothing changes | `while` | Walking until stuck | Loops | exists | — |
+| S5 | End turn | `return` | One action per Go | Control flow | functions | M (`ADR-0022`) |
+| S6 | A trick: a named list of rules she can call (spellbook) | `def` | Reuse; short programs | Abstraction (Robot Turtles' Function Frog, Lightbot's procedures) | — | L |
+| S7 | A trick with a number ("look 3") | parameters | One trick, many uses | Parameters | S6 | M |
+| S8 | Not / and / or on conditions | `not`, `and` | Precise rules | Operators | — | M |
+| S9 | When something happens (bump, reach a crossroads, find a key) | events | Reactions without polling | Events | W11 | M |
+| S10 | A card budget: at most N cards | — | Wanting tricks (Lightbot) | Abstraction by need | — | S |
+| S11 | Two heroes with the same rules (the bear helps) | — | Splitting the search | Parallelism (7 Billion Humans) | — | L |
+| S12 | Repeat round one action, nested loops | — | Fine control | Loops | S3 | M |
+
+## E: world elements, for later
+
+From the research on puzzle and dungeon games. Each makes a programming idea needed.
+
+| Id | Element | The hero needs | Makes needed |
+|---|---|---|---|
+| E1 | Key and locked door | pick up, bag (K9), "have key?" | State, "if I have" |
+| E2 | Coloured keys and doors | matching | Variables, parameters |
+| E3 | A button that opens a far door | press; the effect is out of sight | Cause and effect, events |
+| E4 | A plate active only while pressed | wait, push a block onto it | Lasting versus passing state |
+| E5 | A switch that flips | "is it on?" | Booleans |
+| E6 | Spikes on a timer | wait (D9), count steps | Timing, counters |
+| E7 | An enemy on a fixed patrol | see it, wait | Prediction |
+| E8 | An enemy that follows | flee, priorities | Rule order under pressure |
+| E9 | Tools: pickaxe, bridge, boat | use item | Preconditions |
+| E10 | Collect N gems before the exit opens | a counter | Counters, comparison |
+| E11 | Magic: swap, push, freeze, with charges | a new action with a cost | Resources, parameters |
+| E12 | Terrain: water, ice, mud | sense terrain | Rules over categories |
+| E13 | One-way doors | look ahead | Irreversibility |
+| E14 | Teleporters | sense a portal | Mapping input to output |
+| E15 | Walls that move on a clock | wait, time | Time in conditions |
+| E16 | Push blocks | push, plan | Side effects, dead ends of state |
+| E17 | Signs that say which way | read | Reading data (`design/vision.md`) |
+| E18 | Floors joined by ladders | climb | (block 4.17) |
+
+Generators can stay solvable with lock and key: plan the needs as a graph, place each key
+where it can be reached before its door, and check by walking from the start with a
+growing bag ([Boris the Brave on lock-and-key dungeons](https://www.boristhebrave.com/2021/02/27/lock-and-key-dungeons);
+[cyclic generation in Unexplored](https://gamedeveloper.com/design/unexplored-s-secret-cyclic-dungeon-generation-)).
+
+Creative ideas from the research (the researchers' own, untested): a sleeping dragon that
+wakes on every third step (counting); a door that opens only for a chalk pattern the hero
+left earlier (memory as a key); an echo tile that repeats her last moves (a stored trick);
+twin plates that need a block on one (an object as stored state).
+
+## Creative ideas for the basics
+
+Mechanics from other games that make a basic idea visible (programming-games research):
+
+- **A live highlight of the rule that fired**, as Final Fantasy XII's gambits and
+  Gladiabots show: the game already does this (`ADR-0015`).
+- **A card budget** that makes her want a trick (Lightbot, Robot Turtles).
+- **A hand that holds one thing**, as Human Resource Machine's worker does: a backpack
+  slot she can see (K9).
+- **"Bug!"**: Robot Turtles lets a child shout to undo the last card; here, a one-press
+  undo of the last rule edit.
+- **Act it out first**: Code.org teaches conditionals with paper cards before the screen;
+  the parent can play the hero with real cards.
+
+## Coverage against the frameworks
+
+Brennan and Resnick's seven concepts, and CSTA level 1B (grades 3 to 5,
+[standards](https://csteachers.org/wp-content/uploads/2025/03/csta-k-12-computer-science-standards-revised.pdf);
+1B-AP-09 variables, 1B-AP-10 sequences, events, loops and conditionals, 1B-AP-11
+decomposition, confirmed by the researcher's search; others not checked):
+
+| Concept | Today | From this catalogue |
+|---|---|---|
+| Sequences | S1 | D4, D5 |
+| Loops | S3, S4 | S12 |
+| Conditionals | W1 to W3, S2 | W4 to W11, L-family, S8 |
+| Events | none | W11, S9, E3 |
+| Parallelism | none | S11 |
+| Operators | none | L6, S8, K4 comparisons |
+| Data | D3 (chalk) | K1 to K9, D12 |
+| Decomposition (1B-AP-11) | none | S6, S7 |
+
+Gaps today: events, parallelism, operators, decomposition. Data has one bit.
+
+## Recommended first slice
+
+The owner named three as needed early: looking ahead, breadcrumbs and random choice. The
+research adds facing, which wall following and every left or right sense depend on.
+
+1. **Random choice (D13 with R1).** The smallest change that solves every maze, and the
+   one that ends the hero standing at a crossroads waiting for her. Build M.
+2. **Breadcrumbs (K1, W8, W9, D7).** The first memory beyond chalk, visible on the board,
+   and the base for Tarry's "take a new way". Build M.
+3. **Crossroads and the exit (W4, W10).** Two small senses the above need. Build S.
+4. **Facing and left/right (B1, W5, W6, D4, D5).** Opens wall following. Build M.
+5. **Looking ahead (L1, L2).** Revisits `ADR-0011` first. Build S each.
+
+Each goes into the lab first, as an owner prototype, like the maze tools.
+
+## Open decisions for the owner
+
+1. Which first slice, and in what order (above).
+2. Random choice: R1, R2, R3 or R4.
+3. Looking ahead: does the hero keep seeing only its neighbours (`ADR-0011`), or may
+   some cards see further?
+4. Facing: does the hero get a visible facing, and do the cards switch from "ways on" to
+   "left, ahead, right", or carry both?
+5. Prices: one currency for all capabilities, or a different cost per kind (left for
+   later, the owner's idea).
+
+web search: 
+web search: https://pmc.ncbi.nlm.nih.gov/articles/PMC4310748/
+web search: 
+web search: 
+web search: 
+web search: 
+web search: 
+web search: https://csteachers.org/wp-content/uploads/2025/03/csta-k-12-computer-science-standards-revised.pdf
+web search: https://courses.grainger.illinois.edu/CS473/fa2024/notes/06-dfs.pdf
+web search: https://micromouseonline.com/2015/11/21/all-japan-micromouse-2015-qualifiers/
+exec
+/bin/bash -lc "set -o pipefail
+python3 -B -c '
+import sys
+sys.path.insert(0,\"game/hero_library\")
+import child,full
+from hero_body import Maze
+for library in child, full:
+    maze,start=Maze.from_rows([\"#G#\", \".S.\", \"###\"])
+    h=library.Hero(maze,start,30)
+    print(library.__name__,\"fork\",h.ways_on(),h.only_one_way_on(),h.dead_end(),h.leads_nowhere())
+    h.take_that_way()
+    h.turn_back()
+    print(\"adjacent exit at start\", h.position, h.effects)
+    print(\"chalk_here returns\",h.chalk_here(),\"effects\",h.effects)
+    maze,start=Maze.from_rows([\"##G##\",\"#.S.#\",\"##.##\",\"#####\"])
+    h=library.Hero(maze,start,30)
+    h.move(h.DOWN)
+    h.turn_back()
+    print(\"back from leaf\",h.position, h.ways_on(),h.only_one_way_on(),h.dead_end(),h.leads_nowhere())
+    maze,start=Maze.from_rows([\"S..G\"])
+    h=library.Hero(maze,start,30)
+    h.move(h.RIGHT)
+    h.move(h.RIGHT)
+    h.turn_back()
+    h.turn_back()
+    print(\"turn back twice\",h.effects)
+' 
+nl -ba game/src/views/game_root.gd | sed -n '312,379p'; grep -rn -i -e 'play again' -e 'try again' -e 'restart' game/src/views | head -45; grep -nE 'S[0-9]+\\b|W[0-9]+\\b|K[0-9]+\\b|D[0-9]+\\b' _meta/plans/bootstrap.md | tail -24" in /home/boris/claude_projects/Nili game
+ succeeded in 0ms:
+child fork [(0, -1), (-1, 0), (1, 0)] False False False
+adjacent exit at start (1, 1) []
+chalk_here returns None effects ['chalk (1, 1)']
+back from leaf (2, 1) [(0, -1), (-1, 0), (1, 0)] False False False
+turn back twice ['move right (1, 0)', 'move right (2, 0)', 'move left (1, 0)', 'move right (2, 0)']
+full fork [(0, -1), (-1, 0), (1, 0)] False False False
+adjacent exit at start (1, 1) []
+chalk_here returns None effects ['chalk (1, 1)']
+back from leaf (2, 1) [(0, -1), (-1, 0), (1, 0)] False False False
+turn back twice ['move right (1, 0)', 'move right (2, 0)', 'move left (1, 0)', 'move right (2, 0)']
+   312	func _step_seconds() -> float:
+   313		return rule_seconds_per_step / _controls.bear_speeds[_speed_index]
+   314	
+   315	
+   316	## Plays one Go back from its events: the pointer moves to each rule checked and shows
+   317	## "yes" or "no"; a rule's move or chalk mark follows its "yes". Each step waits
+   318	## `_step_seconds()`; with 0 the whole pass shows at once. A pass that changed nothing
+   319	## drops the queued Gos: the game is deterministic, so every one of them would change
+   320	## nothing too, and the hero waits for the player.
+   321	func _play_pass(events: Array[RunEvent]) -> void:
+   322		_is_playing_pass = true
+   323		_rule_panel.set_locked(true)
+   324		var generation := _pass_generation
+   325		var changes := 0
+   326		_rule_panel.clear_checks()
+   327		for event in events:
+   328			var fields := event.get_fields()
+   329			match event.kind:
+   330				RunEvent.KIND_LOOP_LIMIT_REACHED:
+   331					_go_hit_limit = true
+   332					(
+   333						_rule_panel
+   334						. set_note(
+   335							(
+   336								"Stopped after %d rounds: the hero never got stuck. Is it going back and forth?"
+   337								% fields["rounds"]
+   338							)
+   339						)
+   340					)
+   341					continue
+   342				RunEvent.KIND_PASS_STARTED:
+   343					# A playback step of its own, so even a pass with no rule on is seen and can be
+   344					# stopped with Esc (push review follow-up, 2026-12-07).
+   345					_rule_panel.show_pass(fields["pass"], fields["of"])
+   346				RunEvent.KIND_RULE_SKIPPED:
+   347					_rule_panel.show_skip(fields["rule"])
+   348				RunEvent.KIND_RULE_MISSED:
+   349					_rule_panel.show_missed(fields["rule"])
+   350				RunEvent.KIND_RULE_CHECKED:
+   351					_rule_panel.show_check(fields["rule"], fields["held"])
+   352				RunEvent.KIND_CHALK_MARKED:
+   353					changes += 1
+   354					_shown_chalk.append(Vector2i(fields["tile"]["x"], fields["tile"]["y"]))
+   355					_world_view.set_chalk(_shown_chalk)
+   356					_log_strip.add_chalk(
+   357						fields["rule"], _fired_rule(fields["rule"]), _fired_in_chain(fields["rule"])
+   358					)
+   359				RunEvent.KIND_MOVE:
+   360					changes += 1
+   361					var direction := RunEvent.direction_vector(fields["direction"])
+   362					var moved: bool = fields["outcome"] == "moved"
+   363					if moved:
+   364						var to: Dictionary = fields["position_after"]
+   365						var tiles: Array[GridPos] = [GridPos.new(to["x"], to["y"])]
+   366						_hero_view.move_along(tiles, _step_seconds() * 0.6)
+   367						# The way back follows what is shown, not the core's end state (`ADR-0030`).
+   368						var before: Dictionary = fields["position_before"]
+   369						_world_view.set_way_back(Vector2i(before["x"], before["y"]))
+   370					else:
+   371						_hero_view.play_bonk(direction)
+   372					_log_strip.add_move(
+   373						direction,
+   374						moved,
+   375						fields["rule"],
+   376						_fired_rule(fields["rule"]),
+   377						_fired_in_chain(fields["rule"])
+   378					)
+   379				RunEvent.KIND_GOAL_REACHED:
+game/src/views/game_root.gd:60:## The current maze's seed: kept for "Play again", new for "Next maze" (0: hand-made).
+game/src/views/game_root.gd:62:## The hero's rules, kept across mazes and restarts; the panel switches them.
+game/src/views/game_root.gd:95:## Bumped on restart and new mazes, so a playback in progress stops.
+game/src/views/game_root.gd:140:	_input_adapter.restart_requested.connect(_on_restart_requested)
+game/src/views/game_root.gd:436:func _on_restart_requested() -> void:
+game/src/views/game_root.gd:891:		+ "Esc: stop Gos    1-9: switch a rule    - +: speed    R: restart"
+game/src/views/world/world_view.gd:32:## No tile to outline as the way back: before the first move, or after a restart.
+game/src/views/world/world_view.gd:80:## Forgets what the lamp has shown, for a restart or a new maze.
+game/src/views/world/sight.gd:54:## Forget everything seen, for a restart or a new maze.
+game/src/views/ui/win_overlay.tscn:72:text = "Play again (R)"
+game/src/views/ui/win_overlay.gd:3:## The score after the bear's walk, with "Play again" and "Next maze". It stays until she
+game/src/views/input/manual_input_adapter.gd:8:signal restart_requested
+game/src/views/input/manual_input_adapter.gd:42:	if event.is_action_pressed("restart"):
+game/src/views/input/manual_input_adapter.gd:43:		restart_requested.emit()
+376:    see, what they bring back, and how many run at once (catalogue L7, S11).
+
+web search: 
+web search: "Function Frog" "cards" Robot Turtles rulebook pdf Thinkfun fewest cards rules site:thinkfun.com OR site:ravensburger.com OR site:robotturtles.com
+codex
+I reproduced two issues in both Python libraries. The proposed chalk check writes a mark, and the exit check gives no direction at a fork. I’m comparing the revision with the earlier draft to separate new problems from unfinished fixes.
+web search: 
+web search: 'gambler'
+exec
+/bin/bash -lc "set -o pipefail
+cat _meta/decisions/ADR-0022-*.md; cat design/curriculum.md; nl -ba game/src/entities/rule_book.gd | sed -n '1,130p'; grep -n -e 'sign' -e 'chalk' -e 'read' design/telemetry.md; grep -n -E '(S11|S14|W7|K10|capabilities.md)' design/{concept,curriculum,maze-research,requirements,research-notes,visual-language,vision,telemetry}.md _meta/decisions/*.md" in /home/boris/claude_projects/Nili game
+ exited 1 in 0ms:
+---
+title: ADR-0022 Build every structure first; plan the teaching ladder once they can be played
+type: decision
+status: accepted
+date_added: 2026-12-07
+---
+
+# ADR-0022: Build every structure first; plan the teaching ladder once they can be played
+
+**Decision.**
+
+- **The structures are built in this order,** after plain `if`s (`ADR-0014`) and Repeat ×N
+  (`ADR-0021`):
+  1. **"Repeat until nothing changes"** (`while`): no count to guess.
+  2. **"Otherwise"** (`elif`, first match wins): only one rule acts per pass.
+  3. **"End turn"**: built with the first named trick (a function). Before functions, rules
+     inside a loop would end a pass with `continue`, not `return`.
+- **This is a build order, not a teaching order.** Which structure she meets first, and
+  what problem makes each one wanted, is planned separately once Repeat ×N, `while` and
+  "otherwise" exist and the owner has played them. That planning may reorder all of them.
+  "End turn" joins the ladder when functions are built (the owner, 2026-12-07,
+  design-batch review finding 3).
+
+**Why.** The owner, 2026-12-07: first have all the components and mechanics and see how
+they work, then plan the proper ladder on its own. Judging a teaching order from paper,
+before the pieces can be tried, is the guess core-rule 11 warns against.
+
+The build order follows the outer-loop `/design`'s recommendation. Each structure answers
+a problem the one before it creates: a fixed N is wrong on random mazes, so `while`; many
+passes make clashing rules visible, so "otherwise" (for example, "take it" walks into a
+dead end and "turn back" then fires in the same pass, so the hero steps in and straight
+out). The games checked on 2026-12-07 add while loops after a fixed repeat (Code.org's
+Course D, from a search snippet only). None of them taught "otherwise" or "end turn" to
+young children, so there is no precedent for where those go.
+
+**Consequences.**
+- Each structure is built as its own card and its own block (plan, Phase 4).
+- `design/curriculum.md` keeps one entry per rung. Rungs past Repeat ×N are listed as
+  built mechanics with an open place in the ladder.
+- A teaching-ladder `/design` block follows the structure blocks, after the owner has
+  played them.
+- The rule that every new mechanic gets at least two levels before the next one
+  (`design/requirements.md`, Rule for content) applies when a mechanic is introduced to
+  the player, after the ladder is planned. Prototypes the owner plays are exempt.
+  Added after the design-batch review of 2026-12-07.
+
+**Alternatives weighed.**
+- "Otherwise" first: the clash exists today, without loops. But first-match changes the
+  current puzzle (finding a rule order that seals a branch) before she has solved it.
+- Decide only the next rung: leaves the card set past Repeat ×N without direction.
+
+**Forecloses.** Nothing. The order can change at any block.
+
+**Reversible?** Yes.
+
+**Source.** The owner's answer to the second decision of the outer-loop `/design`,
+2026-12-07.
+---
+title: Curriculum, what each mechanic teaches and how the player meets it
+type: design
+status: draft
+date_added: 2026-12-04
+---
+
+# Curriculum
+
+One entry per mechanic or concept, in the order the player meets them. Every entry is a
+hypothesis until a playtest settles it (core-rule 11). Decisions live in their records;
+this file says what they teach.
+
+## Rules, first rung: plain `if`s, run once per Go
+
+Settled by the execution-model `/design` of 2026-12-04: `ADR-0013` to `ADR-0018`. The
+owner's play that started it is in `design/concept.md`.
+
+- **The concept it teaches:** a program is a list of instructions run in order, top to
+  bottom. Each rule is `if condition: action`. Every rule whose condition holds acts,
+  checked where the hero stands at that moment. One Go runs the list once. The rules
+  sense the tiles next to the hero; "the way back" is the tile it came from, drawn dashed
+  on the board as on the cards (`ADR-0030`), so a bump changes nothing for them.
+- **The concept it assumes:** moving the hero by hand with the arrow keys, and that the
+  bear repeats the route (E1).
+- **How she meets it:** she switches rules on, or builds them from cards, and presses Go.
+  A pointer steps down the cards: "yes" with a tick, then the hero acts; "no" with a
+  cross. Pressing Go again and again to cross a long corridor is the tedium that will make
+  repeat welcome later.
+- **Blocks allowed:** the three conditions (one way on, dead end, leads nowhere) and the
+  three actions (take it, turn back, chalk it). No step limit at this rung: one Go is one
+  pass.
+- **Failure:** rules that contradict each other both act; that is hers to notice. A rule
+  that never fires shows "no" every time. The E3 starter order no longer seals a dead
+  branch under plain `if`s (`ADR-0014`, tested); finding an order that does, a chalk rule
+  straight after the walker (chalk it, take it, chalk it, turn back), is the first puzzle.
+- **What to watch in a playtest:** does she follow the pointer, and can she say why a rule
+  did nothing? Does she reorder rules on purpose? Does a "too late" mark
+  (`ADR-0035`) lead her to a working order? Does pressing Go repeatedly make her ask
+  for something that repeats?
+
+## Repeat ×N, her first loop
+
+Settled by the outer-loop `/design` of 2026-12-07: `ADR-0021`. Built as an owner prototype
+the same day (block 4.1u): a framed line with − and +, not yet a picture card she earns.
+
+- **The concept it teaches:** a loop runs the same instructions a set number of times.
+  The count is fixed before the loop starts.
+- **The concept it assumes:** one Go runs the rules once (the rung above), and the queue
+  of Gos: pressing Space during a playback adds another pass.
+- **How she meets it:** crossing a long maze takes many Space presses, one per pass. The
+  card "Repeat ×N" wraps the whole rule list; she sets N and presses Go once. The Code
+  view shows `for _ in range(N):` above the indented rules, and the count goes down on
+  screen each time round (`design/research-notes.md`, repeat made visible).
+- **Blocks allowed:** the rung above's conditions and actions, plus Repeat around the
+  whole list. Repeat around a single action comes later.
+- **Failure:** too large an N runs passes that change nothing; too small leaves the hero
+  short. Both show on the board. Whether a loop that changes nothing stops early is the
+  `while` rung's job, not this one's.
+- **What to watch in a playtest:** does pressing Space many times make her ask for
+  something that repeats? Does she set N from the maze (counting corridors) or by trial?
+  Does she read the count going down?
+
+## Next rungs (built first, placed later)
+
+After Repeat ×N come "repeat until nothing changes" (`while`), "otherwise" (`elif`) and
+"end turn" (with the first function). They are built in that order, but where she meets
+each one is planned once all of them can be played (`ADR-0022`). Each gets its full entry
+here when that planning is done.
+     1	extends RefCounted
+     2	class_name RuleBook
+     3	## The hero's rules in order: the player's program (experiments E2 and E3). Edited in the
+     4	## rule panel; run once per Go by `ManualPlay`, top to bottom, each as a plain `if`.
+     5	
+     6	## The first line of the program as Python.
+     7	const PYTHON_HEADER := "# Go runs these once, top to bottom."
+     8	const PYTHON_REPEAT_HEADER := "# Go runs this loop once."
+     9	
+    10	## The smallest and largest count the Repeat card offers (`ADR-0021`).
+    11	const REPEAT_MIN := 2
+    12	const REPEAT_MAX := 20
+    13	
+    14	var _rules: Array[Rule] = []
+    15	## The Repeat ×N card around the whole program: N, or 0 when the program has no Repeat.
+    16	var _repeat := 0
+    17	## The "repeat until stuck" card around the whole program (`ADR-0024`). One loop card at a
+    18	## time: setting either takes the other away.
+    19	var _until_stuck := false
+    20	
+    21	
+    22	## The three rules of experiment E3: chalk it, take it, turn back. Run as plain `if`s this
+    23	## order no longer seals a dead branch (`ADR-0014`); finding a rule order that does is the
+    24	## first puzzle (`design/curriculum.md`). All start switched off, so a new game plays by
+    25	## hand (E1).
+    26	static func starter() -> RuleBook:
+    27		var book := RuleBook.new()
+    28		book._rules = [
+    29			Rule.new(Rule.CONDITION_LEADS_NOWHERE, Rule.ACTION_CHALK_HERE, false),
+    30			Rule.new(Rule.CONDITION_ONE_WAY_ON, Rule.ACTION_TAKE_THAT_WAY, false),
+    31			Rule.new(Rule.CONDITION_DEAD_END, Rule.ACTION_TURN_BACK, false),
+    32		]
+    33		return book
+    34	
+    35	
+    36	## The rules in order. The list is a copy; the rules themselves are shared, so the panel
+    37	## can switch them.
+    38	func get_rules() -> Array[Rule]:
+    39		return _rules.duplicate()
+    40	
+    41	
+    42	func get_enabled_rules() -> Array[Rule]:
+    43		var enabled: Array[Rule] = []
+    44		for rule in _rules:
+    45			if rule.enabled:
+    46				enabled.append(rule)
+    47		return enabled
+    48	
+    49	
+    50	func has_enabled_rules() -> bool:
+    51		return not get_enabled_rules().is_empty()
+    52	
+    53	
+    54	func add(rule: Rule) -> void:
+    55		_rules.append(rule)
+    56	
+    57	
+    58	func remove_at(index: int) -> void:
+    59		_rules.remove_at(index)
+    60	
+    61	
+    62	## Moves a rule up (-1) or down (+1); nothing happens past either end.
+    63	func move(index: int, step: int) -> void:
+    64		var target := index + step
+    65		if index < 0 or index >= _rules.size() or target < 0 or target >= _rules.size():
+    66			return
+    67		var rule := _rules[index]
+    68		_rules[index] = _rules[target]
+    69		_rules[target] = rule
+    70	
+    71	
+    72	## Moves the rule at `from_index` so it ends at `to_index`, the others closing up behind
+    73	## it (a rule dragged onto another, `ADR-0023`). Out-of-range indexes change nothing.
+    74	func move_to(from_index: int, to_index: int) -> void:
+    75		if from_index < 0 or from_index >= _rules.size() or to_index < 0 or to_index >= _rules.size():
+    76			return
+    77		var rule := _rules[from_index]
+    78		_rules.remove_at(from_index)
+    79		_rules.insert(to_index, rule)
+    80	
+    81	
+    82	## Puts the Repeat card around the program with count `count`, clamped to the card's range;
+    83	## 0 takes the card away.
+    84	func set_repeat(count: int) -> void:
+    85		_repeat = 0 if count <= 0 else clampi(count, REPEAT_MIN, REPEAT_MAX)
+    86		if _repeat > 0:
+    87			_until_stuck = false
+    88	
+    89	
+    90	## Puts the "repeat until stuck" card round the program, or takes it away.
+    91	func set_until_stuck(on: bool) -> void:
+    92		_until_stuck = on
+    93		if on:
+    94			_repeat = 0
+    95	
+    96	
+    97	func is_until_stuck() -> bool:
+    98		return _until_stuck
+    99	
+   100	
+   101	## The Repeat card's N, or 0 when there is none.
+   102	func get_repeat() -> int:
+   103		return _repeat
+   104	
+   105	
+   106	## How many passes one Go runs: N with a Repeat card, else 1.
+   107	func passes_per_go() -> int:
+   108		return maxi(_repeat, 1)
+   109	
+   110	
+   111	## Whether rule `index` joins the chain of the rules above it (`ADR-0025`): its
+   112	## "otherwise" switch is on and a switched-on rule comes before it. The first switched-on
+   113	## rule always starts a chain, so the program never begins with `elif`.
+   114	func continues_chain(index: int) -> bool:
+   115		if index <= 0 or index >= _rules.size():
+   116			return false
+   117		if not _rules[index].otherwise or not _rules[index].enabled:
+   118			return false
+   119		for earlier in index:
+   120			if _rules[earlier].enabled:
+   121				return true
+   122		return false
+   123	
+   124	
+   125	func size() -> int:
+   126		return _rules.size()
+   127	
+   128	
+   129	## The switched-on rules as Python, the way Go runs them.
+   130	##
+3:type: design
+30:   the same stream feeds replay and golden tests. The core does not read a clock, so the
+95:during a Go, `ADR-0015`), and a rule's `move` and `chalk_marked` events carry the rule's
+113:The source predates the recorder. The core's event stream already names what a run holds:
+114:the program as it was when Go was pressed, each step, each blocked move, each sign read,
+126:`sign_read`, `read_nothing`, `if_evaluated`. Levels and progress: `level_loaded`,
+136:| `log_cell_opened` | The player taps a cell in the log strip to see its details (`ADR-0027`, block 4.1p) | `kind`: `move`, `bump`, `chalk`, `goal` or `go`; `cause`: `key`, `rule` or `none`. Nothing else: no rule content, no position |
+157:- A breaking change bumps `schema_version`, and both versions are read during the move.
+
+web search: 
+web search: 
+exec
+/bin/bash -lc "set -o pipefail
+python3 -B -c '
+import sys
+sys.path.insert(0,\"game/hero_library\")
+import child,full
+from hero_body import Maze
+for library in child, full:
+    maze,start=Maze.from_rows([\"##G##\",\"#...#\",\"##S##\"])
+    h=library.Hero(maze,start,30)
+    while not h.stuck():
+        if h.leads_nowhere(): h.chalk_here()
+        if h.only_one_way_on(): h.take_that_way()
+        if h.leads_nowhere(): h.chalk_here()
+        if h.dead_end(): h.turn_back()
+    print(library.__name__,h.position,h.effects,h.ways_on(),h.at_goal())
+    maze,start=Maze.from_rows([\"#G#\",\".S.\"])
+    h=library.Hero(maze,start,30)
+    if h.chalk_here(): h.turn_back()
+    print(library.__name__,h.effects)
+' 
+nl -ba _meta/decisions/ADR-0022-*.md | sed -n '10,20p'; nl -ba _meta/plans/bootstrap.md | sed -n '373,377p'; nl -ba design/requirements.md | sed -n '100,108p'; nl -ba game/src/entities/rule_book.gd | sed -n '129,169p'" in /home/boris/claude_projects/Nili game
+ succeeded in 0ms:
+child (2, 1) ['chalk (2, 2)', 'move up (2, 1)'] [(0, -1), (-1, 0), (1, 0)] False
+child ['chalk (1, 1)']
+full (2, 1) ['chalk (2, 2)', 'move up (2, 1)'] [(0, -1), (-1, 0), (1, 0)] False
+full ['chalk (1, 1)']
+    10	**Decision.**
+    11	
+    12	- **The structures are built in this order,** after plain `if`s (`ADR-0014`) and Repeat ×N
+    13	  (`ADR-0021`):
+    14	  1. **"Repeat until nothing changes"** (`while`): no count to guess.
+    15	  2. **"Otherwise"** (`elif`, first match wins): only one rule acts per pass.
+    16	  3. **"End turn"**: built with the first named trick (a function). Before functions, rules
+    17	     inside a loop would end a pass with `continue`, not `return`.
+    18	- **This is a build order, not a teaching order.** Which structure she meets first, and
+    19	  what problem makes each one wanted, is planned separately once Repeat ×N, `while` and
+    20	  "otherwise" exist and the owner has played them. That planning may reorder all of them.
+   373	    explored, a side way passed by ("missed turn", with 4.15's look-back), the last
+   374	    unexplored crossroads (a stack), a dead end found far away.
+   375	  - Helpers ("little pets") sent down side ways to explore and report back: what they
+   376	    see, what they bring back, and how many run at once (catalogue L7, S11).
+   377	  - Forward and back: going back to a known place, retracing, and what the hero must keep
+   100	- **R18 Repeat:** a Repeat block with a count N runs its steps N times; the count is shown
+   101	  counting down as it runs; 0 and 1 repetitions behave as expected; Repeat holds nested
+   102	  steps; a Repeat that would pass the step limit stops with a friendly message.
+   103	- **R19 Read:** Read on a sign shows its message and records it in the log and the event
+   104	  stream; Read with no sign gives a friendly "nothing to read".
+   105	- **R20 `if`:** the condition is "the last sign read says X"; the log says, in friendly
+   106	  words, whether it was true.
+   107	- **Generated mazes (later):** a seed always gives the same maze for the same level,
+   108	  difficulty and `config/maze.tres` (`ADR-0036`); every generated maze is
+   129	## The switched-on rules as Python, the way Go runs them.
+   130	##
+   131	## Args:
+   132	##     notes: Optional comments to end a rule's `if` line with, by rule number from 1,
+   133	##         such as {3: "no"} for "# no" (the pointer of `ADR-0015`).
+   134	##     loop_note: An optional comment for the Repeat card's `for` line, such as "left: 2".
+   135	## Returns:
+   136	##     The program, one rule per two lines, under a header comment.
+   137	func to_python(notes: Dictionary = {}, loop_note: String = "") -> String:
+   138		var looped := _repeat > 0 or _until_stuck
+   139		var lines: Array[String] = [PYTHON_REPEAT_HEADER if looped else PYTHON_HEADER]
+   140		if not has_enabled_rules():
+   141			lines.append("# (no rules on: the hero waits for you)")
+   142		var indent := ""
+   143		if looped:
+   144			var head := "for _ in range(%d):" % _repeat if _repeat > 0 else "while not hero.stuck():"
+   145			lines.append(head + ("" if loop_note == "" else "  # " + loop_note))
+   146			indent = "    "
+   147		for index in _rules.size():
+   148			var rule := _rules[index]
+   149			if not rule.enabled:
+   150				continue
+   151			var parts := rule.to_python(continues_chain(index)).split("\n")
+   152			if notes.has(index + 1):
+   153				parts[0] = "%s  # %s" % [parts[0], notes[index + 1]]
+   154			for part in parts:
+   155				lines.append(indent + part)
+   156		if looped and not has_enabled_rules():
+   157			lines.append(indent + "pass")
+   158		return "\n".join(lines)
+
+codex
+**13 resolved, 7 partly resolved, 0 unresolved. I found 11 new problems.**
+
+1. **Fix the chalk sensor first.** It writes chalk when asked to read it. Give it a separate Python method.
+2. **Correct the prototype order.** Looking ahead requires facing, which comes later. Move facing earlier or redesign the sensors.
+3. **Keep random choice first.** Its original blockers are addressed. The remaining problems concern other capabilities.
+
+## The 20 earlier findings
+
+All line numbers refer to the revised `design/capabilities.md` snapshot.
+
+| # | Finding | Verdict |
+|---|---|---|
+| 1 | Random choice cannot fire | **Resolved.** Lines 325–328 include the crossroads condition in the first prototype. |
+| 2 | Random walking guarantees | **Resolved.** Lines 68 and 327 explicitly exclude guaranteed completion within the round limit. |
+| 3 | Reproducible random choices | **Resolved.** Lines 202–209 require shared ordering, reproducible draws, restart behaviour and matching moves. |
+| 4 | Unreachable exit condition | **Resolved.** Line 107 checks an adjacent exit. A separate action problem remains below. |
+| 5 | Breadcrumbs and passage marks | **Partly resolved.** Lines 72–73 and 163 distinguish them, but passage counts alone still promise guaranteed solving. Selection and backtracking rules remain missing. |
+| 6 | Progress after turning or waiting | **Resolved.** Line 240 requires progress, queue, log and Python changes together. Its description of the existing queue needs correction below. |
+| 7 | Relative movement decision | **Resolved.** Lines 88 and 344–345 explicitly reopen movement, starting direction, blocked steps and arrow controls. |
+| 8 | Crossroads and previous visits | **Resolved.** Lines 101 and 105 distinguish two or more ways and visits before arrival. |
+| 9 | Maze-solving guarantees | **Partly resolved.** Lines 62–76 separate methods, but several guarantees still exceed the listed operations. Examples below. |
+| 10 | Looking-ahead return values | **Partly resolved.** Lines 117–130 add types and comparisons. The scout report, range limits and missing-result behaviour remain undefined. |
+| 11 | Missing basic capabilities | **Partly resolved.** The new entries cover most gaps. Reading a sign still lacks an action, and the chalk reader calls the writer. |
+| 12 | Missing build estimates | **Resolved.** Lines 193–198 and 248–267 give individual estimates, and the undefined world references are gone. |
+| 13 | World changes and route editing | **Resolved.** Lines 242 and 269–275 require replay validation and restrict the growing-bag check to retained keys. |
+| 14 | Timed hazards | **Resolved.** Line 241 defines an action-driven clock independent of playback speed. |
+| 15 | End turn and nested loops | **Resolved.** Lines 228 and 232 separate the three stopping scopes and flag the existing loop restriction. |
+| 16 | Probability evidence | **Partly resolved.** Lines 183–187 remove age and cure claims. The [paper](https://pmc.ncbi.nlm.nih.gov/articles/PMC4310748/) does not establish how common the belief that a die remembers is. |
+| 17 | Framework coverage | **Partly resolved.** Line 314 still counts automatic breadcrumbs as data the child programs. The [variable standard](https://csteachers.org/wp-content/uploads/2025/03/csta-k-12-computer-science-standards-revised.pdf) requires storing and modifying data. |
+| 18 | Game references | **Resolved.** Lines 78–82 and 226 distinguish fastest from shortest and [fewer cards](https://legacy.thinkfun.com/wp-content/uploads/2014/09/Robot-1900-Instructions.pdf#page=12) from [limited program space](https://lightbot.com/Lightbot_HowDoesLightbotTeachProgramming.pdf#page=3). |
+| 19 | Teaching outcomes | **Partly resolved.** Lines 211 and 289 ask useful playtest questions. Lines 188–196 and 230 still present ease, fun and wanting tricks as outcomes. |
+| 20 | Colour distinctions | **Resolved.** Lines 162 and 251 pair colour with shape for chalk, keys and doors. |
+
+## New problems introduced by the revision
+
+### High severity
+
+| # | Lines | Problem and example | One-line fix |
+|---|---|---|---|
+| 1 | 104, 142 | **The chalk sensor writes chalk.** `chalk_here()` already marks the tile and returns `None`. I reproduced this in both Python libraries. | Name the sensor `is_chalked_here()` and retain `chalk_here()` for writing. |
+| 2 | 107, 331 | **The adjacent-exit sensor cannot choose the exit.** At a fork with the goal above and another opening beside it, `take_that_way()` stays put. See `rule_runner.gd:50–53`. | Add `step_to_exit()` alongside the sensor and include it in the estimate. |
+| 3 | 88, 122–123, 332–333 | **The recommended order breaks its own dependencies.** Both look-ahead sensors require facing, planned one prototype later. | Move facing before looking ahead, or define look-ahead using the incoming passage. |
+| 4 | 110, 170, 266 | **Signs have circular dependencies.** The sign requires the stored note, which requires the sign. The supposed Read action is actually a comparison. | Define the sign, a `read_sign()` action, stored message and comparison in dependency order. Follow `design/requirements.md:103–106`. |
+
+### Medium severity
+
+| # | Lines | Problem and example | One-line fix |
+|---|---|---|---|
+| 5 | 70 | **Chalk cannot seal every dead branch in a perfect maze.** At a junction with three ways on, every existing condition is false. I reproduced this with the documented working rule order. | Limit the promise to sealing entered branches and require a separate junction choice. |
+| 6 | 74 | **Turn back cannot unwind a stored route.** After two right steps, two `turn_back()` calls move left then right. Both Python libraries reproduce this. | Add an action that removes and follows the last stored return direction. |
+| 7 | 62, 75 | **The map requirements disagree.** Planning allegedly requires the whole map first, yet flood fill may discover it while walking. An unseen shortcut can change the shortest route. | Separate exploration from planning and qualify shortest paths by the known map. |
+| 8 | 222 | **An unconditional action and `else` behave differently.** After a successful `if`, an unconditional step runs while `else` does not. An isolated `else` is invalid Python. | Give unconditional actions and final `else` separate entries and estimates. |
+| 9 | 228 | **The Python examples omit the pass-ending operation.** Inside Repeat ×5, `break` discards the remaining rounds. The structure decision `ADR-0022:16–17` specifies `continue` for ending a pass. | Map function exit, next pass and loop exit to `return`, `continue` and `break` respectively. |
+| 10 | 240 | **Queue cancellation is described incorrectly.** A Go that moves once and then stalls retains queued Gos. `game_root.gd:387–420` totals changes across the whole Go. | Distinguish the last-pass loop check from the whole-Go queue check. |
+| 11 | 228, 231 | **Renumbering broke a plan reference.** `_meta/plans/bootstrap.md:376` points to S11 for multiple scouts. S11 now means ending execution, while S14 means two walkers. | Update the plan reference to S14 or preserve the previous identifier. |
+
+**Verification.** I read both supplied snapshots and compared the revision with the committed earlier draft. I checked the relevant decisions, design records, Godot code and Python libraries. Both Python implementations reproduced the reported examples.
+
+Unverified: Godot runtime behaviour, the full test suite, the four original research passes and the child's response to the proposed mechanics.
+
+No files changed. No delegation.
+tokens used
+88,787

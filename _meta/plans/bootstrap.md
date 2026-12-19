@@ -373,7 +373,7 @@ with a use-case class and a DTO (a plain copy of state passed between layers).
     explored, a side way passed by ("missed turn", with 4.15's look-back), the last
     unexplored crossroads (a stack), a dead end found far away.
   - Helpers ("little pets") sent down side ways to explore and report back: what they
-    see, what they bring back, and how many run at once (catalogue L7, S11).
+    see, what they bring back, and how many run at once (catalogue L7, S14).
   - Forward and back: going back to a known place, retracing, and what the hero must keep
     to do it.
   Inputs: `design/capabilities.md` (K and L families, the research ladder of memory),
