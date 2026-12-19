@@ -11,7 +11,7 @@ date_added: 2026-12-02
 
 | | |
 |---|---|
-| Phase | 0–3 done (3.4 parked, `ADR-0009`). Phase 4: experiments E1–E3 and rule cards built on 2026-12-03; execution model designed 2026-12-04 (`ADR-0013` to `ADR-0018`); 4.1k and 4.1l built 2026-12-04; outer-loop `/design` closed 2026-12-07 (`ADR-0021`, `ADR-0022`, review dispositioned); 4.1r, 4.1s, 4.1t, 4.1h and 4.1u built 2026-12-07; pushed up to `26a9ed9` 2026-12-08; 4.1v and 4.1w built 2026-12-07; Phase 6 done 2026-12-08; 4.1m, 4.1n, 4.1o, 4.1p, 4.1q, 4.6 and 4.7 built 2026-12-08; pushed up to `1b208d7` 2026-12-09; 4.8, 4.9 and 4.10 (the maze's difficulty, looks and lamp), 4.13 and 4.14 (the maze lab's buttons, new maze and sizes) built 2026-12-19; 4.15 (a look-back "missed" mark) put on the backlog; 4.18 and 4.19 (view angles, 3D peek) built and 4.16 (the capabilities catalogue) done 2026-12-19; the owner chose the capabilities roadmap (`ADR-0040`). Next: 4.21, the `/design` of the rule editor at scale, then the capability blocks 4.22 onward in order, one long session, each closed by a UX review. Still waiting on the owner's play: 4.1u to 4.1w, the "too late" mark and the maze lab (4.12) |
+| Phase | 0–3 done (3.4 parked, `ADR-0009`). Phase 4: experiments E1–E3 and rule cards built on 2026-12-03; execution model designed 2026-12-04 (`ADR-0013` to `ADR-0018`); 4.1k and 4.1l built 2026-12-04; outer-loop `/design` closed 2026-12-07 (`ADR-0021`, `ADR-0022`, review dispositioned); 4.1r, 4.1s, 4.1t, 4.1h and 4.1u built 2026-12-07; pushed up to `26a9ed9` 2026-12-08; 4.1v and 4.1w built 2026-12-07; Phase 6 done 2026-12-08; 4.1m, 4.1n, 4.1o, 4.1p, 4.1q, 4.6 and 4.7 built 2026-12-08; pushed up to `1b208d7` 2026-12-09; 4.8, 4.9 and 4.10 (the maze's difficulty, looks and lamp), 4.13 and 4.14 (the maze lab's buttons, new maze and sizes) built 2026-12-19; 4.15 (a look-back "missed" mark) put on the backlog; 4.18 and 4.19 (view angles, 3D peek) built and 4.16 (the capabilities catalogue) done 2026-12-19; the owner chose the capabilities roadmap (`ADR-0040`); 4.21, the rule editor at scale, designed 2026-12-19 (`ADR-0041`, `design/rule-editor.md`). Next: 4.21a and 4.21b, the editor's build, then the capability blocks 4.22 onward in order, one long session, each closed by a UX review. Still waiting on the owner's play: 4.1u to 4.1w, the "too late" mark and the maze lab (4.12) |
 | Working mode | Plan-wide `auto-start` since 2026-12-02 and backlog mode since 2026-12-08, both the owner's; what each allows and where each still stops is `vector-protocol.md`, Two shortcuts. Decisions taken on recommendation are listed below |
 | Where to work | `~/claude_projects/Nili game/`. Open sessions here and run `/start` |
 | Old folder | `~/PycharmProjects/nili-game` is the pre-scaffold clone. Not used any more; the owner may delete it once this folder is confirmed |
@@ -254,7 +254,9 @@ with a use-case class and a DTO (a plain copy of state passed between layers).
 - [ ] 4.1z Pictures for the loop and "otherwise" cards. The Repeat ×N, Repeat until stuck
   and "otherwise" controls were built as plain text and buttons to try the mechanics
   first (`ADR-0022`); they get a look of their own in the visual language
-  (`design/visual-language.md`, the method) after the teaching ladder (4.1x).
+  (`design/visual-language.md`, the method) after the teaching ladder (4.1x). Corrected
+  2026-12-19 (design-batch review): block 4.21a draws their prototype pictures; this block
+  revises them after play.
 - [ ] 4.1j The five-minute icon test with the player (`design/visual-language.md`, The
   method): show each picture and symbol alone, ask what it means.
 - [ ] 4.2 Recorder: queue moves, press Go, watch them run with the current step highlighted.
@@ -369,19 +371,24 @@ in brackets.
   Done 2026-12-19 (`ADR-0041`, taken on recommendation): `design/rule-editor.md`, three
   drawers by where a card goes, loops and "otherwise" as cards, values as chips, new cards
   marked, undo, and the UX checklist U1 to U16.
-- [ ] 4.21a `/build` the card box (`design/rule-editor.md`, sections 1, 2, 3 and 6): the
-  When, Do and Repeat & join drawers; a rule one card high, selected to show its icon
-  buttons; the bin while dragging; the "+ new rule" slot and the "?" half; the loop as a
-  bracket and "otherwise" as a card; undo; one card list in the code. Closes with the
-  editor play check updated and the UX checklist.
+- [ ] 4.21a `/build` the card box (`design/rule-editor.md`, sections 1, 2, 3 and 6): which
+  rules run; the When, Do and Repeat & join drawers; a rule one card high, selected to
+  show its icon buttons; the bin while dragging; the "+ new rule" slot and the "?" half;
+  the loop as a bracket (count still "−" and "+") and "otherwise" as a card, with
+  prototype pictures and vocabulary rows; Esc's order of jobs; undo; one card list in the
+  code. Closes with the editor play check updated and the UX checklist.
 - [ ] 4.21b `/build` values and new cards (sections 4 and 5): the chip and its picker, the
-  Repeat count first; hidden locked cards, "new" badges kept with progress; the lab's
-  "Cards: all | this maze's" switch.
+  Repeat count first; values kept in rules, undo, run events and telemetry; the maze's
+  list of cards in `LevelData`; locked cards in a kept program; the two "new" lists and
+  the progress save's new version; the lab's "Cards: all | this maze's" switch.
 - [ ] 4.22 Random choice at a crossroads (W4, D13, R3): "a crossroads" condition and "pick
   a way at random", a coin for two ways and an equal spinner for three or more. First, one
   way order shared by the game and both Python libraries, and seeded draws both reproduce,
   restarted on "Play again", each roll kept in the run's events; a test runs one program
-  in both and compares the moves.
+  in both and compares the moves. To settle in the block (design-batch review,
+  2026-12-19): where the seed comes from (proposed: the maze's seed and the attempt
+  number), and that a roll is drawn only when "pick a way" acts with two or more ways, so
+  one way or none uses no roll.
 - [ ] 4.23 Breadcrumbs (K1, W8): every tile walked gets a crumb, kept in the core and drawn
   on the board; "I was here before" reads visits before this arrival.
 - [ ] 4.24 The exit next to me (W10, D14): sense it, step onto it.
@@ -391,8 +398,9 @@ in brackets.
   first: turns must count as progress in "repeat until stuck" and the Go queue.
 - [ ] 4.26 Looking ahead (L2, then L1), after 4.20 decides `ADR-0011` and the lamp.
 - [ ] 4.27 The rest of the catalogue, family by family, each family its own block when it
-  starts: the remaining senses and actions (W, D), memory (K, with 4.20), structures (S),
-  the dice unlock (R3), execution (X2, X3), then world elements (E). Order to be set at the
+  starts: the remaining senses and actions (W, D), the compass (B2), the rest of looking
+  ahead (L3 to L9, with 4.20), memory (K, with 4.20), structures (S), the dice unlock
+  (R3), execution (X2, X3), then world elements (E). Order to be set at the
   end of 4.26.
 - [ ] 4.17 Mazes of other shapes: hex cells, rings, floors joined by ladders (the owner,
   2026-12-19: "it's still a grid"). On the backlog. The rules already work on any shape;

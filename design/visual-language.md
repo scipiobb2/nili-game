@@ -63,6 +63,12 @@ How a new mechanic gets its pictures, so the language stays one language:
 | Chalk here | A chalk stick drawing an X | Square (memory) | "chalk" | `chalk_here()` |
 | A rule | A card: WHEN half and DO half joined | Card | "rule" | `if ...:` |
 | Run the rules | A play triangle | Button | "Go" | (one pass of the rules, `ADR-0013`) |
+| Repeat ×N | A C-shaped bracket round the rules; on its head a circle of arrow and "×N" | Bracket (holding) | "repeat" | `for _ in range(N):` |
+| Repeat until stuck | The same bracket; on its head the circle of arrow and "stuck?" | Bracket | "until stuck" | `while not hero.stuck():` |
+| Otherwise | A tag joined by two short lines to the card above | Tag (joining) | "otherwise" | `elif` |
+| An unfinished half | A dashed outline with "?" | The half's own shape | "not finished" | `# rule N: not finished` |
+| The card box's tabs | Three buttons over the drawer: When, Do, Repeat & join | Button | "When", "Do", "Repeat & join" | — |
+| Edit buttons | Up and down arrows, a bin, a broken link (unjoin), a curved arrow (undo) | Icon | "up", "down", "bin", "unjoin", "undo" | — |
 | The bear's map | A rolled paper map | Item | "map" | (the route) |
 | Cut a detour | Scissors over a loop of path | Tool | "cut" | (an edit) |
 

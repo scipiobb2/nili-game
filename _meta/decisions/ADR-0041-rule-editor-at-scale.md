@@ -11,26 +11,43 @@ date_added: 2026-12-19
 forks and what was weighed.
 
 1. **The card box.** Three tabs, by where a card goes: When, Do, Repeat & join. Each opens
-   a drawer of only the unlocked cards, in sections by family (around me, memory, looking
-   ahead, chance and so on), in the catalogue's fixed order. No search box.
+   a drawer of only the cards the maze allows, in sections by family (around me, memory,
+   looking ahead, chance and so on), in the catalogue's stable relative order; the drawer
+   scrolls on its own. Only yes-or-no cards are conditions: a number sensor sits in a
+   Compare card's slot. No search box.
 2. **Where the drawer opens.** In Column, beside the column over the right of the maze, open
-   until closed (its tab, Esc or Done). In Workshop, beside the rules, always open.
-3. **Changing rules.** A rule is one card high. Tapping a rule selects it; only the
+   until closed (its tab, Done, or Esc when no Go plays). In Workshop, beside the rules,
+   always open. Esc stops a playing Go first, as today (`ADR-0021`); only when nothing plays
+   does it close a picker, a chosen card or the drawer.
+3. **Which rules run, and changing them.** A rule runs when it is switched on, finished
+   and not locked; any other rule is left out of checks, chains and the no-rules note, and
+   keeps its number. The whole rule card is the target for a When or Do card, whose role
+   picks the half; each card's targets, also for taps and an empty program, are a table in
+   the design. A rule is one card high. Tapping a rule selects it; only the
    selected rule shows icon buttons (up, down, unjoin, bin). A bin appears while
    dragging. A card dropped on the "+ new rule" slot starts a rule whose other half is a
    dashed "?"; Go skips it and shows "not finished"; the Code view shows a comment.
    "+ Add rule" goes.
 4. **Loops and "otherwise" are cards.** A loop is a C-shaped bracket round the whole list
-   (`ADR-0021`, `ADR-0024` unchanged), its count a value on the head. "Otherwise" is
-   dropped on a rule. The text buttons and the "otherwise" check box go.
+   (`ADR-0021`, `ADR-0024` unchanged), its count on the head: "−" and "+" icon buttons
+   first, a chip in block 4.21b. "Otherwise" is put on a rule. The text buttons and the
+   "otherwise" check box go. Their prototype pictures come with the build; block 4.1z
+   revises them after play.
 5. **Values are chips.** A number, a mark shape or a way sits on the card as a chip; tapping
    it opens a picker of allowed values; no typing; every card starts with a value. A value
    that changes the picture a lot (turn left, turn right) makes separate cards instead.
-6. **New cards.** Locked cards are hidden. A new card is marked "new" on its tab and in the
-   drawer until first placed. The maze lab shows every built card, with a switch "Cards:
-   all | this maze's".
+   A value is stored in the rule, in undo copies and in run events, and goes to telemetry
+   as a number or a fixed name.
+6. **New and locked cards.** A level may list the cards it allows; the lab's switch
+   "Cards: all | this maze's" defaults to all. Cards not allowed are hidden from the
+   drawer; a kept rule that holds one shows "locked" and does not run, and is never
+   deleted. "New" badges: hers last until she first places the card, the owner's until
+   the owner opens its drawer, kept in two separate lists; on the first launch every
+   existing card counts as seen; the progress save moves to a new version keeping honey.
 7. **Undo**, up to 20 edits, by a header button and Ctrl+Z.
-8. **One card list in the code** feeds the drawer, every view and the Python text.
+8. **One card list in the code** (`CardCatalogue`) feeds the drawer and every view. The
+   hero libraries stay separate Python files; each new card adds a stored case to their
+   check (`ADR-0031`).
 
 **Why.** The owner asked for a comfortable editor before many cards arrive (`ADR-0040`),
 and found today's loop line uncomfortable. The play check of 2026-12-19 shows two and a
@@ -54,7 +71,8 @@ at a time, icons over words, big targets, and tap beside drag for children.
 
 **Reversible?** Yes.
 
-**Questions for play.** Listed in `design/rule-editor.md`. Whether she finds, taps or
+**Questions for play.** Listed in `design/rule-editor.md`. Revised after the Codex
+design-batch review of 2026-12-19 (`_meta/audits/design-batch-review-2026-12-19-c/`). Whether she finds, taps or
 drags well is untested (core-rule 11).
 
 **Source.** Block 4.21, taken in backlog mode (`_meta/vector-protocol.md`) while the owner
