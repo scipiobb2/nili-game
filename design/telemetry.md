@@ -78,10 +78,10 @@ Optional, for debugging: `build_sha` (short commit), `content_version` (level pa
 
 | Event | When | Fields |
 |---|---|---|
-| `level_start` | A level begins or restarts | `level_id`, `attempt_id`, `entry`: `select`, `restart`, `next`; for a generated maze `maze_seed`, `maze_cols` and `maze_rows` (its size, which the maze lab can change; from 2026-12-19), and `maze_difficulty` when it has one (`ADR-0036`): with the level file and `config/maze.tres` of the build `app_version` names, they rebuild the maze; no `maze_difficulty` means the old maze (`-1`), and no size means the level file's |
+| `level_start` | A level begins or restarts | `level_id`, `attempt_id`, `entry`: `select`, `restart`, `next`; for a generated maze `maze_seed`, `maze_cols` and `maze_rows` (its size, which the maze lab can change; from 2026-12-19), `maze_version` (the version of the maze settings in `config/maze.tres`, `MazeConfig.generator_version`; from 2026-12-19), and `maze_difficulty` when it has one (`ADR-0036`): with the level file and the maze settings of that version, they rebuild the maze; no `maze_difficulty` means the old maze (`-1`), and no size means the level file's |
 | `level_win` | The hero reaches the goal | `level_id`, `attempt_id`, `steps_taken`, `attempt_elapsed_ms` |
 | `bear_scored` | The bear's walk ends and the route is scored (`ADR-0033`) | `level_id`, `attempt_id`, `stars` (1 to 3), `cuts`, `bear_cost`, `best_steps`; numbers and IDs only |
-| `level_fail` | An attempt ends without a win | `level_id`, `attempt_id`, `attempt_elapsed_ms`, `reason`: `restart`, `quit`, `blocked_cap`, `other` |
+| `level_fail` | An attempt ends without a win | `level_id`, `attempt_id`, `attempt_elapsed_ms`, `reason`: `restart`, `quit`, `blocked_cap`, `other` (also when the maze lab remakes the maze under an unfinished attempt, from 2026-12-19) |
 
 ### Manual moves (high volume)
 
