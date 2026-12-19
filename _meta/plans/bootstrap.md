@@ -355,7 +355,7 @@ owner prototype. Every block ends with a UX review of its screens (the play chec
 4.21's checklist, and the owner's play when available), not only the tests. Catalogue ids
 in brackets.
 
-- [ ] 4.21 `/design` the rule editor at scale (first, before any capability). How cards are
+- [x] 4.21 `/design` the rule editor at scale (first, before any capability). How cards are
   found and grouped as the set grows from 6 to about 70 (by family: when, do, memory,
   structures); how loops and other structures are added (today's loop line in edit mode
   is uncomfortable, the owner, 2026-12-19; a separate window with pictures was talked
@@ -366,6 +366,17 @@ in brackets.
   reviewed. Inputs: `ADR-0016`,
   `ADR-0023`, `ADR-0032`, `design/visual-language.md`, the edit-mode screens
   (`game/tests/visual/play-check-editor.md`).
+  Done 2026-12-19 (`ADR-0041`, taken on recommendation): `design/rule-editor.md`, three
+  drawers by where a card goes, loops and "otherwise" as cards, values as chips, new cards
+  marked, undo, and the UX checklist U1 to U16.
+- [ ] 4.21a `/build` the card box (`design/rule-editor.md`, sections 1, 2, 3 and 6): the
+  When, Do and Repeat & join drawers; a rule one card high, selected to show its icon
+  buttons; the bin while dragging; the "+ new rule" slot and the "?" half; the loop as a
+  bracket and "otherwise" as a card; undo; one card list in the code. Closes with the
+  editor play check updated and the UX checklist.
+- [ ] 4.21b `/build` values and new cards (sections 4 and 5): the chip and its picker, the
+  Repeat count first; hidden locked cards, "new" badges kept with progress; the lab's
+  "Cards: all | this maze's" switch.
 - [ ] 4.22 Random choice at a crossroads (W4, D13, R3): "a crossroads" condition and "pick
   a way at random", a coin for two ways and an equal spinner for three or more. First, one
   way order shared by the game and both Python libraries, and seeded draws both reproduce,
@@ -509,6 +520,8 @@ weighed; the owner reviews them together and may reverse any.
   (block 4.8).
 - `ADR-0037`: maze looks as style files, four looks, the order of later looks (block 4.9).
 - `ADR-0038`: the lamp as an owner prototype; the full map stays the default (block 4.10).
+- `ADR-0041`: the rule editor at scale: drawers by where a card goes, loops as cards,
+  values as chips, new cards marked, undo (block 4.21).
 
 ## Exit criteria
 

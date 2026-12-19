@@ -74,6 +74,9 @@ How a new mechanic gets its pictures, so the language stays one language:
 - **The log is a strip of icons that follows the view switch** (`ADR-0019`): arrows, an
   arrow with a stop bar for a bump, a chalk cross, a flag; words or code in those views;
   a key cap or a rule-number circle for the cause.
+- **The editor at scale** (`ADR-0041`, `design/rule-editor.md`): cards in three drawers
+  by where they go (When, Do, Repeat & join); loops as a C-shaped bracket; values as
+  chips on the card; new cards marked "new"; the UX checklist every capability uses.
 
 ## Built so far, 2026-12-03
 
