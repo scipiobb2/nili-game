@@ -411,9 +411,19 @@ in brackets.
   cases; play check `play-check-random.md`, record `records/2026-12-19-random.md`.
   Telemetry records the rolls nowhere yet: the run events keep them; whether a playtest
   needs them is for `design/telemetry.md` later.
-- [ ] 4.23 Breadcrumbs (K1, W8): every tile walked gets a crumb, kept in the core and drawn
+- [x] 4.23 Breadcrumbs (K1, W8): every tile walked gets a crumb, kept in the core and drawn
   on the board; "I was here before" reads visits before this arrival.
-- [ ] 4.24 The exit next to me (W10, D14): sense it, step onto it.
+  Done 2026-12-19: `Crumbs` (arrivals per tile, the start counted, a bump none, cleared on
+  restart); "been here" in the game and both library levels (`times_here()` in the body);
+  a dot per walked tile on the board, following the hero view; a "Memory" section in the
+  When drawer. Taken on recommendation: crumbs are always on and always shown, with no
+  card to switch them off; "been here" is false on the goal like every condition. Two
+  stored Python cases.
+- [x] 4.24 The exit next to me (W10, D14): sense it, step onto it.
+  Done 2026-12-19: "exit next to me" and "step to the exit" in the game and both library
+  levels (`is_exit(way)` in the body); a flag in the card pictures. Taken on
+  recommendation: chalk and the way back do not matter to these cards, since the exit is
+  never chalked and reaching it ends the pass. 305 tests; two stored Python cases.
 - [ ] 4.25 Facing and turns (B1, W5, W6, D4, D5, X1): a visible facing, "wall ahead / left /
   right", "step", "turn left / right", with "ways on" cards kept. Reopens `ADR-0010`:
   decide the start facing, a blocked step, and whether the arrow keys stay absolute. X1

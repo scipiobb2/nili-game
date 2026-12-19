@@ -28,7 +28,8 @@ RANDOM CHECK DONE
 
 | Shot | Pass when |
 |---|---|
-| `01-when-pictures` | "Around me" holds four cards; the fourth shows the hero, the way back dashed and arrows up, left and right |
+| `01-when-pictures` | "Around me" holds five cards; the fourth shows the hero, the way back dashed and arrows up, left and right; the fifth (block 4.24) a flag right of the hero. Under it a "Memory" section (block 4.23) holds "been here": the hero on a crumb, crumbs on the tiles round it, each crumb a dot big enough to see |
+| `01-do-pictures`, exit | "Move" has a third card (block 4.24): an arrow onto a flag |
 | `01-when-symbols` | The fourth card is a circle with a fork: one stem, two arrows |
 | `01-when-words` | The fourth card reads "crossroads" |
 | `01-when-code` | Each card shows its whole call, `at_crossroads()` included; none is cut off |
@@ -36,6 +37,7 @@ RANDOM CHECK DONE
 | `01-do-words`, `01-do-code` | "pick a way"; `pick_a_way()` whole |
 | `03-spinner` | Above the hero on the junction, a round spinner with three slices, each with its way's arrow (up, right, down); the right slice has a heavy rim and the pointer; rule 1 shows "yes" |
 | `04-code-view` | `if hero.at_crossroads():` and `hero.pick_a_way()` in the program |
+| `03-spinner`, `05-coin`, the board | A brown dot low on the left of every tile the hero walked (block 4.23), none on tiles it did not |
 | `05-coin` | On the rules check's T junction, a coin above the hero: a double rim and one arrow, pointing right |
 | every shot | Nothing cut off at the column's or drawer's edge; the picked way reads without colour (rim and pointer, or the coin's single arrow) |
 
