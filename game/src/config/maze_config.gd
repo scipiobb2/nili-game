@@ -36,6 +36,14 @@ class_name MazeConfig
 @export var decoy_weight: float = 2.0
 @export var dead_end_weight: float = 1.0
 
+@export_group("View angles")
+## How flat the Tilted and Diamond views squash the maze top to bottom (`ADR-0039`):
+## 1.0 is seen from straight above, smaller is a lower angle.
+@export var tilted_squash: float = 0.62
+@export var diamond_squash: float = 0.55
+## How tall walls stand in the Tilted and Diamond views, as a share of a tile.
+@export var wall_height: float = 0.45
+
 @export_group("Maze lab")
 ## Whether the "Maze lab" button shows. Off before she plays; the `I` key still opens it.
 @export var lab_button_visible: bool = true

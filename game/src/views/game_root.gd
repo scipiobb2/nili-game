@@ -98,6 +98,11 @@ var _pass_generation := 0
 var _shown_chalk: Array[Vector2i] = []
 ## The owner's test keys for the maze's difficulty, look and sight (blocks 4.8 to 4.10).
 var _maze_lab: MazeLab
+var _maze_config: MazeConfig
+## The angle the board is seen from (`ADR-0039`); the hero still moves along the grid.
+var _view := ViewAngle.new(ViewAngle.Kind.TOP, Transform2D.IDENTITY, 0.0)
+## The 3D sneak peek over the board (block 4.19), hidden until the lab shows it.
+var _maze_3d: Maze3DPeek
 
 @onready var _input_adapter: ManualInputAdapter = $ManualInputAdapter
 @onready var _world_view: WorldView = $WorldView
@@ -172,6 +177,7 @@ func _initialize_world(seed_mode: int = SEED_NEW_LEVEL) -> void:
 		_maze_lab.show_maze(_world, spec.maze_seed)
 	_stop_pass()
 	_fit_to_screen()
+	_show_peek_if_open()
 	_bear_view.hide_bear()
 	_log_strip.clear()
 
@@ -193,12 +199,20 @@ func _apply_layout() -> void:
 	_fit_to_screen()
 
 
-## Sizes the maze to the screen (levels with tile size 0), also after a window resize.
+## Sizes the maze to the screen (levels with tile size 0), also after a window resize, and
+## turns it to the lab's angle (`ADR-0039`): the turned maze, wall tops included, starts at
+## the margin. The 3D peek takes the same area.
 func _fit_to_screen() -> void:
 	var tile := _level_config.tile_size
+	var origin := _world_view.position
 	if tile <= 0.0:
 		tile = _fitted_tile_size(_world)
-		_world_view.position = Vector2(MARGIN, MARGIN)
+		var size := Vector2(_world.width, _world.height) * tile
+		origin = Vector2(MARGIN, MARGIN) - _view.screen_bounds(size, tile).position
+	_world_view.transform = Transform2D(_view.basis.x, _view.basis.y, origin)
+	if _maze_3d != null:
+		_maze_3d.position = Vector2(MARGIN, MARGIN)
+		_maze_3d.size = _available_area()
 	_world_view.tile_size = tile
 	_world_view.queue_redraw()
 	_hero_view.tile_size = tile
@@ -212,10 +226,17 @@ func _fit_to_screen() -> void:
 		_sync_hero_to_state()
 
 
+## The largest whole tile size at which the maze, turned to the lab's angle, fits.
 func _fitted_tile_size(world: GridWorld) -> float:
+	var available := _available_area()
+	var bounds := _view.screen_bounds(Vector2(world.width, world.height), 1.0).size
+	return maxf(floorf(minf(available.x / bounds.x, available.y / bounds.y)), MIN_TILE_SIZE)
+
+
+## The screen area left for the maze beside the program column and above the strip.
+func _available_area() -> Vector2:
 	var viewport := get_viewport_rect().size if is_inside_tree() else FALLBACK_VIEWPORT
-	var available := viewport - Vector2(_side_width + 2 * MARGIN, BOTTOM_RESERVED + MARGIN)
-	return maxf(floorf(minf(available.x / world.width, available.y / world.height)), MIN_TILE_SIZE)
+	return viewport - Vector2(_side_width + 2 * MARGIN, BOTTOM_RESERVED + MARGIN)
 
 
 func _load_level_data() -> LevelData:
@@ -830,9 +851,36 @@ func _build_maze_lab() -> void:
 	_maze_lab.difficulty_changed.connect(_rebuild_maze.unbind(1))
 	_maze_lab.size_changed.connect(_rebuild_maze.unbind(1))
 	_maze_lab.new_maze_requested.connect(_new_lab_maze)
-	_maze_lab.style_changed.connect(_world_view.set_style)
+	_maze_lab.style_changed.connect(_on_lab_style_changed)
 	_maze_lab.sight_changed.connect(_world_view.set_sight)
+	_maze_lab.view_changed.connect(_on_lab_view_changed)
+	_maze_config = config
+	# The 3D peek sits under the lab, so the lab's panel stays on top of it.
+	_maze_3d = Maze3DPeek.new()
+	$HUD.add_child(_maze_3d)
 	$HUD.add_child(_maze_lab)
+
+
+func _on_lab_style_changed(style: MazeStyle) -> void:
+	_world_view.set_style(style)
+	_show_peek_if_open()
+
+
+## Another angle (`ADR-0039`), or the 3D peek in place of the board (block 4.19).
+func _on_lab_view_changed(index: int) -> void:
+	var peek := index == MazeLab.VIEW_PEEK
+	_maze_3d.visible = peek
+	_world_view.visible = not peek
+	if not peek:
+		_view = ViewAngle.of(index, _maze_config)
+		_world_view.set_view(_view)
+	_fit_to_screen()
+	_show_peek_if_open()
+
+
+func _show_peek_if_open() -> void:
+	if _maze_3d.visible and _world != null:
+		_maze_3d.show_world(_world, _world_view.style, _hero_view, _world_view)
 
 
 ## The controls, always on screen under the maze.

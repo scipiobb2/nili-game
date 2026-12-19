@@ -1,6 +1,6 @@
 # Play check: the maze lab
 
-The visual half of the maze tests (blocks 4.8 to 4.10, 4.13 and 4.14; `ADR-0036` to `ADR-0038`). The
+The visual half of the maze tests (blocks 4.8 to 4.10, 4.13, 4.14, 4.18 and 4.19; `ADR-0036` to `ADR-0038`). The
 automated tests prove what the generator, the lamp and the lab decide; this check proves
 the screen shows it. Controls are mapped in `game-screen-map.md`.
 
@@ -13,8 +13,8 @@ From the repository root. A game window opens for about 15 seconds.
 ```
 
 The driver prints `LAB DIFFICULTY 80`, `LAB DIFFICULTY 20`, `STYLE Sketch`,
-`SIGHT lamp only, 3`, `LAB SIZE 35 x 20`, `NEW MAZE GREYED true SEED KEPT true`, and ends with
-`PLAY CHECK DONE at 1,1`. Any other value is a fail
+`SIGHT lamp only, 3`, `LAB SIZE 35 x 20`, `NEW MAZE GREYED true SEED KEPT true`, `COMPASS SHOWN true`, `DIAMOND STYLE Hedge`, `PEEK WALLS 572 OF 572`, and ends with
+`PLAY CHECK DONE at 1,3`. Any other value is a fail
 before looking at the shots.
 
 ## Look at, and what counts as a pass
@@ -36,6 +36,12 @@ before looking at the shots.
 | `m10-lamp-only-3` | Panel closed; only the lit patch shows; the start tiles are black again. The driver prints `SIGHT lamp only, 3` |
 | `m11-size-35x20` | A larger, finer maze filling the same area; the panel reads "35 x 20, lab" with Bigger greyed, "▶ Full map", and the measures of the new maze |
 | `m12-new-maze-greyed` | The same maze as `m11` (this level fixes seed 4242); "New maze" greyed beside "seed 4242, fixed" |
+| `m13-view-tilted` | The 21 x 12 maze squashed top to bottom; walls stand up with lighter tops and darker near sides; the hero two tiles down from the start |
+| `m13-view-tilted-grey` | Floor, wall tops and wall sides read as three levels of grey |
+| `m14-view-diamond` | The maze turned to a diamond with standing walls; beside "Maze lab ▲" a compass with Up pointing up and right, Right down and right |
+| `m15-view-diamond-hedge` | The same diamond in the Hedge look: flat green strokes, turned, no standing walls |
+| `m16-3d-peek` | The maze in 3D: shaded grey blocks on a light floor, seen at a slant, a blue goal post; the yellow hero ball near the start corner |
+| `m17-3d-peek-turned` | Two seconds later, the camera has circled: the same maze from another side |
 | every shot | The speed row is at the top of the right column; the rule cards are as before |
 
 ## Records

@@ -37,6 +37,7 @@ const WAY_BACK_INSET := 0.12
 var _way_back := NO_WAY_BACK
 var _painter: WallPainter
 var _sight := Sight.new()
+var _view := ViewAngle.new(ViewAngle.Kind.TOP, Transform2D.IDENTITY, 0.0)
 ## The tile the lamp was last at; it follows the hero view as it walks.
 var _lamp_tile := NO_WAY_BACK
 
@@ -116,12 +117,52 @@ func _draw() -> void:
 	_ensure_style()
 
 	_draw_tiles()
-	_painter.paint(self, _walls, tile_size, style)
+	if not draws_raised_walls():
+		_painter.paint(self, _walls, tile_size, style)
 	_draw_goal()
 	_draw_way_back()
 	_draw_chalk()
 	_draw_route()
 	_draw_fog()
+	# Standing walls come last, far first, so they cover the floor behind them; walls the
+	# lamp hides are left out, or their tops would show through the fog.
+	if draws_raised_walls():
+		_painter.paint_raised(
+			self, raised_walls_in_order(), tile_size, style, _view.wall_lift(tile_size)
+		)
+
+
+## Turns the drawing to another angle (`ADR-0039`); the caller places and sizes it.
+func set_view(view: ViewAngle) -> void:
+	_view = view
+	queue_redraw()
+
+
+func get_view() -> ViewAngle:
+	return _view
+
+
+## Whether walls are drawn standing up: a tilted view and a painter that can.
+func draws_raised_walls() -> bool:
+	_ensure_style()
+	return not _view.is_flat() and _painter.can_raise()
+
+
+## The walls to draw standing up: those the lamp shows, far ones first.
+func raised_walls_in_order() -> Array[Vector2i]:
+	var shown: Array[Vector2i] = []
+	for wall in _walls:
+		if not _sight.is_hidden(wall):
+			shown.append(wall)
+	var view := _view
+	var half := Vector2(0.5, 0.5)
+	shown.sort_custom(
+		func(a: Vector2i, b: Vector2i):
+			var depth_a := view.depth(Vector2(a) + half)
+			var depth_b := view.depth(Vector2(b) + half)
+			return depth_a < depth_b or (depth_a == depth_b and a.x < b.x)
+	)
+	return shown
 
 
 func _draw_fog() -> void:

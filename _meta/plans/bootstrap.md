@@ -350,6 +350,14 @@ with a use-case class and a DTO (a plain copy of state passed between layers).
   the work is a cells-and-links world model (generator, movement, path finding, analyzer,
   lamp), controls for more than four directions, and direction-free log, code and card
   pictures (`ADR-0037`, corrected). Several blocks; plan it before building.
+- [x] 4.18 View angles in the maze lab (the owner, 2026-12-19). Done 2026-12-19
+  (`ADR-0039`): Top, Tilted and Diamond, walls standing up in the Blocks look, a key
+  compass in the Diamond view; tunables in `config/maze.tres`. Tests seen to fail on
+  planted breaks; play-check shots m13 to m15.
+- [x] 4.19 A 3D sneak peek (the owner, 2026-12-19). Done 2026-12-19 (`ADR-0039`): the lab's
+  "3D peek" builds the maze from blocks with a circling camera and a hero ball that follows
+  play. A look only; a full 3D game would rebuild every board view in 3D (several blocks).
+  Shots m16 and m17.
 - [ ] 4.12 Play the maze lab (the owner): harder mazes, the four looks and the lamp. Then
   tune `config/maze.tres`, nominate looks and sights to try further, or reverse any of
   `ADR-0036` to `ADR-0038`. Which level she meets them on is the teaching ladder's (4.1x).

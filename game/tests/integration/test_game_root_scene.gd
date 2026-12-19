@@ -1238,3 +1238,37 @@ func test_lab_keys_change_the_look_and_the_sight():
 	world_view._process(0.0)
 	assert_true(world_view.get_sight().is_hidden(goal), "a new run forgets it")
 	game_root.free()
+
+
+# Blocks 4.18 and 4.19 (`ADR-0039`): each angle turns the board and keeps it, wall tops
+# included, inside the area beside the program; the 3D peek covers that area instead.
+func test_lab_views_turn_the_board_and_keep_it_on_screen():
+	var scene: PackedScene = load("res://src/views/game_root.tscn")
+	var game_root: Node2D = scene.instantiate()
+	var level := LevelData.new()
+	level.maze_cols = 21
+	level.maze_rows = 12
+	level.maze_seed = 7
+	level.tile_size = 0.0
+	game_root.level_data = level
+	game_root.telemetry_enabled = false
+	game_root.progress_directory = "user://test_progress"
+	game_root._ready()
+	var lab: MazeLab = game_root._maze_lab
+	var board: WorldView = game_root._world_view
+	var area := Rect2(Vector2(game_root.MARGIN, game_root.MARGIN), game_root._available_area())
+	for kind in [ViewAngle.Kind.TOP, ViewAngle.Kind.TILTED, ViewAngle.Kind.DIAMOND]:
+		lab.get_view_buttons()[kind].pressed.emit()
+		var size := Vector2(game_root._world.width, game_root._world.height) * board.tile_size
+		var shown: Rect2 = game_root._view.screen_bounds(size, board.tile_size)
+		shown.position += board.position
+		assert_eq(board.transform.x, game_root._view.basis.x, "turned: %d" % kind)
+		assert_true(area.grow(0.5).encloses(shown), "on screen: %d" % kind)
+	lab.get_view_buttons()[MazeLab.VIEW_PEEK].pressed.emit()
+	assert_true(game_root._maze_3d.visible)
+	assert_false(board.visible, "the peek covers the board")
+	assert_eq(game_root._maze_3d.wall_count(), game_root._world.get_walls().size())
+	lab.get_view_buttons()[ViewAngle.Kind.TOP].pressed.emit()
+	assert_false(game_root._maze_3d.visible)
+	assert_true(board.visible)
+	game_root.free()

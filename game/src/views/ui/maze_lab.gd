@@ -14,6 +14,9 @@ signal size_changed(size: Vector2i)
 signal new_maze_requested
 signal style_changed(style: MazeStyle)
 signal sight_changed(sight: Sight)
+## Another angle, or the 3D peek (`ADR-0039`, blocks 4.18 and 4.19): an index into
+## `VIEW_LABELS`; `VIEW_PEEK` is the 3D peek, the others are `ViewAngle.Kind` values.
+signal view_changed(index: int)
 
 ## The looks, in order (`ADR-0037`).
 const STYLE_PATHS: Array[String] = [
@@ -32,6 +35,9 @@ const SIGHT_ORDER: Array[Sight.Mode] = [
 	Sight.Mode.FULL, Sight.Mode.LAMP_REMEMBERED, Sight.Mode.LAMP_ONLY
 ]
 const SIGHT_LABELS: Array[String] = ["Full map", "Lamp, remembered", "Lamp only"]
+## The View row: the three angles in `ViewAngle.Kind` order, then the 3D peek.
+const VIEW_LABELS: Array[String] = ["Top", "Tilted", "Diamond", "3D peek"]
+const VIEW_PEEK := 3
 ## Marks the chosen button in each row, so the choice reads without colour.
 const CHOSEN_MARK := "▶ "
 const FONT_SIZE := 15
@@ -53,6 +59,9 @@ var _maze_seed := 0
 var _style_index := 0
 var _sight_index := 0
 var _lamp_index := 1
+var _view_index := 0
+var _view_buttons: Array[Button] = []
+var _compass: ViewCompass
 var _can_remake := true
 var _metrics: MazeMetrics
 
@@ -239,6 +248,29 @@ func choose_lamp(index: int) -> void:
 	sight_changed.emit(make_sight())
 
 
+## Another angle (`ADR-0039`) or the 3D peek. The compass beside the "Maze lab" button shows
+## where the arrow keys go in the Diamond view.
+func choose_view(index: int) -> void:
+	_view_index = posmod(index, VIEW_LABELS.size())
+	var flat := _view_index == VIEW_PEEK
+	_compass.set_view(ViewAngle.of(_view_index if not flat else ViewAngle.Kind.TOP, _config))
+	_compass.visible = _view_index == ViewAngle.Kind.DIAMOND
+	_refresh()
+	view_changed.emit(_view_index)
+
+
+func get_view_index() -> int:
+	return _view_index
+
+
+func get_view_buttons() -> Array[Button]:
+	return _view_buttons
+
+
+func get_compass() -> ViewCompass:
+	return _compass
+
+
 ## Handles a shortcut key.
 ##
 ## Args:
@@ -360,6 +392,10 @@ func _build() -> void:
 		_lamp_buttons.append(_button(str(_config.lamp_radii[index]), choose_lamp.bind(index)))
 	rows.add_child(_row("Lamp size", _lamp_buttons))
 
+	for index in VIEW_LABELS.size():
+		_view_buttons.append(_button(VIEW_LABELS[index], choose_view.bind(index)))
+	rows.add_child(_row("View", _view_buttons))
+
 	_measures = _label("")
 	rows.add_child(_measures)
 	var shortcuts := _label(SHORTCUTS)
@@ -368,8 +404,13 @@ func _build() -> void:
 	add_child(_panel)
 
 	_open_button = _button(OPEN_TEXT, toggle_panel)
-	_open_button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	add_child(_open_button)
+	_open_button.size_flags_vertical = Control.SIZE_SHRINK_END
+	_compass = ViewCompass.new()
+	_compass.visible = false
+	var bottom := HBoxContainer.new()
+	bottom.add_child(_open_button)
+	bottom.add_child(_compass)
+	add_child(bottom)
 
 
 func _row(title: String, controls: Array) -> HBoxContainer:
@@ -426,6 +467,8 @@ func _refresh() -> void:
 	for index in _lamp_buttons.size():
 		_mark(_lamp_buttons[index], str(_config.lamp_radii[index]), index == _lamp_index)
 		_lamp_buttons[index].disabled = SIGHT_ORDER[_sight_index] == Sight.Mode.FULL
+	for index in _view_buttons.size():
+		_mark(_view_buttons[index], VIEW_LABELS[index], index == _view_index)
 	_measures.text = "\n".join(_metrics.describe()) if _metrics != null else ""
 	_open_button.text = CLOSE_TEXT if _panel.visible else OPEN_TEXT
 

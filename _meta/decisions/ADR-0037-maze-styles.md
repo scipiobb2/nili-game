@@ -38,7 +38,9 @@ is for the teaching ladder (4.1x) and the art sources.
   rule-card pictures name compass directions. Block 4.17.
 - Point of view stays top-down for these prototypes: it is the maze-book standard and
   fits plan-then-run. That isometric or three-quarter views would hide tiles she needs to
-  plan is a hypothesis, not a finding (core-rule 11).
+  plan is a hypothesis, not a finding (core-rule 11). Since 2026-12-19 the maze lab also
+  offers Tilted and Diamond views and a 3D peek for the owner to try (`ADR-0039`); Top
+  stays the default.
 
 **Why.** The owner, 2026-12-19: the clean drawing makes mazes easy, maze books look more
 interesting and harder, and they want a stack of designs and a way to deliver them.
