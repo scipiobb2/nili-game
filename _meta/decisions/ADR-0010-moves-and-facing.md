@@ -10,6 +10,11 @@ date_added: 2026-12-03
 > **Amended 2026-12-08 by `ADR-0030`:** the rules no longer read facing. Their "way back"
 > is the tile the hero came from, so a bump changes nothing for them. Facing still follows
 > every attempt and waits for interactions with the tile in front.
+>
+> **Reopened in part 2026-12-19 by `ADR-0040`:** the owner chose a visible facing with
+> turns and "left, ahead, right" cards beside the "ways on" cards. "No turn-and-forward
+> movement" no longer holds once that block is built; absolute moves stay for now, and
+> whether the arrow keys stay absolute is decided in that block.
 
 **Decision.** Movement uses absolute commands: `move_up`, `move_down`, `move_left`,
 `move_right`, matching the arrow keys (`ADR-0008`). There is no turn-and-forward
