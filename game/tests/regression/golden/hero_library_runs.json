@@ -434,6 +434,41 @@
 			"program": "# Go runs these once, top to bottom.\nif hero.been_here():\n    hero.chalk_here()",
 			"round_limit": 30,
 			"seed": 0
+		},
+		{
+			"effects": [
+				"move right (1, 1)",
+				"move right (2, 1)"
+			],
+			"gos": 1,
+			"keys": [
+				"right"
+			],
+			"maze": [
+				"#.#",
+				"S.G",
+				"#.#"
+			],
+			"name": "at a crossroads beside the exit the walker waits and the exit card steps out",
+			"program": "# Go runs these once, top to bottom.\nif hero.only_one_way_on():\n    hero.take_that_way()\nif hero.exit_next_to_me():\n    hero.step_to_exit()",
+			"round_limit": 30,
+			"seed": 0
+		},
+		{
+			"effects": [
+				"move right (1, 0)"
+			],
+			"gos": 1,
+			"keys": [
+				"right"
+			],
+			"maze": [
+				"S...G"
+			],
+			"name": "with no exit next to it the exit card does nothing",
+			"program": "# Go runs these once, top to bottom.\nif hero.exit_next_to_me():\n    hero.step_to_exit()",
+			"round_limit": 30,
+			"seed": 0
 		}
 	]
 }

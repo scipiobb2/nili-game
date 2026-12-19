@@ -26,6 +26,13 @@ class Givens(FullHero):
         ways = self.ways_on()
         return ways[0] if len(ways) == 1 else None
 
+    def exit_way(self) -> Way | None:
+        """The way to the exit when it is next to the hero; else None."""
+        for way in self.DIRECTIONS:
+            if self.is_exit(way):
+                return way
+        return None
+
     def any_way_on(self) -> Way | None:
         """One of the ways on: the only one, or one by the dice; None when there is none."""
         ways = self.ways_on()

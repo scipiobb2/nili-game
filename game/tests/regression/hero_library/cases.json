@@ -165,6 +165,24 @@
 			"loop": "none",
 			"repeat": 0,
 			"gos": 1
+		},
+		{
+			"name": "at a crossroads beside the exit the walker waits and the exit card steps out",
+			"maze": ["#.#", "S.G", "#.#"],
+			"keys": ["right"],
+			"rules": [["only_one_way_on", "take_that_way", false], ["exit_next_to_me", "step_to_exit", false]],
+			"loop": "none",
+			"repeat": 0,
+			"gos": 1
+		},
+		{
+			"name": "with no exit next to it the exit card does nothing",
+			"maze": ["S...G"],
+			"keys": ["right"],
+			"rules": [["exit_next_to_me", "step_to_exit", false]],
+			"loop": "none",
+			"repeat": 0,
+			"gos": 1
 		}
 	]
 }

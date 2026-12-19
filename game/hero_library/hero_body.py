@@ -132,6 +132,10 @@ class HeroBody:
         """Whether the tile that way is open."""
         return self.maze.is_open(self._next(way))
 
+    def is_exit(self, way: Way) -> bool:
+        """Whether the tile that way is the exit."""
+        return self._next(way) == self.maze.goal
+
     def is_chalked(self, way: Way) -> bool:
         """Whether the tile that way carries a chalk mark."""
         return self._next(way) in self._marks

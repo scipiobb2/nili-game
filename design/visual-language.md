@@ -67,6 +67,8 @@ first draft's shorter words were never built.
 | Turn back | A U-turn arrow | Arrow | "turn back" | `turn_back()` |
 | Chalk here | A chalk stick drawing an X | Square (memory) | "chalk it" | `chalk_here()` |
 | A crossroads (block 4.22) | Hero with the way back dashed and three arrows out: up, left, right; symbol a fork | Round: a 3x3 picture | "crossroads" | `at_crossroads()` |
+| The exit next to me (block 4.24) | Hero with the way back dashed, open tiles round it and a flag on the right; symbol a flag in a circle | Round: a 3x3 picture | "exit next to me" | `exit_next_to_me()` |
+| Step to the exit (block 4.24) | An arrow onto a flag | Arrow (moving) | "step to the exit" | `step_to_exit()` |
 | A breadcrumb (block 4.23) | A small dot low on the left of every tile the hero has stood on | Dot (memory) | — | (the crumbs, `Crumbs`) |
 | Been here (block 4.23) | Hero standing on a crumb, crumbs on the tiles round it; symbol a crumb in a circle of arrow | Round: a 3x3 picture | "been here" | `been_here()` |
 | Pick a way (block 4.22) | A spinner: a circle in three slices and a pointer | Arrow (moving) | "pick a way" | `pick_a_way()` |

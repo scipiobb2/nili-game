@@ -8,6 +8,8 @@
 # - any_way_on(): one way on, by the
 #   dice when there are more
 # - times_here(): visits to this tile
+# - exit_way(): the way to the exit
+#   next to me, or None
 # - back(): the way it came from
 # - move(way) and chalk()
 from child_givens import Givens
@@ -40,6 +42,11 @@ class Hero(Givens):
             return False
         return self.times_here() >= 2
 
+    def exit_next_to_me(self):
+        if self.at_goal():
+            return False
+        return self.exit_way() is not None
+
     def take_that_way(self):
         if self.count_ways_on() == 1:
             self.move(self.one_way_on())
@@ -50,6 +57,10 @@ class Hero(Givens):
 
     def chalk_here(self):
         self.chalk()
+
+    def step_to_exit(self):
+        if self.exit_way() is not None:
+            self.move(self.exit_way())
 
     def pick_a_way(self):
         way = self.any_way_on()

@@ -39,13 +39,14 @@ const UNFINISHED_MARK := "?"
 
 ## The situation each condition stands for, as a 3x3 picture with the hero in the middle,
 ## facing up. "#" wall, "." open, "^" "<" ">" a way on (an arrow that way), "b" the way back
-## (dashed), "x" chalk, "c" a breadcrumb, "K" the hero on a breadcrumb.
+## (dashed), "x" chalk, "c" a breadcrumb, "K" the hero on a breadcrumb, "G" the exit (a flag).
 const PICTURES := {
 	Rule.CONDITION_ONE_WAY_ON: ["#^#", "#H#", "#b#"],
 	Rule.CONDITION_DEAD_END: ["###", "#H#", "#b#"],
 	Rule.CONDITION_LEADS_NOWHERE: ["#x#", "xHx", "#b#"],
 	Rule.CONDITION_AT_CROSSROADS: ["#^#", "<H>", "#b#"],
 	Rule.CONDITION_BEEN_HERE: ["#c#", "cKc", "#c#"],
+	Rule.CONDITION_EXIT_NEXT_TO_ME: ["#.#", ".HG", "#b#"],
 }
 ## The arrow each way-on mark draws, from the tile's centre.
 const PICTURE_ARROWS := {"^": Vector2.UP, "<": Vector2.LEFT, ">": Vector2.RIGHT}
@@ -411,6 +412,8 @@ func _draw_picture(condition: String, rect: Rect2, alpha: float) -> void:
 					)
 				"x":
 					_cross(tile.grow(-cell * 0.25), Color(CHALK, alpha))
+				"G":
+					_flag(tile.grow(-cell * 0.15), alpha)
 				"c":
 					draw_circle(
 						tile.position + Vector2(0.22, 0.78) * cell,
@@ -459,6 +462,8 @@ func _draw_symbol(condition: String, rect: Rect2, alpha: float) -> void:
 			)
 		Rule.CONDITION_LEADS_NOWHERE:
 			_cross(Rect2(centre - Vector2(r, r) * 0.5, Vector2(r, r)), Color(CHALK, alpha))
+		Rule.CONDITION_EXIT_NEXT_TO_ME:
+			_flag(Rect2(centre - Vector2(r, r) * 0.55, Vector2(r, r) * 1.1), alpha)
 		Rule.CONDITION_BEEN_HERE:
 			# A crumb and a circle of arrow: here again.
 			draw_circle(centre, r * 0.18, Color(CRUMB, alpha))
@@ -497,6 +502,15 @@ func _draw_action(action: String, rect: Rect2, alpha: float) -> void:
 			)
 		Rule.ACTION_CHALK_HERE:
 			_cross(Rect2(centre - Vector2(h, h) * 0.7, Vector2(h, h) * 1.4), Color(CHALK, alpha))
+		Rule.ACTION_STEP_TO_EXIT:
+			# An arrow onto a flag.
+			_arrow(
+				centre + Vector2(-h, h * 0.4),
+				centre + Vector2(0, h * 0.4),
+				Color(ARROW, alpha),
+				4.0
+			)
+			_flag(Rect2(centre + Vector2(h * 0.1, -h), Vector2(h, h * 1.6)), alpha)
 		Rule.ACTION_PICK_A_WAY:
 			# A spinner: three equal slices and a pointer.
 			draw_arc(centre, h, 0, TAU, 32, Color(INK, alpha), 3.0)
@@ -573,6 +587,20 @@ func _arrow(from: Vector2, to: Vector2, color: Color, width: float) -> void:
 	var back := (from - to).normalized() * maxf(width * 2.5, 6.0)
 	draw_line(to, to + back.rotated(0.5), color, width)
 	draw_line(to, to + back.rotated(-0.5), color, width)
+
+
+## The exit's flag: a pole and a triangle, drawn in ink so it reads without colour.
+func _flag(rect: Rect2, alpha: float) -> void:
+	var pole_x := rect.position.x + rect.size.x * 0.25
+	draw_line(Vector2(pole_x, rect.position.y), Vector2(pole_x, rect.end.y), Color(INK, alpha), 2.5)
+	var cloth := PackedVector2Array(
+		[
+			Vector2(pole_x, rect.position.y),
+			Vector2(rect.end.x, rect.position.y + rect.size.y * 0.25),
+			Vector2(pole_x, rect.position.y + rect.size.y * 0.5),
+		]
+	)
+	draw_colored_polygon(cloth, Color(INK, alpha))
 
 
 func _cross(rect: Rect2, color: Color) -> void:

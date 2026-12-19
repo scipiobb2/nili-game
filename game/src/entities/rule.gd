@@ -11,12 +11,15 @@ const CONDITION_LEADS_NOWHERE := "leads_nowhere"
 const CONDITION_AT_CROSSROADS := "at_crossroads"
 ## A crumb from an earlier visit is on this tile (catalogue W8, block 4.23).
 const CONDITION_BEEN_HERE := "been_here"
+## The exit is on a tile next to the hero (catalogue W10, block 4.24).
+const CONDITION_EXIT_NEXT_TO_ME := "exit_next_to_me"
 const CONDITIONS: Array[String] = [
 	CONDITION_ONE_WAY_ON,
 	CONDITION_DEAD_END,
 	CONDITION_LEADS_NOWHERE,
 	CONDITION_AT_CROSSROADS,
 	CONDITION_BEEN_HERE,
+	CONDITION_EXIT_NEXT_TO_ME,
 ]
 
 const ACTION_TAKE_THAT_WAY := "take_that_way"
@@ -24,15 +27,23 @@ const ACTION_TURN_BACK := "turn_back"
 const ACTION_CHALK_HERE := "chalk_here"
 ## One of the ways on, by the dice (catalogue D13, block 4.22).
 const ACTION_PICK_A_WAY := "pick_a_way"
+## Steps onto the exit next to the hero (catalogue D14, block 4.24).
+const ACTION_STEP_TO_EXIT := "step_to_exit"
 const ACTIONS: Array[String] = [
-	ACTION_TAKE_THAT_WAY, ACTION_TURN_BACK, ACTION_CHALK_HERE, ACTION_PICK_A_WAY
+	ACTION_TAKE_THAT_WAY,
+	ACTION_TURN_BACK,
+	ACTION_CHALK_HERE,
+	ACTION_PICK_A_WAY,
+	ACTION_STEP_TO_EXIT
 ]
 ## An empty half: a rule started from one card, the other half still to choose
 ## (`ADR-0041`). It is drawn as a dashed "?" and never runs.
 const EMPTY := ""
 
 ## Actions that move the hero; a move ends the step.
-const MOVING_ACTIONS: Array[String] = [ACTION_TAKE_THAT_WAY, ACTION_TURN_BACK, ACTION_PICK_A_WAY]
+const MOVING_ACTIONS: Array[String] = [
+	ACTION_TAKE_THAT_WAY, ACTION_TURN_BACK, ACTION_PICK_A_WAY, ACTION_STEP_TO_EXIT
+]
 
 var condition: String
 var action: String

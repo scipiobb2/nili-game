@@ -1,10 +1,10 @@
 # The hero's library, full level.
 # Every rule card's code is defined here,
 # down to the hero's body:
-# is_open, is_chalked, back, move,
-# chalk, at_goal, stuck, roll (the
-# dice: 0 up to sides - 1) and
-# times_here (the crumbs: visits).
+# is_open, is_exit, is_chalked,
+# back, move, chalk, at_goal, stuck,
+# roll (the dice: 0 up to sides - 1)
+# and times_here (the crumbs).
 from hero_body import HeroBody
 
 
@@ -47,6 +47,11 @@ class Hero(HeroBody):
             return False
         return len(self.ways_on()) >= 2
 
+    def exit_next_to_me(self):
+        if self.at_goal():
+            return False
+        return any(self.is_exit(way) for way in self.DIRECTIONS)
+
     def been_here(self):
         # This visit is one; before makes two.
         if self.at_goal():
@@ -64,6 +69,12 @@ class Hero(HeroBody):
 
     def chalk_here(self):
         self.chalk()
+
+    def step_to_exit(self):
+        for way in self.DIRECTIONS:
+            if self.is_exit(way):
+                self.move(way)
+                return
 
     def pick_a_way(self):
         ways = self.ways_on()

@@ -43,6 +43,8 @@ func holds(
 			return ways_on(world, chalk, tile, way_back).is_empty()
 		Rule.CONDITION_AT_CROSSROADS:
 			return ways_on(world, chalk, tile, way_back).size() >= 2
+		Rule.CONDITION_EXIT_NEXT_TO_ME:
+			return exit_way(world, tile) != Vector2i.ZERO
 		Rule.CONDITION_BEEN_HERE:
 			# This arrival is one visit; an earlier one makes two.
 			return crumbs != null and crumbs.visits(tile) >= 2
@@ -75,6 +77,18 @@ func move_for(
 			var ways := ways_on(world, chalk, tile, way_back)
 			if ways.size() == 1:
 				return ways[0]
+		Rule.ACTION_STEP_TO_EXIT:
+			return exit_way(world, tile)
+	return Vector2i.ZERO
+
+
+## The way to the exit when it is on a tile next to `tile`, else `Vector2i.ZERO` (block
+## 4.24). Chalk and the way back do not matter: the exit is never chalked.
+func exit_way(world: GridWorld, tile: Vector2i) -> Vector2i:
+	for direction in WAY_ORDER:
+		var next := tile + direction
+		if world.is_goal(GridPos.new(next.x, next.y)):
+			return direction
 	return Vector2i.ZERO
 
 

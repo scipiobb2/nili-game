@@ -164,7 +164,14 @@ func test_the_card_box_opens_one_drawer_at_a_time_in_catalogue_order():
 	var keys := []
 	for piece in panel.get_pieces():
 		keys.append(piece.key)
-	assert_eq(keys, Rule.ACTIONS, "the Do cards in catalogue order")
+	var expected := []
+	for card in CardCatalogue.new().for_role(Card.ROLE_DO):
+		expected.append(card.key)
+	assert_eq(keys, expected, "the Do cards in the card list's order, section by section")
+	assert_eq(
+		keys.slice(0, 3),
+		[Rule.ACTION_TAKE_THAT_WAY, Rule.ACTION_TURN_BACK, Rule.ACTION_STEP_TO_EXIT]
+	)
 	box.get_tab(Card.ROLE_DO).pressed.emit()
 	assert_false(box.is_drawer_open(), "a second tap on its tab closes it")
 	panel.free()
