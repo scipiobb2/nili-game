@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="MazeConfig" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/config/maze_config.gd" id="1_cfg"]
+
+[resource]
+script = ExtResource("1_cfg")
+candidates = 12
+newest_chance_easy = 1.0
+newest_chance_hard = 0.5
+farthest_goal_from = 30
+decoy_from = 60
+decoy_min_depth = 12
+decoy_radius = 4
+tortuosity_cap = 4.0
+decisions_cap = 30
+deepest_branch_cap = 60
+decoy_cap = 40
+dead_end_cap = 0.12
+tortuosity_weight = 1.0
+decisions_weight = 2.0
+deepest_branch_weight = 2.0
+decoy_weight = 2.0
+dead_end_weight = 1.0
+lab_difficulty_step = 10
+lamp_radii = Array[int]([1, 2, 3, 5])

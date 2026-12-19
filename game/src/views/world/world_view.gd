@@ -2,12 +2,15 @@ extends Node2D
 class_name WorldView
 
 @export var tile_size: float = 64.0
-## Dark walls on a light, paper-like floor, as in a maze book; the contrast holds in
-## greyscale, and the exit is marked by a flag shape, not by colour alone.
-@export var tile_color: Color = Color(0.93, 0.91, 0.85)
-@export var grid_line_color: Color = Color(0.84, 0.82, 0.76)
-@export var wall_color: Color = Color(0.16, 0.16, 0.22)
+## How floor and walls look (`ADR-0037`): dark walls on a light floor, as in a maze book;
+## the contrast holds in greyscale. The exit is marked by a flag shape, not by colour alone.
+const DEFAULT_STYLE_PATH := "res://src/data/styles/blocks.tres"
+@export var style: MazeStyle
 @export var goal_color: Color = Color(0.20, 0.55, 0.85)
+## What the lamp has not lit (`ADR-0038`): near black, and a dimming veil over tiles seen
+## before but not lit now.
+@export var fog_color: Color = Color(0.08, 0.08, 0.1)
+@export var dim_color: Color = Color(0.08, 0.08, 0.1, 0.5)
 @export var flag_color: Color = Color(1.0, 1.0, 1.0)
 ## Grid lines only when tiles are big enough to need them.
 @export var min_tile_for_grid: float = 24.0
@@ -32,25 +35,103 @@ const NO_WAY_BACK := Vector2i(-1, -1)
 const WAY_BACK_INSET := 0.12
 
 var _way_back := NO_WAY_BACK
+var _painter: WallPainter
+var _sight := Sight.new()
+## The tile the lamp was last at; it follows the hero view as it walks.
+var _lamp_tile := NO_WAY_BACK
+
+
+func _ensure_style() -> void:
+	if style == null:
+		style = load(DEFAULT_STYLE_PATH)
+	if _painter == null:
+		_painter = WallPainter.for_style(style)
 
 
 func set_world(world: GridWorld) -> void:
 	_world = world
 	_walls = world.get_walls()
 	_way_back = NO_WAY_BACK
+	_ensure_style()
+	reset_sight()
+
+
+## Draws the maze in another style; the maze itself does not change.
+func set_style(new_style: MazeStyle) -> void:
+	style = new_style
+	_painter = WallPainter.for_style(style)
+	queue_redraw()
+
+
+## Switches what the player sees (`ADR-0038`); starts from nothing seen.
+func set_sight(sight: Sight) -> void:
+	_sight = sight
+	reset_sight()
+
+
+func get_sight() -> Sight:
+	return _sight
+
+
+## Forgets what the lamp has shown, for a restart or a new maze.
+func reset_sight() -> void:
+	# The lamp moves to the hero at the next frame, once the hero view stands where the
+	# new run starts; lighting it now would remember the old run's tile.
+	_sight.reset()
+	_lamp_tile = NO_WAY_BACK
+	queue_redraw()
+
+
+## Shows the whole maze, as when the hero reaches the exit.
+func reveal_all() -> void:
+	_sight.reveal_all()
+	queue_redraw()
+
+
+func _process(_delta: float) -> void:
+	_follow_hero()
+
+
+## Moves the lamp to the hero view's tile as it walks, including mid-walk.
+func _follow_hero() -> void:
+	if _world == null or _sight.mode == Sight.Mode.FULL or tile_size <= 0.0:
+		return
+	var hero := get_node_or_null("HeroView") as Node2D
+	if hero == null:
+		return
+	var tile := Vector2i((hero.position / tile_size).floor())
+	if tile == _lamp_tile:
+		return
+	_lamp_tile = tile
+	_sight.look_from(_world, tile)
 	queue_redraw()
 
 
 func _draw() -> void:
 	if _world == null:
 		return
+	_ensure_style()
 
 	_draw_tiles()
-	_draw_walls()
+	_painter.paint(self, _walls, tile_size, style)
 	_draw_goal()
 	_draw_way_back()
 	_draw_chalk()
 	_draw_route()
+	_draw_fog()
+
+
+func _draw_fog() -> void:
+	if _sight.mode == Sight.Mode.FULL:
+		return
+	var size := Vector2(tile_size, tile_size)
+	for y in _world.height:
+		for x in _world.width:
+			var tile := Vector2i(x, y)
+			if _sight.is_hidden(tile):
+				draw_rect(Rect2(Vector2(tile) * tile_size, size), fog_color, true)
+			elif _sight.is_dimmed(tile):
+				draw_rect(Rect2(Vector2(tile) * tile_size, size), dim_color, true)
 
 
 func _draw_tiles() -> void:
@@ -58,7 +139,7 @@ func _draw_tiles() -> void:
 	var full_height := _world.height * tile_size
 
 	var total_rect := Rect2(0, 0, full_width, full_height)
-	draw_rect(total_rect, tile_color, true)
+	draw_rect(total_rect, style.floor_color, true)
 
 	var lines := PackedVector2Array()
 
@@ -72,16 +153,8 @@ func _draw_tiles() -> void:
 		lines.append(Vector2(0, y_px))
 		lines.append(Vector2(full_width, y_px))
 
-	if not lines.is_empty() and tile_size >= min_tile_for_grid:
-		draw_multiline(lines, grid_line_color)
-
-
-func _draw_walls() -> void:
-	for wall in _walls:
-		var rect := Rect2(
-			Vector2(wall.x * tile_size, wall.y * tile_size), Vector2(tile_size, tile_size)
-		)
-		draw_rect(rect, wall_color, true)
+	if not lines.is_empty() and style.show_grid and tile_size >= min_tile_for_grid:
+		draw_multiline(lines, style.grid_line_color)
 
 
 func _draw_goal() -> void:

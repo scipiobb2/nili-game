@@ -8,3 +8,4 @@ tile_size = 0.0
 maze_cols = 21
 maze_rows = 12
 maze_seed = 0
+difficulty = 80

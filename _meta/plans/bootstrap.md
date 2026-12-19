@@ -11,7 +11,7 @@ date_added: 2026-12-02
 
 | | |
 |---|---|
-| Phase | 0–3 done (3.4 parked, `ADR-0009`). Phase 4: experiments E1–E3 and rule cards built on 2026-12-03; execution model designed 2026-12-04 (`ADR-0013` to `ADR-0018`); 4.1k and 4.1l built 2026-12-04; outer-loop `/design` closed 2026-12-07 (`ADR-0021`, `ADR-0022`, review dispositioned); 4.1r, 4.1s, 4.1t, 4.1h and 4.1u built 2026-12-07; pushed up to `26a9ed9` 2026-12-08; 4.1v and 4.1w built 2026-12-07; Phase 6 done 2026-12-08; 4.1m, 4.1n, 4.1o, 4.1p, 4.1q, 4.6 and 4.7 built 2026-12-08; pushed up to `1b208d7` 2026-12-09; next: 4.1x, the teaching-ladder `/design`, after the owner plays 4.1u to 4.1w and the "too late" mark |
+| Phase | 0–3 done (3.4 parked, `ADR-0009`). Phase 4: experiments E1–E3 and rule cards built on 2026-12-03; execution model designed 2026-12-04 (`ADR-0013` to `ADR-0018`); 4.1k and 4.1l built 2026-12-04; outer-loop `/design` closed 2026-12-07 (`ADR-0021`, `ADR-0022`, review dispositioned); 4.1r, 4.1s, 4.1t, 4.1h and 4.1u built 2026-12-07; pushed up to `26a9ed9` 2026-12-08; 4.1v and 4.1w built 2026-12-07; Phase 6 done 2026-12-08; 4.1m, 4.1n, 4.1o, 4.1p, 4.1q, 4.6 and 4.7 built 2026-12-08; pushed up to `1b208d7` 2026-12-09; 4.8, 4.9 and 4.10 (the maze's difficulty, looks and lamp) built 2026-12-19; next: the owner plays the maze lab (4.12), and 4.1x, the teaching-ladder `/design`, after the owner plays 4.1u to 4.1w and the "too late" mark |
 | Working mode | Plan-wide `auto-start` since 2026-12-02 and backlog mode since 2026-12-08, both the owner's; what each allows and where each still stops is `vector-protocol.md`, Two shortcuts. Decisions taken on recommendation are listed below |
 | Where to work | `~/claude_projects/Nili game/`. Open sessions here and run `/start` |
 | Old folder | `~/PycharmProjects/nili-game` is the pre-scaffold clone. Not used any more; the owner may delete it once this folder is confirmed |
@@ -259,7 +259,8 @@ with a use-case class and a DTO (a plain copy of state passed between layers).
   method): show each picture and symbol alone, ask what it means.
 - [ ] 4.2 Recorder: queue moves, press Go, watch them run with the current step highlighted.
   Parked 2026-12-08 by the owner (`ADR-0029`).
-- [ ] 4.3 Levels as data, with a simple level select.
+- [ ] 4.3 Levels as data, with a simple level select. Levels were already `Resource` files;
+  4.8 added their difficulty (2026-12-19). The level select is still open.
 - [ ] 4.4 Bonk, win and step effects; first sounds. The world is drawn with rectangles
   (`WorldView._draw`); tile art and a `TileMapLayer` replace them here or when levels get
   art.
@@ -296,6 +297,25 @@ with a use-case class and a DTO (a plain copy of state passed between layers).
   and would say yes after a later move in the same Go shows a hollow tick and "too late";
   the Code view says `# no, then yes: too late`. Three tests, each seen to fail on a planted
   break; play-check shot 05. When it fades is for 4.1x.
+- [x] 4.8 A difficulty dial for generated mazes (the owner, 2026-12-19: even the big maze
+  was "super clear"; research in `design/maze-research.md`). Done 2026-12-19
+  (`ADR-0036`): a level's `difficulty` 0 to 100 sets a growing-tree generator, the goal at
+  the farthest tile from 30, a decoy near the exit from 60, and keeps the best of 12
+  measured candidates. E1 mazes at 20, 50 and 80; old seeds keep their mazes (golden
+  test). The maze lab's `[` `]` and `I` readout. 15 unit and golden tests, each new check
+  seen to fail on a planted break.
+- [x] 4.9 Maze looks as style files (`ADR-0037`). Done 2026-12-19: `MazeStyle` files and two
+  painters; Blocks, Lines, Hedge and Sketch, switched by the lab's `M`. Each look reads
+  in greyscale (`play-check-maze.md`, shots m05 to m07).
+- [x] 4.10 A lamp that limits what the player sees, as an owner prototype (`ADR-0038`). Done
+  2026-12-19: the lab's `V` (full map, lamp remembered, lamp only) and `L` (lamp size);
+  the full map stays the default. Shots m08 to m10.
+- [ ] 4.11 Loops in mazes (braiding): knock out a share of dead ends. Set aside by the owner,
+  2026-12-19, until the teaching ladder (4.1x) says where loops come in, since they change
+  how the hero's rules behave (`ADR-0036`).
+- [ ] 4.12 Play the maze lab (the owner): harder mazes, the four looks and the lamp. Then
+  tune `config/maze.tres` and choose a look and a sight per level, or reverse any of
+  `ADR-0036` to `ADR-0038`.
 
 ### Phase 5 — First playtest
 
@@ -383,6 +403,10 @@ weighed; the owner reviews them together and may reverse any.
   the rules; Mini postponed to block 4.5 (block 4.1n).
 - `ADR-0033`: a Cut costs 1, stars stay the grade, honey jars add up on the device, also on
   retries (block 4.1o).
+- `ADR-0036`: the maze difficulty dial; E1 mazes at 20, 50 and 80; loops left for later
+  (block 4.8).
+- `ADR-0037`: maze looks as style files, four looks, the order of later looks (block 4.9).
+- `ADR-0038`: the lamp as an owner prototype; the full map stays the default (block 4.10).
 
 ## Exit criteria
 

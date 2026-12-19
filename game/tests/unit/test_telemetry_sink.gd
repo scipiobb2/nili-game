@@ -202,9 +202,16 @@ func test_level_start_carries_the_maze_seed_when_there_is_one():
 	sink.record(_play().take_new_events())
 	var records := _read(sink)
 	assert_eq(records[1]["maze_seed"], 4242)
+	assert_false(records[1].has("maze_difficulty"), "no difficulty for a legacy maze")
 	sink.change_level("hand-made")
 	sink.record(_play().take_new_events())
 	assert_false(_read(sink)[2].has("maze_seed"), "no seed for a hand-made level")
+	sink.change_level("maze-3", 99, 80)
+	sink.record(_play().take_new_events())
+	var harder: Dictionary = _read(sink)[3]
+	assert_true(harder.has("maze_difficulty"), "seed and difficulty rebuild the maze")
+	# JSON numbers come back as floats.
+	assert_eq(int(harder.get("maze_difficulty", -1)), 80)
 
 
 func test_rule_changes_record_the_switched_on_rules_by_name():

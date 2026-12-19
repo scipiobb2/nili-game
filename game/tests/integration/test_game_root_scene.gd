@@ -1143,3 +1143,50 @@ func test_shift_click_stretches_from_the_line_the_keys_chose():
 	click.position = list.get_item_rect(4).get_center()
 	editor._on_list_input(click)
 	assert_eq(Array(list.get_selected_items()), [2, 3, 4], "lines 3 to 5")
+
+
+# Block 4.8 (`ADR-0036`): the maze lab's ] makes the same seed again, harder.
+func test_lab_keys_remake_the_maze_harder_from_the_same_seed():
+	var scene: PackedScene = load("res://src/views/game_root.tscn")
+	var game_root: Node2D = scene.instantiate()
+	var level := LevelData.new()
+	level.maze_cols = 10
+	level.maze_rows = 6
+	level.maze_seed = 7
+	level.difficulty = 50
+	level.tile_size = 0.0
+	game_root.level_data = level
+	game_root.telemetry_enabled = false
+	game_root.progress_directory = "user://test_progress"
+	game_root._ready()
+	assert_eq(game_root._world.get_walls(), level.create_world(0, 50).get_walls())
+	game_root._unhandled_key_input(_key(KEY_BRACKETRIGHT))
+	assert_eq(game_root._maze_lab.effective_difficulty(), 60)
+	assert_eq(game_root._world.get_walls(), level.create_world(0, 60).get_walls(), "remade at 60")
+	assert_true(game_root._maze_lab.visible, "the readout opens to show the new number")
+	var hero: GridPos = game_root.get_current_grid_position()
+	assert_eq(Vector2i(hero.x, hero.y), Vector2i(1, 1), "the hero starts again")
+	game_root.free()
+
+
+# Blocks 4.9 and 4.10 (`ADR-0037`, `ADR-0038`): M changes the look; V turns on the lamp,
+# the exit lights the whole maze, and a restart forgets what the lamp showed.
+func test_lab_keys_change_the_look_and_the_sight():
+	var game_root: Node2D = _create_game_root()
+	var world_view: WorldView = game_root._world_view
+	game_root._unhandled_key_input(_key(KEY_M))
+	assert_eq(world_view.style.display_name, "Lines")
+	assert_true(world_view._painter is LineWallPainter)
+	game_root._unhandled_key_input(_key(KEY_V))
+	world_view._process(0.0)
+	# Demo level: start (1, 1), goal (4, 3); the lamp's 2 steps do not reach the goal.
+	var goal := Vector2i(4, 3)
+	assert_eq(world_view.get_sight().mode, Sight.Mode.LAMP_REMEMBERED)
+	assert_false(world_view.get_sight().is_hidden(Vector2i(1, 2)), "lit next to the hero")
+	assert_true(world_view.get_sight().is_hidden(goal), "the goal is out of the lamp's reach")
+	_win_demo_level(game_root)
+	assert_false(world_view.get_sight().is_hidden(goal), "the exit lights the whole maze")
+	game_root._on_replay_requested()
+	world_view._process(0.0)
+	assert_true(world_view.get_sight().is_hidden(goal), "a new run forgets it")
+	game_root.free()

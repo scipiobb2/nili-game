@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="MazeStyle" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/data/maze_style.gd" id="1_sty"]
+
+[resource]
+script = ExtResource("1_sty")
+display_name = "Blocks"
+painter = 0
+floor_color = Color(0.93, 0.91, 0.85, 1)
+wall_color = Color(0.16, 0.16, 0.22, 1)
+show_grid = true
+grid_line_color = Color(0.84, 0.82, 0.76, 1)

@@ -1,0 +1,170 @@
+extends MazeTest
+## The difficulty dial (block 4.8, `ADR-0036`): the growing tree, the path finder's new
+## queries, the analyzer's measures on a hand-made maze, and the maze maker's choice.
+
+
+func test_growing_tree_makes_perfect_mazes_at_every_branchiness() -> void:
+	for chance in [0.0, 0.5, 1.0]:
+		var world := _generate(7, 10, 6, chance)
+		var floor_tiles := _floor_tiles(world)
+		# A perfect maze of n cells opens n cells and n - 1 walls between them.
+		assert_eq(floor_tiles.size(), 2 * 60 - 1, "tile count at chance %s" % chance)
+		var reach := PathFinder.new().distances_from(world, Vector2i(1, 1))
+		assert_eq(reach.size(), floor_tiles.size(), "every floor tile reachable at %s" % chance)
+
+
+func test_growing_tree_is_deterministic_and_the_dial_changes_the_maze() -> void:
+	assert_eq(_generate(9, 10, 6, 0.5).get_walls(), _generate(9, 10, 6, 0.5).get_walls())
+	assert_ne(_generate(9, 10, 6, 0.5).get_walls(), _generate(9, 10, 6, 1.0).get_walls())
+
+
+func test_distances_skip_blocked_tiles_and_farthest_is_the_far_end() -> void:
+	var world := world_from(BRANCH_ROWS)
+	var paths := PathFinder.new()
+	var all := paths.distances_from(world, Vector2i(1, 1))
+	assert_eq(all[Vector2i(7, 1)], 6)
+	assert_eq(all[Vector2i(5, 3)], 6)
+	var blocked := paths.distances_from(world, Vector2i(3, 2), {Vector2i(3, 1): true})
+	assert_eq(blocked.keys(), [Vector2i(3, 2), Vector2i(3, 3), Vector2i(4, 3), Vector2i(5, 3)])
+	# (7, 1) and (5, 3) are both 6 away; (7, 1) is found first in breadth-first order.
+	assert_eq(paths.farthest_from(world, Vector2i(1, 1)), Vector2i(7, 1))
+	assert_eq(paths.shortest_steps(world, GridPos.new(1, 1), GridPos.new(5, 3)), 6)
+
+
+func test_analyzer_measures_the_hand_made_maze() -> void:
+	var config := _score_only_decisions()
+	var metrics := MazeAnalyzer.new(config).measure(world_from(BRANCH_ROWS))
+	assert_eq(metrics.route_length, 6)
+	assert_eq(metrics.straight_distance, 6)
+	assert_almost_eq(metrics.tortuosity(), 1.0, 0.0001)
+	assert_eq(metrics.decisions, 1, "only (3, 1) offers a choice")
+	assert_eq(metrics.deepest_branch, 4)
+	assert_almost_eq(metrics.dead_end_share, 1.0 / 11.0, 0.0001, "(5, 3) of 11 floor tiles")
+	assert_eq(metrics.decoy_depth, 0, "the default decoy needs a branch 12 deep")
+	assert_eq(metrics.score, 50, "1 decision of a cap of 2")
+
+
+func test_a_decoy_must_come_close_enough_to_the_goal() -> void:
+	var config := _score_only_decisions()
+	config.decoy_min_depth = 3
+	# The branch's nearest tile, (5, 3), is 4 straight steps from the goal.
+	config.decoy_radius = 3
+	assert_eq(MazeAnalyzer.new(config).measure(world_from(BRANCH_ROWS)).decoy_depth, 0)
+	config.decoy_radius = 4
+	assert_eq(MazeAnalyzer.new(config).measure(world_from(BRANCH_ROWS)).decoy_depth, 4)
+
+
+func test_a_decoy_must_leave_the_route_well_before_the_goal() -> void:
+	var config := _score_only_decisions()
+	config.decoy_min_depth = 3
+	config.decoy_radius = 10
+	# Deep enough (6) and close enough, but it leaves the route 2 steps before the goal.
+	var late_branch: Array[String] = [
+		"#########",
+		"#S.....G#",
+		"#####.###",
+		"#.....###",
+		"#########",
+	]
+	assert_eq(MazeAnalyzer.new(config).measure(world_from(late_branch)).decoy_depth, 0)
+	config.decoy_min_depth = 2
+	assert_eq(MazeAnalyzer.new(config).measure(world_from(late_branch)).decoy_depth, 6)
+
+
+func test_a_start_with_two_ways_is_a_decision() -> void:
+	var two_ways: Array[String] = ["#######", "#.S..G#", "#######"]
+	var metrics := MazeAnalyzer.new(_score_only_decisions()).measure(world_from(two_ways))
+	assert_eq(metrics.decisions, 1)
+
+
+func test_maker_is_deterministic() -> void:
+	var maker := _maker()
+	var first := maker.make(15, 9, 77, 70)
+	var second := maker.make(15, 9, 77, 70)
+	assert_eq(first.get_walls(), second.get_walls())
+	assert_true(first.goal.equals(second.goal))
+
+
+func test_maker_moves_the_goal_only_from_its_threshold() -> void:
+	var config: MazeConfig = load("res://src/config/maze.tres")
+	var maker := _maker()
+	var paths := PathFinder.new()
+	var easy := maker.make(15, 9, 5, config.farthest_goal_from - 1)
+	assert_true(easy.goal.equals(GridPos.new(29, 17)), "below it, the far corner")
+	var hard := maker.make(15, 9, 5, config.farthest_goal_from)
+	var farthest := paths.farthest_from(hard, Vector2i(1, 1))
+	assert_true(hard.goal.equals(GridPos.new(farthest.x, farthest.y)), "from it, the farthest tile")
+
+
+func test_maker_finds_decoys_when_wanted_and_harder_means_a_higher_score() -> void:
+	var config: MazeConfig = load("res://src/config/maze.tres")
+	var maker := _maker()
+	var analyzer := MazeAnalyzer.new(config)
+	var easy_total := 0
+	var hard_total := 0
+	for maze_seed in range(1, 6):
+		easy_total += analyzer.measure(maker.make(21, 12, maze_seed, 10)).score
+		var hard := analyzer.measure(maker.make(21, 12, maze_seed, 90))
+		hard_total += hard.score
+		assert_true(hard.has_decoy(), "seed %d at 90 has a decoy" % maze_seed)
+	assert_gt(hard_total, easy_total + 5 * 30, "90 scores well above 10 on average")
+
+
+func test_a_wanted_decoy_beats_a_nearer_score() -> void:
+	# Branchy mazes (about half have a decoy), a decoy always wanted, and a score that does
+	# not see decoys: only the decoy preference can make every pick have one.
+	var config: MazeConfig = load("res://src/config/maze.tres").duplicate()
+	config.newest_chance_easy = 0.0
+	config.decoy_from = 0
+	config.decoy_weight = 0.0
+	var analyzer := MazeAnalyzer.new(config)
+	var maker := MazeMaker.new(config, analyzer)
+	for maze_seed in range(1, 6):
+		assert_true(
+			analyzer.measure(maker.make(15, 9, maze_seed, 0)).has_decoy(), "seed %d" % maze_seed
+		)
+
+
+func test_level_difficulty_and_its_override() -> void:
+	var level := LevelData.new()
+	level.maze_cols = 15
+	level.maze_rows = 9
+	level.difficulty = 70
+	var expected := _maker().make(15, 9, 31, 70)
+	assert_eq(level.create_world(31).get_walls(), expected.get_walls(), "the level's own")
+	var lab := _maker().make(15, 9, 31, 20)
+	assert_eq(level.create_world(31, 20).get_walls(), lab.get_walls(), "the override wins")
+	var legacy := _generate(31, 15, 9, 1.0)
+	assert_eq(level.create_world(31, LevelData.LEGACY).get_walls(), legacy.get_walls())
+
+
+func _generate(maze_seed: int, cols: int, rows: int, chance: float) -> GridWorld:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = maze_seed
+	return MazeGenerator.new(rng).generate(cols, rows, chance)
+
+
+func _maker() -> MazeMaker:
+	var config: MazeConfig = load("res://src/config/maze.tres")
+	return MazeMaker.new(config, MazeAnalyzer.new(config))
+
+
+## A config whose score counts decisions only, at a cap of 2.
+func _score_only_decisions() -> MazeConfig:
+	var config := MazeConfig.new()
+	config.decisions_cap = 2
+	config.decisions_weight = 1.0
+	config.tortuosity_weight = 0.0
+	config.deepest_branch_weight = 0.0
+	config.decoy_weight = 0.0
+	config.dead_end_weight = 0.0
+	return config
+
+
+func _floor_tiles(world: GridWorld) -> Array[Vector2i]:
+	var tiles: Array[Vector2i] = []
+	for y in world.height:
+		for x in world.width:
+			if world.is_walkable(Vector2i(x, y)):
+				tiles.append(Vector2i(x, y))
+	return tiles

@@ -4,7 +4,7 @@ What a play-check driver can touch on the game screen (`game/src/views/game_root
 and what each control changes. Written from the code on 2026-12-04, before the first
 driver (`~/.claude/CLAUDE.md` § Working a task, map a page before automating it). Update
 it when a control is added or removed. Updated 2026-12-07 for blocks 4.1h, 4.1r, 4.1s, 4.1t
-and 4.1u.
+and 4.1u, and 2026-12-19 for the maze lab (blocks 4.8 to 4.10).
 
 ## Structure: controls and indicators, by state
 
@@ -17,6 +17,7 @@ and 4.1u.
 | **Edit mode** ("Edit rules", `ADR-0023`) | Tray: three "When" pieces and three "Do" pieces (drag onto a rule, or tap, then tap a rule). Per rule: checkbox "N", an edit card (drop target, drag source), "otherwise" (every rule but the first), Up, Down, Delete. "+ Repeat" and "+ Until stuck", or the loop line's "-", "+" (Repeat ×N only) and "Remove". "+ Add rule", "Done" | Help line above the tray; a chosen piece has a heavy frame and the others fade, with a note; Python text under the rules |
 | **Map editor** (hero on the goal) | Route lines (select a stretch by click and shift-click, or Down, Up and Shift with them; the list has the keys when it opens), "Cut", "Undo", "Give the map to the bear" | Route drawn on the maze, status line; rule panel and strip hidden |
 | **Bear walking** | Speed buttons and keys | Bear on the maze; the strip shows its route and lights the current step |
+| **Maze lab** (the owner's tool, any state; the hint does not name it) | Keys: I (open or close the panel), `[` and `]` (difficulty down or up by 10; opens the panel), M (next look), V (next sight: full map, lamp remembered, lamp only), L (next lamp size) | Panel bottom-left above the strip: difficulty and whether it is the level's or the lab's, look, sight, then the maze's six measures. With a lamp, unlit tiles are black and remembered ones dimmed |
 | **Win overlay** | "Play again (R)", "Next maze (Enter)"; neither takes focus, so Space does nothing | Stars, presses, the bear's cost line by line (moves, bumps, Cuts) against the best, and honey jars: this walk and the saved total (`ADR-0033`) |
 
 ## Duplicated labels (findings)
@@ -42,5 +43,11 @@ and 4.1u.
   in place.
 - **Log cell tap:** a card above the strip says what happened in words and code, and its cause: the rule's own card as it fired, a key cap, or nothing; the cell gets a middle frame; telemetry `log_cell_opened`. A new cell, R or the bear's walk closes the scroll-back; R and the bear also close the card.
 - **Wheel, drag or "more" button on the strip:** older or newer cells come in; reaching the end follows the newest again, as does any new cell.
+- **`[` or `]`:** the same seed is made again at the new difficulty: a new maze, the hero
+  on the start, chalk, strip, badges and a playback cleared, the win screen and map editor
+  closed; telemetry `level_start` with `maze_difficulty`. "Next maze" forgets the change.
+- **M:** only the drawing changes; the maze, the hero and the run stay.
+- **V or L:** the lamp starts again from nothing seen; the run stays. The exit lights the
+  whole maze; R and "Play again" forget what the lamp showed.
 - **Esc:** waiting Gos dropped, a held Space ended, a running Repeat ends after the pass
   playing now; a note says which.

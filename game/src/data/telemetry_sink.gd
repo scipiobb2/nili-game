@@ -25,7 +25,7 @@ const ALLOWED_PROPERTIES := {
 	"rules_changed": ["rules", "otherwise", "loop", "repeat_count"],
 	"log_cell_opened": ["kind", "cause"],
 	"bear_scored": ["level_id", "attempt_id", "stars", "cuts", "bear_cost", "best_steps"],
-	"level_start": ["level_id", "attempt_id", "entry", "maze_seed"],
+	"level_start": ["level_id", "attempt_id", "entry", "maze_seed", "maze_difficulty"],
 	"level_win": ["level_id", "attempt_id", "steps_taken", "attempt_elapsed_ms"],
 	"level_fail": ["level_id", "attempt_id", "attempt_elapsed_ms", "reason"],
 	"manual_move":
@@ -55,6 +55,8 @@ const ALLOWED_PROPERTIES := {
 var _directory: String
 var _level_id: String
 var _maze_seed := 0
+## The maze's difficulty (`ADR-0036`); `LevelData.LEGACY` when it has none.
+var _maze_difficulty := LevelData.LEGACY
 var _clock
 var _ids
 var _app_version: String
@@ -190,10 +192,13 @@ func close(reason: String) -> void:
 
 
 ## Switches to another level within the same session; the next `run_started` opens an
-## attempt on it.
-func change_level(level_id: String, maze_seed: int = 0) -> void:
+## attempt on it. A seed and a difficulty together rebuild the maze (`ADR-0036`).
+func change_level(
+	level_id: String, maze_seed: int = 0, maze_difficulty: int = LevelData.LEGACY
+) -> void:
 	_level_id = level_id
 	_maze_seed = maze_seed
+	_maze_difficulty = maze_difficulty
 	_attempt_id = ""
 
 
@@ -214,6 +219,8 @@ func _start_attempt(entry: String) -> void:
 	var start_fields := {"entry": ENTRY_NAMES.get(entry, "select")}
 	if _maze_seed != 0:
 		start_fields["maze_seed"] = _maze_seed
+	if _maze_difficulty != LevelData.LEGACY:
+		start_fields["maze_difficulty"] = _maze_difficulty
 	_emit("level_start", _attempt_fields(start_fields))
 
 

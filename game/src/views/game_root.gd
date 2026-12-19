@@ -14,6 +14,7 @@ const LEVEL_PATHS: Array[String] = [
 const SCORING_PATH := "res://src/config/scoring.tres"
 const CONTROLS_PATH := "res://src/config/controls.tres"
 const PROGRAM_PATH := "res://src/config/program.tres"
+const MAZE_CONFIG_PATH := "res://src/config/maze.tres"
 const NO_RULES_NOTE := "No rule is switched on. Press 1-9 or Edit rules to switch one on."
 ## Screen space kept free for the program column on the right (`ADR-0016`), and the margin
 ## round the maze.
@@ -91,6 +92,8 @@ var _go_hit_limit := false
 var _pass_generation := 0
 ## The chalk the maze shows, which a playback reveals mark by mark.
 var _shown_chalk: Array[Vector2i] = []
+## The owner's test keys for the maze's difficulty, look and sight (blocks 4.8 to 4.10).
+var _maze_lab: MazeLab
 
 @onready var _input_adapter: ManualInputAdapter = $ManualInputAdapter
 @onready var _world_view: WorldView = $WorldView
@@ -115,6 +118,7 @@ func _ready() -> void:
 	_build_log_strip()
 	_build_map_editor()
 	_build_controls_hint()
+	_build_maze_lab()
 	if is_inside_tree():
 		get_viewport().size_changed.connect(_apply_layout)
 	_connect_input()
@@ -130,10 +134,15 @@ func _connect_input() -> void:
 		_win_overlay.next_pressed.connect(_on_next_requested)
 
 
-func _initialize_world() -> void:
+## Builds the level's maze. `keep_seed` rebuilds the same maze's seed at the lab's new
+## difficulty; otherwise a random maze draws a new seed and the lab returns to the level's
+## own difficulty.
+func _initialize_world(keep_seed: bool = false) -> void:
 	_level_config = _load_level_data()
-	_maze_seed = _new_seed() if _level_config.wants_random_seed() else 0
-	_world = _level_config.create_world(_maze_seed)
+	if not keep_seed:
+		_maze_seed = _new_seed() if _level_config.wants_random_seed() else 0
+		_maze_lab.use_level(_level_config.difficulty)
+	_world = _level_config.create_world(_maze_seed, _maze_lab.get_difficulty_override())
 	_manual_play = ManualPlay.new(_world, MovementService.new())
 	_manual_play.set_rules(_rule_book)
 	if program_config == null:
@@ -142,10 +151,15 @@ func _initialize_world() -> void:
 	if telemetry_enabled:
 		if _telemetry == null:
 			_telemetry = TelemetrySink.for_this_build(_level_id())
-		_telemetry.change_level(_level_id(), _maze_seed)
+		var difficulty := (
+			_maze_lab.effective_difficulty() if _level_config.is_maze() else LevelData.LEGACY
+		)
+		_telemetry.change_level(_level_id(), _maze_seed, difficulty)
 	_forward_events()
 
 	_world_view.set_world(_world)
+	if _level_config.is_maze():
+		_maze_lab.show_maze(_world)
 	_stop_pass()
 	_fit_to_screen()
 	_bear_view.hide_bear()
@@ -420,6 +434,15 @@ func _reset_run() -> void:
 	_log_strip.clear()
 	_world_view.clear_way_back()
 	_sync_hero_to_state()
+	_world_view.reset_sight()
+
+
+## The maze lab changed the difficulty: the same seed, made again at the new difficulty.
+func _rebuild_maze(_difficulty: int) -> void:
+	_hide_win_overlay()
+	_close_map_editor()
+	_initialize_world(true)
+	_sync_hero_to_state()
 
 
 ## The hero reached the exit: the bear walks the route the player took, and the log
@@ -433,6 +456,7 @@ func _hand_over_to_bear() -> void:
 	_rule_panel.visible = false
 	_log_strip.visible = false
 	_world_view.clear_way_back()
+	_world_view.reveal_all()
 	_show_route_for_editing()
 
 
@@ -641,6 +665,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	elif event.keycode >= KEY_1 and event.keycode <= KEY_9:
 		_rule_panel.toggle_rule(event.keycode - KEY_1)
 		return
+	if _maze_lab.handle_key(event.keycode):
+		return
 	if event.keycode in [KEY_MINUS, KEY_KP_SUBTRACT]:
 		_change_speed(-1)
 	elif event.keycode in [KEY_EQUAL, KEY_PLUS, KEY_KP_ADD]:
@@ -763,6 +789,24 @@ func _close_map_editor() -> void:
 	_rule_panel.visible = true
 	_log_strip.visible = true
 	_world_view.set_route([])
+
+
+## The maze lab (blocks 4.8 to 4.10): the owner's tool, so the hint leaves it out. Its
+## panel, closed until `I` opens it, sits bottom-left just above the log strip, away from
+## the start in the top-left corner.
+func _build_maze_lab() -> void:
+	var config: MazeConfig = load(MAZE_CONFIG_PATH)
+	_maze_lab = MazeLab.new(config, MazeAnalyzer.new(config))
+	_maze_lab.anchor_top = 1.0
+	_maze_lab.anchor_bottom = 1.0
+	_maze_lab.offset_left = MARGIN
+	_maze_lab.offset_bottom = STRIP_TOP - 8.0
+	_maze_lab.offset_top = STRIP_TOP - 8.0
+	_maze_lab.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_maze_lab.difficulty_changed.connect(_rebuild_maze)
+	_maze_lab.style_changed.connect(_world_view.set_style)
+	_maze_lab.sight_changed.connect(_world_view.set_sight)
+	$HUD.add_child(_maze_lab)
 
 
 ## The controls, always on screen under the maze.

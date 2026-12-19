@@ -13,7 +13,8 @@ drawing makes them easier. Wanted: harder mazes on a dial (easy first, harder la
 stack of 10 to 20 maze-book designs, and a look at limiting what the player sees.
 
 This is reference, not a decision. Anything adopted moves into a decision record or the
-plan. Claims marked **guess** are the researchers' judgement, not a source.
+plan. Claims marked **guess** are the researchers' judgement, not a source. Adopted on
+2026-12-19: `ADR-0036` (difficulty), `ADR-0037` (looks), `ADR-0038` (the lamp).
 
 ## Three separate dials
 
