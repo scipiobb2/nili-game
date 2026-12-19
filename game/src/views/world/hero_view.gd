@@ -16,6 +16,8 @@ signal tiles_entered(tiles: Array[Vector2i])
 ## The coin or spinner of a "pick a way" roll, drawn above the hero (block 4.22).
 var chance_view := ChanceView.new()
 var _grid_position := GridPos.new(0, 0)
+## The way the hero faces, drawn as a nose on its rim (block 4.25); none drawn for zero.
+var _facing := Vector2i.ZERO
 var _base_position := Vector2.ZERO
 var _bonk_tween: Tween
 var _walk_tween: Tween
@@ -60,6 +62,16 @@ func move_along(tiles: Array[GridPos], seconds_per_tile: float) -> void:
 		_walk_tween.tween_property(self, "position", _grid_to_local(tile), seconds_per_tile)
 
 
+## Turns the drawn hero to face `way` (block 4.25).
+func set_facing(way: Vector2i) -> void:
+	_facing = way
+	queue_redraw()
+
+
+func get_facing() -> Vector2i:
+	return _facing
+
+
 func get_grid_position() -> GridPos:
 	return GridPos.new(_grid_position.x, _grid_position.y)
 
@@ -97,5 +109,16 @@ func _on_bonk_finished() -> void:
 
 func _draw() -> void:
 	var radius := tile_size * 0.3
-	draw_circle(Vector2.ZERO, radius + maxf(tile_size * 0.06, 1.5), outline_color)
+	var rim := radius + maxf(tile_size * 0.06, 1.5)
+	draw_circle(Vector2.ZERO, rim, outline_color)
 	draw_circle(Vector2.ZERO, radius, hero_color)
+	if _facing != Vector2i.ZERO:
+		# A dark nose on the rim: the facing reads by shape, not colour.
+		var way := Vector2(_facing)
+		var across := Vector2(-way.y, way.x) * rim * 0.45
+		draw_colored_polygon(
+			PackedVector2Array(
+				[way * rim * 1.4, way * rim * 0.75 + across, way * rim * 0.75 - across]
+			),
+			outline_color
+		)

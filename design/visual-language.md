@@ -69,6 +69,13 @@ first draft's shorter words were never built.
 | A crossroads (block 4.22) | Hero with the way back dashed and three arrows out: up, left, right; symbol a fork | Round: a 3x3 picture | "crossroads" | `at_crossroads()` |
 | The exit next to me (block 4.24) | Hero with the way back dashed, open tiles round it and a flag on the right; symbol a flag in a circle | Round: a 3x3 picture | "exit next to me" | `exit_next_to_me()` |
 | Step to the exit (block 4.24) | An arrow onto a flag | Arrow (moving) | "step to the exit" | `step_to_exit()` |
+| The hero's facing (block 4.25) | A dark nose on the hero's rim, pointing the way it faces; in card pictures the hero faces up | Round, with a point | — | `hero.facing()` |
+| Wall ahead (block 4.25) | The hero facing up, one wall tile in front, open tiles round it; symbol an arrow up into a bar | Round: a 3x3 picture | "wall ahead" | `wall_ahead()` |
+| Wall on my left (block 4.25) | The same with the wall on the left; symbol an arrow left into a bar | Round: a 3x3 picture | "wall on my left" | `wall_left()` |
+| Wall on my right (block 4.25) | The same with the wall on the right; symbol an arrow right into a bar | Round: a 3x3 picture | "wall on my right" | `wall_right()` |
+| Step (block 4.25) | A short arrow up from a footstep line | Arrow (moving) | "step" | `step()` |
+| Turn left (block 4.25) | A quarter arc ending in an arrowhead, curving left | Arrow (moving) | "turn left" | `turn_left()` |
+| Turn right (block 4.25) | The same, curving right | Arrow (moving) | "turn right" | `turn_right()` |
 | A breadcrumb (block 4.23) | A small dot low on the left of every tile the hero has stood on | Dot (memory) | — | (the crumbs, `Crumbs`) |
 | Been here (block 4.23) | Hero standing on a crumb, crumbs on the tiles round it; symbol a crumb in a circle of arrow | Round: a 3x3 picture | "been here" | `been_here()` |
 | Pick a way (block 4.22) | A spinner: a circle in three slices and a pointer | Arrow (moving) | "pick a way" | `pick_a_way()` |

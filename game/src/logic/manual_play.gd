@@ -17,7 +17,9 @@ var _current_position: GridPos
 var _events: Array[RunEvent] = []
 var _undelivered_from := 0
 var _moves_in_run := 0
-## The way the hero faces: the last direction it tried, even when blocked (`ADR-0010`).
+## The way the hero faces: the last direction it tried, even when blocked (`ADR-0010`), or
+## a turn's (block 4.25). At the start, its first open way in `RuleRunner.WAY_ORDER`
+## (`ADR-0042`).
 var _facing := Vector2i.ZERO
 ## The way back for the rules: the opposite of the last move that succeeded, so a bump
 ## leaves it; `Vector2i.ZERO` before the first move (`ADR-0030`).
@@ -57,6 +59,7 @@ func _init(world: GridWorld, movement_service: MovementService):
 		_world.is_within_bounds(Vector2i(_start_position.x, _start_position.y)),
 		"Start position must be within world bounds"
 	)
+	_facing = _start_facing()
 	_start_run(RunEvent.ENTRY_START)
 
 
@@ -150,6 +153,9 @@ func _end_loop() -> void:
 
 func _run_pass() -> int:
 	var moves := 0
+	# What counts as progress (X1, `ADR-0042`): a move that happened, a chalk mark, a turn.
+	# A bump changes nothing.
+	var changes := 0
 	var marks := 0
 	var rules := _rules.get_rules()
 	# Whether a rule in the current "otherwise" chain has held (`ADR-0025`).
@@ -167,29 +173,52 @@ func _run_pass() -> int:
 		elif chain_held:
 			_events.append(RunEvent.rule_skipped(number))
 			continue
-		var held := _runner.holds(rule, _world, _chalk, _current_position, _way_back, _crumbs)
+		var held := _runner.holds(rule, _here())
 		_events.append(RunEvent.rule_checked(number, rule, held))
 		if not held:
 			said_no.append(index)
 			continue
 		chain_held = true
-		if _runner.chalks(rule, _world, _chalk, _current_position):
+		if _runner.chalks(rule, _here()):
 			var tile := Vector2i(_current_position.x, _current_position.y)
 			_chalk.mark(tile)
 			_events.append(RunEvent.chalk_marked(tile, number))
 			marks += 1
-		var direction := _runner.move_for(rule, _world, _chalk, _current_position, _way_back)
+			changes += 1
+		if Rule.TURNING_ACTIONS.has(rule.action):
+			_facing = _runner.facing_after(rule, _facing)
+			_events.append(RunEvent.turned(number, rule.action, _facing))
+			changes += 1
+		var direction := _runner.move_for(rule, _here())
 		if rule.action == Rule.ACTION_PICK_A_WAY:
 			direction = _pick_a_way(number)
 		if direction != Vector2i.ZERO:
-			_apply_move(direction, number)
+			var result := _apply_move(direction, number)
 			moves += 1
-			_mark_missed(rules, said_no, missed)
+			if result.is_moved():
+				changes += 1
+				_mark_missed(rules, said_no, missed)
 		if is_at_goal():
 			break
-	_last_changed = moves + marks > 0
+	_last_changed = changes > 0
 	_ran_pass = true
 	return moves
+
+
+## What the rules can sense where the hero stands now.
+func _here() -> Surroundings:
+	return Surroundings.new(_world, _chalk, _current_position, _way_back, _crumbs, _facing)
+
+
+## The facing at the start (`ADR-0042`): the first open way from the start in
+## `RuleRunner.WAY_ORDER`, so "wall ahead" is never true just because of where it starts;
+## up when the start is closed in.
+func _start_facing() -> Vector2i:
+	var start := Vector2i(_start_position.x, _start_position.y)
+	for way in RuleRunner.WAY_ORDER:
+		if _world.is_walkable(start + way):
+			return way
+	return Vector2i.UP
 
 
 ## "Pick a way": the one way on when there is one; among two or more, a roll of the dice,
@@ -218,7 +247,7 @@ func _mark_missed(rules: Array[Rule], said_no: Array[int], missed: Array[int]) -
 	for index in said_no:
 		if missed.has(index):
 			continue
-		if _runner.holds(rules[index], _world, _chalk, _current_position, _way_back, _crumbs):
+		if _runner.holds(rules[index], _here()):
 			missed.append(index)
 			_events.append(RunEvent.rule_missed(index + 1))
 
@@ -262,7 +291,7 @@ func _apply_move(direction: Vector2i, rule_number: int) -> MoveResult:
 ## Puts the hero back on the start tile and begins a new run in the event stream.
 func reset() -> void:
 	_current_position = GridPos.new(_start_position.x, _start_position.y)
-	_facing = Vector2i.ZERO
+	_facing = _start_facing()
 	_way_back = Vector2i.ZERO
 	_end_loop()
 	_chalk.clear()

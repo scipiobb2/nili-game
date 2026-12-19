@@ -22,8 +22,12 @@ func test_the_exit_card_sees_the_exit_next_to_the_hero_and_nowhere_else():
 	var runner := RuleRunner.new()
 	var world := _crossroads_by_the_exit()
 	var rule := Rule.new(Rule.CONDITION_EXIT_NEXT_TO_ME, Rule.ACTION_STEP_TO_EXIT)
-	assert_true(runner.holds(rule, world, Chalk.new(), GridPos.new(1, 1), Vector2i.LEFT))
-	assert_false(runner.holds(rule, world, Chalk.new(), GridPos.new(0, 1), Vector2i.ZERO))
+	assert_true(
+		runner.holds(rule, Surroundings.new(world, Chalk.new(), GridPos.new(1, 1), Vector2i.LEFT))
+	)
+	assert_false(
+		runner.holds(rule, Surroundings.new(world, Chalk.new(), GridPos.new(0, 1), Vector2i.ZERO))
+	)
 	assert_eq(runner.exit_way(world, Vector2i(1, 1)), Vector2i.RIGHT)
 	assert_eq(runner.exit_way(world, Vector2i(0, 1)), Vector2i.ZERO)
 

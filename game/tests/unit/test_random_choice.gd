@@ -85,16 +85,19 @@ func test_crossroads_holds_with_two_or_more_ways_on_and_never_on_the_goal():
 	var runner := RuleRunner.new()
 	var world := _junction()
 	var rule := Rule.new(Rule.CONDITION_AT_CROSSROADS, Rule.ACTION_PICK_A_WAY)
-	assert_true(runner.holds(rule, world, Chalk.new(), GridPos.new(1, 1), Vector2i.DOWN))
+	assert_true(
+		runner.holds(rule, Surroundings.new(world, Chalk.new(), GridPos.new(1, 1), Vector2i.DOWN))
+	)
 	var chalk := Chalk.new()
 	chalk.mark(Vector2i(1, 0))
 	chalk.mark(Vector2i(2, 1))
 	assert_false(
-		runner.holds(rule, world, chalk, GridPos.new(1, 1), Vector2i.DOWN),
+		runner.holds(rule, Surroundings.new(world, chalk, GridPos.new(1, 1), Vector2i.DOWN)),
 		"with two ways chalked, one way on is left: no crossroads"
 	)
 	assert_false(
-		runner.holds(rule, world, Chalk.new(), GridPos.new(1, 3), Vector2i.UP), "never on the goal"
+		runner.holds(rule, Surroundings.new(world, Chalk.new(), GridPos.new(1, 3), Vector2i.UP)),
+		"never on the goal"
 	)
 
 

@@ -40,9 +40,10 @@ func _walker() -> RuleBook:
 func _decide(world: GridWorld, position: GridPos, last_move: Vector2i) -> Vector2i:
 	var runner := RuleRunner.new()
 	var rule := _walker().get_rules()[0]
-	if not runner.holds(rule, world, Chalk.new(), position, -last_move):
+	var here := Surroundings.new(world, Chalk.new(), position, -last_move)
+	if not runner.holds(rule, here):
 		return Vector2i.ZERO
-	return runner.move_for(rule, world, Chalk.new(), position, -last_move)
+	return runner.move_for(rule, here)
 
 
 ## A rule book from (condition, action) pairs, all switched on.
@@ -62,13 +63,15 @@ func _kinds(events: Array[RunEvent]) -> Array:
 
 func test_facing_follows_every_attempt_even_a_bump():
 	var play := _play(false)
-	assert_eq(play.get_facing(), Vector2i.ZERO, "no facing before the first move")
+	# ADR-0042: the start faces its first open way in up, right, down, left: right here.
+	assert_eq(play.get_facing(), Vector2i.RIGHT, "the start faces its first open way")
 	play.try_move(Vector2i.DOWN)
 	assert_eq(play.get_facing(), Vector2i.DOWN, "a bump still turns the hero")
 	play.try_move(Vector2i.RIGHT)
 	assert_eq(play.get_facing(), Vector2i.RIGHT)
+	play.try_move(Vector2i.DOWN)
 	play.reset()
-	assert_eq(play.get_facing(), Vector2i.ZERO, "reset clears it")
+	assert_eq(play.get_facing(), Vector2i.RIGHT, "reset faces the start's way again")
 
 
 # Block 4.1q (`ADR-0030`): the way back is the tile the hero came from.

@@ -15,6 +15,10 @@ date_added: 2026-12-03
 > turns and "left, ahead, right" cards beside the "ways on" cards. "No turn-and-forward
 > movement" no longer holds once that block is built; absolute moves stay for now, and
 > whether the arrow keys stay absolute is decided in that block.
+>
+> **Amended 2026-12-19 by `ADR-0042`** (block 4.25): the arrow keys stay absolute; the start
+> faces its first open way; "step" and "turn left/right" cards exist; the facing shows as
+> a nose on the hero.
 
 **Decision.** Movement uses absolute commands: `move_up`, `move_down`, `move_left`,
 `move_right`, matching the arrow keys (`ADR-0008`). There is no turn-and-forward

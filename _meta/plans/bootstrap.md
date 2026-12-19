@@ -424,10 +424,16 @@ in brackets.
   levels (`is_exit(way)` in the body); a flag in the card pictures. Taken on
   recommendation: chalk and the way back do not matter to these cards, since the exit is
   never chalked and reaching it ends the pass. 305 tests; two stored Python cases.
-- [ ] 4.25 Facing and turns (B1, W5, W6, D4, D5, X1): a visible facing, "wall ahead / left /
+- [x] 4.25 Facing and turns (B1, W5, W6, D4, D5, X1): a visible facing, "wall ahead / left /
   right", "step", "turn left / right", with "ways on" cards kept. Reopens `ADR-0010`:
   decide the start facing, a blocked step, and whether the arrow keys stay absolute. X1
   first: turns must count as progress in "repeat until stuck" and the Go queue.
+  Done 2026-12-19 (`ADR-0042`, taken on recommendation): keys stay absolute; the start
+  faces its first open way; a blocked step is a bump; a turn is progress and a bump is
+  not, in the game and the Python check alike; senses treat chalk as a wall; a nose on
+  the hero. The rule checks now take one `Surroundings` value instead of six parameters.
+  310 tests; two stored Python cases; the log strip gained turn cells and telemetry's
+  log-cell list the two names (`design/telemetry.md`).
 - [ ] 4.26 Looking ahead (L2, then L1), after 4.20 decides `ADR-0011` and the lamp.
 - [ ] 4.27 The rest of the catalogue, family by family, each family its own block when it
   starts: the remaining senses and actions (W, D), the compass (B2), the rest of looking
@@ -562,6 +568,9 @@ weighed; the owner reviews them together and may reverse any.
 - `ADR-0038`: the lamp as an owner prototype; the full map stays the default (block 4.10).
 - `ADR-0041`: the rule editor at scale: drawers by where a card goes, loops as cards,
   values as chips, new cards marked, undo (block 4.21).
+- `ADR-0042`: facing and turns: keys absolute, the start facing, a bump is no progress
+  (block 4.25). Also taken in blocks 4.23 and 4.24: crumbs always shown, "been here" and
+  the exit cards false on the goal, the exit cards blind to chalk.
 - Block 4.21b split, 2026-12-19: the count chip, the owner's "new" badges and the save's
   version 2 built now; her mode, the maze's card list and locked cards moved to 4.21c,
   after the teaching ladder; values in rules come with the first card that takes one.

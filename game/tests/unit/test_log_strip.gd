@@ -305,3 +305,14 @@ func test_an_open_go_card_updates_when_the_go_changed_nothing():
 	strip.mark_last_go_empty()
 	assert_eq(strip.get_detail_card().lines()[0], LogStrip.EMPTY_GO_SENTENCE)
 	strip.free()
+
+
+# Block 4.25: a rule's turn is a cell of its own, read like the program's calls.
+func test_a_turn_reads_as_its_call_and_its_words():
+	var strip := LogStrip.new()
+	strip.add_turn("left", 1)
+	strip.add_turn("right", 2)
+	assert_eq(_texts(strip, "code"), ["hero.turn_left()", "hero.turn_right()"])
+	assert_eq(_texts(strip, RuleCard.VIEW_WORDS), ["turn left", "turn right"])
+	assert_eq(strip.details(0)["sentence"], "Turned left")
+	strip.free()

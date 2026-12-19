@@ -64,9 +64,14 @@ func test_been_here_is_never_true_on_the_goal():
 	crumbs.drop(Vector2i(3, 0))
 	var rule := Rule.new(Rule.CONDITION_BEEN_HERE, Rule.ACTION_CHALK_HERE)
 	assert_false(
-		runner.holds(rule, _corridor(), Chalk.new(), GridPos.new(3, 0), Vector2i.LEFT, crumbs)
+		runner.holds(
+			rule,
+			Surroundings.new(_corridor(), Chalk.new(), GridPos.new(3, 0), Vector2i.LEFT, crumbs)
+		)
 	)
 	assert_false(
-		runner.holds(rule, _corridor(), Chalk.new(), GridPos.new(1, 0), Vector2i.LEFT),
+		runner.holds(
+			rule, Surroundings.new(_corridor(), Chalk.new(), GridPos.new(1, 0), Vector2i.LEFT)
+		),
 		"with no crumbs given, nowhere has been visited"
 	)

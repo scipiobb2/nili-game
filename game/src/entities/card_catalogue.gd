@@ -11,6 +11,7 @@ const STRUCTURE_OTHERWISE := "otherwise"
 
 const SECTION_AROUND_ME := "around_me"
 const SECTION_MEMORY := "memory"
+const SECTION_FACING := "facing"
 const SECTION_MOVE := "move"
 const SECTION_MARKS := "marks"
 const SECTION_CHANCE := "chance"
@@ -19,6 +20,7 @@ const SECTION_JOINS := "joins"
 ## Each section's heading, in her words.
 const SECTION_WORDS := {
 	SECTION_AROUND_ME: "Around me",
+	SECTION_FACING: "Facing",
 	SECTION_MEMORY: "Memory",
 	SECTION_MOVE: "Move",
 	SECTION_MARKS: "Marks",
@@ -40,9 +42,15 @@ const CARDS := [
 	[Rule.CONDITION_LEADS_NOWHERE, Card.ROLE_WHEN, SECTION_AROUND_ME, "leads nowhere"],
 	[Rule.CONDITION_AT_CROSSROADS, Card.ROLE_WHEN, SECTION_AROUND_ME, "crossroads"],
 	[Rule.CONDITION_EXIT_NEXT_TO_ME, Card.ROLE_WHEN, SECTION_AROUND_ME, "exit next to me"],
+	[Rule.CONDITION_WALL_AHEAD, Card.ROLE_WHEN, SECTION_FACING, "wall ahead"],
+	[Rule.CONDITION_WALL_LEFT, Card.ROLE_WHEN, SECTION_FACING, "wall on my left"],
+	[Rule.CONDITION_WALL_RIGHT, Card.ROLE_WHEN, SECTION_FACING, "wall on my right"],
 	[Rule.CONDITION_BEEN_HERE, Card.ROLE_WHEN, SECTION_MEMORY, "been here"],
 	[Rule.ACTION_TAKE_THAT_WAY, Card.ROLE_DO, SECTION_MOVE, "take it"],
 	[Rule.ACTION_TURN_BACK, Card.ROLE_DO, SECTION_MOVE, "turn back"],
+	[Rule.ACTION_STEP, Card.ROLE_DO, SECTION_MOVE, "step"],
+	[Rule.ACTION_TURN_LEFT, Card.ROLE_DO, SECTION_MOVE, "turn left"],
+	[Rule.ACTION_TURN_RIGHT, Card.ROLE_DO, SECTION_MOVE, "turn right"],
 	[Rule.ACTION_STEP_TO_EXIT, Card.ROLE_DO, SECTION_MOVE, "step to the exit"],
 	[Rule.ACTION_CHALK_HERE, Card.ROLE_DO, SECTION_MARKS, "chalk it"],
 	[Rule.ACTION_PICK_A_WAY, Card.ROLE_DO, SECTION_CHANCE, "pick a way"],

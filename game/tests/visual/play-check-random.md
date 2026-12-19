@@ -21,6 +21,8 @@ picks follow from seed 0, the seed of a hand-made level:
 ```text
 SPINNER spinner picked right
 COIN coin picked right
+FACING AT START right
+FACING AFTER right at 3,2
 RANDOM CHECK DONE
 ```
 
@@ -39,6 +41,10 @@ RANDOM CHECK DONE
 | `04-code-view` | `if hero.at_crossroads():` and `hero.pick_a_way()` in the program |
 | `03-spinner`, `05-coin`, the board | A brown dot low on the left of every tile the hero walked (block 4.23), none on tiles it did not |
 | `05-coin` | On the rules check's T junction, a coin above the hero: a double rim and one arrow, pointing right |
+| `01-when-pictures`, facing | A "Facing" section (block 4.25) between "Around me" and "Memory": three cards, the hero with a nose up and one wall tile ahead, left, or right |
+| `06-facing-at-start` | After a restart the hero on the start has a dark nose pointing right, its first open way |
+| `07-facing-walk` | Three steps along the corridor under the top wall; the hero stops where the wall on its left opens up, nose still right; the last Go's cell is outlined with a dash (nothing happened) |
+| `08-facing-words` | The two cards read "wall ahead" / "turn right" and "wall on my left" / "step" |
 | every shot | Nothing cut off at the column's or drawer's edge; the picked way reads without colour (rim and pointer, or the coin's single arrow) |
 
 ## Records

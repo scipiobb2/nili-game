@@ -10,6 +10,8 @@
 # - times_here(): visits to this tile
 # - exit_way(): the way to the exit
 #   next to me, or None
+# - ahead(), left(), right(): ways as
+#   I face; is_wall(way); face(way)
 # - back(): the way it came from
 # - move(way) and chalk()
 from child_givens import Givens
@@ -42,6 +44,21 @@ class Hero(Givens):
             return False
         return self.times_here() >= 2
 
+    def wall_ahead(self):
+        if self.at_goal():
+            return False
+        return self.is_wall(self.ahead())
+
+    def wall_left(self):
+        if self.at_goal():
+            return False
+        return self.is_wall(self.left())
+
+    def wall_right(self):
+        if self.at_goal():
+            return False
+        return self.is_wall(self.right())
+
     def exit_next_to_me(self):
         if self.at_goal():
             return False
@@ -57,6 +74,15 @@ class Hero(Givens):
 
     def chalk_here(self):
         self.chalk()
+
+    def step(self):
+        self.move(self.ahead())
+
+    def turn_left(self):
+        self.face(self.left())
+
+    def turn_right(self):
+        self.face(self.right())
 
     def step_to_exit(self):
         if self.exit_way() is not None:

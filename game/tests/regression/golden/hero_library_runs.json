@@ -469,6 +469,44 @@
 			"program": "# Go runs these once, top to bottom.\nif hero.exit_next_to_me():\n    hero.step_to_exit()",
 			"round_limit": 30,
 			"seed": 0
+		},
+		{
+			"effects": [
+				"move right (1, 0)",
+				"move right (2, 0)",
+				"face down",
+				"bump down",
+				"face left",
+				"move left (1, 0)"
+			],
+			"gos": 1,
+			"keys": [],
+			"maze": [
+				"S..#",
+				"#.##",
+				"#..G"
+			],
+			"name": "facing cards turn at walls and step on while a wall is on the left",
+			"program": "# Go runs this loop once.\nwhile not hero.stuck():\n    if hero.wall_ahead():\n        hero.turn_right()\n    if hero.wall_left():\n        hero.step()",
+			"round_limit": 30,
+			"seed": 0
+		},
+		{
+			"effects": [
+				"bump up",
+				"bump up"
+			],
+			"gos": 1,
+			"keys": [
+				"up"
+			],
+			"maze": [
+				"S.G"
+			],
+			"name": "a step into a wall is a bump, and a bump is no progress",
+			"program": "# Go runs this loop once.\nwhile not hero.stuck():\n    if hero.wall_ahead():\n        hero.step()",
+			"round_limit": 30,
+			"seed": 0
 		}
 	]
 }

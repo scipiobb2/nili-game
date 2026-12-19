@@ -183,6 +183,24 @@
 			"loop": "none",
 			"repeat": 0,
 			"gos": 1
+		},
+		{
+			"name": "facing cards turn at walls and step on while a wall is on the left",
+			"maze": ["S..#", "#.##", "#..G"],
+			"keys": [],
+			"rules": [["wall_ahead", "turn_right", false], ["wall_left", "step", false]],
+			"loop": "until_stuck",
+			"repeat": 0,
+			"gos": 1
+		},
+		{
+			"name": "a step into a wall is a bump, and a bump is no progress",
+			"maze": ["S.G"],
+			"keys": ["up"],
+			"rules": [["wall_ahead", "step", false]],
+			"loop": "until_stuck",
+			"repeat": 0,
+			"gos": 1
 		}
 	]
 }

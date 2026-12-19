@@ -15,7 +15,9 @@ const PLAYER_ID_FILE := "player_id.txt"
 const ENTRY_NAMES := {RunEvent.ENTRY_START: "select", RunEvent.ENTRY_RESTART: "restart"}
 ## The fixed lists for `log_cell_opened` (`design/telemetry.md`). They mirror the log
 ## strip's cell kinds and causes; a test keeps the two in step.
-const LOG_CELL_KINDS: Array[String] = ["move", "bump", "chalk", "goal", "go"]
+const LOG_CELL_KINDS: Array[String] = [
+	"move", "bump", "chalk", "goal", "go", "turn_left", "turn_right"
+]
 const LOG_CELL_CAUSES: Array[String] = ["key", "rule", "none"]
 
 ## The fields each event may carry beyond the envelope.

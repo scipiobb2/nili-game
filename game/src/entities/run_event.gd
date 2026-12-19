@@ -26,6 +26,8 @@ const KIND_PASS_STARTED := "pass_started"
 const KIND_LOOP_LIMIT_REACHED := "loop_limit_reached"
 ## "Pick a way" rolled the dice among two or more ways on (block 4.22).
 const KIND_WAY_PICKED := "way_picked"
+## A rule turned the hero a quarter turn without moving it (block 4.25).
+const KIND_TURNED := "turned"
 
 const SOURCE_MANUAL := "manual"
 const SOURCE_AUTO := "auto"
@@ -143,6 +145,21 @@ static func way_picked(rule_number: int, ways: Array[Vector2i], roll: int) -> Ru
 	return RunEvent.new(
 		KIND_WAY_PICKED,
 		{"rule": rule_number, "ways": names, "roll": roll, "direction": names[roll]}
+	)
+
+
+## Builds the event of a quarter turn.
+##
+## Args:
+##     rule_number: The rule that turned the hero, from 1.
+##     action: `Rule.ACTION_TURN_LEFT` or `Rule.ACTION_TURN_RIGHT`.
+##     facing: The way the hero faces after the turn.
+## Returns:
+##     A `turned` event with the side and the new facing by name.
+static func turned(rule_number: int, action: String, facing: Vector2i) -> RunEvent:
+	var side := "left" if action == Rule.ACTION_TURN_LEFT else "right"
+	return RunEvent.new(
+		KIND_TURNED, {"rule": rule_number, "side": side, "facing": direction_name(facing)}
 	)
 
 

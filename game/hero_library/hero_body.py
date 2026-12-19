@@ -122,8 +122,12 @@ class HeroBody:
         self._marks: set[Tile] = set()
         # Breadcrumbs (block 4.23): arrivals per tile, the start counted.
         self._visits: dict[Tile, int] = {start: 1}
+        # Facing (block 4.25, ADR-0042): the first open way from the start, in DIRECTIONS.
+        self._facing: Way = next((w for w in self.DIRECTIONS if self.is_open(w)), UP)
+        # What counts as progress for stuck(): moves made, chalk marks, turns; not bumps.
+        self._changes = 0
+        self._changes_at_round_start = 0
         self._rounds = 0
-        self._effects_at_round_start = 0
 
     def _next(self, way: Way) -> Tile:
         return (self.position[0] + way[0], self.position[1] + way[1])
@@ -149,10 +153,13 @@ class HeroBody:
         return self.position == self.maze.goal
 
     def move(self, way: Way) -> None:
-        """Steps one tile that way, or bumps when it is not open."""
+        """Steps one tile that way, or bumps when it is not open. Either way the hero then
+        faces that way (ADR-0010)."""
+        self._facing = way
         if not self.is_open(way):
             self.effects.append(f"bump {WAY_NAMES[way]}")
             return
+        self._changes += 1
         self.position = self._next(way)
         self._way_back = (-way[0], -way[1])
         self._visits[self.position] = self._visits.get(self.position, 0) + 1
@@ -163,7 +170,18 @@ class HeroBody:
         if self.position in self._marks or self.at_goal():
             return
         self._marks.add(self.position)
+        self._changes += 1
         self.effects.append(f"chalk ({self.position[0]}, {self.position[1]})")
+
+    def facing(self) -> Way:
+        """The way the hero faces."""
+        return self._facing
+
+    def face(self, way: Way) -> None:
+        """Turns the hero to face that way, without moving (block 4.25)."""
+        self._facing = way
+        self._changes += 1
+        self.effects.append(f"face {WAY_NAMES[way]}")
 
     def times_here(self) -> int:
         """How many times the hero has arrived on this tile, this time included."""
@@ -179,15 +197,15 @@ class HeroBody:
         The game also stops the loop after `round_limit` rounds, so this says stuck then
         too. Each call that answers no starts a new round.
         """
-        if self._rounds > 0 and len(self.effects) == self._effects_at_round_start:
+        if self._rounds > 0 and self._changes == self._changes_at_round_start:
             return True
         if self._rounds >= self.round_limit or self.at_goal():
             return True
         self._rounds += 1
-        self._effects_at_round_start = len(self.effects)
+        self._changes_at_round_start = self._changes
         return False
 
     def new_go(self) -> None:
         """Starts a new Go: a loop's rounds count from zero again."""
         self._rounds = 0
-        self._effects_at_round_start = len(self.effects)
+        self._changes_at_round_start = self._changes

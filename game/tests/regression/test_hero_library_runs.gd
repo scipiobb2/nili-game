@@ -120,6 +120,8 @@ func _effects(events: Array[RunEvent]) -> Array:
 					effects.append("bump %s" % fields["direction"])
 			RunEvent.KIND_CHALK_MARKED:
 				effects.append("chalk (%d, %d)" % [fields["tile"]["x"], fields["tile"]["y"]])
+			RunEvent.KIND_TURNED:
+				effects.append("face %s" % fields["facing"])
 	return effects
 
 

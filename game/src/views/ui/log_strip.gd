@@ -25,7 +25,12 @@ const KIND_BUMP := "bump"
 const KIND_CHALK := "chalk"
 const KIND_GOAL := "goal"
 const KIND_GO := "go"
-const KINDS: Array[String] = [KIND_MOVE, KIND_BUMP, KIND_CHALK, KIND_GOAL, KIND_GO]
+## A rule's quarter turn (block 4.25).
+const KIND_TURN_LEFT := "turn_left"
+const KIND_TURN_RIGHT := "turn_right"
+const KINDS: Array[String] = [
+	KIND_MOVE, KIND_BUMP, KIND_CHALK, KIND_GOAL, KIND_GO, KIND_TURN_LEFT, KIND_TURN_RIGHT
+]
 
 ## What caused a cell, as the details card names it.
 const CAUSE_KEY := "key"
@@ -45,6 +50,8 @@ const SENTENCES := {
 	KIND_CHALK: "Chalked this tile",
 	KIND_GOAL: "Reached the goal",
 	KIND_GO: "Go",
+	KIND_TURN_LEFT: "Turned left",
+	KIND_TURN_RIGHT: "Turned right",
 }
 const EMPTY_GO_SENTENCE := "Go: nothing happened"
 
@@ -143,6 +150,12 @@ func _entry(kind: String, direction: Vector2i, cause: int, rule: Rule, chained: 
 	return entry
 
 
+## A rule turned the hero: `side` is "left" or "right" (block 4.25).
+func add_turn(side: String, rule_number: int, rule: Rule = null, chained := false) -> void:
+	var kind := KIND_TURN_LEFT if side == "left" else KIND_TURN_RIGHT
+	_add(_entry(kind, Vector2i.ZERO, rule_number, rule, chained))
+
+
 func add_goal() -> void:
 	_add(Entry.new(KIND_GOAL, Vector2i.ZERO, NO_CAUSE))
 
@@ -209,6 +222,10 @@ func entry_text(index: int, view: String) -> String:
 				return "hero.move_%s()  # bonk" % DIRECTION_WORDS[entry.direction]
 			KIND_CHALK:
 				return "hero.chalk_here()"
+			KIND_TURN_LEFT:
+				return "hero.turn_left()"
+			KIND_TURN_RIGHT:
+				return "hero.turn_right()"
 			KIND_GOAL:
 				return "# goal reached"
 			KIND_GO:
@@ -221,6 +238,10 @@ func entry_text(index: int, view: String) -> String:
 				return "bonk"
 			KIND_CHALK:
 				return "chalk"
+			KIND_TURN_LEFT:
+				return "turn left"
+			KIND_TURN_RIGHT:
+				return "turn right"
 			KIND_GOAL:
 				return "goal"
 			KIND_GO:
@@ -546,6 +567,28 @@ func _draw_icon(entry: Entry, rect: Rect2) -> void:
 				centre + Vector2(corner.x, -corner.y),
 				centre + Vector2(-corner.x, corner.y),
 				RuleCard.CHALK,
+				4.0
+			)
+		KIND_TURN_LEFT, KIND_TURN_RIGHT:
+			# A quarter arc ending in an arrowhead, curving to that side.
+			var side := -1.0 if entry.kind == KIND_TURN_LEFT else 1.0
+			var path := PackedVector2Array()
+			for i in 9:
+				var angle := PI * 0.5 * i / 8.0
+				path.append(
+					(
+						centre
+						+ Vector2(
+							side * (half * 0.6 - cos(angle) * half * 0.6),
+							half * 0.6 - sin(angle) * half * 1.2
+						)
+					)
+				)
+			draw_polyline(path, RuleCard.ARROW, 4.0)
+			_arrow(
+				path[-1] - Vector2(side * half * 0.3, 0),
+				path[-1] + Vector2(side * half * 0.2, 0),
+				RuleCard.ARROW,
 				4.0
 			)
 		KIND_GO:

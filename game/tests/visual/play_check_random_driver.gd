@@ -78,6 +78,34 @@ func _run() -> void:
 		await _key(KEY_RIGHT)
 		await _settle(0.15)
 	await _go_and_wait_for_roll("COIN", "05-coin")
+
+	# Facing (block 4.25): a restart faces the start's first open way; "wall ahead: turn
+	# right" then "wall on my left: step" walks along the corridor's top wall.
+	_game._on_restart_requested()
+	await _settle(0.2)
+	print("FACING AT START %s" % RunEvent.direction_name(_game._hero_view.get_facing()))
+	await _shot("06-facing-at-start")
+	var book := RuleBook.new()
+	book.add(Rule.new(Rule.CONDITION_WALL_AHEAD, Rule.ACTION_TURN_RIGHT))
+	book.add(Rule.new(Rule.CONDITION_WALL_LEFT, Rule.ACTION_STEP))
+	_game._rule_book.restore(book)
+	_game._rule_panel.set_book(_game._rule_book)
+	for press in 4:
+		_game._on_go_requested()
+		await _settle(1.2)
+	print(
+		(
+			"FACING AFTER %s at %s"
+			% [
+				RunEvent.direction_name(_game._hero_view.get_facing()),
+				_tile_text(_game.get_current_grid_position())
+			]
+		)
+	)
+	await _shot("07-facing-walk")
+	_game._rule_panel.set_view(RuleCard.VIEW_WORDS)
+	await _settle(0.2)
+	await _shot("08-facing-words")
 	print("RANDOM CHECK DONE")
 	quit()
 
@@ -150,6 +178,10 @@ func _clear_progress() -> void:
 	if DirAccess.dir_exists_absolute(folder):
 		for file in DirAccess.get_files_at(folder):
 			DirAccess.remove_absolute(folder.path_join(file))
+
+
+func _tile_text(at: GridPos) -> String:
+	return "%d,%d" % [at.x, at.y]
 
 
 ## One key press and release through the input pipeline.

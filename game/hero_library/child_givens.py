@@ -26,6 +26,18 @@ class Givens(FullHero):
         ways = self.ways_on()
         return ways[0] if len(ways) == 1 else None
 
+    def ahead(self) -> Way:
+        """The way the hero faces."""
+        return self.facing()
+
+    def left(self) -> Way:
+        """The way on the hero's left."""
+        return self.left_of(self.facing())
+
+    def right(self) -> Way:
+        """The way on the hero's right."""
+        return self.right_of(self.facing())
+
     def exit_way(self) -> Way | None:
         """The way to the exit when it is next to the hero; else None."""
         for way in self.DIRECTIONS:

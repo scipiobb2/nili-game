@@ -385,10 +385,23 @@ func _play_pass(events: Array[RunEvent]) -> void:
 				_log_strip.add_chalk(
 					fields["rule"], _fired_rule(fields["rule"]), _fired_in_chain(fields["rule"])
 				)
-			RunEvent.KIND_MOVE:
+			RunEvent.KIND_TURNED:
+				# A turn is progress (X1, `ADR-0042`).
 				changes += 1
+				_hero_view.set_facing(RunEvent.direction_vector(fields["facing"]))
+				_log_strip.add_turn(
+					fields["side"],
+					fields["rule"],
+					_fired_rule(fields["rule"]),
+					_fired_in_chain(fields["rule"])
+				)
+			RunEvent.KIND_MOVE:
 				var direction := RunEvent.direction_vector(fields["direction"])
 				var moved: bool = fields["outcome"] == "moved"
+				# A bump changes nothing (X1, `ADR-0042`); the hero still faces the wall.
+				if moved:
+					changes += 1
+				_hero_view.set_facing(direction)
 				if moved:
 					var to: Dictionary = fields["position_after"]
 					var tiles: Array[GridPos] = [GridPos.new(to["x"], to["y"])]
@@ -636,6 +649,7 @@ func _score_lines(score: HandOverScore, config: ScoringConfig, total: int) -> St
 
 func _sync_hero_to_state() -> void:
 	_hero_view.set_grid_position(_manual_play.get_current_position())
+	_hero_view.set_facing(_manual_play.get_facing())
 
 
 func get_current_grid_position() -> GridPos:

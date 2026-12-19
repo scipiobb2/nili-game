@@ -13,6 +13,11 @@ const CONDITION_AT_CROSSROADS := "at_crossroads"
 const CONDITION_BEEN_HERE := "been_here"
 ## The exit is on a tile next to the hero (catalogue W10, block 4.24).
 const CONDITION_EXIT_NEXT_TO_ME := "exit_next_to_me"
+## A wall, the edge or chalk on the tile the hero faces, or on its left or right (catalogue
+## W5 and W6, block 4.25).
+const CONDITION_WALL_AHEAD := "wall_ahead"
+const CONDITION_WALL_LEFT := "wall_left"
+const CONDITION_WALL_RIGHT := "wall_right"
 const CONDITIONS: Array[String] = [
 	CONDITION_ONE_WAY_ON,
 	CONDITION_DEAD_END,
@@ -20,6 +25,9 @@ const CONDITIONS: Array[String] = [
 	CONDITION_AT_CROSSROADS,
 	CONDITION_BEEN_HERE,
 	CONDITION_EXIT_NEXT_TO_ME,
+	CONDITION_WALL_AHEAD,
+	CONDITION_WALL_LEFT,
+	CONDITION_WALL_RIGHT,
 ]
 
 const ACTION_TAKE_THAT_WAY := "take_that_way"
@@ -29,12 +37,20 @@ const ACTION_CHALK_HERE := "chalk_here"
 const ACTION_PICK_A_WAY := "pick_a_way"
 ## Steps onto the exit next to the hero (catalogue D14, block 4.24).
 const ACTION_STEP_TO_EXIT := "step_to_exit"
+## One tile the way the hero faces, a bump when it is closed; a quarter turn without moving
+## (catalogue D4 and D5, block 4.25).
+const ACTION_STEP := "step"
+const ACTION_TURN_LEFT := "turn_left"
+const ACTION_TURN_RIGHT := "turn_right"
 const ACTIONS: Array[String] = [
 	ACTION_TAKE_THAT_WAY,
 	ACTION_TURN_BACK,
 	ACTION_CHALK_HERE,
 	ACTION_PICK_A_WAY,
-	ACTION_STEP_TO_EXIT
+	ACTION_STEP_TO_EXIT,
+	ACTION_STEP,
+	ACTION_TURN_LEFT,
+	ACTION_TURN_RIGHT,
 ]
 ## An empty half: a rule started from one card, the other half still to choose
 ## (`ADR-0041`). It is drawn as a dashed "?" and never runs.
@@ -42,8 +58,10 @@ const EMPTY := ""
 
 ## Actions that move the hero; a move ends the step.
 const MOVING_ACTIONS: Array[String] = [
-	ACTION_TAKE_THAT_WAY, ACTION_TURN_BACK, ACTION_PICK_A_WAY, ACTION_STEP_TO_EXIT
+	ACTION_TAKE_THAT_WAY, ACTION_TURN_BACK, ACTION_PICK_A_WAY, ACTION_STEP_TO_EXIT, ACTION_STEP
 ]
+## Actions that turn the hero without moving it (block 4.25).
+const TURNING_ACTIONS: Array[String] = [ACTION_TURN_LEFT, ACTION_TURN_RIGHT]
 
 var condition: String
 var action: String
