@@ -3,36 +3,36 @@
 Resume pointer. When it disagrees with the disk, the disk is right.
 
 - **Date:** 2026-12-19
-- **Session:** 6 closed (2026-12-09 to 2026-12-19). Next is session 7.
-- **Working mode:** backlog mode (`_meta/vector-protocol.md`, Two shortcuts); for the
-  capabilities, the owner's roadmap `ADR-0040`: build step by step in one long session,
-  each block closed by a UX review. Pushes, money and anything hard to undo still stop.
+- **Session:** 7 closed (2026-12-19). Next is session 8.
+- **Working mode:** backlog mode (`_meta/vector-protocol.md`, Two shortcuts) and the
+  capabilities roadmap `ADR-0040`. Pushes, money and anything hard to undo still stop.
 
 ## What is live
 
-- Session 6: the maze lab, blocks 4.8 to 4.10, 4.13, 4.14, 4.18, 4.19 (difficulty dial,
-  looks, lamp, buttons, new maze and sizes, view angles, 3D peek; `ADR-0036` to
-  `ADR-0039`); the capabilities catalogue 4.16 (`design/capabilities.md`); the roadmap
-  `ADR-0040` (`ADR-0010` reopened in part for facing). Reviews in `_meta/audits/` dated
-  2026-12-19.
-- Pushed to `b5a5c8f` on 2026-12-19 after the Codex push review; CI green.
-- Tests: `./game/run_tests.sh` (263, plus the hero library's Python check). Play checks:
-  `game/tests/visual/`, the maze lab's in `play-check-maze.md`.
-- Codex reviews: `review.py` needs absolute `--output` and `--root-request` paths, and
-  `--file` lists built as a quoted bash array (the folder name has a space). The pinned
-  model is in its config; check it before announcing it.
+- Session 7, the owner away, all taken on recommendation and listed in the plan's
+  "Taken on recommendation": the rule editor at scale designed (`design/rule-editor.md`,
+  `ADR-0041`, two Codex design reviews) and built (4.21a card box, 4.21b count chip and
+  "new" badges); capabilities 4.22 random choice, 4.23 breadcrumbs, 4.24 the exit next to
+  me, 4.25 facing and turns (`ADR-0042`).
+- Commits `093d301..0852354` are local, not pushed. The Codex push review ran on them
+  (`_meta/audits/push-review-2026-12-19-b/`): 20 findings, all fixed and recorded.
+- Tests: `./game/run_tests.sh` (324, plus the hero library's Python check over 28 stored
+  runs). Play checks: `play-check-editor.md`, `play-check-rules.md`,
+  `play-check-random.md` (the new cards, dice, crumbs, facing), records dated 2026-12-19.
 
 ## Waiting on the owner
 
-- Play the maze lab (4.12), the loop prototypes (4.1u–4.1w) and the "too late" mark.
-- Review the plan's Taken on recommendation list, now with `ADR-0036` to `ADR-0038`.
-- Art and sound sources (block 4.4).
-- The session "Define second-opinion points in existing projects": answers on eight
-  projects; its Commerce branch is unmerged (carried from session 5, not rechecked).
-- Her first playtest (4.1b): postponed until the game is more mature.
+- **The push:** say yes to push `093d301..0852354` (core-rule 7); the review is done.
+- **Is the lamp the game's normal mode?** Blocks 4.20 and 4.26 wait on it (plan, Open
+  decisions, with a recommendation). Play the maze lab's lamp first (4.12).
+- Review the "Taken on recommendation" list: `ADR-0041`, `ADR-0042`, the 4.21b split,
+  the details of 4.23 and 4.24.
+- Play the new editor and cards; play the maze lab (4.12), the loop prototypes (4.1u to
+  4.1w) and the "too late" mark. Art and sound sources (4.4). Her first playtest (4.1b)
+  waits until the game is more mature.
 
 ## Recommended next
 
-Block 4.21: `/design` the rule editor at scale, ending in a UX checklist; its design
-review also covers `ADR-0040`. Then the capability blocks 4.22 to 4.26 in order, with
-4.20 (memory, exploring in the dark, the lamp as normal) after 4.25 and before 4.26.
+The owner's play and the lamp decision, then 4.20. Without them, unblocked builds are few:
+4.5 (Mini layout) or 4.15 (the look-back "missed" mark); 4.21c waits for the teaching
+ladder (4.1x), and 4.27 for 4.26.
