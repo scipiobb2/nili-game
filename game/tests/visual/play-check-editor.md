@@ -22,6 +22,8 @@ The driver prints these lines; any other value is a fail before looking at the s
 ```text
 NO RULES 'No rule is switched on. Press 1-9 or Edit rules to switch one on.' strip '# Go: nothing happened'
 START leads_nowhere:chalk_here, only_one_way_on:take_that_way, dead_end:turn_back
+TEST REAL HERO UNMOVED true
+TEST HERO MOVED true
 DO CARDS action new=true
 LOOKING true placed=only_one_way_on:take_that_way
 TAPPED TWICE leads_nowhere:chalk_here, only_one_way_on:turn_back, dead_end:turn_back
@@ -36,6 +38,7 @@ TWO BLOCKS repeat 2 times[2], repeat until stuck[1]
 BLOCK 2 RUNNING 'Block 2: Repeat until stuck   round 2'
 UNTIL STUCK at 3,2
 SCREEN CLOSED true
+PANEL 'Program: Program 1'
 CHAIN yes,skipped
 QUEUE '4 more Gos waiting  (Esc stops)'
 ESC 'Stopped: 4 waiting Go presses dropped.'
@@ -53,6 +56,8 @@ used here, since its count depends on frame timing; an automated test covers its
 |---|---|
 | `00-go-no-rules` | The note "No rule is switched on. Press 1-9 or Edit rules to switch one on." under the header; the strip holds one cell: an outlined play triangle with a dash |
 | `01-editor-open` | The editor screen fills the window; no maze. Top bar: "Done", "not saved", the undo icon dimmed, "Programs", "Pictures" (pressed), "Symbols", "Words". Left: one block, its head "Block 1: once", three rules each a number, an "off" outline pill and a picture card, then the dashed "+ new rule" slot, then "+ new block". Right: the help line and the program as code |
+| `01b-test-running` | Top bar has "Test"; right: tabs "Code" and "Test" (filled), then Go (greyed), Restart, New maze (greyed: the check's level is hand-made), and the maze she came from, drawn to fit, the test hero on it; on the left rule 2 carries the pointer frame and "yes"; "Done", "Programs" and the tabs greyed |
+| `01c-test-done` | The test hero one tile on from the start; Go light again; "Done", "Programs" and the tabs light again; rule 2 still shows "yes" |
 | `02-do-half-selected` | Rule 2's Do half carries the heavy frame with the filled corner tab; nothing else does. Right: only Do cards, under "Move", "Marks", "Chance", each heading with its sentence; the chalk card carries the "new" badge |
 | `03-explanation` | A box at the top of the right side: the turn-back card large, "turn back", its sentence, `hero.turn_back()`, and "Put it in"; the turn-back card among the choices has a dashed outline; rule 2 still shows its old Do half |
 | `04-rule-dragged` | The "been here" rule is now rule 1; the others moved down one; rule 2's Do half is the U-turn |
@@ -64,6 +69,7 @@ used here, since its count depends on frame timing; an automated test covers its
 | `08c-two-blocks-edit` | Two block frames: "Block 1: repeat 2 times" with two rules, "Block 2: repeat until stuck" with the walker; the walker's number keeps the frame |
 | `08d-two-blocks-running` | The column: two brackets, "Block 1: Repeat ×2   done" and "Block 2: Repeat until stuck   round 2"; the hero walking |
 | `08e-programs-naming` | Right: "Back", "Programs", a name field holding "Program 1", "Save" and "Cancel" |
+| `08g-panel-switch-list` | The column: under "Hero's rules", a row "Program: Program 1" and "Switch"; under it a list with "Program 1" |
 | `08f-otherwise-skipped` | Rule 1 (the walker) shows a tick and "yes"; rule 2 carries an "otherwise" tag, is dimmed and shows a dash and "skipped"; the hero one tile on |
 | `09-queue-held` | A large line "4 more Gos waiting (Esc stops)"; the Go button reads "Go (Space) +4" |
 | `10-queue-esc` | The large line is gone; the note reads "Stopped: 4 waiting Go presses dropped."; the hint under the maze names "Esc: stop Gos" and still ends with "R: restart" |

@@ -81,6 +81,26 @@ func _run() -> void:
 	await _settle(0.3)
 	_print_rules("START")
 	await _shot("01-editor-open")
+	# The Test tab (`ADR-0045`): the maze she came from on a play of its own; the walker on.
+	_game._rule_book.get_rules()[1].enabled = true
+	screen._refresh()
+	await _click(screen._test_button)
+	await _settle(0.3)
+	var test_start: GridPos = screen.get_test().get_hero_position()
+	var real_before: GridPos = _game.get_current_grid_position()
+	await _click(screen.get_test()._go_button)
+	await _settle(0.5)
+	await _shot("01b-test-running")
+	while screen.get_test().is_running():
+		await _settle(0.2)
+	var real: GridPos = _game.get_current_grid_position()
+	var tested: GridPos = screen.get_test().get_hero_position()
+	print("TEST REAL HERO UNMOVED %s" % (real.x == real_before.x and real.y == real_before.y))
+	print("TEST HERO MOVED %s" % (tested.x != test_start.x or tested.y != test_start.y))
+	await _shot("01c-test-done")
+	_game._rule_book.get_rules()[1].enabled = false
+	screen._refresh()
+	await _click(screen.get_settings_button("tab code"))
 	# Tap rule 2's Do half: only the Do cards show, by section; chalk carries "new".
 	await _click_half(screen.get_rule_cards()[1], RuleCard.HALF_DO)
 	print("DO CARDS %s new=%s" % [_piece_kinds(screen), screen.is_badged(Rule.ACTION_CHALK_HERE)])
@@ -172,10 +192,17 @@ func _run() -> void:
 	await _click(screen.get_settings_button("Save as new"))
 	await _settle(0.1)
 	await _shot("08e-programs-naming")
-	await _key(KEY_ESCAPE)
-	await _key(KEY_ESCAPE)
+	await _click(screen.get_settings_button("Save name"))
+	await _settle(0.2)
+	await _click(screen.get_settings_button("Back"))
 	await _click(_done_button(screen))
 	print("SCREEN CLOSED %s" % (not screen.visible))
+	# The program's name and "Switch" beside the maze (`ADR-0045` point 3).
+	print("PANEL '%s'" % panel.get_program_name())
+	await _click(panel._switch_button)
+	await _settle(0.3)
+	await _shot("08g-panel-switch-list")
+	panel.get_switch_list().hide()
 
 	# Back to one block for the rest.
 	_game._rule_book.restore(RuleBook.starter())
