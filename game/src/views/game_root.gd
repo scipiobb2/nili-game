@@ -25,9 +25,6 @@ const UNFINISHED_RULE_NOTE := "Rule %d is not finished: fill its ?"
 ## Screen space kept free for the program column on the right (`ADR-0016`), and the margin
 ## round the maze.
 const SIDE_PANEL_WIDTH := 376.0
-## In the Workshop layout the program takes about this share of the window, never less
-## than the column (`ADR-0032`).
-const WORKSHOP_SHARE := 0.5
 const MARGIN := 16.0
 ## Below the maze: the log strip (`ADR-0019`) above the controls hint.
 const STRIP_TOP := -116.0
@@ -82,6 +79,7 @@ var _program_store: ProgramStore
 ## The editor screen and what it edits with (`ADR-0044`).
 var _program_editor: ProgramEditor
 var _editor_screen: EditorScreen
+var _program_library: ProgramLibrary
 ## The maze of this run, for the run log's header; null for a hand-made level.
 var _maze_spec: MazeSpec
 var _bear_view: BearView
@@ -90,7 +88,7 @@ var _controls: ControlsConfig
 var _speed_index := 1
 var _speed_label: Label
 var _speed_panel: PanelContainer
-## The right-hand area's width: the column, or wider in Workshop (`ADR-0032`).
+## The right-hand column's width (`ADR-0045`: one layout).
 var _side_width := SIDE_PANEL_WIDTH
 var _hint: Label
 ## True while a Go plays back; key presses are ignored until it ends.
@@ -208,13 +206,10 @@ func _initialize_world(seed_mode: int = SEED_NEW_LEVEL) -> void:
 	_log_strip.clear()
 
 
-## Sizes the right-hand area for the layout (`ADR-0032`), moves the panels, the strip and the
-## hint to match, then fits the maze. Runs on a layout switch and a window resize.
+## Sizes the right-hand column (one layout since `ADR-0045`), moves the panels, the strip and
+## the hint to match, then fits the maze. Runs at the start and on a window resize.
 func _apply_layout() -> void:
-	var viewport := get_viewport_rect().size if is_inside_tree() else FALLBACK_VIEWPORT
 	_side_width = SIDE_PANEL_WIDTH
-	if _rule_panel != null and _rule_panel.get_layout() == RulePanel.LAYOUT_WORKSHOP:
-		_side_width = maxf(SIDE_PANEL_WIDTH, floorf(viewport.x * WORKSHOP_SHARE))
 	for panel in [_rule_panel, _map_editor]:
 		if panel != null:
 			panel.offset_left = -(_side_width - MARGIN)
@@ -895,7 +890,6 @@ func _build_rule_panel() -> void:
 	_rule_panel.set_book(_rule_book)
 	_rule_panel.rules_changed.connect(_on_rules_changed)
 	_rule_panel.go_requested.connect(_on_go_requested)
-	_rule_panel.layout_changed.connect(func(_layout: String): _apply_layout())
 	_rule_panel.edit_mode_changed.connect(_on_edit_mode_changed)
 	$HUD.add_child(_rule_panel)
 	_build_editor_screen()
@@ -913,9 +907,13 @@ func _build_editor_screen() -> void:
 			_rule_panel.refresh()
 			_on_rules_changed()
 	)
-	var library := ProgramLibrary.new(program_directory) if program_directory != "" else null
+	_program_library = ProgramLibrary.new(program_directory) if program_directory != "" else null
 	_editor_screen = EditorScreen.new()
-	_editor_screen.setup(_program_editor, library, _rule_panel.get_view())
+	_editor_screen.setup(_program_editor, _program_library, _rule_panel.get_view())
+	# The program's name and the saved programs beside the maze (`ADR-0045`).
+	_rule_panel.program_chosen.connect(_on_program_chosen)
+	_editor_screen.programs_changed.connect(_refresh_program_row)
+	_refresh_program_row()
 	# "New" badges for cards the owner has not seen in an earlier build (`ADR-0041`).
 	var keys: Array[String] = []
 	for card in CardCatalogue.new().all():
@@ -924,6 +922,27 @@ func _build_editor_screen() -> void:
 	_editor_screen.cards_seen.connect(func(seen: Array[String]): _progress.mark_cards_seen(seen))
 	_editor_screen.done_pressed.connect(func(): _rule_panel.set_editing(false))
 	$HUD.add_child(_editor_screen)
+
+
+## The panel's "Program: …" row and its "Switch" list, after any change (`ADR-0045`).
+func _refresh_program_row() -> void:
+	if _program_library == null:
+		_rule_panel.set_program_name(ProgramLibrary.NOT_SAVED)
+		_rule_panel.set_saved_programs([] as Array[Array])
+		return
+	_rule_panel.set_program_name(_program_library.describe(_rule_book))
+	_rule_panel.set_saved_programs(_program_library.list())
+
+
+## A saved program chosen from the panel's "Switch": loaded through the editor's undo, with
+## nothing asked (`ADR-0045` point 3). Refused while a Go plays.
+func _on_program_chosen(id: String) -> void:
+	if _rule_panel.is_locked() or _program_library == null:
+		return
+	var loaded := _program_library.load_program(id)
+	if loaded != null:
+		_program_editor.load_program(loaded)
+		_rule_panel.set_note(ProgramEditor.LOADED_NOTE)
 
 
 func _on_edit_mode_changed(editing: bool) -> void:
@@ -971,6 +990,8 @@ func _on_rules_changed() -> void:
 		_run_log.record_program(_rule_book)
 	if _program_store != null:
 		_program_store.save(_rule_book)
+	if _program_library != null or _editor_screen != null:
+		_refresh_program_row()
 
 
 ## The map editor of E3 B, filling the right-hand column while the player cleans a route.

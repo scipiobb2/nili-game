@@ -7,6 +7,8 @@ class_name EditorScreen
 ## screen itself: the view, whether the saved programs are open, and a name being typed.
 
 signal done_pressed
+## A program was saved, renamed or removed: the panel's list and name follow (`ADR-0045`).
+signal programs_changed
 ## Cards marked "new" were shown among the choices: the owner has now seen them (`ADR-0041`
 ## section 5, U12).
 signal cards_seen(keys: Array[String])
@@ -33,8 +35,7 @@ const FONT_SIZE := 18
 const SMALL_FONT_SIZE := 15
 
 const HELP := "Tap a rule's When or Do half to choose a card. Tap a rule's number for its settings, or a block's head for how it runs."
-const NOT_SAVED := "not saved"
-const CHANGED := "changed"
+const NOT_SAVED := ProgramLibrary.NOT_SAVED
 const PUT_IT_IN := "Put it in"
 const NEW_BLOCK := "+ new block"
 const CHOSEN := "chosen"
@@ -320,11 +321,7 @@ func _refresh() -> void:
 
 
 func _program_name() -> String:
-	var book := _editor.get_book()
-	var name := "" if _library == null else _library.name_of(book.saved_id)
-	if name == "":
-		return NOT_SAVED
-	return "%s · %s" % [name, CHANGED] if _library.has_changed(book) else name
+	return NOT_SAVED if _library == null else _library.describe(_editor.get_book())
 
 
 # --- The program side -------------------------------------------------------------------
@@ -726,11 +723,13 @@ func _finish_naming() -> void:
 		_programs_note = problem
 		if problem == "":
 			_naming = ""
+	programs_changed.emit()
 	_refresh()
 
 
 func _save_over() -> void:
 	_programs_note = SAVED_NOTE if _library.save_over(_editor.get_book()) else NOT_SAVED
+	programs_changed.emit()
 	_refresh()
 
 
@@ -747,6 +746,7 @@ func _remove(id: String) -> void:
 		_programs_note = REMOVED_NOTE
 		if _editor.get_book().saved_id == id:
 			_editor.mark_saved("")
+	programs_changed.emit()
 	_refresh()
 
 

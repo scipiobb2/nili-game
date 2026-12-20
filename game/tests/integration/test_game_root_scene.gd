@@ -641,42 +641,6 @@ func test_the_code_view_marks_and_scrolls_to_the_line_being_read():
 	assert_false(panel.get_python().contains(RulePanel.POINTER_NOTE), "gone when the Go ends")
 
 
-# Block 4.1n (`ADR-0032`): Workshop widens the program and the maze makes room.
-func test_workshop_widens_the_program_and_shrinks_the_maze():
-	var game_root := _fitted_game_root()
-	var panel: RulePanel = game_root._rule_panel
-	await wait_process_frames(2)
-	var column_tile: float = game_root._world_view.tile_size
-	var column_width := panel.size.x
-	panel.set_layout(RulePanel.LAYOUT_WORKSHOP)
-	await wait_process_frames(2)
-	assert_gt(panel.size.x, column_width + 100, "the program is wider")
-	assert_lt(game_root._world_view.tile_size, column_tile, "the maze shrinks to fit")
-	assert_eq(game_root._log_strip.offset_right, -game_root._side_width, "the strip follows")
-	panel.set_layout(RulePanel.LAYOUT_COLUMN)
-	await wait_process_frames(2)
-	assert_eq(game_root._world_view.tile_size, column_tile, "back to the column")
-
-
-# Push review, 2026-12-08: switching layout during a Go's playback must not jump the hero to
-# the pass's end, which the core has already reached.
-func test_switching_layout_during_a_go_keeps_the_hero_where_the_playback_shows_it():
-	var game_root := _fitted_game_root()
-	game_root.rule_seconds_per_step = 0.3
-	await wait_process_frames(2)
-	# Demo level: up then left reaches the corner (0, 0); rule 2 walks down to (0, 1).
-	game_root._on_move_attempted(Vector2i.UP)
-	game_root._on_move_attempted(Vector2i.LEFT)
-	game_root._rule_panel.toggle_rule(1)
-	game_root._on_go_requested()
-	assert_true(game_root._is_playing_pass, "the playback runs")
-	game_root._rule_panel.set_layout(RulePanel.LAYOUT_WORKSHOP)
-	await wait_process_frames(2)
-	var shown: GridPos = game_root._hero_view.get_grid_position()
-	assert_eq(Vector2i(shown.x, shown.y), Vector2i(0, 0), "still in the corner, not at (0, 1)")
-	game_root._rule_panel.set_layout(RulePanel.LAYOUT_COLUMN)
-
-
 # Block 4.23: the board shows a crumb on every tile the hero walked, and a restart leaves
 # only the start's.
 func test_the_board_shows_crumbs_where_the_hero_walked_and_a_restart_clears_them():

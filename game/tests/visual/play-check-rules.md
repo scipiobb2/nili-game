@@ -12,7 +12,7 @@ From the repository root. A game window opens for about 20 seconds.
 ~/.local/bin/godot --path game --resolution 1600x900 --script res://tests/visual/play_check_driver.gd -- /tmp/nili-play-check
 ```
 
-The driver prints `CODE PAGE full`, `LAYOUT workshop SIDE ...`, `WAY BACK (3, 1)`, `WALKER AT 5,2`, the two `STRIP` lines named below, `WIN SHOWN true`, and ends with `PLAY CHECK DONE at 8,4`. Any other
+The driver prints `CODE PAGE full`, `WAY BACK (3, 1)`, `WALKER AT 5,2`, the two `STRIP` lines named below, `WIN SHOWN true`, and ends with `PLAY CHECK DONE at 8,4`. Any other
 position is a fail before looking at the shots.
 
 ## Look at, and what counts as a pass
@@ -26,7 +26,7 @@ position is a fail before looking at the shots.
 | `06-code-view` | `# no, then yes: too late` (`ADR-0035`), `# yes`, `# yes` at the end of the three `if` lines; the strip reads `hero.move_right()` and so on, the same calls as the program |
 | `06a-library-simple` | "Hero (simple)" is pressed under the view tabs; the column shows `child.py` as it is: the "Given" list, then `class Hero(Givens):` and its methods; no line runs past the column |
 | `06b-library-full` | "Hero (full)" is pressed; the column shows `full.py` from its header to `ways_on` with its list. The driver prints `CODE PAGE full` |
-| `06c-workshop` | "Workshop" is pressed; the program fills about half the window, the three rules in play mode; the maze, the strip and the hint shrink to the rest. The driver prints `LAYOUT workshop` and a `SIDE` wider than 376. (Before block 4.21e this shot showed Workshop editing; editing has its own screen now, `ADR-0044`.) |
+| `06c-workshop` | Retired 2026-12-20: one layout since `ADR-0045` |
 | `06d-column-code-scrolled` | Column, Code tab, seven rules scrolled to the bottom: the Python of the rules shows to its last line, nothing cut off at the right edge |
 | `07-hand-up-stays` | The hero stands on the top tile after Up: no bounce; no badges |
 | `07a-bump-keeps-way-back` | After a bump at the top edge the hero is still on the top tile and the dashed outline is still on T below it. The driver prints `WAY BACK (3, 1)` |

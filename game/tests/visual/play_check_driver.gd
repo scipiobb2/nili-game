@@ -76,14 +76,6 @@ func _run() -> void:
 	print("CODE PAGE ", _game._rule_panel.get_code_page())
 	await _click_at(_code_page_button("program"))
 	_game._rule_panel.set_view("pictures")
-	# Block 4.1n (`ADR-0032`): Workshop widens the program beside the maze. Editing has its
-	# own screen since block 4.21e (`ADR-0044`), so these shots show play.
-	await _click_at(_game._rule_panel._layout_buttons["workshop"].get_global_rect().get_center())
-	await _settle(0.2)
-	await _shot("06c-workshop")
-	print("LAYOUT ", _game._rule_panel.get_layout(), " SIDE ", _game._side_width)
-	await _click_at(_game._rule_panel._layout_buttons["column"].get_global_rect().get_center())
-	await _settle(0.2)
 	# Many rules scroll in the column; the Code view scrolls too.
 	for count in 4:
 		_game._rule_panel.add_rule()

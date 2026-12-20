@@ -236,3 +236,49 @@ func test_a_taken_name_is_refused_and_esc_cancels_typing():
 	assert_true(screen.is_programs_open(), "and kept the list open")
 	game_root._unhandled_key_input(_key(KEY_ESCAPE))
 	assert_false(screen.is_programs_open(), "the next Esc closes it")
+
+
+# U25 (`ADR-0045`): the panel names the program as the editor does, and "Switch" loads a
+# saved program that undo can take back.
+func test_the_panel_names_the_program_and_switches_it():
+	var game_root := _game_root(PROGRAMS)
+	var panel: RulePanel = game_root._rule_panel
+	assert_eq(panel.get_program_name(), "Program: not saved")
+	assert_true(panel._switch_button.disabled, "nothing saved yet")
+	var screen := _open(game_root)
+	screen.open_programs()
+	screen.get_settings_button("Save as new").pressed.emit()
+	screen.get_name_field().text = "Fox"
+	screen._finish_naming()
+	var fox: RuleBook = game_root._rule_book.copy()
+	assert_eq(panel.get_program_name(), "Program: Fox", "the panel follows a save")
+	screen.get_toggles()[0].pressed.emit()
+	assert_eq(panel.get_program_name(), "Program: Fox · changed", "and an edit")
+	screen.open_programs()
+	screen.get_settings_button("Save as new").pressed.emit()
+	screen.get_name_field().text = "Owl"
+	screen._finish_naming()
+	screen.done_pressed.emit()
+	assert_false(panel._switch_button.disabled)
+	assert_eq(panel._saved_programs.size(), 2)
+	panel.open_switch_list()
+	assert_eq(panel.get_switch_list().item_count, 2, "Fox and Owl")
+	panel.program_chosen.emit(game_root._program_library.list()[0][0])
+	assert_true(game_root._rule_book.same_as(fox), "Fox is loaded")
+	assert_eq(panel.get_program_name(), "Program: Fox")
+	assert_eq(panel.get_note(), ProgramEditor.LOADED_NOTE)
+	game_root._program_editor.undo()
+	assert_eq(panel.get_program_name(), "Program: Owl", "undo takes the switch back")
+
+
+func test_a_switch_is_refused_while_a_go_plays():
+	var game_root := _game_root(PROGRAMS)
+	var library: ProgramLibrary = game_root._program_library
+	var other := RuleBook.new()
+	other.add(Rule.new(Rule.CONDITION_DEAD_END, Rule.ACTION_TURN_BACK))
+	var id := library.save_new("Owl", other)
+	game_root._refresh_program_row()
+	game_root._rule_panel.set_locked(true)
+	game_root._rule_panel.program_chosen.emit(id)
+	assert_false(game_root._rule_book.same_as(library.load_program(id)), "not loaded")
+	game_root._rule_panel.set_locked(false)

@@ -17,6 +17,9 @@ const DEFAULT_NAME := "Program %d"
 const NAME_EMPTY := "A program needs a name."
 const NAME_TOO_LONG := "A name can have at most 30 letters."
 const NAME_TAKEN := "There is already a program called %s."
+## How a program's name reads when it is not saved, or differs from its saved copy.
+const NOT_SAVED := "not saved"
+const CHANGED := "changed"
 
 var _saved: String
 var _removed: String
@@ -146,6 +149,15 @@ func remove(id: String) -> bool:
 	if moved != OK:
 		push_error("Programs: cannot move %s aside (error %d)" % [id, moved])
 	return moved == OK
+
+
+## The program's name as the editor's top bar and the panel show it (`ADR-0045`): "Fox",
+## "Fox · changed", or `NOT_SAVED` when it comes from no saved program that exists.
+func describe(book: RuleBook) -> String:
+	var name := name_of(book.saved_id)
+	if name == "":
+		return NOT_SAVED
+	return "%s · %s" % [name, CHANGED] if has_changed(book) else name
 
 
 ## Whether `book` differs from the saved program it came from: true when that program is gone.

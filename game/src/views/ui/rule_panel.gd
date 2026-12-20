@@ -14,7 +14,8 @@ signal rules_changed
 signal edit_mode_changed(editing: bool)
 signal go_requested
 signal view_changed(view: String)
-signal layout_changed(layout: String)
+## A saved program was chosen from the "Switch" list, by id (`ADR-0045`).
+signal program_chosen(id: String)
 
 const CODE_PAGE_PROGRAM := "program"
 ## The Code view's pages, in order: key and button label.
@@ -30,11 +31,10 @@ const CODE_PAGE_FONT_SIZE := 14
 const POINTER_NOTE := "<- now"
 ## The Code view's note for a rule checked too early (`ADR-0035`).
 const MISSED_NOTE := "no, then yes: too late"
-const LAYOUT_COLUMN := "column"
-const LAYOUT_WORKSHOP := "workshop"
-## The layouts, in order: key and button label (`ADR-0016`, `ADR-0032`).
-const LAYOUTS := [[LAYOUT_COLUMN, "Column"], [LAYOUT_WORKSHOP, "Workshop"]]
 const EDIT_TEXT := "Edit rules"
+const PROGRAM_TEXT := "Program: %s"
+const SWITCH_TEXT := "Switch"
+const NO_PROGRAMS_TEXT := "Switch (none saved)"
 ## A block's head once it has run in this Go.
 const DONE_WORD := "done"
 ## A switch's width: room for "off" at a 44-pixel target (U4).
@@ -52,10 +52,13 @@ var _code_page := CODE_PAGE_PROGRAM
 var _code_page_row: HBoxContainer
 var _code_page_buttons := {}
 var _library := HeroLibrarySource.new()
-## The layout (`ADR-0032`). Workshop widens the program beside the maze.
-var _layout := LAYOUT_COLUMN
-var _layout_buttons := {}
 var _edit_button: Button
+## The program's name and the list to switch to a saved one (`ADR-0045`).
+var _program_label: Label
+var _switch_button: Button
+var _switch_list: PopupMenu
+## The saved programs the list offers, as [id, name] pairs.
+var _saved_programs: Array[Array] = []
 ## The last Go's checks, by rule number from 1: `RuleCard.CHECK_YES` or `CHECK_NO`.
 var _checks := {}
 ## The rule number being read now; 0 for none.
@@ -142,45 +145,70 @@ func _init() -> void:
 	program.add_child(_rows)
 	program.add_child(_python)
 	_scroll.add_child(program)
-	for child in [header, _build_layout_row(), _queue_label, _note, views, _code_page_row, _scroll]:
+	for child in [
+		header, _build_program_row(), _queue_label, _note, views, _code_page_row, _scroll
+	]:
 		box.add_child(child)
 	add_child(box)
 
 
-## "Layout: Column | Workshop" (`ADR-0032`).
-func _build_layout_row() -> HBoxContainer:
+## "Program: Fox · changed" and "Switch" under the header (`ADR-0045`).
+func _build_program_row() -> HBoxContainer:
 	var row := HBoxContainer.new()
-	var label := Label.new()
-	label.text = "Layout:"
-	label.add_theme_font_size_override("font_size", CODE_PAGE_FONT_SIZE)
-	row.add_child(label)
-	var group := ButtonGroup.new()
-	for spec in LAYOUTS:
-		var button := Button.new()
-		button.text = spec[1]
-		button.toggle_mode = true
-		button.button_group = group
-		button.focus_mode = Control.FOCUS_NONE
-		button.add_theme_font_size_override("font_size", CODE_PAGE_FONT_SIZE)
-		button.pressed.connect(set_layout.bind(spec[0]))
-		row.add_child(button)
-		_layout_buttons[spec[0]] = button
-	_layout_buttons[_layout].button_pressed = true
+	_program_label = Label.new()
+	_program_label.text = PROGRAM_TEXT % ProgramLibrary.NOT_SAVED
+	_program_label.add_theme_font_size_override("font_size", 15)
+	_program_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_program_label.clip_text = true
+	row.add_child(_program_label)
+	_switch_button = Button.new()
+	_switch_button.focus_mode = Control.FOCUS_NONE
+	_switch_button.add_theme_font_size_override("font_size", 15)
+	_switch_button.custom_minimum_size = Vector2(0, IconButton.MIN_SIDE)
+	_switch_button.pressed.connect(open_switch_list)
+	row.add_child(_switch_button)
+	_switch_list = PopupMenu.new()
+	_switch_list.add_theme_font_size_override("font_size", 18)
+	_switch_list.id_pressed.connect(func(item: int): program_chosen.emit(_saved_programs[item][0]))
+	row.add_child(_switch_list)
+	set_saved_programs([] as Array[Array])
 	return row
 
 
-## Switches between the Column and Workshop layouts. The game root resizes the panel and
-## the maze on `layout_changed`; the program and any Go in progress are untouched.
-func set_layout(layout: String) -> void:
-	_layout = layout
-	for key in _layout_buttons:
-		_layout_buttons[key].set_pressed_no_signal(key == layout)
-	_refresh()
-	layout_changed.emit(layout)
+## The program's name as the editor shows it: "Fox", "Fox · changed" or "not saved".
+func set_program_name(name: String) -> void:
+	_program_label.text = PROGRAM_TEXT % name
 
 
-func get_layout() -> String:
-	return _layout
+func get_program_name() -> String:
+	return _program_label.text
+
+
+## The saved programs "Switch" lists, as [id, name] pairs in their order.
+func set_saved_programs(programs: Array[Array]) -> void:
+	_saved_programs = programs.duplicate()
+	_refresh_switch()
+
+
+func _refresh_switch() -> void:
+	_switch_button.text = SWITCH_TEXT if not _saved_programs.is_empty() else NO_PROGRAMS_TEXT
+	_switch_button.disabled = _saved_programs.is_empty() or _locked
+
+
+## Opens the list of saved programs under "Switch"; refused while a Go plays.
+func open_switch_list() -> void:
+	if _switch_button.disabled:
+		return
+	_switch_list.clear()
+	for index in _saved_programs.size():
+		_switch_list.add_item(_saved_programs[index][1], index)
+	if _switch_button.is_inside_tree():
+		var at := _switch_button.get_screen_position() + Vector2(0, _switch_button.size.y)
+		_switch_list.popup(Rect2i(Vector2i(at), Vector2i(0, 0)))
+
+
+func get_switch_list() -> PopupMenu:
+	return _switch_list
 
 
 ## Scrolls the Code view so the line being read shows (`ADR-0032`), once it has its layout.
@@ -392,6 +420,7 @@ func get_note() -> String:
 ## Locks the program while a Go plays back; every change is refused until it is unlocked.
 func set_locked(locked: bool) -> void:
 	_locked = locked
+	_refresh_switch()
 
 
 func is_locked() -> bool:
