@@ -1,0 +1,79 @@
+{
+  "author": "claude",
+  "automatic_memory": false,
+  "caller_session_id": "8f2591e5-b59c-4970-8859-a1e13364e3ce",
+  "caller_session_ledger": "/tmp/claude-1000/-home-boris--claude-spares-spare-SNtC0E/8f2591e5-b59c-4970-8859-a1e13364e3ce/scratchpad/session-ledger.json",
+  "cwd": "/home/boris/claude_projects/Nili game",
+  "desktop": {
+    "cwd": "/home/boris/claude_projects/Nili game",
+    "delivery_mode": "open",
+    "delivery_status": "open-requested",
+    "error": null,
+    "session_id": "01a2912f-0f48-7380-a2b7-8e659716ba63",
+    "target": "codex",
+    "uri": "codex://threads/01a2912f-0f48-7380-a2b7-8e659716ba63",
+    "visibility": "not-verified"
+  },
+  "effort_verification": "Native startup header",
+  "elapsed_seconds": 172.27,
+  "executable": "/usr/lib/chatgpt/resources/codex",
+  "exit_code": 0,
+  "files": [
+    {
+      "path": "/home/boris/claude_projects/Nili game/_meta/audits/push-review-2026-12-19-c/diff-docs.patch",
+      "sha256": "fc88929cd935729ea07d35de16f8e196d188be6e38d0864b14ad418763fc9f8d"
+    },
+    {
+      "path": "/home/boris/claude_projects/Nili game/_meta/audits/push-review-2026-12-19-c/diff-game.patch",
+      "sha256": "272baa3ee3ca6cb50dd345776d87231b978dd9e646b007ff839c20d48694ee80"
+    },
+    {
+      "path": "/home/boris/claude_projects/Nili game/_meta/audits/push-review-2026-12-19-c/log.txt",
+      "sha256": "5f5560959705bcff03c209d6443b197d011e91a9ace03702caf92de97cc8f261"
+    },
+    {
+      "path": "/home/boris/claude_projects/Agent compatibility/_meta/evidence/codex-judge-legion-v-2026-12-19/approval.json",
+      "sha256": "e705f010f86125cdd979942dab8962d019627799ba151d0cc995997a65610341"
+    }
+  ],
+  "files_read": [
+    "/home/boris/claude_projects/Nili game/_meta/audits/push-review-2026-12-19-c/diff-docs.patch",
+    "/home/boris/claude_projects/Nili game/_meta/audits/push-review-2026-12-19-c/diff-game.patch",
+    "/home/boris/claude_projects/Nili game/_meta/audits/push-review-2026-12-19-c/log.txt"
+  ],
+  "files_required": [
+    "/home/boris/claude_projects/Nili game/_meta/audits/push-review-2026-12-19-c/diff-docs.patch",
+    "/home/boris/claude_projects/Nili game/_meta/audits/push-review-2026-12-19-c/diff-game.patch",
+    "/home/boris/claude_projects/Nili game/_meta/audits/push-review-2026-12-19-c/log.txt"
+  ],
+  "finished_at": "2026-12-20T02:04:42.340761+00:00",
+  "judge_policy": {
+    "approval": {
+      "path": "/home/boris/claude_projects/Agent compatibility/_meta/evidence/codex-judge-legion-v-2026-12-19/approval.json",
+      "sha256": "e705f010f86125cdd979942dab8962d019627799ba151d0cc995997a65610341"
+    },
+    "mode": "guarded_read_only",
+    "project_root": "/home/boris/claude_projects/Nili game",
+    "strict_tool_exclusion_verified": false
+  },
+  "kind": "acceptance",
+  "launch": 1,
+  "level": null,
+  "native_session_persistence": true,
+  "replacements": [],
+  "reported_effort": "high",
+  "reported_model": "gpt-6.3-astra",
+  "requested_effort": "high",
+  "requested_max_turns": null,
+  "requested_model": "gpt-6.3-astra",
+  "review_eligible": true,
+  "session_grant": null,
+  "session_id": "01a2912f-0f48-7380-a2b7-8e659716ba63",
+  "session_launch": 4,
+  "session_launch_ceiling": 25,
+  "started_at": "2026-12-20T02:01:50.067823+00:00",
+  "status": "completed",
+  "target": "codex",
+  "timeout_seconds": 900,
+  "version": "codex-cli 0.171.0-alpha.13.2"
+}

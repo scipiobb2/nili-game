@@ -1544,6 +1544,11 @@ func test_each_run_writes_a_log_named_by_the_id_the_lab_shows():
 	var first: String = game_root._maze_lab.get_run_id()
 	assert_eq(first.length(), RunLog.SHORT_ID_LENGTH, "the lab shows a short id")
 	game_root._on_move_attempted(Vector2i.UP)
+	game_root._rule_panel.toggle_rule(1)
+	# Every core event of the first run, in order, as the core holds them.
+	var expected: Array[String] = []
+	for event in game_root._manual_play.get_events():
+		expected.append(event.to_json())
 	game_root._on_restart_requested()
 	var second: String = game_root._maze_lab.get_run_id()
 	assert_ne(second, first, "a restart is a new run")
@@ -1553,12 +1558,19 @@ func test_each_run_writes_a_log_named_by_the_id_the_lab_shows():
 	var header: Dictionary = JSON.parse_string(lines[0])
 	assert_eq(header["kind"], "run")
 	assert_eq(header["run_id"], first)
-	assert_true(header.has("maze_seed"))
-	var kinds := []
+	assert_eq(header["level_id"], "demo_level")
+	assert_eq(int(header["maze_seed"]), game_root._maze_seed)
+	var programs: Array[String] = []
+	var events: Array[String] = []
 	for line in lines.slice(1):
 		var record: Dictionary = JSON.parse_string(line)
-		kinds.append(record.get("kind", record.get("event_kind", "?")))
-	assert_has(kinds, "program", "the program is written")
+		if record["kind"] == "program":
+			programs.append(record["code"])
+		else:
+			events.append(line)
+	assert_eq(events, expected, "every event of the run, in order")
+	assert_eq(programs.size(), 2, "the program at the start and after the switch")
+	assert_eq(programs[1], game_root._rule_book.to_python(), "the program as it was edited")
 	assert_true(FileAccess.file_exists(folder.path_join("run-%s.jsonl" % second)))
 
 

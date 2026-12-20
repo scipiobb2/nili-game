@@ -72,6 +72,8 @@ var _seed_label: Label
 var _run_label: Label
 var _copy_run_button: Button
 var _run_id := ""
+## Shown in the Run row when this run could not be logged.
+const NO_LOG_TEXT := "no log"
 var _smaller_button: Button
 var _bigger_button: Button
 var _level_size_button: Button
@@ -322,7 +324,9 @@ func get_text() -> String:
 ## Shows the short id of the run now playing (block 4.29).
 func show_run_id(run_id: String) -> void:
 	_run_id = run_id
-	_run_label.text = run_id
+	# An empty id means the run has no log: say so, and offer nothing to copy.
+	_run_label.text = run_id if run_id != "" else NO_LOG_TEXT
+	_copy_run_button.disabled = run_id == ""
 
 
 func get_run_id() -> String:

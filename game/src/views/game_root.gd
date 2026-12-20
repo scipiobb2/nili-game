@@ -697,7 +697,9 @@ func _log_run(events: Array[RunEvent]) -> void:
 	if run_log_directory == "":
 		return
 	if _run_log == null:
-		_run_log = RunLog.new(run_log_directory)
+		_run_log = RunLog.new(
+			run_log_directory, program_config.run_logs_kept, program_config.run_log_max_lines
+		)
 	for event in events:
 		if event.kind == RunEvent.KIND_RUN_STARTED:
 			_maze_lab.show_run_id(_run_log.start(_run_header()))
@@ -712,6 +714,9 @@ func _run_header() -> Dictionary:
 		header["maze_cols"] = _maze_spec.cols
 		header["maze_rows"] = _maze_spec.rows
 		header["maze_difficulty"] = _maze_spec.difficulty
+		# The generator's settings version, as telemetry keeps it: one seed can make other
+		# walls under other settings (push review, 2026-12-19).
+		header["maze_version"] = _maze_spec.generator_version
 	return header
 
 

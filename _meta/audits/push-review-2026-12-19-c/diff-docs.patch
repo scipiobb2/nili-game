@@ -1,0 +1,271 @@
+diff --git a/_meta/brief.md b/_meta/brief.md
+index 713de14..78b8200 100644
+--- a/_meta/brief.md
++++ b/_meta/brief.md
+@@ -41,8 +41,8 @@ can try.
+ | B5 | Room to ingest references | `/ingest`, `Input/`, `Raw/` | done |
+ | B6 | Install Godot | Godot 4.7.2 at `~/.local/bin/godot` (`ADR-0001`, Version) | done |
+ | B7 | Repo visibility and hosting, a few dollars acceptable | `_meta/decisions/ADR-0005` | done |
+-| B8 | The daughter learns programming by playing | `design/concept.md`, `design/curriculum.md`; experiments E1–E3, the rule model (4.1k, 4.1l), picture-card editing (4.1h) and prototypes of Repeat ×N, Repeat until stuck and "otherwise" (4.1u–4.1w), the browsable log, the way back, the hero's library in real Python, Workshop and scoring with honey jars (4.1m–4.1q), and the "too late" mark (4.7) built; the maze lab (difficulty dial, looks, lamp, sizes, view angles, 3D peek; 4.8 to 4.19) built and the capabilities catalogue (4.16) done 2026-12-19, with the roadmap `ADR-0040`; plan Phase 4–5 | in progress; next the rule editor at scale (4.21), then capabilities 4.22 onward; the owner plays the loop prototypes, the "too late" mark and the maze lab; her first playtest waits (4.1b) |
+-| B9 | Telemetry to learn how the game is played | `ADR-0003`, `ADR-0009`; `design/telemetry.md`; local sink; each maze's seed, size, difficulty and settings version (2026-12-19) | in progress: local only |
++| B8 | The daughter learns programming by playing | `design/concept.md`, `design/curriculum.md`; experiments E1–E3, the rule model (4.1k, 4.1l), picture-card editing (4.1h) and prototypes of Repeat ×N, Repeat until stuck and "otherwise" (4.1u–4.1w), the browsable log, the way back, the hero's library in real Python, Workshop and scoring with honey jars (4.1m–4.1q), and the "too late" mark (4.7) built; the maze lab (difficulty dial, looks, lamp, sizes, view angles, 3D peek; 4.8 to 4.19) built and the capabilities catalogue (4.16) done 2026-12-19, with the roadmap `ADR-0040`; plan Phase 4–5; the rule editor at scale (4.21, `ADR-0041`) and the capabilities random choice, breadcrumbs, the exit next to me, facing and turns (4.22–4.25, `ADR-0042`) built 2026-12-19; the owner played the editor and chose its redesign (`ADR-0043`); the program kept between launches | in progress; next the editor screen (4.21d to 4.21f), then the lamp decision and memory (4.20); her first playtest waits (4.1b) |
++| B9 | Telemetry to learn how the game is played | `ADR-0003`, `ADR-0009`; `design/telemetry.md`; local sink; each maze's seed, size, difficulty and settings version (2026-12-19); a local log per run, named by an id in the maze lab (4.29), not telemetry | in progress: local only |
+ | B10 | Maybe Steam, as an indie example | `ADR-0002`: a later gate | parked |
+ | B11 | Say when to switch to the new folder | `_meta/plans/bootstrap.md`, You are here | done |
+ | B12 | A second opinion from the other model beyond governance (2026-12-04) | `ADR-0020`, core-rule 12, `_meta/review-briefs.md`; design-batch and push reviews in `_meta/audits/` (2026-12-04, 2026-12-07, 2026-12-08, 2026-12-19) | done |
+diff --git a/_meta/decisions/ADR-0024-repeat-until-stuck.md b/_meta/decisions/ADR-0024-repeat-until-stuck.md
+index f29c775..c8a4018 100644
+--- a/_meta/decisions/ADR-0024-repeat-until-stuck.md
++++ b/_meta/decisions/ADR-0024-repeat-until-stuck.md
+@@ -5,6 +5,9 @@ status: accepted
+ date_added: 2026-12-07
+ ---
+ 
++> **Amended 2026-12-19 (the owner, block 4.28):** the round limit rises from 30 to 500. It
++> stays only as a safety net against a program that never ends; Esc still stops a loop.
++
+ # ADR-0024: "Repeat until stuck" reads `while not hero.stuck():`; a hidden round limit stops endless loops
+ 
+ **Decision.**
+diff --git a/_meta/decisions/ADR-0043-editor-screen-and-repeat-blocks.md b/_meta/decisions/ADR-0043-editor-screen-and-repeat-blocks.md
+new file mode 100644
+index 0000000..250d866
+--- /dev/null
++++ b/_meta/decisions/ADR-0043-editor-screen-and-repeat-blocks.md
+@@ -0,0 +1,55 @@
++---
++title: ADR-0043 The editor becomes its own screen, and repeats come in blocks one after another
++type: decision
++status: accepted (the owner, 2026-12-19); the design that details it is block 4.21d
++date_added: 2026-12-19
++---
++
++# ADR-0043: The editor becomes its own screen, and repeats come in blocks one after another
++
++**Decision.**
++
++1. **One editor screen, without the maze.** It grows from Workshop; "Edit rules" opens it.
++   The program is on the left, the choices on the right.
++2. **Slot first.** Tapping a rule's When half shows only the When cards on the right,
++   grouped by family; tapping one puts it there. The same for Do. Dragging still works.
++   One thing is selected at a time (a rule half, a rule or a block), with a heavy frame;
++   tapping empty space lets it go.
++3. **Explanations.** Tapping a card on the right shows a short sentence and its picture
++   before it is placed (the owner did not understand "Memory").
++4. **On and off in words.** The tick boxes become a toggle that says "on" or "off"; they
++   were read as a selection.
++5. **Repeat blocks one after another.** The program is a list of blocks. Each block runs
++   once, repeats N times, or repeats until stuck. Go runs the blocks top to bottom. No
++   block inside a block yet. This reopens `ADR-0021` (Repeat ×N round the whole program)
++   and `ADR-0024` (until stuck round the whole program); "otherwise" chains stay inside a
++   block.
++6. **Later, a second step:** a small test maze on the editor screen with a "new maze"
++   button, to watch the rules run.
++
++Making a rule, putting rules in blocks, and ordering them stay on one screen, but each
++is a clear step of its own.
++
++**Why.** The owner's play of the 4.21a and 4.21b editor, 2026-12-19: the drawers were
++"not a bad idea", but "the whole relationship between those tabs ... and the bottom where
++I actually put them into rules, it's horrible"; "I don't know what to press, when to
++press, how to select the bottom rules, how to deselect"; setting and removing repeats was
++"really bad"; "why only repeat everything? I can have one block that repeats that, and
++then another block that repeats something else"; "We don't need to see the maze when we
++do this". Workshop, with drag and drop, "seems not bad".
++
++**Alternatives weighed.**
++- Blocks inside blocks from the start: the most power, but deeper indentation on screen
++  and in Python, and harder to drag.
++- One loop round everything: no change, and not what the owner asked for.
++- Keep editing in the Column beside the maze: the maze is not needed while editing.
++
++**Supersedes in part.** `ADR-0041` points 2 to 4 (where the drawer opens, tap-a-card-first,
++the loop as a bracket round the whole list). Its card list, the "?" half, undo and the
++UX checklist stay.
++
++**Reversible?** Yes; the blocks change the program's shape, so stored programs and the
++hero library check move with it.
++
++**Source.** The owner, 2026-12-19, after playing the new editor, and the answer "Yeah, do
++as recommended" to the three options for repeat blocks.
+diff --git a/_meta/plans/bootstrap.md b/_meta/plans/bootstrap.md
+index 289ccdb..0b44f44 100644
+--- a/_meta/plans/bootstrap.md
++++ b/_meta/plans/bootstrap.md
+@@ -11,7 +11,7 @@ date_added: 2026-12-02
+ 
+ | | |
+ |---|---|
+-| Phase | 0–3 done (3.4 parked, `ADR-0009`). Phase 4: experiments E1–E3 and rule cards built on 2026-12-03; execution model designed 2026-12-04 (`ADR-0013` to `ADR-0018`); 4.1k and 4.1l built 2026-12-04; outer-loop `/design` closed 2026-12-07 (`ADR-0021`, `ADR-0022`, review dispositioned); 4.1r, 4.1s, 4.1t, 4.1h and 4.1u built 2026-12-07; pushed up to `26a9ed9` 2026-12-08; 4.1v and 4.1w built 2026-12-07; Phase 6 done 2026-12-08; 4.1m, 4.1n, 4.1o, 4.1p, 4.1q, 4.6 and 4.7 built 2026-12-08; pushed up to `1b208d7` 2026-12-09; 4.8, 4.9 and 4.10 (the maze's difficulty, looks and lamp), 4.13 and 4.14 (the maze lab's buttons, new maze and sizes) built 2026-12-19; 4.15 (a look-back "missed" mark) put on the backlog; 4.18 and 4.19 (view angles, 3D peek) built and 4.16 (the capabilities catalogue) done 2026-12-19; the owner chose the capabilities roadmap (`ADR-0040`); 4.21, the rule editor at scale, designed 2026-12-19 (`ADR-0041`, `design/rule-editor.md`). Next: 4.21a and 4.21b, the editor's build, then the capability blocks 4.22 onward in order, one long session, each closed by a UX review. Still waiting on the owner's play: 4.1u to 4.1w, the "too late" mark and the maze lab (4.12) |
++| Phase | 0–3 done (3.4 parked, `ADR-0009`). Phase 4: experiments E1–E3 and rule cards built on 2026-12-03; execution model designed 2026-12-04 (`ADR-0013` to `ADR-0018`); 4.1k and 4.1l built 2026-12-04; outer-loop `/design` closed 2026-12-07 (`ADR-0021`, `ADR-0022`, review dispositioned); 4.1r, 4.1s, 4.1t, 4.1h and 4.1u built 2026-12-07; pushed up to `26a9ed9` 2026-12-08; 4.1v and 4.1w built 2026-12-07; Phase 6 done 2026-12-08; 4.1m, 4.1n, 4.1o, 4.1p, 4.1q, 4.6 and 4.7 built 2026-12-08; pushed up to `1b208d7` 2026-12-09; 4.8, 4.9 and 4.10 (the maze's difficulty, looks and lamp), 4.13 and 4.14 (the maze lab's buttons, new maze and sizes) built 2026-12-19; 4.15 (a look-back "missed" mark) put on the backlog; 4.18 and 4.19 (view angles, 3D peek) built and 4.16 (the capabilities catalogue) done 2026-12-19; the owner chose the capabilities roadmap (`ADR-0040`); 4.21 to 4.25 (the editor at scale and four capabilities) built 2026-12-19 (`ADR-0041`, `ADR-0042`). The owner played the editor and asked for its own screen with repeat blocks (`ADR-0043`). Next: 4.21d, the editor screen's design, then 4.21e and 4.21f; 4.20 and 4.26 wait on the lamp decision. Still waiting on the owner's play: 4.1u to 4.1w, the "too late" mark and the maze lab (4.12) |
+ | Working mode | Plan-wide `auto-start` since 2026-12-02 and backlog mode since 2026-12-08, both the owner's; what each allows and where each still stops is `vector-protocol.md`, Two shortcuts. Decisions taken on recommendation are listed below |
+ | Where to work | `~/claude_projects/Nili game/`. Open sessions here and run `/start` |
+ | Old folder | `~/PycharmProjects/nili-game` is the pre-scaffold clone. Not used any more; the owner may delete it once this folder is confirmed |
+@@ -391,6 +391,22 @@ in brackets.
+   progress save's version 2 (honey kept, every existing card counted as seen). Moved to
+   4.21c: the rest. Values in rules, run events and telemetry come with the first card
+   that takes a value, since nothing would use them before. Done 2026-12-19, 289 tests.
++- [ ] 4.21d `/design` the editor screen (`ADR-0043`, the owner's play of 4.21a and 4.21b,
++  2026-12-19): next, before any other block. One screen without the maze, program left
++  and choices right; tap a rule's half to see only what fits there; one selection at a
++  time and how to let it go; an explanation for each card (what "Memory" means); on/off
++  in words; repeat blocks one after another, each once, ×N or until stuck, and how a
++  block is added, removed, given its count and filled; how rules move between blocks.
++  Reopens `ADR-0021` and `ADR-0024`: the core runs blocks in order, the Code view and both
++  hero libraries show them, and the stored cases move to blocks. Ends in an updated
++  `design/rule-editor.md` and its UX checklist, reviewed by Codex (core-rule 12). Also
++  (the owner, 2026-12-19, "I keep redoing the rules"): where named programs are saved and
++  loaded on the editor screen. The current program is already kept between launches
++  (`ProgramStore`, `user://programs/current.json`, version 1); repeat blocks need its
++  version 2, reading version 1.
++- [ ] 4.21e `/build` the editor screen and repeat blocks, from 4.21d.
++- [ ] 4.21f `/build` a small test maze on the editor screen, with "new maze", to watch the
++  rules run (`ADR-0043` point 6).
+ - [ ] 4.21c `/build` her mode and locked cards (`design/rule-editor.md`, section 5): the
+   maze's list of cards in `LevelData`; the lab's "Cards: all | this maze's" switch, kept on
+   the device; locked cards in a kept program ("locked", a locked loop's code as a
+@@ -440,6 +456,37 @@ in brackets.
+   ahead (L3 to L9, with 4.20), memory (K, with 4.20), structures (S), the dice unlock
+   (R3), execution (X2, X3), then world elements (E). Order to be set at the
+   end of 4.26.
++- [x] 4.28 The round limit (the owner's play, 2026-12-19: "I'm not sure it's relevant
++  anymore"). "Repeat until stuck" stops after 30 rounds (`config/program.tres`,
++  `ADR-0024`), which random walks and memory programs outgrow. Recommendation: keep a
++  limit only as a safety net against a program that never ends, raise it far (for
++  example 500), and keep Esc to stop; the stored Python case "until stuck on a ring stops
++  at the round limit" moves with it. To settle with the owner at the start of the block.
++  Done 2026-12-19, the owner: "raise it significantly ... You can keep it." 500 in
++  `config/program.tres` (`ADR-0024` amended). The stored Python cases keep a fixed limit
++  of 30 of their own, so the setting never rewrites them.
++- [x] 4.29 A reference for one run (the owner, 2026-12-19: "how do I reference ... my
++  specific run?"). Today the device keeps telemetry in
++  `~/.local/share/godot/app_userdata/Nili game/telemetry/session-<id>.jsonl`: each
++  attempt's id, the maze's seed, size and difficulty, the rules, and every move, but not
++  the rule checks, and nothing on screen names the file. Recommendation: the maze lab
++  shows the run's short id and a "copy" button, and the game writes each attempt's full
++  core events (checks, picks, turns) to `user://runs/<attempt id>.jsonl`, so a run can be
++  quoted and replayed. Telemetry stays as it is (`ADR-0003`).
++  Done 2026-12-19, the owner: "not literally the file name on screen, but kind of the
++  session ID". `RunLog` writes `user://runs/run-<id>.jsonl` (on Linux
++  `~/.local/share/godot/app_userdata/Nili game/runs/`): a header with the level, seed,
++  size and difficulty, the program each time it changes, and every core event. Each run,
++  a restart included, gets a new 8-character id, shown in the maze lab's "Run" row with a
++  "Copy" button. Tests and play checks write no run logs. Not done: old logs are never
++  deleted; if they pile up, keep the newest ones only.
++- [ ] 4.30 `/design` programs at scale (the owner, 2026-12-19: "you might have your own
++  rule structure that can have like hundreds of rules ... something you can save and load
++  and maybe even analyze"). A program as a thing she keeps: a library of saved programs,
++  names, versions, sharing between players, and ways to look at a big program (which
++  rules fire, which never do, from the run logs of 4.29). "Proper design and
++  investigation" first: research how programming games store and show large programs.
++  After 4.21d; not urgent.
+ - [ ] 4.17 Mazes of other shapes: hex cells, rings, floors joined by ladders (the owner,
+   2026-12-19: "it's still a grid"). On the backlog. The rules already work on any shape;
+   the work is a cells-and-links world model (generator, movement, path finding, analyzer,
+@@ -545,6 +592,20 @@ both once there is evidence:
+   for the capability levels and keep the full map for the first rungs, since solving by
+   eye is the fun `ADR-0011` was chosen for. Not taken on recommendation: it changes what
+   the game is, and the owner tied it to their own play.
++- **Why didn't my chalk rules fire?** Answered by the owner, 2026-12-19: "let's leave it
++  as a puzzle" (option c): `ADR-0014`'s plain `if`s stay, and finding the order is part
++  of the game. The question as it was asked: (the owner's play, 2026-12-19, rules: leads
++  nowhere: chalk; dead end: chalk; one way on: take it; dead end: turn back; crossroads:
++  pick a way; until stuck.) The hero reaches a dead end by rule 3; in the same pass rule
++  4 turns it back at once; rules 1 and 2 were checked before it got there, so no pass
++  ever starts on the dead end and nothing is chalked. That is `ADR-0014`'s plain `if`s:
++  the order is the puzzle (`design/curriculum.md`), and the "too late" mark only shows
++  while the pass plays. The owner: "if I can't figure it out ... people will not be able
++  to figure it out." Options for the next session: (a) keep the model and make the
++  reason visible after the pass (a lasting "too late" on the card, a step-through); (b)
++  one move per pass: the first rule that moves ends the pass, so the next pass starts on
++  the dead end (reopens `ADR-0013`, `ADR-0014`); (c) teach it through the order. To
++  present with a recommendation; it changes what every program means.
+ - A standing push permission after each finished block with green tests: a change to
+   core-rule 7, offered to the owner on 2026-12-03, unanswered.
+ - From the requirements (`design/requirements.md`):
+diff --git a/_meta/session-state.md b/_meta/session-state.md
+index abf59b2..45bbb6b 100644
+--- a/_meta/session-state.md
++++ b/_meta/session-state.md
+@@ -3,36 +3,41 @@
+ Resume pointer. When it disagrees with the disk, the disk is right.
+ 
+ - **Date:** 2026-12-19
+-- **Session:** 6 closed (2026-12-09 to 2026-12-19). Next is session 7.
+-- **Working mode:** backlog mode (`_meta/vector-protocol.md`, Two shortcuts); for the
+-  capabilities, the owner's roadmap `ADR-0040`: build step by step in one long session,
+-  each block closed by a UX review. Pushes, money and anything hard to undo still stop.
++- **Session:** 7 closed (2026-12-19). Next is session 8.
++- **Working mode:** backlog mode (`_meta/vector-protocol.md`, Two shortcuts) and the
++  capabilities roadmap `ADR-0040`. Pushes, money and anything hard to undo still stop.
+ 
+ ## What is live
+ 
+-- Session 6: the maze lab, blocks 4.8 to 4.10, 4.13, 4.14, 4.18, 4.19 (difficulty dial,
+-  looks, lamp, buttons, new maze and sizes, view angles, 3D peek; `ADR-0036` to
+-  `ADR-0039`); the capabilities catalogue 4.16 (`design/capabilities.md`); the roadmap
+-  `ADR-0040` (`ADR-0010` reopened in part for facing). Reviews in `_meta/audits/` dated
+-  2026-12-19.
+-- Pushed to `b5a5c8f` on 2026-12-19 after the Codex push review; CI green.
+-- Tests: `./game/run_tests.sh` (263, plus the hero library's Python check). Play checks:
+-  `game/tests/visual/`, the maze lab's in `play-check-maze.md`.
+-- Codex reviews: `review.py` needs absolute `--output` and `--root-request` paths, and
+-  `--file` lists built as a quoted bash array (the folder name has a space). The pinned
+-  model is in its config; check it before announcing it.
++- Built in session 7: the rule editor at scale (4.21a, 4.21b; `ADR-0041`), capabilities
++  4.22 random choice, 4.23 breadcrumbs, 4.24 the exit next to me, 4.25 facing and turns
++  (`ADR-0042`); the round limit raised to 500 (4.28); a log per run, named by the id in
++  the maze lab (4.29, `user://runs/`); the program kept between launches
++  (`user://programs/current.json`).
++- The owner played the editor and found it hard to use: the redesign is decided in
++  `ADR-0043` (its own screen, slot first, explanations, on/off in words, repeat blocks
++  one after another). The chalk order stays a puzzle (the owner's answer).
++- Tests: `./game/run_tests.sh` (328, plus the hero library's Python check over 28 stored
++  runs). Play checks: `play-check-editor.md`, `play-check-rules.md`,
++  `play-check-random.md`, `play-check-maze.md`; records dated 2026-12-19.
++- 19 commits from `093d301` are local, not pushed. The Codex push review covered up to
++  `0852354` (`_meta/audits/push-review-2026-12-19-b/`, 20 findings, all fixed); the
++  commits after it (4.28, 4.29, the program store, records) are not reviewed yet.
+ 
+ ## Waiting on the owner
+ 
+-- Play the maze lab (4.12), the loop prototypes (4.1u–4.1w) and the "too late" mark.
+-- Review the plan's Taken on recommendation list, now with `ADR-0036` to `ADR-0038`.
+-- Art and sound sources (block 4.4).
+-- The session "Define second-opinion points in existing projects": answers on eight
+-  projects; its Commerce branch is unmerged (carried from session 5, not rechecked).
+-- Her first playtest (4.1b): postponed until the game is more mature.
++- **The push:** a yes for `093d301..HEAD` (core-rule 7), after a short Codex review of
++  the commits since `0852354`.
++- **Is the lamp the game's normal mode?** Blocks 4.20 and 4.26 wait on it (plan, Open
++  decisions, with a recommendation). Play the maze lab's lamp first (4.12).
++- Review the plan's "Taken on recommendation" list (`ADR-0041`, `ADR-0042`, the 4.21b
++  split, details of 4.23 and 4.24). Art and sound sources (4.4). Her first playtest
++  (4.1b) waits until the game is more mature.
+ 
+ ## Recommended next
+ 
+-Block 4.21: `/design` the rule editor at scale, ending in a UX checklist; its design
+-review also covers `ADR-0040`. Then the capability blocks 4.22 to 4.26 in order, with
+-4.20 (memory, exploring in the dark, the lamp as normal) after 4.25 and before 4.26.
++**Block 4.21d, at once, without asking again** (the owner, 2026-12-19): `/design` the
++editor screen from `ADR-0043`, including where named programs are saved and loaded;
++Codex design review; then build 4.21e (screen and repeat blocks; `ProgramStore` version
++2) and 4.21f (test maze). Before a push, the short review above. Later: 4.30 (programs at
++scale: save, load, analyse), 4.20 and 4.26 after the lamp decision.
+diff --git a/design/telemetry.md b/design/telemetry.md
+index 0f6c3f1..51e79f4 100644
+--- a/design/telemetry.md
++++ b/design/telemetry.md
+@@ -155,3 +155,11 @@ it must answer" when its feature is built. Recorder: `record_mode_enter`,
+ - Never rename an event. If its meaning changes, add a new event name.
+ - Never reuse an enum value with a different meaning.
+ - A breaking change bumps `schema_version`, and both versions are read during the move.
++
++## Run logs (block 4.29)
++
++Apart from telemetry, the game keeps one local file per run, `user://runs/run-<id>.jsonl`,
++named by the short id the maze lab shows, so the owner can point at a run. It holds the
++maze's level, seed, size and difficulty, the program as the Code view prints it, and the
++run's core events. It is never sent and is not telemetry (`ADR-0003`); it holds no free
++text and nothing about the player.

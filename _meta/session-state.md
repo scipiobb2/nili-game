@@ -17,17 +17,14 @@ Resume pointer. When it disagrees with the disk, the disk is right.
 - The owner played the editor and found it hard to use: the redesign is decided in
   `ADR-0043` (its own screen, slot first, explanations, on/off in words, repeat blocks
   one after another). The chalk order stays a puzzle (the owner's answer).
-- Tests: `./game/run_tests.sh` (328, plus the hero library's Python check over 28 stored
+- Tests: `./game/run_tests.sh` (335, plus the hero library's Python check over 28 stored
   runs). Play checks: `play-check-editor.md`, `play-check-rules.md`,
   `play-check-random.md`, `play-check-maze.md`; records dated 2026-12-19.
-- 19 commits from `093d301` are local, not pushed. The Codex push review covered up to
-  `0852354` (`_meta/audits/push-review-2026-12-19-b/`, 20 findings, all fixed); the
-  commits after it (4.28, 4.29, the program store, records) are not reviewed yet.
+- Pushed to origin on 2026-12-19 after two Codex push reviews
+  (`_meta/audits/push-review-2026-12-19-b/` and `-c/`, 33 findings, all fixed).
 
 ## Waiting on the owner
 
-- **The push:** a yes for `093d301..HEAD` (core-rule 7), after a short Codex review of
-  the commits since `0852354`.
 - **Is the lamp the game's normal mode?** Blocks 4.20 and 4.26 wait on it (plan, Open
   decisions, with a recommendation). Play the maze lab's lamp first (4.12).
 - Review the plan's "Taken on recommendation" list (`ADR-0041`, `ADR-0042`, the 4.21b
@@ -40,4 +37,6 @@ Resume pointer. When it disagrees with the disk, the disk is right.
 editor screen from `ADR-0043`, including where named programs are saved and loaded;
 Codex design review; then build 4.21e (screen and repeat blocks; `ProgramStore` version
 2) and 4.21f (test maze). Before a push, the short review above. Later: 4.30 (programs at
-scale: save, load, analyse), 4.20 and 4.26 after the lamp decision.
+scale: save, load, analyse), 4.20 and 4.26 after the lamp decision. Two notes from the
+owner for session 8, in the plan: show the previous run's id (4.29 follow-up), and the
+"go back once from a tile I have been on" question for the memory design (4.20).

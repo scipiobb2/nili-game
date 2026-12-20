@@ -1,0 +1,140 @@
+commit dd3dad063706dffa59fc7a36140b8452426e3cb2
+Author: boris <scipiobb2@gmail.com>
+Date:   Sat Dec 19 21:00:16 2026 -0500
+
+    Hand off session 7: resume pointer and brief status
+    
+    The editor redesign (4.21d, ADR-0043) is next, at once. Waiting on the
+    owner: the push after a short review of the commits since 0852354, and
+    the lamp decision.
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+ _meta/brief.md         |  4 ++--
+ _meta/session-state.md | 50 +++++++++++++++++++++++---------------------------
+ 2 files changed, 25 insertions(+), 29 deletions(-)
+
+commit da38c2de70d061cb0cd669288fa786ee97002e9a
+Author: boris <scipiobb2@gmail.com>
+Date:   Sat Dec 19 20:55:21 2026 -0500
+
+    Keep the player's program between launches
+    
+    The owner: "I keep redoing the rules that I like to test." ProgramStore
+    saves the program on every change to user://programs/current.json
+    (version 1) and the game loads it at start; a missing, damaged or
+    foreign file loads nothing and the starter rules stay. Tests and play
+    checks keep no program.
+    
+    Plan: named save and load go to the editor screen's design (4.21d); a
+    design block for programs at scale, save, load and analysis (4.30).
+    
+    Tests: test_program_store.gd and a two-launch scene test. Suite green
+    (328).
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+ _meta/plans/bootstrap.md                         | 13 +++-
+ _meta/session-state.md                           |  4 +-
+ game/src/data/program_store.gd                   | 98 ++++++++++++++++++++++++
+ game/src/data/program_store.gd.uid               |  1 +
+ game/src/views/game_root.gd                      |  9 +++
+ game/tests/integration/test_game_root_scene.gd   | 47 ++++++++++++
+ game/tests/regression/test_manual_play_golden.gd |  1 +
+ game/tests/unit/test_program_store.gd            | 51 ++++++++++++
+ game/tests/unit/test_program_store.gd.uid        |  1 +
+ game/tests/visual/play_check_driver.gd           |  1 +
+ game/tests/visual/play_check_editor_driver.gd    |  1 +
+ game/tests/visual/play_check_maze_driver.gd      |  1 +
+ game/tests/visual/play_check_random_driver.gd    |  1 +
+ 13 files changed, 227 insertions(+), 2 deletions(-)
+
+commit fe2b8dfde4de1997492635714138dead3ea550d7
+Author: boris <scipiobb2@gmail.com>
+Date:   Sat Dec 19 20:40:35 2026 -0500
+
+    Raise the round limit and keep a log per run: blocks 4.28 and 4.29
+    
+    - the owner's answers: the chalk order stays a puzzle; the round limit
+      rises from 30 to 500 (ADR-0024 amended); a run can be named
+    - RunLog writes user://runs/run-<id>.jsonl per run, a restart
+      included: the maze, the program as it changes, every core event;
+      the maze lab shows the 8-character id with a Copy button
+    - the stored Python cases keep a fixed limit of 30, so the setting
+      never rewrites them; tests and play checks write no run logs
+    
+    Tests: a scene test of the log and its id, seen to fail with the log
+    never started. Suite green (325).
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+ _meta/decisions/ADR-0024-repeat-until-stuck.md   |  3 +
+ _meta/plans/bootstrap.md                         | 18 +++++-
+ _meta/session-state.md                           | 11 ++--
+ design/telemetry.md                              |  8 +++
+ game/src/config/program.tres                     |  2 +-
+ game/src/config/program_config.gd                |  5 +-
+ game/src/data/run_log.gd                         | 76 ++++++++++++++++++++++++
+ game/src/data/run_log.gd.uid                     |  1 +
+ game/src/views/game_root.gd                      | 33 ++++++++++
+ game/src/views/ui/maze_lab.gd                    | 28 ++++++++-
+ game/tests/integration/test_game_root_scene.gd   | 53 +++++++++++++++++
+ game/tests/regression/test_hero_library_runs.gd  |  6 +-
+ game/tests/regression/test_manual_play_golden.gd |  1 +
+ game/tests/visual/game-screen-map.md             |  2 +-
+ game/tests/visual/play_check_driver.gd           |  1 +
+ game/tests/visual/play_check_editor_driver.gd    |  1 +
+ game/tests/visual/play_check_maze_driver.gd      |  1 +
+ game/tests/visual/play_check_random_driver.gd    |  1 +
+ 18 files changed, 236 insertions(+), 15 deletions(-)
+
+commit 123445f4795423b8573597205970d44a2f445f0d
+Author: boris <scipiobb2@gmail.com>
+Date:   Sat Dec 19 20:22:01 2026 -0500
+
+    Record the owner's last play: round limit, run reference, chalk order
+    
+    Blocks 4.28 (the round limit) and 4.29 (a reference for one run), and
+    the open question of why the chalk rules never fired, with options for
+    the next session.
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+ _meta/plans/bootstrap.md | 26 ++++++++++++++++++++++++++
+ _meta/session-state.md   |  2 ++
+ 2 files changed, 28 insertions(+)
+
+commit 078b1f16592ff9d070f959db41aedb429eec1915
+Author: boris <scipiobb2@gmail.com>
+Date:   Sat Dec 19 19:24:21 2026 -0500
+
+    Record the owner's editor redesign: ADR-0043 and blocks 4.21d to 4.21f
+    
+    The owner played the new editor and asked for its own screen: program
+    left, choices right, slot first, explanations, on/off in words, and
+    repeat blocks one after another (option 1, as recommended). The plan
+    gains the design and two build blocks; the resume pointer sends
+    session 8 straight to 4.21d.
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+ .../ADR-0043-editor-screen-and-repeat-blocks.md    | 55 ++++++++++++++++++++++
+ _meta/plans/bootstrap.md                           | 14 +++++-
+ _meta/session-state.md                             | 10 ++--
+ 3 files changed, 74 insertions(+), 5 deletions(-)
+
+commit a00b61ed9bb9fbb4bfa1b2617dbef5496e3fca1a
+Author: boris <scipiobb2@gmail.com>
+Date:   Sat Dec 19 16:18:03 2026 -0500
+
+    Hand off session 7: resume pointer and brief status
+    
+    The rule editor at scale and capabilities 4.22 to 4.25 are built and
+    reviewed; the push of 093d301..HEAD and the lamp decision wait on the
+    owner.
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+ _meta/brief.md         |  2 +-
+ _meta/session-state.md | 48 ++++++++++++++++++++++++------------------------
+ 2 files changed, 25 insertions(+), 25 deletions(-)

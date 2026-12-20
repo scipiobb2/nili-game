@@ -478,8 +478,11 @@ in brackets.
   `~/.local/share/godot/app_userdata/Nili game/runs/`): a header with the level, seed,
   size and difficulty, the program each time it changes, and every core event. Each run,
   a restart included, gets a new 8-character id, shown in the maze lab's "Run" row with a
-  "Copy" button. Tests and play checks write no run logs. Not done: old logs are never
-  deleted; if they pile up, keep the newest ones only.
+  "Copy" button. Tests and play checks write no run logs. After the push review: the
+  newest 200 logs stay, a log stops at 20,000 lines, a run that cannot be logged shows
+  "no log".
+  Follow-up for session 8 (the owner, 2026-12-19): show the previous run's id beside the
+  current one, since winning and going on to the next maze hides the run just finished.
 - [ ] 4.30 `/design` programs at scale (the owner, 2026-12-19: "you might have your own
   rule structure that can have like hundreds of rules ... something you can save and load
   and maybe even analyze"). A program as a thing she keeps: a library of saved programs,
@@ -518,6 +521,14 @@ in brackets.
     to do it.
   Inputs: `design/capabilities.md` (K and L families, the research ladder of memory),
   `design/maze-research.md` (visibility dial), `ADR-0038`.
+  A question for this design (the owner, 2026-12-19, after a run that walked back through
+  explored ground although the flag was in sight): which building blocks let a player
+  write "if I stand on a tile I have been on, go back and try something else", without
+  breaking the walks that must backtrack? The owner's idea: a rule that fires once and is
+  re-armed on an unmarked tile. Weigh it against the known methods it resembles (passage
+  marks K3 with Tarry and Trémaux, the thread K5, `design/capabilities.md`), and keep it
+  a solid principle, neither too easy nor too hard for the player. Looking ahead (4.26)
+  is the other half.
   Waits, 2026-12-19: on the open decision "Is the lamp the game's normal mode?" (below),
   which waits on the owner's play of the lamp (4.12).
 - [ ] 4.12 Play the maze lab (the owner): harder mazes, the four looks and the lamp. Then
