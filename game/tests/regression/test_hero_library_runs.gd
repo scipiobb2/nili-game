@@ -168,7 +168,7 @@ func _effects(events: Array[RunEvent]) -> Array:
 			# The hero's map (block 4.32): every new tile and what it is, so a library that
 			# forgets a tile or names it wrong fails.
 			RunEvent.KIND_MAP_GREW:
-				var listed := []
+				var listed: Array[String] = []
 				for tile in fields["tiles"]:
 					listed.append("(%d, %d) %s" % [tile["x"], tile["y"], tile["kind"]])
 				effects.append("know %s" % ", ".join(listed))

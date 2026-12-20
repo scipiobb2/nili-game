@@ -296,8 +296,9 @@ func _clear_test_results() -> void:
 		_build_program()
 
 
-## A load or an undo brings in another program as a whole: a name being typed for the old one
-## is dropped, saved or not (follow-up push review, 2026-12-20).
+## A load, an undo, a "Save as new" or removing the saved program changes which program this
+## is: a name being typed for the old one is dropped, saved or not (follow-up push review,
+## 2026-12-20; push review 2026-12-20-d).
 func _cancel_top_naming() -> void:
 	if _top_naming:
 		_top_naming = false
@@ -1016,6 +1017,9 @@ func _finish_naming() -> void:
 			var id := _library.save_new(typed, _editor.get_book().copy())
 			if id != "":
 				_editor.mark_saved(id)
+				# Another program now: a name typed in the top bar for the old one goes (push review
+				# 2026-12-20-d).
+				_cancel_top_naming()
 				_programs_note = SAVED_NOTE
 				_naming = ""
 			else:
@@ -1052,6 +1056,7 @@ func _remove(id: String) -> void:
 		_programs_note = REMOVED_NOTE
 		if _editor.get_book().saved_id == id:
 			_editor.mark_saved("")
+			_cancel_top_naming()
 	programs_changed.emit()
 	_refresh()
 

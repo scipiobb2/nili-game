@@ -186,7 +186,7 @@ static func turned(rule_number: int, action: String, facing: Vector2i) -> RunEve
 ## Returns:
 ##     A `map_grew` event listing each tile as x, y and kind.
 static func map_grew(cause: String, tiles: Array[Vector2i], kinds: Dictionary) -> RunEvent:
-	var listed := []
+	var listed: Array[Dictionary] = []
 	for tile in tiles:
 		listed.append({"x": tile.x, "y": tile.y, "kind": kinds[tile]})
 	return RunEvent.new(KIND_MAP_GREW, {"cause": cause, "tiles": listed})

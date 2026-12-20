@@ -740,17 +740,24 @@ func _log_run(events: Array[RunEvent]) -> void:
 
 ## What names the maze of this run in its log.
 func _run_header() -> Dictionary:
-	var header := {"level_id": _level_id(), "maze_seed": _maze_seed}
-	# The lamp's reach at the run's start (block 4.32); later changes are events in the log.
+	return _maze_header(_maze_seed, _maze_spec)
+
+
+## What names a maze in a run log: the level, the seed, the lamp's reach at the run's start
+## (block 4.32; later changes are events in the log) and, for a generated maze, its size,
+## difficulty and settings version. The Test tab's new mazes use it too, so no header lacks
+## the reach (push review 2026-12-20-d).
+func _maze_header(seed: int, spec: MazeSpec) -> Dictionary:
+	var header := {"level_id": _level_id(), "maze_seed": seed}
 	if _manual_play != null:
 		header["reach"] = _manual_play.get_reach()
-	if _maze_spec != null:
-		header["maze_cols"] = _maze_spec.cols
-		header["maze_rows"] = _maze_spec.rows
-		header["maze_difficulty"] = _maze_spec.difficulty
+	if spec != null:
+		header["maze_cols"] = spec.cols
+		header["maze_rows"] = spec.rows
+		header["maze_difficulty"] = spec.difficulty
 		# The generator's settings version, as telemetry keeps it: one seed can make other
 		# walls under other settings (push review, 2026-12-19).
-		header["maze_version"] = _maze_spec.generator_version
+		header["maze_version"] = spec.generator_version
 	return header
 
 
@@ -978,14 +985,7 @@ func _new_test_maze() -> Dictionary:
 	)
 	if spec == null:
 		return {}
-	var header := {
-		"level_id": _level_id(),
-		"maze_seed": seed,
-		"maze_cols": spec.cols,
-		"maze_rows": spec.rows,
-		"maze_difficulty": spec.difficulty,
-		"maze_version": spec.generator_version,
-	}
+	var header := _maze_header(seed, spec)
 	return {"world": _level_config.world_for(spec), "seed": seed, "header": header}
 
 
@@ -1151,9 +1151,20 @@ func _on_lab_sight_changed(sight: Sight) -> void:
 	if _manual_play == null:
 		return
 	var reach := _maze_lab.get_lamp_radius()
-	if reach != _manual_play.get_reach() and _manual_play.set_reach(reach):
-		_forward_events()
-		_world_view.show_known(_manual_play.get_known())
+	if reach == _manual_play.get_reach():
+		return
+	if not _manual_play.set_reach(reach):
+		# The lab waits during a Go, so this is a bug: say so, rather than draw a lamp the
+		# hero does not have (push review 2026-12-20-d).
+		push_error(
+			(
+				"The lamp changed to %d during a Go; the hero keeps %d"
+				% [reach, _manual_play.get_reach()]
+			)
+		)
+		return
+	_forward_events()
+	_world_view.show_known(_manual_play.get_known())
 
 
 func _on_lab_style_changed(style: MazeStyle) -> void:

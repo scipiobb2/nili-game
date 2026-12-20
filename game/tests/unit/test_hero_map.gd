@@ -49,8 +49,8 @@ func _world(rows: Array = ROWS) -> GridWorld:
 	return GridWorld.new(str(rows[0]).length(), rows.size(), start, goal, walls)
 
 
-func _tiles(spec: Array) -> Array:
-	var tiles := []
+func _tiles(spec: Array) -> Array[Dictionary]:
+	var tiles: Array[Dictionary] = []
 	for entry in spec:
 		tiles.append({"x": entry[0], "y": entry[1], "kind": entry[2]})
 	return tiles
@@ -64,8 +64,8 @@ func _map_events(play: ManualPlay) -> Array[RunEvent]:
 	return found
 
 
-func _kinds(play: ManualPlay) -> Array:
-	var kinds := []
+func _kinds(play: ManualPlay) -> Array[String]:
+	var kinds: Array[String] = []
 	for event in play.get_events():
 		kinds.append(event.kind)
 	return kinds
@@ -116,6 +116,16 @@ func test_the_exit_is_known_as_the_exit_and_lit_before_the_goal_event():
 	assert_eq(kinds.back(), RunEvent.KIND_GOAL_REACHED)
 	assert_eq(kinds[kinds.size() - 2], RunEvent.KIND_MOVE, "the last step lit nothing new")
 	assert_eq(near.get_known()[Vector2i(3, 1)], HeroMap.KIND_EXIT)
+	# Push review 2026-12-20-d: a last step that does light something keeps the order move,
+	# map_grew, goal_reached. "S . G ." with reach 1: the exit's step lights (4, 1).
+	var past := ManualPlay.new(_world(["######", "#S.G.#", "######"]), MovementService.new(), 1)
+	past.try_move(Vector2i.RIGHT)
+	past.try_move(Vector2i.RIGHT)
+	var tail := _kinds(past).slice(-3)
+	assert_eq(
+		tail, [RunEvent.KIND_MOVE, RunEvent.KIND_MAP_GREW, RunEvent.KIND_GOAL_REACHED], "in order"
+	)
+	assert_true(past.get_known().has(Vector2i(4, 1)))
 
 
 func test_a_restart_starts_an_empty_map_with_the_reach_in_use():
@@ -158,6 +168,11 @@ func test_a_reach_change_during_a_go_is_refused():
 	assert_false(play.set_reach(3))
 	assert_eq(play.get_reach(), 1)
 	assert_eq(play.get_events().size(), before, "no event")
+	# Esc ends the Go: a new reach is accepted again (push review 2026-12-20-d).
+	play.stop_repeat()
+	assert_true(play.set_reach(3))
+	assert_eq(play.get_reach(), 3)
+	assert_eq(play.get_events()[before].kind, RunEvent.KIND_REACH_CHANGED)
 
 
 func test_the_map_returns_copies():

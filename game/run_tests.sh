@@ -50,9 +50,13 @@ for driver in "$SCRIPT_DIR"/tests/visual/*_driver.gd; do
 	name="res://tests/visual/$(basename "$driver")"
 	# The output is captured first: grep -q on a pipe stops early, and with pipefail the
 	# broken pipe would read as "no match" and let every driver pass.
-	parse_output="$(godot --headless --path "$SCRIPT_DIR" --check-only --script "$name" 2>&1 || true)"
-	if grep -q -E 'Parse Error|Failed to load script' <<<"$parse_output"; then
-		echo "ERROR: $name does not parse. Run: godot --headless --path game --check-only --script $name" >&2
+	# A failed run (a crash, a kill) fails too, not only the two messages (push review
+	# 2026-12-20-d: exit 137 and "SCRIPT ERROR" both passed), and Godot's words are shown.
+	parse_status=0
+	parse_output="$(godot --headless --path "$SCRIPT_DIR" --check-only --script "$name" 2>&1)" || parse_status=$?
+	if [ "$parse_status" -ne 0 ] || grep -q -E 'Parse Error|Failed to load script|SCRIPT ERROR' <<<"$parse_output"; then
+		echo "$parse_output" >&2
+		echo "ERROR: $name does not parse (exit $parse_status). Run: godot --headless --path game --check-only --script $name" >&2
 		exit 1
 	fi
 done

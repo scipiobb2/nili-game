@@ -20,6 +20,13 @@ ZERO_SEED_STATE = 2463534242
 WORD_MASK = 0xFFFFFFFF
 
 
+def _check_reach(reach: int) -> None:
+    """Refuses a lamp that lights less than its own tile, as the game's asserts do: a
+    negative reach would light the whole maze (push review 2026-12-20-d)."""
+    if reach < 0:
+        raise ValueError(f"a lamp's reach is at least 0, not {reach}")
+
+
 class Dice:
     """The hero's dice for "pick a way": seeded xorshift32, line for line as the game's
     `Dice` (`game/src/entities/dice.gd`), so both make the same picks from one seed.
@@ -167,6 +174,7 @@ class HeroBody:
         self._changes_at_round_start = 0
         self._rounds = 0
         # The hero's map (block 4.32, ADR-0047): each tile the lamp has lit, and its kind.
+        _check_reach(reach)
         self.reach = reach
         self._known: dict[Tile, str] = {}
         self._light()
@@ -188,6 +196,7 @@ class HeroBody:
 
     def set_reach(self, reach: int) -> None:
         """Changes the lamp's reach between Gos, then lights from where the hero stands."""
+        _check_reach(reach)
         if reach == self.reach:
             return
         self.reach = reach

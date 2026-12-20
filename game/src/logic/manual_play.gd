@@ -182,6 +182,9 @@ func _start_block(block_index: int) -> void:
 ## Ends the Go after the pass already run (Esc, `ADR-0021`): later blocks do not run.
 func stop_repeat() -> void:
 	_stopped = true
+	# The Go is over for the rest of the game too: a new reach is welcome again (push review
+	# 2026-12-20-d: Esc left the reach locked while the lab drew the new lamp).
+	_go_running = false
 
 
 func _end_loop() -> void:

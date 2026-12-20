@@ -669,6 +669,10 @@ func test_the_test_run_has_its_own_log_and_id() -> void:
 	game_root.rule_seconds_per_step = 0.0
 	add_child_autofree(game_root)
 	_rolling_walker(game_root)
+	# A reach she chose, not the default, so the header must carry it (push review
+	# 2026-12-20-d).
+	game_root._maze_lab.choose_lamp(3)
+	assert_eq(game_root._manual_play.get_reach(), 5)
 	var maze_path: String = game_root._run_log.get_path()
 	var maze_before := FileAccess.get_file_as_string(maze_path)
 	var screen := _open(game_root)
@@ -687,6 +691,8 @@ func test_the_test_run_has_its_own_log_and_id() -> void:
 	var header: Dictionary = JSON.parse_string(lines[0])
 	assert_eq(header["context"], TestMaze.LOG_CONTEXT)
 	assert_eq(header["run_id"], id)
+	assert_eq(int(header.get("reach", -1)), 5, "the reach she chose")
+	assert_eq(test._play.get_reach(), 5, "and the test hero has it")
 	var maze: Dictionary = header.duplicate()
 	for key in ["context", "run_id", "kind"]:
 		maze.erase(key)
@@ -715,6 +721,15 @@ func test_the_test_run_has_its_own_log_and_id() -> void:
 	assert_ne(test.get_run_id(), id, "a restart is a new run")
 	var restart_lines := FileAccess.get_file_as_string(test._run_log.get_path()).split("\n")
 	assert_true(restart_lines[1].contains('"entry":"restart"'), "and says restart")
+	# A new test maze keeps the reach, in the hero and in its log (push review 2026-12-20-d).
+	test.new_maze()
+	assert_eq(test._play.get_reach(), 5, "New maze keeps the reach")
+	test.go()
+	await wait_process_frames(2)
+	var fresh: Dictionary = JSON.parse_string(
+		FileAccess.get_file_as_string(test._run_log.get_path()).split("\n")[0]
+	)
+	assert_eq(int(fresh.get("reach", -1)), 5, "and its log says so")
 
 
 # Push review, 2026-12-20: the name field belongs to the program it was opened for; a load
@@ -758,3 +773,14 @@ func test_the_name_field_keeps_to_its_program() -> void:
 	screen.start_top_naming()
 	game_root._program_editor.undo()
 	assert_false(screen.is_top_naming(), "an undo cancels it")
+	# "Save as new" makes it another program: the field goes too (push review 2026-12-20-d).
+	screen.start_top_naming()
+	screen.get_top_field().text = "Bee"
+	screen.open_programs()
+	screen._start_naming(EditorScreen.NAMING_NEW)
+	screen.get_name_field().text = "Ant"
+	screen._finish_naming()
+	assert_ne(game_root._rule_book.saved_id, owl_id, "saved as a new program")
+	assert_false(screen.is_top_naming(), "Save as new cancels it")
+	screen.finish_top_naming()
+	assert_eq(library.name_of(game_root._rule_book.saved_id), "Ant", "Bee never lands")

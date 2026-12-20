@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import importlib
 import json
+import re
 import sys
 import unittest
 from pathlib import Path
@@ -25,6 +26,23 @@ EXPECTED_ROLLS_OF_SEED_7 = [1, 1, 3]
 
 sys.path.insert(0, str(LIBRARY))
 hero_body = importlib.import_module("hero_body")
+
+
+# Matches one tile in a "know" effect, such as "(3, 2) wall": the tile's x, its y, and its
+# kind, the words `HeroMap` and `hero_body.Maze.kind_of` use.
+KNOWN_TILE = re.compile(r"\((\d+), (\d+)\) (floor|wall|exit)")
+
+
+def known_from(effects: list[str]) -> dict[tuple[int, int], str]:
+    """Every tile the game's "know" effects made known, with its kind: the map a library
+    must hold at the end of the run.
+    """
+    known: dict[tuple[int, int], str] = {}
+    for effect in effects:
+        if effect.startswith("know "):
+            for x, y, kind in KNOWN_TILE.findall(effect):
+                known[(int(x), int(y))] = kind
+    return known
 
 
 class LibraryRun:
@@ -55,6 +73,7 @@ class LibraryRun:
                 exec(self.run["program"], {"hero": hero})
             except Exception as error:  # A crash is a mismatch, reported as an effect.
                 hero.effects.append(f"error {type(error).__name__}")
+        self.hero = hero
         return hero.effects
 
 
@@ -72,7 +91,11 @@ class HeroLibraryTest(unittest.TestCase):
         for level in LEVELS:
             for run in self.runs:
                 with self.subTest(level=level, case=run["name"]):
-                    self.assertEqual(LibraryRun(level, run).effects(), run["effects"])
+                    played = LibraryRun(level, run)
+                    self.assertEqual(played.effects(), run["effects"])
+                    # The map it keeps, not only the tiles it reported (push review
+                    # 2026-12-20-d): a library that forgot tiles later would still match.
+                    self.assertEqual(played.hero.knows(), known_from(run["effects"]))
 
     def test_the_log_lines_run_in_every_level(self) -> None:
         # The log strip shows key presses as these calls (`game/src/views/ui/log_strip.gd`).
@@ -101,6 +124,18 @@ class HeroLibraryTest(unittest.TestCase):
             hero_body.HeroBody.DIRECTIONS,
             (hero_body.UP, hero_body.RIGHT, hero_body.DOWN, hero_body.LEFT),
         )
+
+    def test_a_negative_reach_is_refused(self) -> None:
+        # Push review 2026-12-20-d: -1 lit the whole maze, so "exit known" said yes on "S...G".
+        maze, start = hero_body.Maze.from_rows(["S...G"])
+        for level in LEVELS:
+            hero_class = importlib.import_module(level).Hero
+            with self.subTest(level=level), self.assertRaises(ValueError):
+                hero_class(maze, start, 1, 0, -1)
+            hero = hero_class(maze, start, 1, 0, 1)
+            with self.subTest(level=level), self.assertRaises(ValueError):
+                hero.set_reach(-1)
+            self.assertFalse(hero.exit_known(), "the refused reach changed nothing")
 
     def test_an_ambiguous_maze_is_refused(self) -> None:
         for rows in (["SSG"], ["S.", "G"], ["S?G"], ["S.."]):

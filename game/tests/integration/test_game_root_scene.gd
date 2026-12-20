@@ -266,7 +266,7 @@ func test_the_lamp_size_waits_during_a_go_and_changes_the_reach_between_gos():
 	assert_false(lab.get_lamp_buttons()[3].disabled, "free again")
 	lab.choose_lamp(3)
 	assert_eq(game_root._manual_play.get_reach(), 5)
-	var kinds := []
+	var kinds: Array[String] = []
 	for event in game_root._manual_play.get_events():
 		kinds.append(event.kind)
 	assert_true(kinds.has(RunEvent.KIND_REACH_CHANGED))
@@ -277,13 +277,13 @@ func _assert_board_is_the_map(game_root: Node2D, when: String) -> void:
 	var world_view: WorldView = game_root._world_view
 	world_view._process(0.0)
 	var known: Dictionary = game_root._manual_play.get_known()
-	var wrong := []
+	var wrong: Array[Vector2i] = []
 	for y in game_root._world.height:
 		for x in game_root._world.width:
 			var tile := Vector2i(x, y)
 			if world_view.get_sight().is_hidden(tile) == known.has(tile):
 				wrong.append(tile)
-	assert_eq(wrong, [], "%s: the board shows the hero's map" % when)
+	assert_true(wrong.is_empty(), "%s: the board shows the hero's map: %s" % [when, wrong])
 	# And what it remembers is the map itself, not only what the lamp lights now.
 	var remembered: Array = world_view.get_sight()._seen.keys()
 	var map_tiles: Array = known.keys()
@@ -315,6 +315,41 @@ func test_the_board_draws_exactly_the_heros_map():
 	game_root._on_restart_requested()
 	_assert_board_is_the_map(game_root, "after a restart")
 	game_root.free()
+
+
+# Push review 2026-12-20-d: a pass's tiles are not shown before the move that finds them.
+# Demo level, reach 2: down by key to (1, 2), then one Go of two steps, to (1, 3) and (1, 4).
+# (3, 4) is three steps of walking from (1, 3) but two from (1, 4): only the second step
+# finds it.
+func test_a_tile_stays_dark_until_the_step_that_finds_it_plays():
+	var scene: PackedScene = load("res://src/views/game_root.tscn")
+	var game_root: Node2D = scene.instantiate()
+	game_root.level_data = load("res://src/data/levels/demo_level.tres")
+	game_root.telemetry_enabled = false
+	game_root.progress_directory = "user://test_progress"
+	game_root.run_log_directory = ""
+	game_root.program_directory = ""
+	game_root.bear_seconds_per_step = 0.0
+	game_root.rule_seconds_per_step = 0.4
+	add_child_autofree(game_root)
+	game_root._on_move_attempted(Vector2i.DOWN)
+	for condition in [Rule.CONDITION_WALL_LEFT, Rule.CONDITION_AT_CROSSROADS]:
+		var stepper := Rule.new(condition, Rule.ACTION_STEP)
+		stepper.enabled = true
+		game_root._rule_book.add(stepper)
+	var found_late := Vector2i(3, 4)
+	var sight: Sight = game_root._world_view.get_sight()
+	assert_false(sight._seen.has(found_late), "dark before the Go")
+	game_root._on_go_requested()
+	assert_true(game_root._manual_play.get_known().has(found_late), "the core found it")
+	# The first step plays from 0.4 s, its tiles join at 0.8 s; the second step from 1.2 s.
+	await wait_seconds(1.0)
+	assert_true(game_root._is_playing_pass)
+	assert_false(game_root._world_view.get_sight()._seen.has(found_late), "not yet")
+	assert_true(game_root._world_view.get_sight()._seen.has(Vector2i(0, 4)), "the first's")
+	await wait_seconds(1.4)
+	assert_false(game_root._is_playing_pass)
+	assert_true(game_root._world_view.get_sight()._seen.has(found_late), "shown with its step")
 
 
 func test_restart_stops_a_playback():
@@ -1515,6 +1550,14 @@ func test_each_run_writes_a_log_named_by_the_id_the_lab_shows():
 	assert_eq(header["run_id"], first)
 	assert_eq(header["level_id"], "demo_level")
 	assert_eq(int(header["maze_seed"]), game_root._maze_seed)
+	# The reach at the run's start, from the lab's starting size, and nothing unnamed (push
+	# review 2026-12-20-d).
+	assert_eq(int(header.get("reach", -1)), 2)
+	var keys := header.keys()
+	keys.sort()
+	assert_eq(
+		keys, ["kind", "level_id", "maze_seed", "reach", "run_id"], "a hand-made level's header"
+	)
 	var programs: Array[String] = []
 	var events: Array[String] = []
 	for line in lines.slice(1):

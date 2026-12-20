@@ -366,6 +366,34 @@
 			"loop": "none",
 			"repeat": 0,
 			"gos": 1
+		},
+		{
+			"name": "head for the exit: chalk on the shorter way, so the detour",
+			"maze": ["#####", "#...#", "#S#G#", "#...#", "#####"],
+			"reach": 5,
+			"keys": ["up"],
+			"rules": [
+				["only_one_way_on", "chalk_here", false],
+				["only_one_way_on", "turn_back", false],
+				["exit_known", "head_for_exit", false]
+			],
+			"loop": "none",
+			"repeat": 0,
+			"gos": 1
+		},
+		{
+			"name": "head for the exit: chalk on the only way, so no move",
+			"maze": ["#####", "#S.G#", "#####"],
+			"reach": 3,
+			"keys": ["right"],
+			"rules": [
+				["only_one_way_on", "chalk_here", false],
+				["only_one_way_on", "turn_back", false],
+				["exit_known", "head_for_exit", false]
+			],
+			"loop": "none",
+			"repeat": 0,
+			"gos": 1
 		}
 	]
 }

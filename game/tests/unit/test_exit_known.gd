@@ -89,6 +89,24 @@ func test_the_route_uses_known_tiles_only():
 	assert_eq(RuleRunner.new().way_to_exit(_here(world, Vector2i(3, 2), known)), Vector2i.ZERO)
 
 
+# Push review 2026-12-20-d: the exit known, but only by the long way. A route over the real
+# maze would go right along the bottom row; the hero knows only the top row.
+##   # # # # # # #
+##   # . . . . . #     known: the top row, S and G
+##   # S . . . G #     unknown: the three tiles between S and G
+##   # # # # # # #
+func test_the_route_takes_the_known_long_way_not_an_unknown_shortcut():
+	var world := _world(["#######", "#.....#", "#S...G#", "#######"])
+	var hero_map := HeroMap.new()
+	var known := {Vector2i(1, 2): true, Vector2i(5, 2): true}
+	for x in range(1, 6):
+		known[Vector2i(x, 1)] = true
+	hero_map.learn(world, known)
+	assert_false(hero_map.knows(Vector2i(2, 2)))
+	var here := _here(world, Vector2i(1, 2), hero_map)
+	assert_eq(RuleRunner.new().way_to_exit(here), Vector2i.UP, "the known way, six steps")
+
+
 func test_one_rule_until_stuck_walks_the_shortest_known_way_out():
 	var play := ManualPlay.new(_world(LONG), MovementService.new(), 5)
 	play.try_move(Vector2i.RIGHT)
@@ -104,7 +122,7 @@ func test_one_rule_until_stuck_walks_the_shortest_known_way_out():
 	while play.has_passes_left():
 		play.run_next_pass()
 	assert_true(play.is_at_goal())
-	var moves := []
+	var moves: Array[String] = []
 	for event in play.get_events():
 		if event.kind == RunEvent.KIND_MOVE and event.get_fields()["source"] == "auto":
 			moves.append(event.get_fields()["direction"])
