@@ -195,11 +195,16 @@ class HeroBody:
         """Whether the last round changed nothing, asked before each round of a loop.
 
         The game also stops the loop after `round_limit` rounds, so this says stuck then
-        too. Each call that answers no starts a new round.
+        too. Each call that answers no starts a new round. A yes ends the loop, so the
+        count starts again: a second `while` loop in the same Go starts fresh, as each
+        block does in the game (`ADR-0044`).
         """
-        if self._rounds > 0 and self._changes == self._changes_at_round_start:
-            return True
-        if self._rounds >= self.round_limit or self.at_goal():
+        if (
+            (self._rounds > 0 and self._changes == self._changes_at_round_start)
+            or self._rounds >= self.round_limit
+            or self.at_goal()
+        ):
+            self.new_go()
             return True
         self._rounds += 1
         self._changes_at_round_start = self._changes

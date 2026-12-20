@@ -24,7 +24,7 @@ const LOG_CELL_CAUSES: Array[String] = ["key", "rule", "none"]
 const ALLOWED_PROPERTIES := {
 	"session_start": ["cold_start"],
 	"session_end": ["reason"],
-	"rules_changed": ["rules", "otherwise", "loop", "repeat_count"],
+	"rules_changed": ["rules", "otherwise", "loop", "repeat_count", "blocks"],
 	"log_cell_opened": ["kind", "cause"],
 	"bear_scored": ["level_id", "attempt_id", "stars", "cuts", "bear_cost", "best_steps"],
 	"level_start":
@@ -156,14 +156,32 @@ func record_rules(book: RuleBook) -> void:
 			return
 		rules.append("%s->%s" % [rule.condition, rule.action])
 		otherwise.append(book.continues_chain(index))
+	# Each block: how it runs and how many of the rules that run are in it (`ADR-0044`).
+	var blocks := []
+	for block in book.get_blocks():
+		var running := 0
+		for rule in block.rules:
+			if rule.runs():
+				running += 1
+		blocks.append({"runs": block.runs, "count": block.count, "rules": running})
 	var loop := "none"
-	if book.get_repeat() > 0:
+	var repeat_count := book.get_repeat()
+	if book.block_count() > 1:
+		loop = "blocks"
+		repeat_count = 0
+	elif book.get_repeat() > 0:
 		loop = "repeat"
 	elif book.is_until_stuck():
 		loop = "until_stuck"
 	_emit(
 		"rules_changed",
-		{"rules": rules, "otherwise": otherwise, "loop": loop, "repeat_count": book.get_repeat()}
+		{
+			"rules": rules,
+			"otherwise": otherwise,
+			"loop": loop,
+			"repeat_count": repeat_count,
+			"blocks": blocks,
+		}
 	)
 
 

@@ -29,16 +29,22 @@ var _runner := RuleRunner.new()
 var _chalk := Chalk.new()
 ## The breadcrumbs of this run: a visit count per tile, the start counted (block 4.23).
 var _crumbs := Crumbs.new()
-## A loop run in progress: the last pass run, and the most it may run: N for Repeat ×N
-## (`ADR-0021`), the round limit for "repeat until stuck" (`ADR-0024`). 0 of 0 for none.
+## A Go in progress (`ADR-0044`): it runs the program's blocks top to bottom, one pass at
+## a time. `_block` is the block running now (from 0), -1 before the first.
+var _go_running := false
+var _block := -1
+## Whether Esc ended the Go after the pass playing now (`ADR-0021`).
+var _stopped := false
+## The running block's last pass, and the most it may run: 1 for "once", N for Repeat ×N
+## (`ADR-0021`), the round limit for "repeat until stuck" (`ADR-0024`).
 var _pass := 0
 var _passes := 0
-## Whether the run in progress repeats until stuck, and whether its last pass changed
-## anything (a move or a chalk mark): `hero.stuck()` is its opposite.
+## Whether the running block repeats until stuck, and whether its last pass changed
+## anything (a move, a chalk mark or a turn): `hero.stuck()` is its opposite.
 var _until_stuck := false
 var _last_changed := false
-## Whether a pass has run since the last Go began or the last restart: `is_stuck()` is
-## false before any pass, with or without a loop card.
+## Whether the running block has run a pass: `is_stuck()` is false before its first pass,
+## so each block starts fresh (`ADR-0044`).
 var _ran_pass := false
 ## The most rounds a "repeat until stuck" run may take (`config/program.tres`).
 var _round_limit := 0
@@ -86,12 +92,13 @@ func set_round_limit(rounds: int) -> void:
 	_round_limit = rounds
 
 
-## Go: runs the hero's rules once, from where it stands. Every switched-on rule is checked
-## in order where the previous one left the hero; each whose condition holds acts. The pass
-## ends early only when the hero reaches the goal. A rule in an "otherwise" chain is skipped
-## once an earlier rule in its chain held (`ADR-0025`). With a Repeat ×N card this is pass 1 of
-## N; `run_next_pass` runs the others, one per call, so the views can play each back and
-## Esc can stop between them (`ADR-0021`).
+## Go: starts a run of the hero's program from where it stands, and runs its first pass.
+## In a pass every switched-on rule of the running block is checked in order where the
+## previous one left the hero; each whose condition holds acts. The pass ends early only
+## when the hero reaches the goal. A rule in an "otherwise" chain is skipped once an earlier
+## rule in its chain held (`ADR-0025`). The blocks run top to bottom, each once, N times or
+## until stuck (`ADR-0044`); `run_next_pass` runs the other passes, one per call, so the
+## views can play each back and Esc can stop between them (`ADR-0021`).
 ##
 ## Returns:
 ##     How many moves the rules made.
@@ -99,51 +106,74 @@ func run_rules() -> int:
 	_end_loop()
 	if _rules == null or is_at_goal():
 		return 0
-	if _rules.get_repeat() > 0:
-		_passes = _rules.get_repeat()
-		return run_next_pass()
-	if _rules.is_until_stuck():
-		assert(_round_limit > 0, "A repeat-until-stuck run needs a round limit")
-		_until_stuck = true
-		_passes = _round_limit
-		return run_next_pass()
-	return _run_pass()
+	_go_running = true
+	return run_next_pass()
 
 
-## Whether a loop run has passes left. Reaching the goal ends it; a "repeat until stuck"
-## run also ends after a pass that changed nothing.
+## Whether the Go has passes left: in the running block, or a block after it. Reaching the
+## goal or Esc ends the Go; a "repeat until stuck" block also ends after a pass that changed
+## nothing.
 func has_passes_left() -> bool:
-	if _rules == null or _pass >= _passes or is_at_goal():
+	if _rules == null or not _go_running or _stopped or is_at_goal():
 		return false
-	return _pass == 0 or not _until_stuck or _last_changed
+	return _block_has_passes_left() or _block + 1 < _rules.block_count()
 
 
-## `hero.stuck()`: the last pass changed nothing (`ADR-0024`).
+func _block_has_passes_left() -> bool:
+	if _block < 0 or _pass >= _passes:
+		return false
+	return not _until_stuck or _last_changed
+
+
+## `hero.stuck()`: the running block's last pass changed nothing (`ADR-0024`).
 func is_stuck() -> bool:
 	return _ran_pass and not _last_changed
 
 
-## Runs the next pass of a Repeat run and records where it starts.
+## Runs the next pass of the Go, starting the next block when the running one is done.
+## A block of a program with two or more blocks starts with a `block_started` event; a pass
+## of a loop with `pass_started`.
 ##
 ## Returns:
 ##     How many moves the rules made; 0 when no pass is left.
 func run_next_pass() -> int:
 	if not has_passes_left():
 		return 0
+	if not _block_has_passes_left():
+		_start_block(_block + 1)
+	var block := _rules.get_blocks()[_block]
 	_pass += 1
-	_events.append(RunEvent.pass_started(_pass, 0 if _until_stuck else _passes))
-	var moves := _run_pass()
+	if block.is_loop():
+		_events.append(RunEvent.pass_started(_pass, 0 if _until_stuck else _passes))
+	var moves := _run_pass(block)
 	if _until_stuck and _pass == _passes and _last_changed and not is_at_goal():
 		_events.append(RunEvent.loop_limit_reached(_pass))
 	return moves
 
 
-## Ends a Repeat run after the pass already run (Esc, `ADR-0021`).
+## Makes block `block_index` the running one, its passes counted from zero.
+func _start_block(block_index: int) -> void:
+	var block := _rules.get_blocks()[block_index]
+	_block = block_index
+	_pass = 0
+	_until_stuck = block.runs == RuleBlock.RUNS_UNTIL_STUCK
+	assert(not _until_stuck or _round_limit > 0, "A repeat-until-stuck block needs a round limit")
+	_passes = block.most_passes(_round_limit)
+	_last_changed = false
+	_ran_pass = false
+	if _rules.block_count() > 1:
+		_events.append(RunEvent.block_started(block_index + 1, block.runs, block.count))
+
+
+## Ends the Go after the pass already run (Esc, `ADR-0021`): later blocks do not run.
 func stop_repeat() -> void:
-	_passes = _pass
+	_stopped = true
 
 
 func _end_loop() -> void:
+	_go_running = false
+	_block = -1
+	_stopped = false
 	_pass = 0
 	_passes = 0
 	_until_stuck = false
@@ -151,7 +181,7 @@ func _end_loop() -> void:
 	_ran_pass = false
 
 
-func _run_pass() -> int:
+func _run_pass(block: RuleBlock) -> int:
 	var moves := 0
 	# What counts as progress (X1, `ADR-0042`): a move that happened, a chalk mark, a turn.
 	# A bump changes nothing.
@@ -163,7 +193,8 @@ func _run_pass() -> int:
 	# Rules that said no this pass, and those already marked missed (`ADR-0035`).
 	var said_no: Array[int] = []
 	var missed: Array[int] = []
-	for index in rules.size():
+	var first := _rules.first_index_of_block(_block)
+	for index in range(first, first + block.rules.size()):
 		var rule := rules[index]
 		if not rule.runs():
 			continue

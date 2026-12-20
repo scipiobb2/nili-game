@@ -22,6 +22,9 @@ const KIND_RULE_MISSED := "rule_missed"
 ## A pass of a Repeat ×N run begins (`ADR-0021`): pass `pass` of `of`. Stays in the core's
 ## stream, like `rule_checked`.
 const KIND_PASS_STARTED := "pass_started"
+## A block of a program of two or more blocks begins (`ADR-0044`): its number from 1, how it
+## runs (`RuleBlock.RUNS`) and its count. Stays in the core's stream and the run logs.
+const KIND_BLOCK_STARTED := "block_started"
 ## A "repeat until stuck" run hit the round limit while still changing things (`ADR-0024`).
 const KIND_LOOP_LIMIT_REACHED := "loop_limit_reached"
 ## "Pick a way" rolled the dice among two or more ways on (block 4.22).
@@ -165,6 +168,12 @@ static func turned(rule_number: int, action: String, facing: Vector2i) -> RunEve
 
 static func loop_limit_reached(rounds: int) -> RunEvent:
 	return RunEvent.new(KIND_LOOP_LIMIT_REACHED, {"rounds": rounds})
+
+
+## Block `block_number` (from 1) begins: it runs `runs` (`RuleBlock.RUNS`), `count` times
+## for "times", else with count 0 (`ADR-0044`).
+static func block_started(block_number: int, runs: String, count: int) -> RunEvent:
+	return RunEvent.new(KIND_BLOCK_STARTED, {"block": block_number, "runs": runs, "count": count})
 
 
 ## Pass `pass_number` of a loop run begins: of Repeat ×`of` (`ADR-0021`), or of a "repeat

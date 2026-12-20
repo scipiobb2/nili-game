@@ -43,6 +43,12 @@ func test_a_missing_damaged_or_foreign_file_changes_nothing():
 	for text in [
 		"not json",
 		'{"version": 2, "rules": []}',
+		'{"version": 2, "name": "", "saved_id": "", "blocks": []}',
+		'{"version": 2, "name": "", "saved_id": "../x", "blocks": [{"runs": "once", "count": 0, "rules": []}]}',
+		'{"version": 2, "name": "", "saved_id": "", "blocks": [{"runs": "twice", "count": 0, "rules": []}]}',
+		'{"version": 2, "name": "", "saved_id": "", "blocks": [{"runs": "times", "count": 1, "rules": []}]}',
+		'{"version": 2, "name": "", "saved_id": "", "blocks": [{"runs": "once", "count": 3, "rules": []}]}',
+		'{"version": 3, "name": "", "saved_id": "", "blocks": [{"runs": "once", "count": 0, "rules": []}]}',
 		'{"version": 1, "rules": [["fly", "take_that_way", true, false]]}',
 		'{"version": 1, "rules": [["dead_end", "turn_back", "yes", false]]}',
 		'{"version": 1, "rules": [], "repeat": 99, "until_stuck": false}',
@@ -57,7 +63,7 @@ func test_a_missing_damaged_or_foreign_file_changes_nothing():
 
 
 # Push review, 2026-12-19: a fixed version-1 file, as an earlier build wrote it, still
-# loads; and a save writes exactly the version-1 fields.
+# loads, as one block (`ADR-0044`); and a save writes exactly the version-2 fields.
 func test_a_fixed_version_1_file_loads_and_a_save_writes_its_fields():
 	_write(
 		(
@@ -72,21 +78,26 @@ func test_a_fixed_version_1_file_loads_and_a_save_writes_its_fields():
 	assert_eq(book.get_rules()[1].action, Rule.EMPTY)
 	assert_true(book.get_rules()[1].otherwise)
 	assert_eq(book.get_repeat(), 4)
+	assert_eq(book.block_count(), 1, "version 1 is one block")
 	assert_true(ProgramStore.new(DIRECTORY).save(book))
 	var saved: Dictionary = JSON.parse_string(
 		FileAccess.get_file_as_string(DIRECTORY.path_join(ProgramStore.FILE_NAME))
 	)
 	var keys: Array = saved.keys()
 	keys.sort()
-	var fields: Array = ProgramStore.FIELDS.duplicate()
+	var fields: Array = ProgramFile.FIELDS.duplicate()
 	fields.sort()
 	assert_eq(keys, fields)
+	assert_eq(keys, ["blocks", "name", "saved_id", "version"], "the version-2 fields by name")
+	var block_keys: Array = saved["blocks"][0].keys()
+	block_keys.sort()
+	assert_eq(block_keys, ["count", "rules", "runs"], "a block's fields by name")
 
 
 # Push review, 2026-12-19: a file this build cannot read is set aside, not destroyed, by
 # the first save.
 func test_a_newer_file_is_set_aside_before_a_save():
-	var newer := '{"version": 2, "blocks": []}'
+	var newer := '{"version": 3, "blocks": []}'
 	_write(newer)
 	var book := RuleBook.starter()
 	assert_false(ProgramStore.new(DIRECTORY).load_into(book))
@@ -95,3 +106,21 @@ func test_a_newer_file_is_set_aside_before_a_save():
 		FileAccess.get_file_as_string(DIRECTORY.path_join(ProgramStore.SET_ASIDE_NAME)), newer
 	)
 	assert_true(ProgramStore.new(DIRECTORY).load_into(RuleBook.new()), "the save loads")
+
+
+# `ADR-0044`: blocks, how each runs, and where the program came from all come back.
+func test_blocks_and_the_saved_id_come_back():
+	var book := RuleBook.new()
+	book.add(Rule.new(Rule.CONDITION_WALL_LEFT, Rule.ACTION_TURN_RIGHT))
+	book.set_block_runs(0, RuleBlock.RUNS_UNTIL_STUCK)
+	var second := book.add_block()
+	book.set_block_runs(second, RuleBlock.RUNS_TIMES, 7)
+	book.add_to_block(second, Rule.new(Rule.CONDITION_WALL_RIGHT, Rule.ACTION_STEP))
+	book.add_block()
+	book.saved_id = "0f3e-aa"
+	assert_true(ProgramStore.new(DIRECTORY).save(book))
+	var loaded := RuleBook.starter()
+	assert_true(ProgramStore.new(DIRECTORY).load_into(loaded))
+	assert_true(loaded.same_as(book), "three blocks, the empty one too, and the id")
+	assert_eq(loaded.get_blocks()[1].count, 7)
+	assert_eq(loaded.saved_id, "0f3e-aa")

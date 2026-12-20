@@ -1,5 +1,5 @@
 {
-	"about": "Cases for the hero-library check (ADR-0031). Maze rows: # wall, . open, S start, G goal. keys: hand moves before the Gos. rules: [condition, action, otherwise]; an empty name is an unfinished half (ADR-0041). seed: the dice's seed, 0 when left out (block 4.22). loop: none, repeat or until_stuck.",
+	"about": "Cases for the hero-library check (ADR-0031). Maze rows: # wall, . open, S start, G goal. keys: hand moves before the Gos. rules: [condition, action, otherwise]; an empty name is an unfinished half (ADR-0041). seed: the dice's seed, 0 when left out (block 4.22). loop: none, repeat or until_stuck. blocks, in place of rules, loop and repeat: the program's blocks in order, each with runs (once, times, until_stuck), count and rules (ADR-0044).",
 	"cases": [
 		{
 			"name": "walker after a bump",
@@ -264,6 +264,56 @@
 			"rules": [["only_one_way_on", "pick_a_way", false], ["at_crossroads", "pick_a_way", false]],
 			"loop": "until_stuck",
 			"repeat": 0,
+			"gos": 1
+		},
+		{
+			"name": "two blocks: turn until no wall on the left, then walk",
+			"maze": [".##", "S.G"],
+			"keys": [],
+			"blocks": [
+				{"runs": "until_stuck", "count": 0, "rules": [["wall_left", "turn_right", false]]},
+				{"runs": "until_stuck", "count": 0, "rules": [["wall_right", "step", false]]}
+			],
+			"gos": 1
+		},
+		{
+			"name": "the same two rules in one block stall",
+			"maze": [".##", "S.G"],
+			"keys": [],
+			"rules": [["wall_left", "turn_right", false], ["wall_right", "step", false]],
+			"loop": "until_stuck",
+			"repeat": 0,
+			"gos": 1
+		},
+		{
+			"name": "a block after the goal does nothing",
+			"maze": ["S..G"],
+			"keys": [],
+			"blocks": [
+				{"runs": "until_stuck", "count": 0, "rules": [["only_one_way_on", "take_that_way", false]]},
+				{"runs": "times", "count": 3, "rules": [["dead_end", "turn_back", false]]}
+			],
+			"gos": 1
+		},
+		{
+			"name": "an empty block between two blocks",
+			"maze": ["S...G"],
+			"keys": [],
+			"blocks": [
+				{"runs": "once", "count": 0, "rules": [["only_one_way_on", "take_that_way", false]]},
+				{"runs": "once", "count": 0, "rules": []},
+				{"runs": "times", "count": 2, "rules": [["only_one_way_on", "take_that_way", false]]}
+			],
+			"gos": 1
+		},
+		{
+			"name": "a block at the round limit, then a block that moves",
+			"maze": ["S..G"],
+			"keys": [],
+			"blocks": [
+				{"runs": "until_stuck", "count": 0, "rules": [["wall_left", "turn_right", false], ["wall_right", "turn_left", false]]},
+				{"runs": "once", "count": 0, "rules": [["only_one_way_on", "take_that_way", false]]}
+			],
 			"gos": 1
 		}
 	]

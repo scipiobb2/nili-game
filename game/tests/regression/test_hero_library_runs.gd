@@ -70,9 +70,9 @@ func test_every_card_is_used_by_a_stored_case():
 	var cases: Array = JSON.parse_string(FileAccess.get_file_as_string(CASES_PATH))["cases"]
 	var used := {}
 	for case in cases:
-		for spec in case["rules"]:
-			used[spec[0]] = true
-			used[spec[1]] = true
+		for rule in _book(case).get_rules():
+			used[rule.condition] = true
+			used[rule.action] = true
 	for name in Rule.CONDITIONS + Rule.ACTIONS:
 		assert_true(used.has(name), "%s has a stored case" % name)
 
@@ -92,15 +92,7 @@ func _run(case: Dictionary, round_limit: int) -> Dictionary:
 	# The dice's seed (block 4.22); 0 when the case names none.
 	var seed := int(case.get("seed", 0))
 	play.set_random_seed(seed)
-	var book := RuleBook.new()
-	for spec in case["rules"]:
-		var rule := Rule.new(spec[0], spec[1])
-		rule.otherwise = spec[2]
-		book.add(rule)
-	if case["loop"] == "repeat":
-		book.set_repeat(int(case["repeat"]))
-	elif case["loop"] == "until_stuck":
-		book.set_until_stuck(true)
+	var book := _book(case)
 	play.set_rules(book)
 	for key in case["keys"]:
 		play.try_move(RunEvent.direction_vector(key))
@@ -118,6 +110,33 @@ func _run(case: Dictionary, round_limit: int) -> Dictionary:
 		"program": book.to_python(),
 		"effects": _effects(play.get_events()),
 	}
+
+
+## The case's program: its blocks (`ADR-0044`), or one block from its rules and loop.
+func _book(case: Dictionary) -> RuleBook:
+	var book := RuleBook.new()
+	if case.has("blocks"):
+		for index in case["blocks"].size():
+			var block: Dictionary = case["blocks"][index]
+			var block_index := 0 if index == 0 else book.add_block()
+			book.set_block_runs(block_index, block["runs"], int(block["count"]))
+			for spec in block["rules"]:
+				book.add_to_block(block_index, _rule(spec))
+		return book
+	for spec in case["rules"]:
+		book.add(_rule(spec))
+	if case["loop"] == "repeat":
+		book.set_repeat(int(case["repeat"]))
+	elif case["loop"] == "until_stuck":
+		book.set_until_stuck(true)
+	return book
+
+
+## A stored rule: [condition, action, otherwise].
+func _rule(spec: Array) -> Rule:
+	var rule := Rule.new(spec[0], spec[1])
+	rule.otherwise = spec[2]
+	return rule
 
 
 ## The effects in the words `hero_body.py` writes: "move right (2, 0)", "bump up",

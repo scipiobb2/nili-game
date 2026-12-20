@@ -847,7 +847,7 @@ func test_the_until_stuck_card_reads_as_a_while_loop_and_replaces_repeat():
 	book.set_until_stuck(true)
 	assert_eq(book.get_repeat(), 0, "one loop card at a time")
 	assert_eq(
-		book.to_python({}, "round 2"),
+		book.to_python({}, {1: "round 2"}),
 		(
 			RuleBook.PYTHON_REPEAT_HEADER
 			+ "\nwhile not hero.stuck():  # round 2"

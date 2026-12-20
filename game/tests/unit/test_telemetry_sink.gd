@@ -288,6 +288,33 @@ func test_rule_changes_record_chains_and_the_loop_card():
 	assert_eq(int(second["repeat_count"]), 4, "JSON reads numbers back as floats")
 
 
+# ADR-0044: a program of two or more blocks says "blocks", and each block how it runs and
+# how many rules that run are in it; a block move changes the record.
+func test_rule_changes_record_the_blocks():
+	var sink := _sink()
+	var book := RuleBook.new()
+	book.add(Rule.new(Rule.CONDITION_WALL_LEFT, Rule.ACTION_TURN_RIGHT))
+	sink.record_rules(book)
+	var single: Dictionary = _read(sink)[1]
+	assert_eq(single["loop"], "none")
+	assert_eq(single["blocks"].size(), 1)
+	var second := book.add_block()
+	book.set_block_runs(second, RuleBlock.RUNS_TIMES, 3)
+	book.add_to_block(second, Rule.new(Rule.CONDITION_WALL_RIGHT, Rule.ACTION_STEP))
+	book.add_to_block(second, Rule.new(Rule.CONDITION_DEAD_END, Rule.EMPTY))
+	sink.record_rules(book)
+	var record: Dictionary = _read(sink)[2]
+	assert_eq(record["loop"], "blocks")
+	assert_eq(int(record["repeat_count"]), 0)
+	assert_eq(record["blocks"][0], {"runs": "once", "count": 0.0, "rules": 1.0})
+	assert_eq(
+		record["blocks"][1], {"runs": "times", "count": 3.0, "rules": 1.0}, "the ? rule is out"
+	)
+	book.move_block(1, -1)
+	sink.record_rules(book)
+	assert_eq(_read(sink)[3]["blocks"][0]["runs"], "times", "a block move shows")
+
+
 # Push review follow-up: a rule name outside the fixed lists never leaves.
 func test_a_rule_name_off_the_fixed_lists_drops_the_event():
 	var sink := _sink()

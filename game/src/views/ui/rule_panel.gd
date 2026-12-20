@@ -107,6 +107,8 @@ var _loop_head: LoopHead
 var _loop_buttons := {}
 var _count_chip: ValueChip
 var _loop_frame: PanelContainer
+## The block running now, by number from 1 (`ADR-0044`).
+var _running_block := 1
 ## The pass a running Repeat is on, and its N; 0 when none runs.
 var _pass := 0
 var _passes := 0
@@ -803,7 +805,8 @@ func _python_text() -> String:
 	if _pointer > 0:
 		var check: String = notes.get(_pointer, "")
 		notes[_pointer] = (check + "  " if check != "" else "") + POINTER_NOTE
-	return _book.to_python(notes, _loop_note())
+	var loop_notes := {} if _loop_note() == "" else {_running_block: _loop_note()}
+	return _book.to_python(notes, loop_notes)
 
 
 ## Shows "program" or a library level ("child", "full") in the Code view.
@@ -957,6 +960,12 @@ func _refresh_repeat() -> void:
 
 ## How many passes of a running Repeat come after the one playing: it counts down to 0
 ## (`design/research-notes.md`, repeat made visible). Empty when none runs.
+## Block `number` (from 1) of the program starts running (`ADR-0044`): the loop note in the
+## Code view goes on its loop line.
+func show_block(number: int) -> void:
+	_running_block = number
+
+
 func _loop_note() -> String:
 	if _pass == 0:
 		return ""

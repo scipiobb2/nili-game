@@ -637,6 +637,146 @@
 			"program": "# Go runs this loop once.\nwhile not hero.stuck():\n    if hero.only_one_way_on():\n        hero.pick_a_way()\n    if hero.at_crossroads():\n        hero.pick_a_way()",
 			"round_limit": 30,
 			"seed": 0
+		},
+		{
+			"effects": [
+				"face right",
+				"move right (1, 1)",
+				"move right (2, 1)"
+			],
+			"gos": 1,
+			"keys": [],
+			"maze": [
+				".##",
+				"S.G"
+			],
+			"name": "two blocks: turn until no wall on the left, then walk",
+			"program": "# Go runs these blocks in order, top to bottom.\n# block 1: repeat until stuck\nwhile not hero.stuck():\n    if hero.wall_left():\n        hero.turn_right()\n# block 2: repeat until stuck\nwhile not hero.stuck():\n    if hero.wall_right():\n        hero.step()",
+			"round_limit": 30,
+			"seed": 0
+		},
+		{
+			"effects": [
+				"face right",
+				"move right (1, 1)",
+				"face down"
+			],
+			"gos": 1,
+			"keys": [],
+			"maze": [
+				".##",
+				"S.G"
+			],
+			"name": "the same two rules in one block stall",
+			"program": "# Go runs this loop once.\nwhile not hero.stuck():\n    if hero.wall_left():\n        hero.turn_right()\n    if hero.wall_right():\n        hero.step()",
+			"round_limit": 30,
+			"seed": 0
+		},
+		{
+			"effects": [
+				"move right (1, 0)",
+				"move right (2, 0)",
+				"move right (3, 0)"
+			],
+			"gos": 1,
+			"keys": [],
+			"maze": [
+				"S..G"
+			],
+			"name": "a block after the goal does nothing",
+			"program": "# Go runs these blocks in order, top to bottom.\n# block 1: repeat until stuck\nwhile not hero.stuck():\n    if hero.only_one_way_on():\n        hero.take_that_way()\n# block 2: repeat 3 times\nfor _ in range(3):\n    if hero.dead_end():\n        hero.turn_back()",
+			"round_limit": 30,
+			"seed": 0
+		},
+		{
+			"effects": [
+				"move right (1, 0)",
+				"move right (2, 0)",
+				"move right (3, 0)"
+			],
+			"gos": 1,
+			"keys": [],
+			"maze": [
+				"S...G"
+			],
+			"name": "an empty block between two blocks",
+			"program": "# Go runs these blocks in order, top to bottom.\n# block 1: once\nif hero.only_one_way_on():\n    hero.take_that_way()\n# block 2: empty\n# block 3: repeat 2 times\nfor _ in range(2):\n    if hero.only_one_way_on():\n        hero.take_that_way()",
+			"round_limit": 30,
+			"seed": 0
+		},
+		{
+			"effects": [
+				"face down",
+				"face right",
+				"face down",
+				"face right",
+				"face down",
+				"face right",
+				"face down",
+				"face right",
+				"face down",
+				"face right",
+				"face down",
+				"face right",
+				"face down",
+				"face right",
+				"face down",
+				"face right",
+				"face down",
+				"face right",
+				"face down",
+				"face right",
+				"face down",
+				"face right",
+				"face down",
+				"face right",
+				"face down",
+				"face right",
+				"face down",
+				"face right",
+				"face down",
+				"face right",
+				"face down",
+				"face right",
+				"face down",
+				"face right",
+				"face down",
+				"face right",
+				"face down",
+				"face right",
+				"face down",
+				"face right",
+				"face down",
+				"face right",
+				"face down",
+				"face right",
+				"face down",
+				"face right",
+				"face down",
+				"face right",
+				"face down",
+				"face right",
+				"face down",
+				"face right",
+				"face down",
+				"face right",
+				"face down",
+				"face right",
+				"face down",
+				"face right",
+				"face down",
+				"face right",
+				"move right (1, 0)"
+			],
+			"gos": 1,
+			"keys": [],
+			"maze": [
+				"S..G"
+			],
+			"name": "a block at the round limit, then a block that moves",
+			"program": "# Go runs these blocks in order, top to bottom.\n# block 1: repeat until stuck\nwhile not hero.stuck():\n    if hero.wall_left():\n        hero.turn_right()\n    if hero.wall_right():\n        hero.turn_left()\n# block 2: once\nif hero.only_one_way_on():\n    hero.take_that_way()",
+			"round_limit": 30,
+			"seed": 0
 		}
 	]
 }
