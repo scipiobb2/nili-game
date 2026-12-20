@@ -19,6 +19,9 @@ const MAZE_CONFIG_PATH := "res://src/config/maze.tres"
 const SEED_NEW_LEVEL := 0
 const SEED_KEEP := 1
 const SEED_NEW_LAB := 2
+## After a switch from the panel: undo lives on the editor screen, for this session only
+## (design review 2026-12-20, finding 10).
+const SWITCHED_NOTE := "Switched. To go back, open Edit rules and press undo."
 const NO_RULES_NOTE := "No rule is switched on. Press 1-9 or Edit rules to switch one on."
 ## Some rules are switched on but none can run: the first one is unfinished (`ADR-0041`).
 const UNFINISHED_RULE_NOTE := "Rule %d is not finished: fill its ?"
@@ -276,7 +279,8 @@ func _load_level_data() -> LevelData:
 
 ## A key press: the hero moves one tile, and no rule runs (`ADR-0013`).
 func _on_move_attempted(direction: Vector2i) -> void:
-	if _manual_play == null or _has_won or _is_playing_pass:
+	# The maze waits while the editor screen is open (design review 2026-12-20, finding 1).
+	if _manual_play == null or _has_won or _is_playing_pass or _rule_panel.is_editing():
 		return
 	_rule_panel.clear_checks()
 	_rule_panel.set_note("")
@@ -497,6 +501,8 @@ func _stop_pass() -> void:
 
 
 func _on_restart_requested() -> void:
+	if _rule_panel.is_editing():
+		return
 	_reset_run()
 
 
@@ -803,7 +809,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			_editor_screen.handle_escape()
 		return
 	elif _rule_panel.is_editing():
-		pass
+		# Nothing else reaches the maze, its lab or the speed while editing (finding 1).
+		return
 	elif event.keycode == KEY_SPACE:
 		_on_go_requested()
 		_go_hold.start()
@@ -910,6 +917,8 @@ func _build_editor_screen() -> void:
 	_program_library = ProgramLibrary.new(program_directory) if program_directory != "" else null
 	_editor_screen = EditorScreen.new()
 	_editor_screen.setup(_program_editor, _program_library, _rule_panel.get_view())
+	# Keys 1-9 and the panel's switches go through the editor's undo (finding 2).
+	_rule_panel.set_program_editor(_program_editor)
 	# The program's name and the saved programs beside the maze (`ADR-0045`).
 	_rule_panel.program_chosen.connect(_on_program_chosen)
 	_editor_screen.programs_changed.connect(_refresh_program_row)
@@ -922,6 +931,19 @@ func _build_editor_screen() -> void:
 	_editor_screen.cards_seen.connect(func(seen: Array[String]): _progress.mark_cards_seen(seen))
 	_editor_screen.done_pressed.connect(func(): _rule_panel.set_editing(false))
 	$HUD.add_child(_editor_screen)
+
+
+## A fresh random maze of the maze's size for the Test tab only, or {} on a hand-made level.
+func _new_test_maze() -> Dictionary:
+	if _maze_spec == null:
+		return {}
+	var seed := _new_seed()
+	var spec := _level_config.maze_spec(
+		seed, _maze_lab.get_difficulty_override(), _maze_lab.get_size_override()
+	)
+	if spec == null:
+		return {}
+	return {"world": _level_config.world_for(spec), "seed": seed}
 
 
 ## The panel's "Program: …" row and its "Switch" list, after any change (`ADR-0045`).
@@ -942,12 +964,23 @@ func _on_program_chosen(id: String) -> void:
 	var loaded := _program_library.load_program(id)
 	if loaded != null:
 		_program_editor.load_program(loaded)
-		_rule_panel.set_note(ProgramEditor.LOADED_NOTE)
+		_rule_panel.set_note(SWITCHED_NOTE)
 
 
 func _on_edit_mode_changed(editing: bool) -> void:
 	if editing:
 		_editor_screen.set_view(_rule_panel.get_view())
+		# The Test tab starts fresh on the maze she came from (`ADR-0045` point 2).
+		# "New maze" only where the maze lab can make one: a generated maze whose level
+		# does not fix its seed (finding 8).
+		var can_make := _maze_spec != null and _level_config.wants_random_seed()
+		_editor_screen.setup_test(
+			_world,
+			_maze_seed,
+			program_config.round_limit,
+			_step_seconds,
+			_new_test_maze if can_make else Callable()
+		)
 		_editor_screen.open()
 	else:
 		_editor_screen.close()

@@ -299,14 +299,15 @@ hypothesis until play (core-rule 11).
 
 ### The screen
 
-"Edit rules" opens it, in both layouts; "Done" goes back to the maze. The maze is not shown
-(`ADR-0043`). At 1600x900:
+"Edit rules" opens it; "Done" goes back to the maze. The maze itself is not shown (`ADR-0043`);
+the Test tab shows a copy of it (`ADR-0045`). While the screen is open the maze waits: its
+arrows, R, the lab's keys and Space do nothing there. At 1600x900:
 
 | Part | Where | What it holds |
 |---|---|---|
-| Top bar | Full width, 64 high | "Done"; the program's name, with "changed" when it differs from the saved copy, or "not saved"; undo; "Programs" |
+| Top bar | Full width, 64 high | "Done"; the program's name, with "changed" when it differs from the saved copy, or "not saved"; undo; "Programs"; "Test" |
 | The program | Left, about 55% of the width, scrolling on its own | The blocks, top to bottom, then the "+ new block" slot |
-| The choices | Right, the rest, scrolling on its own | What fits the selection (below); with nothing selected, the help line and the program as code |
+| The choices | Right, the rest, scrolling on its own | What fits the selection (below); with nothing selected, the tabs "Code" (the help line and the program as code) and "Test", showing the one last chosen (`ADR-0045`) |
 
 The view row (Pictures, Symbols, Words) applies to the cards on both sides. Code is not a
 view here: the code shows on the right when nothing is selected, and in each card's
@@ -344,7 +345,8 @@ nothing else on the screen has that frame. What she taps selects:
 
 **Letting go:** tap the selected thing again, tap empty space on the program side, or press
 Esc. A tap on another thing selects it instead. With nothing selected, the right side shows
-the help line and the code.
+the tab last chosen, Code or Test (The Test tab, below). While a test Go plays, taps on the
+program side select nothing.
 
 **Only what fits.** A half shows only the cards that can go in it; the other kinds are not on
 screen. The sections are the drawers' sections (section 1), in their order, each under its
@@ -509,16 +511,51 @@ saved program are not program edits and are not undone.
 edits, a load and an undo included. The fields are defined in `design/telemetry.md`, the one
 home for them. `block_started` is a run event, kept in the run logs and not sent.
 
-### The test maze (block 4.21f, `ADR-0043` point 6)
+### The Test tab (block 4.21f, `ADR-0045`)
 
-With nothing selected, the right side gets two tabs, "Code" and "Test maze". The test maze is
-small (its size in `config/maze.tres`), shown from the top in the plain look, with Go,
-"Restart" and "New maze". It runs the current program as the maze does, with the same
-pointer and yes or no on the cards on the left. A test Go locks editing, as today, and Esc
-stops it. The test maze has a play of its own: the maze's hero, chalk, dice and attempt are
-left as they were, and "Done" goes back to them unchanged. A test run is not a telemetry
-attempt; it gets a run log under the level id `editor_test`, so it can be told apart. On
-the exit, the note says "The test hero reached the exit." No honey, no bear.
+*(Replaces the first design of the test maze, 2026-12-19: a small plain maze of its own.)*
+
+- **Where.** With nothing selected, the right side has two tabs, "Code" and "Test". A "Test"
+  button in the top bar lets go of the selection and opens the tab. The right side remembers
+  the tab: after an edit lets go of the selection, it comes back to the tab last shown, so
+  she can edit on the left and test on the right in turn.
+- **Which maze.** The maze she came from, the same level, seed, size and difficulty, drawn to
+  fit the tab, from the top, in the maze's own look. "New maze" builds a fresh random maze of
+  the same size and difficulty for the test only, from a seed of its own; it is greyed where
+  the maze lab's "New maze" is (a hand-made level, or one that fixes its seed). "Restart"
+  puts the test hero back on the start.
+- **A play of its own.** The test has its own hero, chalk, crumbs and dice, a fresh attempt
+  from the maze's start with the maze's seed, wherever the real hero stands. It lasts while
+  the screen is open, across edits and tab changes; "Restart" resets all of it; "Done"
+  drops it. The maze's attempt, hero, chalk and dice are left as they were, and "Done" goes
+  back to them unchanged.
+- **Go.** "Go" runs the current program once, as Go does on the maze: block by block, pass
+  by pass, at the game's speed. The cards on the left show the pointer and yes, no, skipped
+  or too late; the block heads count their passes. One Go at a time: the test keeps no queue
+  of Gos (`ADR-0021`'s queue is a control of the maze). While it plays, editing, undo,
+  "Done", "Programs", "Test", the tabs and "New maze" wait; Esc stops it after the pass
+  playing now. A Go that changed nothing says "Nothing changed."
+- **The exit.** The note says "The test hero reached the exit." No honey, no bear, no map.
+- **Records.** A test run is recorded nowhere: no telemetry event and no run log
+  (`design/telemetry.md`, Test runs). Edits made on the screen are recorded as edits are.
+- **Later.** Mazes made for one card or block (a corridor of turns for the facing cards)
+  come with the teaching ladder (4.1x) and programs at scale (4.30), as another choice here.
+
+### The program beside the maze (`ADR-0045`)
+
+- **One layout.** The column beside the maze; the Workshop layout and its switch go.
+- **The program's name.** A row under the panel's header reads "Program: Fox", "Program: Fox
+  · changed" or "Program: not saved", the same words as the editor's top bar, kept in step
+  after every edit, save, rename, load and switch.
+- **Switch.** A "Switch" button on that row lists the saved programs by name; choosing one
+  loads it as "Load" does on the editor screen, through its undo, with nothing asked. The
+  note says "Switched. To go back, open Edit rules and press undo." Undo lives in memory: it
+  covers this session's last 20 edits, and a switch's unsaved program is gone once the game
+  closes. Keys 1 to 9 and the switches beside the rules go through the same undo. Esc closes
+  the list. With no saved programs the button is greyed, and reads "Switch (none saved)".
+- **A long name.** The name is shortened with "…"; "changed" stands apart and always shows.
+- **Editing stays on the editor screen.** The panel shows the program, switches rules on and
+  off (keys 1 to 9 too), switches programs, and runs Go.
 
 ## UX checklist
 
@@ -553,6 +590,8 @@ checks prove what the screen shows and does; whether she understands it is for p
 | U21 | On and off read as words, and differ in greyscale | auto and look | 2 Match the real world; `ADR-0043` |
 | U22 | Each block's head says in words how it runs; every block edit is undone by undo | auto | 1 Visibility; 3 User control |
 | U23 | A saved program loads back the same, by name; a version-1 file reads as one block | auto | 3 User control |
+| U24 | The Test tab runs the program on its own copy of the maze: the maze's hero, chalk and attempt are unchanged after it | auto | 3 User control; `ADR-0045` |
+| U25 | The panel names the program as the editor does, and "Switch" loads a saved program that undo can take back | auto | 1 Visibility; 3 User control; `ADR-0045` |
 
 A failed check is fixed in the block, or recorded in the block's play-check record with a
 reason and a follow-up block.

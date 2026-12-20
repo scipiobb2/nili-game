@@ -89,7 +89,7 @@ Optional, for debugging: `build_sha` (short commit), `content_version` (level pa
 |---|---|---|
 | `manual_move` | Every arrow-key move attempt | `level_id`, `attempt_id`, `sequence_index`, `direction`: `up`, `down`, `left`, `right`; `outcome`: `moved`, `blocked`; `position_before` and `position_after` as `{x, y}`; `blocked_reason`: `wall`, `bounds`, `rule`, `unknown` |
 
-| `auto_move` | Every move a rule makes during a Go (`ADR-0013`), with no key press | The same fields as `manual_move` |
+| `auto_move` | Every move a rule makes during a Go (`ADR-0013`), with no key press; never a move of the editor's Test tab (Test runs, below) | The same fields as `manual_move` |
 
 Since block 4.1k the core's stream also holds `rule_checked` events (one per rule checked
 during a Go, `ADR-0015`), and a rule's `move` and `chalk_marked` events carry the rule's
@@ -155,6 +155,13 @@ it must answer" when its feature is built. Recorder: `record_mode_enter`,
 - Never rename an event. If its meaning changes, add a new event name.
 - Never reuse an enum value with a different meaning.
 - A breaking change bumps `schema_version`, and both versions are read during the move.
+
+## Test runs (`ADR-0045`)
+
+The editor screen's Test tab runs the program on a play of its own. Nothing of it is
+recorded: no `level_start`, move, `level_win` or `level_fail`, and no run log. It never
+starts, ends or changes the maze's attempt. Edits made on the screen still send
+`rules_changed`.
 
 ## Run logs (block 4.29)
 

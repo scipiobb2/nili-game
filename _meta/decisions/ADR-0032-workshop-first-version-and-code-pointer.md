@@ -5,6 +5,9 @@ status: accepted, taken on recommendation (owner to review)
 date_added: 2026-12-08
 ---
 
+> **Superseded in part 2026-12-20 (`ADR-0045`):** the Workshop layout and the layout switch go;
+> the column is the one layout. The Code view's pointer stays.
+
 # ADR-0032: Workshop layout, first version, and the Code view's pointer
 
 **Decision.** For block 4.1n:

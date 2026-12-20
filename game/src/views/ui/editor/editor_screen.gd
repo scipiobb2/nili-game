@@ -50,6 +50,9 @@ const VIEWS := [
 	[RuleCard.VIEW_SYMBOLS, "Symbols"],
 	[RuleCard.VIEW_WORDS, "Words"]
 ]
+## The right side's tabs with nothing selected (`ADR-0045`).
+const TAB_CODE := "code"
+const TAB_TEST := "test"
 ## What a name being typed is for: a new saved program, or the id being renamed.
 const NAMING_NEW := "new"
 
@@ -61,6 +64,15 @@ var _programs_open := false
 ## "" when no name is being typed, `NAMING_NEW`, or the id of the program being renamed.
 var _naming := ""
 var _programs_note := ""
+## The tab the right side shows with nothing selected; it is remembered across edits.
+var _right_tab := TAB_CODE
+var _test: TestMaze
+## What the last test Go showed on the cards and heads (`ADR-0045` point 2).
+var _checks := {}
+var _pointer := 0
+var _running_block := 0
+var _pass := 0
+var _passes := 0
 ## The owner's "new" cards not yet shown, and those badged in the choices shown now, with
 ## the role they were shown for.
 var _new_cards: Array[String] = []
@@ -68,6 +80,8 @@ var _shown_new: Array[String] = []
 var _shown_role := ""
 
 var _name_label: Label
+var _done_button: Button
+var _test_button: Button
 var _note_label: Label
 var _undo_button: IconButton
 var _programs_button: Button
@@ -118,6 +132,25 @@ func _init() -> void:
 	_choices.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_choices.add_theme_constant_override("separation", 8)
 	choices_scroll.add_child(_choices)
+	_test = TestMaze.new()
+	_test.visible = false
+	_test.check_shown.connect(_on_test_check)
+	_test.block_started.connect(
+		func(number: int):
+			_running_block = number
+			_pass = 0
+			_passes = 0
+			_build_program()
+	)
+	_test.pass_started.connect(
+		func(number: int, of: int):
+			_running_block = maxi(_running_block, 1)
+			_pass = number
+			_passes = of
+			_build_program()
+	)
+	_test.running_changed.connect(_on_test_running)
+	add_child(_test)
 	resized.connect(_place_sides)
 
 
@@ -160,7 +193,9 @@ func close() -> void:
 ##     Whether Esc did something.
 func handle_escape() -> bool:
 	var did := true
-	if _naming != "":
+	if _test.is_running():
+		_test.stop()
+	elif _naming != "":
 		_naming = ""
 	elif _editor.get_looking_at() != "":
 		_editor.escape()
@@ -174,6 +209,53 @@ func handle_escape() -> bool:
 
 func undo() -> void:
 	_editor.undo()
+	_refresh()
+
+
+## Gives the Test tab the maze she came from (`ADR-0045`); called each time the screen
+## opens, so the test starts fresh on that maze. See `TestMaze.setup`.
+func setup_test(
+	world: GridWorld, seed: int, round_limit: int, step_seconds: Callable, new_maze: Callable
+) -> void:
+	_test.setup(world, seed, _editor.get_book(), round_limit, step_seconds, new_maze)
+
+
+## The top bar's "Test": lets go of the selection and shows the Test tab.
+func open_test() -> void:
+	if _test.is_running():
+		return
+	_programs_open = false
+	_naming = ""
+	_editor.let_go()
+	_right_tab = TAB_TEST
+	_refresh()
+
+
+func get_test() -> TestMaze:
+	return _test
+
+
+func is_test_shown() -> bool:
+	return _test.visible
+
+
+func _on_test_check(rule_number: int, check: String) -> void:
+	_checks[rule_number] = check
+	if check != RuleCard.CHECK_MISSED:
+		_pointer = rule_number
+	_build_program()
+
+
+## A test Go locks editing while it plays (`ADR-0045` point 2); its checks stay on the
+## cards until the next Go or edit.
+func _on_test_running(running: bool) -> void:
+	_editor.set_locked(running)
+	if running:
+		_checks.clear()
+	_pointer = 0
+	_running_block = 0
+	_pass = 0
+	_passes = 0
 	_refresh()
 
 
@@ -273,7 +355,8 @@ func _build_top_bar() -> HBoxContainer:
 	var bar := HBoxContainer.new()
 	bar.position = Vector2(MARGIN, 8)
 	bar.add_theme_constant_override("separation", 12)
-	var done := _button("Done", func(): done_pressed.emit())
+	_done_button = _button("Done", func(): done_pressed.emit())
+	var done := _done_button
 	done.custom_minimum_size = Vector2(96, TARGET)
 	bar.add_child(done)
 	_name_label = _label("", FONT_SIZE)
@@ -286,6 +369,9 @@ func _build_top_bar() -> HBoxContainer:
 	_programs_button = _button("Programs", open_programs)
 	_programs_button.custom_minimum_size = Vector2(120, TARGET)
 	bar.add_child(_programs_button)
+	_test_button = _button("Test", open_test)
+	_test_button.custom_minimum_size = Vector2(96, TARGET)
+	bar.add_child(_test_button)
 	for spec in VIEWS:
 		var key: String = spec[0]
 		var view_button := _button(spec[1], func(): set_view(key))
@@ -305,6 +391,9 @@ func _place_sides() -> void:
 	var choices_scroll: ScrollContainer = get_node("Choices")
 	choices_scroll.position = Vector2(split + MARGIN * 0.5, top)
 	choices_scroll.size = Vector2(size.x - split - MARGIN * 1.5, size.y - top - MARGIN)
+	# The Test tab sits under the tab row, in the same place as the choices.
+	_test.position = choices_scroll.position + Vector2(0, TARGET + 8)
+	_test.size = choices_scroll.size - Vector2(0, TARGET + 8)
 
 
 func _refresh() -> void:
@@ -312,8 +401,13 @@ func _refresh() -> void:
 		return
 	for key in _view_buttons:
 		_view_buttons[key].set_pressed_no_signal(key == _view)
-	_undo_button.disabled = not _editor.can_undo()
+	# While a test plays nothing may take it away (design review 2026-12-20, finding 7).
+	var testing := _test.is_running()
+	_undo_button.disabled = not _editor.can_undo() or testing
 	_programs_button.visible = _library != null
+	_programs_button.disabled = testing
+	_done_button.disabled = testing
+	_test_button.disabled = testing
 	_name_label.text = _program_name()
 	_note_label.text = _editor.get_note()
 	_build_program()
@@ -358,7 +452,7 @@ func _block_frame(block: RuleBlock, block_index: int, first: int) -> PanelContai
 	column.add_theme_constant_override("separation", GAP)
 	frame.add_child(column)
 	var head := _button(
-		"Block %d: %s" % [block_index + 1, block.describe()],
+		"Block %d: %s%s" % [block_index + 1, block.describe(), _head_note(block_index)],
 		func(): _select(ProgramEditor.SELECT_BLOCK, block_index)
 	)
 	head.custom_minimum_size = Vector2(0, HEAD_HEIGHT)
@@ -380,6 +474,15 @@ func _block_frame(block: RuleBlock, block_index: int, first: int) -> PanelContai
 	return frame
 
 
+## While a test Go plays: the running block's pass count, or "done" for one that has run.
+func _head_note(block_index: int) -> String:
+	if _running_block == block_index + 1 and _pass > 0:
+		return "   round %d" % _pass if _passes == 0 else "   left: %d" % (_passes - _pass)
+	if _running_block > block_index + 1:
+		return "   " + RulePanel.DONE_WORD
+	return ""
+
+
 func _rule_row(rule: Rule, index: int) -> HBoxContainer:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
@@ -399,6 +502,8 @@ func _rule_row(rule: Rule, index: int) -> HBoxContainer:
 	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	if rule.enabled and not rule.is_finished():
 		card.set_check(RuleCard.CHECK_UNFINISHED, false)
+	elif _checks.has(index + 1):
+		card.set_check(_checks[index + 1], _pointer == index + 1)
 	if _editor.is_selected(ProgramEditor.SELECT_WHEN, index):
 		card.set_selected_half(RuleCard.HALF_WHEN)
 	elif _editor.is_selected(ProgramEditor.SELECT_DO, index):
@@ -441,6 +546,7 @@ func _build_choices() -> void:
 	_put_in_button = null
 	_settings_buttons.clear()
 	_name_field = null
+	_test.visible = false
 	if _programs_open:
 		_build_programs()
 		return
@@ -454,10 +560,29 @@ func _build_choices() -> void:
 		ProgramEditor.SELECT_BLOCK:
 			_build_block_settings(_editor.get_selection_index())
 		_:
+			_choices.add_child(_tab_row())
+			if _right_tab == TAB_TEST:
+				_test.visible = true
+				return
 			_choices.add_child(_label(HELP, SMALL_FONT_SIZE, true))
 			var code := _label(_editor.get_book().to_python(), SMALL_FONT_SIZE)
 			code.add_theme_font_override("font", _code_font())
 			_choices.add_child(code)
+
+
+## "Code | Test" over the right side with nothing selected; the chosen tab is filled.
+func _tab_row() -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	for spec in [[TAB_CODE, "Code"], [TAB_TEST, "Test"]]:
+		var tab: String = spec[0]
+		var button := _button(spec[1], func(): _act(func(): _right_tab = tab))
+		_style(button, _right_tab == tab)
+		button.disabled = _test.is_running()
+		button.custom_minimum_size = Vector2(110, TARGET)
+		_settings_buttons["tab " + tab] = button
+		row.add_child(button)
+	return row
 
 
 func _build_cards() -> void:
@@ -766,6 +891,9 @@ func _act(action: Callable) -> void:
 
 
 func _select(kind: String, index: int) -> void:
+	# A test Go plays on the right; selecting would hide it (`ADR-0045`).
+	if _test.is_running():
+		return
 	_programs_open = false
 	_naming = ""
 	_editor.select(kind, index)

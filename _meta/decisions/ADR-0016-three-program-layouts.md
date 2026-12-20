@@ -5,6 +5,10 @@ status: accepted
 date_added: 2026-12-04
 ---
 
+> **Superseded in part 2026-12-20 (`ADR-0045`):** the Workshop layout goes and the player no
+> longer switches layouts; Column is the one layout. Mini stays a later block (4.5), to be
+> decided then; the pointer and the rest stand.
+
 # ADR-0016: The program has three layouts the player switches between
 
 **Decision.** The program (the rule cards, ADR-0012) can be shown at three sizes. The

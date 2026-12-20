@@ -1,0 +1,79 @@
+{
+  "author": "claude",
+  "automatic_memory": false,
+  "caller_session_id": "3b2ebf43-7d8c-4248-b7bf-48527671fb97",
+  "caller_session_ledger": "/tmp/claude-1000/-home-boris--claude-spares-spare-FvK5ZI/3b2ebf43-7d8c-4248-b7bf-48527671fb97/scratchpad/session-ledger.json",
+  "cwd": "/home/boris/claude_projects/Nili game",
+  "desktop": {
+    "cwd": "/home/boris/claude_projects/Nili game",
+    "delivery_mode": "open",
+    "delivery_status": "open-requested",
+    "error": null,
+    "session_id": "01a293ea-f878-7d91-8f14-a57c3d817c58",
+    "target": "codex",
+    "uri": "codex://threads/01a293ea-f878-7d91-8f14-a57c3d817c58",
+    "visibility": "not-verified"
+  },
+  "effort_verification": "Native startup header",
+  "elapsed_seconds": 199.85,
+  "executable": "/usr/lib/chatgpt/resources/codex",
+  "exit_code": 0,
+  "files": [
+    {
+      "path": "/home/boris/claude_projects/Nili game/_meta/decisions/ADR-0045-one-layout-test-tab-program-on-the-panel.md",
+      "sha256": "73d36e23d608c1fad49c827fd4a56b9cc238ac744c6ae743d601d1f1449e80b4"
+    },
+    {
+      "path": "/home/boris/claude_projects/Nili game/_meta/plans/bootstrap.md",
+      "sha256": "f0a998d322b605956f903df364a1c9c328d9a1caaa8566bdfba3b45c29d852b6"
+    },
+    {
+      "path": "/home/boris/claude_projects/Nili game/design/rule-editor.md",
+      "sha256": "06d45423436c1a774c7f11bad29a70ba9787a09cfe1aee6819b9c25b28f711aa"
+    },
+    {
+      "path": "/home/boris/claude_projects/Agent compatibility/_meta/evidence/codex-judge-legion-v-2026-12-19/approval.json",
+      "sha256": "e705f010f86125cdd979942dab8962d019627799ba151d0cc995997a65610341"
+    }
+  ],
+  "files_read": [
+    "/home/boris/claude_projects/Nili game/_meta/decisions/ADR-0045-one-layout-test-tab-program-on-the-panel.md",
+    "/home/boris/claude_projects/Nili game/_meta/plans/bootstrap.md",
+    "/home/boris/claude_projects/Nili game/design/rule-editor.md"
+  ],
+  "files_required": [
+    "/home/boris/claude_projects/Nili game/_meta/decisions/ADR-0045-one-layout-test-tab-program-on-the-panel.md",
+    "/home/boris/claude_projects/Nili game/_meta/plans/bootstrap.md",
+    "/home/boris/claude_projects/Nili game/design/rule-editor.md"
+  ],
+  "finished_at": "2026-12-20T14:49:39.309919+00:00",
+  "judge_policy": {
+    "approval": {
+      "path": "/home/boris/claude_projects/Agent compatibility/_meta/evidence/codex-judge-legion-v-2026-12-19/approval.json",
+      "sha256": "e705f010f86125cdd979942dab8962d019627799ba151d0cc995997a65610341"
+    },
+    "mode": "guarded_read_only",
+    "project_root": "/home/boris/claude_projects/Nili game",
+    "strict_tool_exclusion_verified": false
+  },
+  "kind": "acceptance",
+  "launch": 1,
+  "level": null,
+  "native_session_persistence": true,
+  "replacements": [],
+  "reported_effort": "high",
+  "reported_model": "gpt-6.3-astra",
+  "requested_effort": "high",
+  "requested_max_turns": null,
+  "requested_model": "gpt-6.3-astra",
+  "review_eligible": true,
+  "session_grant": null,
+  "session_id": "01a293ea-f878-7d91-8f14-a57c3d817c58",
+  "session_launch": 2,
+  "session_launch_ceiling": 25,
+  "started_at": "2026-12-20T14:46:19.457923+00:00",
+  "status": "completed",
+  "target": "codex",
+  "timeout_seconds": 900,
+  "version": "codex-cli 0.171.0-alpha.13.2"
+}

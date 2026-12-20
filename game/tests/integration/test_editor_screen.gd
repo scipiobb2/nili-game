@@ -263,12 +263,18 @@ func test_the_panel_names_the_program_and_switches_it():
 	assert_eq(panel._saved_programs.size(), 2)
 	panel.open_switch_list()
 	assert_eq(panel.get_switch_list().item_count, 2, "Fox and Owl")
-	panel.program_chosen.emit(game_root._program_library.list()[0][0])
+	panel.get_switch_list().id_pressed.emit(0)
 	assert_true(game_root._rule_book.same_as(fox), "Fox is loaded")
 	assert_eq(panel.get_program_name(), "Program: Fox")
-	assert_eq(panel.get_note(), ProgramEditor.LOADED_NOTE)
-	game_root._program_editor.undo()
-	assert_eq(panel.get_program_name(), "Program: Owl", "undo takes the switch back")
+	assert_eq(panel.get_note(), game_root.SWITCHED_NOTE)
+	# Key 1 is an edit like any other (design review 2026-12-20, finding 2).
+	game_root._unhandled_key_input(_key(KEY_1))
+	assert_eq(panel.get_program_name(), "Program: Fox · changed")
+	game_root._rule_panel.set_editing(true)
+	screen._undo_button.pressed.emit()
+	assert_eq(panel.get_program_name(), "Program: Fox", "the first undo takes back key 1")
+	screen._undo_button.pressed.emit()
+	assert_eq(panel.get_program_name(), "Program: Owl", "the second takes back the switch")
 
 
 func test_a_switch_is_refused_while_a_go_plays():
@@ -282,3 +288,90 @@ func test_a_switch_is_refused_while_a_go_plays():
 	game_root._rule_panel.program_chosen.emit(id)
 	assert_false(game_root._rule_book.same_as(library.load_program(id)), "not loaded")
 	game_root._rule_panel.set_locked(false)
+
+
+# U24 (`ADR-0045`): the Test tab runs the program on its own copy of the maze; the maze's
+# hero, chalk and attempt are unchanged after it.
+func test_the_test_tab_runs_on_its_own_copy():
+	var game_root := _game_root()
+	game_root.rule_seconds_per_step = 0.0
+	# A program that moves from any start: one way on, or a crossroads.
+	var book: RuleBook = game_root._rule_book
+	book.restore(RuleBook.new())
+	book.add(Rule.new(Rule.CONDITION_AT_CROSSROADS, Rule.ACTION_PICK_A_WAY))
+	book.add(Rule.new(Rule.CONDITION_ONE_WAY_ON, Rule.ACTION_TAKE_THAT_WAY))
+	var before: GridPos = game_root._manual_play.get_current_position()
+	var events_before: int = game_root._manual_play.get_events().size()
+	var screen := _open(game_root)
+	screen.open_test()
+	assert_true(screen.is_test_shown())
+	var test := screen.get_test()
+	assert_true(test.get_world() == game_root._world, "the maze she came from")
+	var start := test.get_hero_position()
+	test.go()
+	await wait_process_frames(2)
+	assert_false(test.is_running())
+	assert_ne(
+		test.get_hero_position().x * 100 + test.get_hero_position().y,
+		start.x * 100 + start.y,
+		"the test hero moved"
+	)
+	var checks := [screen.get_rule_cards()[0].get_check(), screen.get_rule_cards()[1].get_check()]
+	assert_true(checks.has(RuleCard.CHECK_YES), "a card shows its yes")
+	var after: GridPos = game_root._manual_play.get_current_position()
+	assert_eq([after.x, after.y], [before.x, before.y], "the maze's hero did not move")
+	assert_eq(game_root._manual_play.get_events().size(), events_before, "nor did its run")
+	test.restart()
+	assert_eq([test.get_hero_position().x, test.get_hero_position().y], [start.x, start.y])
+	# The real maze's next Go matches a twin game that never tested: the dice, crumbs and
+	# chalk of the real play were not touched (finding 12).
+	var twin := _game_root()
+	twin._rule_book.restore(book)
+	screen.done_pressed.emit()
+	var runs := []
+	for root in [game_root, twin]:
+		var play: ManualPlay = root._manual_play
+		play.take_new_events()
+		play.run_rules()
+		while play.has_passes_left():
+			play.run_next_pass()
+		var lines := []
+		for event in play.take_new_events():
+			lines.append(event.kind + JSON.stringify(event.get_fields(), "", true))
+		runs.append(lines)
+	assert_gt(runs[0].size(), 0)
+	assert_eq(runs[0], runs[1], "the same next Go as an untested twin")
+	# After an edit lets go, the right side comes back to the Test tab.
+	screen.get_rule_cards()[0].half_tapped.emit(0, RuleCard.HALF_WHEN)
+	assert_false(screen.is_test_shown())
+	screen.get_rule_cards()[0].half_tapped.emit(0, RuleCard.HALF_WHEN)
+	assert_true(screen.is_test_shown(), "back to the tab last shown")
+
+
+func test_a_test_go_locks_editing_and_esc_stops_it_first():
+	var game_root := _game_root()
+	game_root.rule_seconds_per_step = 0.05
+	game_root._rule_book.set_until_stuck(true)
+	game_root._rule_panel.toggle_rule(1)
+	var screen := _open(game_root)
+	screen.open_test()
+	var test := screen.get_test()
+	test.go()
+	assert_true(test.is_running())
+	assert_false(game_root._program_editor.toggle(0), "editing is locked")
+	screen.get_rule_cards()[0].half_tapped.emit(0, RuleCard.HALF_WHEN)
+	assert_true(screen.is_test_shown(), "a tap cannot hide the running test")
+	game_root._unhandled_key_input(_key(KEY_ESCAPE))
+	assert_eq(test.get_note(), TestMaze.STOPPED_NOTE)
+	assert_true(screen.visible, "Esc stopped the test, not the screen")
+	assert_true(screen._done_button.disabled, "Done waits for the test")
+	var real: GridPos = game_root._manual_play.get_current_position()
+	var real_events: int = game_root._manual_play.get_events().size()
+	game_root._on_restart_requested()
+	game_root._on_move_attempted(Vector2i.RIGHT)
+	assert_eq(game_root._manual_play.get_events().size(), real_events, "R and arrows wait")
+	var still: GridPos = game_root._manual_play.get_current_position()
+	assert_eq([still.x, still.y], [real.x, real.y])
+	while test.is_running():
+		await wait_process_frames(1)
+	assert_true(game_root._program_editor.toggle(0), "unlocked after it")

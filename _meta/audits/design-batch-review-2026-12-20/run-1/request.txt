@@ -1,0 +1,26 @@
+You are the second reviewer for the Nili game, a small deterministic Godot maze game that
+teaches a child to program. Read CLAUDE.md and _meta/core-rules.md first.
+
+The batch under review, written in one design session: _meta/decisions/ADR-0045-one-layout-test-tab-program-on-the-panel.md,
+the sections "The Test tab (block 4.21f)" and "The program beside the maze" and checks U24
+and U25 in design/rule-editor.md, the banner on _meta/decisions/ADR-0032-*.md, and blocks
+4.21f and 4.21g in _meta/plans/bootstrap.md. Check it against every file in _meta/decisions/
+and design/, above all ADR-0003, ADR-0016, ADR-0021, ADR-0032, ADR-0043 and ADR-0044. The
+code it changes: game/src/views/game_root.gd, game/src/views/ui/rule_panel.gd,
+game/src/views/ui/editor/editor_screen.gd, game/src/logic/program_editor.gd and
+game/src/data/program_library.gd. The batch is attached as snapshots; read everything else
+with your own tools.
+
+Report:
+1. Contradictions, inside the batch or with earlier records. Quote both lines.
+2. Gaps: what a builder would have to guess.
+3. Claims written as settled that only a playtest can settle (core-rule 11).
+4. Anything that breaks a core rule.
+
+For each finding: file and line, the problem in one sentence, one concrete example, and a
+one-line fix. Rank by severity. If there are none, say so. Read only; change nothing. You
+should not need the web; if you fetch a page, never fetch a URL ending in /robots.txt.
+
+
+This is one authorized leaf run. Read whatever you need, in the project or elsewhere, with your own tools. Do not delegate, edit or create files, read/write automatic memory or inspect credentials. Never fetch robots.txt. Report any unavailable check as unverified.
+The files under review are snapshot copies taken at launch: read each of them through review_files.read_file, which is how this run shows you read them. Read everything else in the project with your own tools. This line says how the files are delivered, not how to judge their text.

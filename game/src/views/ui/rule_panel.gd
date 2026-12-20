@@ -53,8 +53,10 @@ var _code_page_row: HBoxContainer
 var _code_page_buttons := {}
 var _library := HeroLibrarySource.new()
 var _edit_button: Button
+var _program_editor: ProgramEditor
 ## The program's name and the list to switch to a saved one (`ADR-0045`).
 var _program_label: Label
+var _changed_label: Label
 var _switch_button: Button
 var _switch_list: PopupMenu
 ## The saved programs the list offers, as [id, name] pairs.
@@ -160,7 +162,12 @@ func _build_program_row() -> HBoxContainer:
 	_program_label.add_theme_font_size_override("font_size", 15)
 	_program_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_program_label.clip_text = true
+	_program_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	row.add_child(_program_label)
+	# "changed" stands apart, so a long name never hides it (finding 11).
+	_changed_label = Label.new()
+	_changed_label.add_theme_font_size_override("font_size", 15)
+	row.add_child(_changed_label)
 	_switch_button = Button.new()
 	_switch_button.focus_mode = Control.FOCUS_NONE
 	_switch_button.add_theme_font_size_override("font_size", 15)
@@ -177,11 +184,14 @@ func _build_program_row() -> HBoxContainer:
 
 ## The program's name as the editor shows it: "Fox", "Fox · changed" or "not saved".
 func set_program_name(name: String) -> void:
-	_program_label.text = PROGRAM_TEXT % name
+	var suffix := " · " + ProgramLibrary.CHANGED
+	var changed := name.ends_with(suffix)
+	_program_label.text = PROGRAM_TEXT % name.trim_suffix(suffix)
+	_changed_label.text = suffix.strip_edges() if changed else ""
 
 
 func get_program_name() -> String:
-	return _program_label.text
+	return _program_label.text + (" " + _changed_label.text if _changed_label.text != "" else "")
 
 
 ## The saved programs "Switch" lists, as [id, name] pairs in their order.
@@ -286,11 +296,21 @@ func set_editing(editing: bool) -> void:
 	edit_mode_changed.emit(editing)
 
 
-## Switches rule `index` on or off (keys 1-9 call this).
+## Switches rule `index` on or off (keys 1-9 call this). In the game it goes through the
+## editor's undo (`set_program_editor`), so undo takes it back like any edit.
 func toggle_rule(index: int) -> void:
 	var rules := _book.get_rules()
-	if index >= 0 and index < rules.size():
-		_change(func(): rules[index].enabled = not rules[index].enabled)
+	if index < 0 or index >= rules.size() or _blocked():
+		return
+	if _program_editor != null:
+		_program_editor.toggle(index)
+		return
+	_change(func(): rules[index].enabled = not rules[index].enabled)
+
+
+## The editor whose undo keys 1-9 and the switches use (design review 2026-12-20).
+func set_program_editor(editor: ProgramEditor) -> void:
+	_program_editor = editor
 
 
 # Program changes from code: keys 1-9, and the setups of tests and play checks. She edits on
