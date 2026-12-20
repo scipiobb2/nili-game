@@ -181,6 +181,8 @@ func setup(editor: ProgramEditor, library: ProgramLibrary, view: String) -> void
 	_library = library
 	if not _editor.program_changed.is_connected(_clear_test_results):
 		_editor.program_changed.connect(_clear_test_results)
+	if not _editor.program_replaced.is_connected(_cancel_top_naming):
+		_editor.program_replaced.connect(_cancel_top_naming)
 	_view = view if _is_screen_view(view) else RuleCard.VIEW_PICTURES
 	_refresh()
 
@@ -289,11 +291,17 @@ func is_test_shown() -> bool:
 func _clear_test_results() -> void:
 	_checks.clear()
 	_pointer = 0
-	if _top_naming and _editor.get_book().saved_id != _top_naming_id:
-		_top_naming = false
-		_top_note = NAME_CANCELLED_NOTE
+
 	if _editor != null and visible:
 		_build_program()
+
+
+## A load or an undo brings in another program as a whole: a name being typed for the old one
+## is dropped, saved or not (follow-up push review, 2026-12-20).
+func _cancel_top_naming() -> void:
+	if _top_naming:
+		_top_naming = false
+		_top_note = NAME_CANCELLED_NOTE
 
 
 func _on_test_check(rule_number: int, check: String) -> void:

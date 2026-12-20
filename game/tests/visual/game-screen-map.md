@@ -43,7 +43,8 @@ and 4.1u, and 2026-12-19 for the maze lab (blocks 4.8 to 4.10).
   in place.
 - **Log cell tap:** a card above the strip says what happened in words and code, and its cause: the rule's own card as it fired, a key cap, or nothing; the cell gets a middle frame; telemetry `log_cell_opened`. A new cell, R or the bear's walk closes the scroll-back; R and the bear also close the card.
 - **Wheel, drag or "more" button on the strip:** older or newer cells come in; reaching the end follows the newest again, as does any new cell.
-- **"New maze":** a fresh seed at the lab's size and difficulty: a new maze, the hero on the start, chalk, strip and badges cleared; telemetry `level_start` with the new seed, size and difficulty.
+- **"New maze" in the Test tab:** a fresh seed for the test only, at the maze's size and difficulty; the maze, its attempt and its telemetry are untouched; no telemetry; the test's next Go or Step starts a new local log in `runs/editor_test/`.
+- **"New maze" in the maze lab:** a fresh seed at the lab's size and difficulty: a new maze, the hero on the start, chalk, strip and badges cleared; telemetry `level_start` with the new seed, size and difficulty.
 - **"Smaller" or "Bigger":** the same seed at the next preset size, fitted to the screen; otherwise as `[` or `]`. "Level's own" goes back.
 - **A lab button does what its key does:** "Easier" and "Harder" are `[` and `]`, "Level's
   own" remakes the same seed at the level's difficulty, a Look, Sight or Lamp size button

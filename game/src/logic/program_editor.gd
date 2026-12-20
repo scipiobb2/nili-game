@@ -11,6 +11,8 @@ class_name ProgramEditor
 
 ## Emitted after every edit that changed the program, undo and a load included.
 signal program_changed
+## Emitted when another program replaces this one as a whole: a load or an undo.
+signal program_replaced
 
 const SELECT_NONE := "none"
 const SELECT_WHEN := "when"
@@ -267,6 +269,7 @@ func load_program(loaded: RuleBook) -> bool:
 	if changed:
 		let_go()
 		_note = LOADED_NOTE
+		program_replaced.emit()
 	return changed
 
 
@@ -283,6 +286,7 @@ func undo() -> bool:
 		return false
 	_book.restore(_history.undo())
 	let_go()
+	program_replaced.emit()
 	program_changed.emit()
 	return true
 

@@ -468,6 +468,23 @@ func _passes_run(test: TestMaze) -> int:
 	return count
 
 
+## What the cards should show after the last round: each rule's check in that round's events.
+func _round_checks(test: TestMaze, screen: EditorScreen) -> Array[String]:
+	var checks: Array[String] = []
+	for card in screen.get_rule_cards():
+		checks.append(RuleCard.CHECK_NONE)
+	for event in test._play.get_events():
+		if event.kind == RunEvent.KIND_PASS_STARTED:
+			for index in checks.size():
+				checks[index] = RuleCard.CHECK_NONE
+		elif event.kind == RunEvent.KIND_RULE_CHECKED:
+			var fields := event.get_fields()
+			checks[fields["rule"] - 1] = RuleCard.CHECK_YES if fields["held"] else RuleCard.CHECK_NO
+		elif event.kind == RunEvent.KIND_RULE_SKIPPED:
+			checks[event.get_fields()["rule"] - 1] = RuleCard.CHECK_SKIPPED
+	return checks
+
+
 ## The cards' checks on the editor screen, in order.
 func _shown(screen: EditorScreen) -> Array[String]:
 	var checks: Array[String] = []
@@ -516,7 +533,12 @@ func test_the_test_tab_runs_on_its_own_copy() -> void:
 	game_root._telemetry = TelemetrySink.new(
 		telemetry, "demo", SteadyClock.new(), UuidSource.new(), "0.1.0", "desktop"
 	)
+	# The sink records play: a real move, made in the twin as well (follow-up review).
+	for root in roots:
+		root._on_move_attempted(Vector2i.RIGHT)
+		root._on_move_attempted(Vector2i.LEFT)
 	var telemetry_before := _play_telemetry(telemetry)
+	assert_gt(telemetry_before.size(), 0, "the isolated sink records the maze's play")
 	var state_before := _real_state(game_root)
 	var screen := _open(game_root)
 	screen.open_test()
@@ -542,14 +564,14 @@ func test_the_test_tab_runs_on_its_own_copy() -> void:
 	assert_eq([still.x, still.y], [moved.x, moved.y], "the test kept its hero")
 	game_root._program_editor.undo()
 	screen.done_pressed.emit()
-	var runs := []
+	var runs: Array[Array] = []
 	for root in roots:
 		var play: ManualPlay = root._manual_play
 		play.take_new_events()
 		play.run_rules()
 		while play.has_passes_left():
 			play.run_next_pass()
-		var lines := []
+		var lines: Array[String] = []
 		for event in play.take_new_events():
 			lines.append(event.kind + JSON.stringify(event.get_fields(), "", true))
 		runs.append(lines)
@@ -599,6 +621,7 @@ func test_step_runs_one_round_at_a_time() -> void:
 	var test := screen.get_test()
 	var at := test.get_hero_position()
 	for round in [1, 2]:
+		assert_false(test._step_button.disabled, "Step is there to press")
 		test._step_button.pressed.emit()
 		await wait_process_frames(2)
 		assert_true(test.is_paused(), "paused after round %d" % round)
@@ -606,9 +629,10 @@ func test_step_runs_one_round_at_a_time() -> void:
 		var now := test.get_hero_position()
 		assert_ne([now.x, now.y], [at.x, at.y], "the hero moved in round %d" % round)
 		at = now
-		assert_true(_shown(screen).has(RuleCard.CHECK_YES), "a card said yes")
+		assert_eq(_shown(screen), _round_checks(test, screen), "this round's checks, exactly")
 	assert_eq(test.get_note(), TestMaze.PAUSED_NOTE)
 	assert_false(game_root._program_editor.toggle(0), "editing waits while paused")
+	assert_false(test._go_button.disabled)
 	test._go_button.pressed.emit()
 	await wait_process_frames(2)
 	assert_false(test.is_running(), "Go played on to the end")
@@ -616,6 +640,7 @@ func test_step_runs_one_round_at_a_time() -> void:
 	test._restart_button.pressed.emit()
 	test._step_button.pressed.emit()
 	await wait_process_frames(2)
+	assert_false(test._stop_button.disabled)
 	test._stop_button.pressed.emit()
 	assert_false(test.is_running(), "Stop ends a paused Go at once")
 	assert_eq(_passes_run(test), 1)
@@ -635,7 +660,8 @@ func test_the_test_run_has_its_own_log_and_id() -> void:
 				DirAccess.remove_absolute(absolute.path_join(file))
 	var scene: PackedScene = load("res://src/views/game_root.tscn")
 	var game_root: Node2D = scene.instantiate()
-	game_root.level_data = load("res://src/data/levels/demo_level.tres")
+	# A generated maze, so the header carries its seed, size, difficulty and settings version.
+	game_root.level_data = load("res://src/data/levels/e1_maze_1.tres")
 	game_root.telemetry_enabled = false
 	game_root.progress_directory = "user://test_progress"
 	game_root.run_log_directory = logs
@@ -660,11 +686,20 @@ func test_the_test_run_has_its_own_log_and_id() -> void:
 	var lines := FileAccess.get_file_as_string(path).strip_edges().split("\n")
 	var header: Dictionary = JSON.parse_string(lines[0])
 	assert_eq(header["context"], TestMaze.LOG_CONTEXT)
-	assert_eq(header["level_id"], game_root._level_id(), "the maze it ran on")
 	assert_eq(header["run_id"], id)
+	var maze: Dictionary = header.duplicate()
+	for key in ["context", "run_id", "kind"]:
+		maze.erase(key)
+	assert_true(maze.has("maze_cols"), "a generated maze's size")
+	assert_eq(
+		JSON.stringify(maze, "", true),
+		# Through JSON both ways, so whole numbers compare as the file reads them.
+		JSON.stringify(JSON.parse_string(JSON.stringify(game_root._run_header())), "", true),
+		"every field that replays the maze"
+	)
 	# The run's start, the program as the Code view prints it, then every other event.
 	var events := test._play.get_events()
-	var expected := [events[0].to_json()]
+	var expected: Array[String] = [events[0].to_json()]
 	expected.append(
 		JSON.stringify({"kind": "program", "code": game_root._rule_book.to_python()}, "", true)
 	)
@@ -708,3 +743,16 @@ func test_the_name_field_keeps_to_its_program() -> void:
 	assert_eq(library.name_of(owl_id), "Owl", "Enter waits for the test")
 	assert_false(screen.get_top_field().editable)
 	screen.get_test().stop()
+	while screen.get_test().is_running():
+		await wait_process_frames(1)
+	# Done drops a name being typed; reopening shows the name, not the field.
+	screen.start_top_naming()
+	screen.get_top_field().text = "Bee"
+	screen.done_pressed.emit()
+	game_root._rule_panel.set_editing(true)
+	assert_false(screen.is_top_naming(), "the field closed with the screen")
+	assert_eq(library.name_of(owl_id), "Owl")
+	# Undo brings back another program, saved or not: the field goes too.
+	screen.start_top_naming()
+	game_root._program_editor.undo()
+	assert_false(screen.is_top_naming(), "an undo cancels it")

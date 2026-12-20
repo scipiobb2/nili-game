@@ -1,0 +1,50 @@
+commit 20ae2be9758d442a5db68f7f88723f31fded7fc6
+Author: boris <scipiobb2@gmail.com>
+Date:   Sun Dec 20 12:00:51 2026 -0500
+
+    Fix the follow-up push review's findings
+    
+    Codex reviewed the three commits after the first push review: 12
+    findings, all fixed.
+    
+    - The name field keeps the program it opened for; a load, undo or close
+      cancels it, and it waits during a test Go.
+    - The test's run logs go to runs/editor_test/ and start at the first Go
+      or Step, so they never prune the maze's log and opening writes nothing.
+    - The selection follows its rule even when two identical rules swap.
+    - Restart resets the same play, so its log says "restart".
+    - Stronger tests: an isolated telemetry sink and real chalk in the
+      isolation test; whole-log and byte-for-byte log checks; Step through
+      the real buttons with a moving walker; results before a restart.
+    - The play-check driver waits for round 2 instead of a fixed time; the
+      screen map and design say what the test records.
+    
+    363 tests; three fixes seen to fail on planted breaks.
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+ _meta/audits/push-review-2026-12-20-b/brief.txt    |    19 +
+ _meta/audits/push-review-2026-12-20-b/console.log  |     4 +
+ .../push-review-2026-12-20-b/diff-code.patch       |   853 ++
+ .../push-review-2026-12-20-b/diff-docs.patch       |   131 +
+ .../push-review-2026-12-20-b/diff-tests.patch      |   980 ++
+ _meta/audits/push-review-2026-12-20-b/log.txt      |   136 +
+ _meta/audits/push-review-2026-12-20-b/review.md    |    34 +
+ .../push-review-2026-12-20-b/root-request.jsonl    |     4 +
+ .../push-review-2026-12-20-b/run-1/reads.jsonl     |     4 +
+ .../push-review-2026-12-20-b/run-1/request.txt     |    23 +
+ .../push-review-2026-12-20-b/run-1/result.md       |   139 +
+ .../audits/push-review-2026-12-20-b/run-1/run.json |    85 +
+ .../push-review-2026-12-20-b/run-1/snapshots.json  |    27 +
+ .../push-review-2026-12-20-b/run-1/stderr.txt      | 10423 +++++++++++++++++++
+ .../push-review-2026-12-20-b/run-1/stdout.txt      |   139 +
+ design/rule-editor.md                              |     3 +-
+ game/src/logic/program_editor.gd                   |     3 +-
+ game/src/views/game_root.gd                        |     8 +-
+ game/src/views/ui/editor/editor_screen.gd          |    17 +-
+ game/src/views/ui/editor/test_maze.gd              |    33 +-
+ game/tests/integration/test_editor_screen.gd       |   324 +-
+ game/tests/unit/test_program_editor.gd             |    15 +
+ game/tests/visual/game-screen-map.md               |     2 +-
+ game/tests/visual/play_check_editor_driver.gd      |     7 +-
+ 24 files changed, 13285 insertions(+), 128 deletions(-)

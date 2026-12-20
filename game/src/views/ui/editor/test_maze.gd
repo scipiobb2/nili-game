@@ -313,6 +313,9 @@ func restart() -> void:
 	if _play == null:
 		return
 	_generation += 1
+	# A run that never had a Go has no log; its events go, so the new log opens once.
+	if not _log_started:
+		_play.take_new_events()
 	_play.reset()
 	_chalk.clear()
 	_world_view.set_chalk(_chalk)

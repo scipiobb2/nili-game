@@ -43,6 +43,19 @@ godot --headless --path "$SCRIPT_DIR" --recovery-mode --import
 
 # 2. RUN TESTS
 # Cache now exists from the import step
+# The play-check drivers run only by hand, with a window, so nothing else loads them: parse
+# each here, or a broken driver hides until the next play check (push review, 2026-12-20).
+echo "Parsing play-check drivers..."
+for driver in "$SCRIPT_DIR"/tests/visual/*_driver.gd; do
+	name="res://tests/visual/$(basename "$driver")"
+	# The output is captured first: grep -q on a pipe stops early, and with pipefail the
+	# broken pipe would read as "no match" and let every driver pass.
+	parse_output="$(godot --headless --path "$SCRIPT_DIR" --check-only --script "$name" 2>&1 || true)"
+	if grep -q -E 'Parse Error|Failed to load script' <<<"$parse_output"; then
+		echo "ERROR: $name does not parse. Run: godot --headless --path game --check-only --script $name" >&2
+		exit 1
+	fi
+done
 echo "Running tests..."
 output_file="$(mktemp)"
 trap 'rm -f "$output_file"' EXIT
