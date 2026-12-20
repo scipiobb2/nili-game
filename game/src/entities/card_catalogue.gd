@@ -35,6 +35,55 @@ const ROLE_WORDS := {
 	Card.ROLE_STRUCTURE: "Repeat & join",
 }
 
+## One sentence per card: what it does, shown before it is placed (`ADR-0043` point 3,
+## `ADR-0044` point 1). Plain words; the card's own words say the rest.
+const SENTENCES := {
+	Rule.CONDITION_ONE_WAY_ON: "Only one way goes on from here, not counting the way back.",
+	Rule.CONDITION_DEAD_END: "No way goes on from here: only the way back.",
+	Rule.CONDITION_LEADS_NOWHERE: "At most one way out of this tile is open and not chalked.",
+	Rule.CONDITION_AT_CROSSROADS: "Two or more ways go on from here.",
+	Rule.CONDITION_EXIT_NEXT_TO_ME: "The exit is on a tile right next to me.",
+	Rule.CONDITION_WALL_AHEAD: "A wall, the edge or chalk is in front of me.",
+	Rule.CONDITION_WALL_LEFT: "A wall, the edge or chalk is on my left.",
+	Rule.CONDITION_WALL_RIGHT: "A wall, the edge or chalk is on my right.",
+	Rule.CONDITION_BEEN_HERE: "I have stood on this tile before.",
+	Rule.ACTION_TAKE_THAT_WAY: "Walk the one way on.",
+	Rule.ACTION_TURN_BACK: "Walk back the way I came.",
+	Rule.ACTION_STEP: "One step the way I face. A wall there makes a bump.",
+	Rule.ACTION_TURN_LEFT: "Turn a quarter to the left, without moving.",
+	Rule.ACTION_TURN_RIGHT: "Turn a quarter to the right, without moving.",
+	Rule.ACTION_STEP_TO_EXIT: "Step onto the exit next to me.",
+	Rule.ACTION_CHALK_HERE: "Mark this tile with chalk. Chalk counts as a wall.",
+	Rule.ACTION_PICK_A_WAY: "Walk one of the ways on. With two or more, the dice choose.",
+	STRUCTURE_REPEAT: "Run this block's rules a number of times.",
+	STRUCTURE_UNTIL_STUCK: "Run this block's rules again and again, until a round changes nothing.",
+	STRUCTURE_OTHERWISE: "Check this rule only if the rule above it said no.",
+}
+## One sentence per section, under its heading: the owner did not know what "Memory" meant.
+const SECTION_SENTENCES := {
+	SECTION_AROUND_ME: "What the tiles next to me are like.",
+	SECTION_FACING: "What is in front of me, and on my left and right.",
+	SECTION_MEMORY: "Where I have been before.",
+	SECTION_MOVE: "Ways to walk and turn.",
+	SECTION_MARKS: "Chalk I leave behind.",
+	SECTION_CHANCE: "Let the dice choose.",
+	SECTION_LOOPS: "Run rules more than once.",
+	SECTION_JOINS: "Join a rule to the one above.",
+}
+## How a block runs, in words and a sentence (`ADR-0044`), by `RuleBlock.RUNS`.
+const RUNS_WORDS := {
+	RuleBlock.RUNS_ONCE: "Once",
+	RuleBlock.RUNS_TIMES: "Repeat N times",
+	RuleBlock.RUNS_UNTIL_STUCK: "Repeat until stuck",
+}
+const RUNS_SENTENCES := {
+	RuleBlock.RUNS_ONCE: "Run this block's rules one time, top to bottom.",
+	RuleBlock.RUNS_TIMES: "Run this block's rules a number of times.",
+	RuleBlock.RUNS_UNTIL_STUCK:
+	"Run this block's rules again and again, until a round changes nothing.",
+}
+const ON_OFF_SENTENCE := "On: Go checks this rule. Off: Go skips it."
+
 ## Every card as [key, role, section, words], in drawer order.
 const CARDS := [
 	[Rule.CONDITION_ONE_WAY_ON, Card.ROLE_WHEN, SECTION_AROUND_ME, "one way on"],
@@ -94,10 +143,21 @@ func sections_for(role: String) -> Array[String]:
 	return sections
 
 
+## Whether a card called `key` exists.
+func has(key: String) -> bool:
+	return _by_key.has(key)
+
+
 ## The card called `key`. Asking for a card that does not exist is a programmer error.
 func card(key: String) -> Card:
 	assert(_by_key.has(key), "No card %s" % key)
 	return _by_key[key]
+
+
+## The sentence that explains card `key`.
+func sentence(key: String) -> String:
+	assert(SENTENCES.has(key), "Card %s has no sentence" % key)
+	return SENTENCES[key]
 
 
 ## Her words for card `key`; "?" for an empty half (`Rule.EMPTY`).
