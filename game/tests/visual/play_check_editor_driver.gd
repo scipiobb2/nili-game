@@ -101,6 +101,17 @@ func _run() -> void:
 	_game._rule_book.get_rules()[1].enabled = false
 	screen._refresh()
 	await _click(screen.get_settings_button("tab code"))
+	# Block 4.33: tap rule 2's When half: the When cards by section, "exit known" under
+	# Memory with its sentence.
+	await _click_half(screen.get_rule_cards()[1], RuleCard.HALF_WHEN)
+	var offered := screen.get_pieces().map(func(piece: RulePiece): return piece.key)
+	print(
+		(
+			"WHEN CARDS %s exit_known=%s"
+			% [_piece_kinds(screen), offered.has(Rule.CONDITION_EXIT_KNOWN)]
+		)
+	)
+	await _shot("01d-when-half-selected")
 	# Tap rule 2's Do half: only the Do cards show, by section; chalk carries "new".
 	await _click_half(screen.get_rule_cards()[1], RuleCard.HALF_DO)
 	print("DO CARDS %s new=%s" % [_piece_kinds(screen), screen.is_badged(Rule.ACTION_CHALK_HERE)])

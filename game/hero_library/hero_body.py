@@ -177,7 +177,8 @@ class HeroBody:
         """
         lit = self.maze.lit_from(self.position, self.reach)
         # By row, then column, as the game's `HeroMap.reads_before`.
-        added = sorted((tile for tile in lit if tile not in self._known), key=lambda t: (t[1], t[0]))
+        new = [tile for tile in lit if tile not in self._known]
+        added = sorted(new, key=lambda t: (t[1], t[0]))
         if not added:
             return
         for tile in added:
@@ -196,6 +197,14 @@ class HeroBody:
     def knows(self) -> dict[Tile, str]:
         """A copy of the hero's map: each known tile and its kind."""
         return dict(self._known)
+
+    def where(self) -> Tile:
+        """The hero's tile."""
+        return self.position
+
+    def is_chalked_tile(self, tile: Tile) -> bool:
+        """Whether `tile` carries a chalk mark."""
+        return tile in self._marks
 
     def _next(self, way: Way) -> Tile:
         return (self.position[0] + way[0], self.position[1] + way[1])

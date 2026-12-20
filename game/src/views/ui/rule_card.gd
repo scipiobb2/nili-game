@@ -51,6 +51,8 @@ const PICTURES := {
 	Rule.CONDITION_WALL_AHEAD: [".#.", ".F.", "..."],
 	Rule.CONDITION_WALL_LEFT: ["...", "#F.", "..."],
 	Rule.CONDITION_WALL_RIGHT: ["...", ".F#", "..."],
+	# The exit two steps off, round a corner: known, not next to me (block 4.33).
+	Rule.CONDITION_EXIT_KNOWN: ["G..", "#H#", "#b#"],
 }
 ## The way each facing card's symbol points: ahead is up, as in the pictures.
 const FACING_SYMBOL_WAYS := {
@@ -478,6 +480,11 @@ func _draw_symbol(condition: String, rect: Rect2, alpha: float) -> void:
 			_cross(Rect2(centre - Vector2(r, r) * 0.5, Vector2(r, r)), Color(CHALK, alpha))
 		Rule.CONDITION_EXIT_NEXT_TO_ME:
 			_flag(Rect2(centre - Vector2(r, r) * 0.55, Vector2(r, r) * 1.1), alpha)
+		Rule.CONDITION_EXIT_KNOWN:
+			# A flag on a sheet of map: the exit is on my map (block 4.33).
+			var sheet := Rect2(centre - Vector2(r, r) * 0.6, Vector2(r, r) * 1.2)
+			draw_rect(sheet, Color(INK, alpha), false, 2.5)
+			_flag(sheet.grow(-r * 0.2), alpha)
 		Rule.CONDITION_WALL_AHEAD, Rule.CONDITION_WALL_LEFT, Rule.CONDITION_WALL_RIGHT:
 			# An arrow that way into a wall bar.
 			var way: Vector2 = FACING_SYMBOL_WAYS[condition]
@@ -531,6 +538,18 @@ func _draw_action(action: String, rect: Rect2, alpha: float) -> void:
 				Color(ARROW, alpha),
 				4.0
 			)
+			_flag(Rect2(centre + Vector2(h * 0.1, -h), Vector2(h, h * 1.6)), alpha)
+		Rule.ACTION_HEAD_FOR_EXIT:
+			# A route with a corner, ending in an arrowhead at a flag (block 4.33).
+			var route := PackedVector2Array(
+				[
+					centre + Vector2(-h, h),
+					centre + Vector2(-h, -h * 0.2),
+					centre + Vector2(0, -h * 0.2)
+				]
+			)
+			draw_polyline(route, Color(ARROW, alpha), 4.0)
+			_arrow(route[1], route[2], Color(ARROW, alpha), 4.0)
 			_flag(Rect2(centre + Vector2(h * 0.1, -h), Vector2(h, h * 1.6)), alpha)
 		Rule.ACTION_STEP:
 			# One short arrow up from a footstep line.

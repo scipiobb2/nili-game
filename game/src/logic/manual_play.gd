@@ -253,7 +253,7 @@ func _run_pass(block: RuleBlock) -> int:
 
 ## What the rules can sense where the hero stands now.
 func _here() -> Surroundings:
-	return Surroundings.new(_world, _chalk, _current_position, _way_back, _crumbs, _facing)
+	return Surroundings.new(_world, _chalk, _current_position, _way_back, _crumbs, _facing, _map)
 
 
 ## The facing at the start (`ADR-0042`): the first open way from the start in

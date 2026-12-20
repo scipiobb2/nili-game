@@ -42,6 +42,8 @@ func holds(rule: Rule, here: Surroundings) -> bool:
 			return here.is_closed(left_of(here.facing))
 		Rule.CONDITION_WALL_RIGHT:
 			return here.is_closed(right_of(here.facing))
+		Rule.CONDITION_EXIT_KNOWN:
+			return here.hero_map != null and here.hero_map.knows_exit()
 		Rule.CONDITION_LEADS_NOWHERE:
 			var unchalked := 0
 			for direction in WAY_ORDER:
@@ -73,7 +75,46 @@ func move_for(rule: Rule, here: Surroundings) -> Vector2i:
 			return exit_way(here.world, tile)
 		Rule.ACTION_STEP:
 			return here.facing
+		Rule.ACTION_HEAD_FOR_EXIT:
+			return way_to_exit(here)
 	return Vector2i.ZERO
+
+
+## "Head for the exit" (block 4.33): the first step of the shortest way to the exit over
+## tiles the hero's map knows to be open. Chalk is a wall, as for every sense (`ADR-0042`);
+## the way back is allowed, since a plan ignores it; equally short ways go in `WAY_ORDER`.
+##
+## Args:
+##     here: Where the hero stands, with its map.
+## Returns:
+##     The way to step, or `Vector2i.ZERO` when the exit is not known or no known way
+##     reaches it.
+func way_to_exit(here: Surroundings) -> Vector2i:
+	if here.hero_map == null or not here.hero_map.knows_exit():
+		return Vector2i.ZERO
+	# Steps to the exit from every known open tile, counted back from the exit.
+	var exit := here.hero_map.exit_tile()
+	var steps := {exit: 0}
+	var frontier: Array[Vector2i] = [exit]
+	while not frontier.is_empty():
+		var tile: Vector2i = frontier.pop_front()
+		for direction in WAY_ORDER:
+			var next: Vector2i = tile + direction
+			if (
+				not steps.has(next)
+				and here.hero_map.is_known_open(next)
+				and not here.chalk.is_marked(next)
+			):
+				steps[next] = steps[tile] + 1
+				frontier.append(next)
+	var best := Vector2i.ZERO
+	var best_steps := -1
+	for direction in WAY_ORDER:
+		var next := here.tile() + direction
+		if steps.has(next) and (best_steps < 0 or steps[next] < best_steps):
+			best = direction
+			best_steps = steps[next]
+	return best
 
 
 ## The way the hero faces after `rule`'s action: a quarter turn for "turn left" or "turn

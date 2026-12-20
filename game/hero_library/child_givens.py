@@ -53,3 +53,21 @@ class Givens(FullHero):
         if len(ways) == 1:
             return ways[0]
         return ways[self.roll(len(ways))]
+
+    def exit_on_my_map(self) -> bool:
+        """Whether the hero's lamp has shown it the exit (block 4.33)."""
+        return "exit" in self.knows().values()
+
+    def way_to_the_exit(self) -> Way | None:
+        """The first step of the shortest way the hero knows to the exit, the first of
+        equally short ways in DIRECTIONS; None when it knows no way there (block 4.33).
+        """
+        steps = self.steps_to_exit()
+        x, y = self.where()
+        best: Way | None = None
+        for way in self.DIRECTIONS:
+            there = (x + way[0], y + way[1])
+            best_steps = None if best is None else steps[(x + best[0], y + best[1])]
+            if there in steps and (best_steps is None or steps[there] < best_steps):
+                best = way
+        return best

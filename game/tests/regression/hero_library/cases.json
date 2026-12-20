@@ -336,6 +336,36 @@
 			"loop": "until_stuck",
 			"repeat": 0,
 			"gos": 1
+		},
+		{
+			"name": "head for the exit once the lamp shows it",
+			"maze": ["#######", "#S..#G#", "#.#.#.#", "#.#...#", "#######"],
+			"reach": 5,
+			"keys": ["right", "right", "down"],
+			"rules": [["exit_known", "head_for_exit", false]],
+			"loop": "until_stuck",
+			"repeat": 0,
+			"gos": 1
+		},
+		{
+			"name": "head for the exit: two equal ways, up first",
+			"maze": ["#####", "#...#", "#S#G#", "#...#", "#####"],
+			"reach": 5,
+			"keys": [],
+			"rules": [["exit_known", "head_for_exit", false], ["exit_known", "head_for_exit", false]],
+			"loop": "none",
+			"repeat": 0,
+			"gos": 2
+		},
+		{
+			"name": "the exit not known yet: no chalk, no route",
+			"maze": ["#######", "#S..#G#", "#.#.#.#", "#.#...#", "#######"],
+			"reach": 2,
+			"keys": ["right"],
+			"rules": [["exit_known", "chalk_here", false], ["only_one_way_on", "head_for_exit", false]],
+			"loop": "none",
+			"repeat": 0,
+			"gos": 1
 		}
 	]
 }

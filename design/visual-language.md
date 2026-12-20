@@ -78,6 +78,8 @@ first draft's shorter words were never built.
 | Turn right (block 4.25) | The same, curving right | Arrow (moving) | "turn right" | `turn_right()` |
 | A breadcrumb (block 4.23) | A small dot low on the left of every tile the hero has stood on | Dot (memory) | — | (the crumbs, `Crumbs`) |
 | Been here (block 4.23) | Hero standing on a crumb, crumbs on the tiles round it; symbol a crumb in a circle of arrow | Round: a 3x3 picture | "been here" | `been_here()` |
+| The exit is known (block 4.33) | Hero with the way back dashed, an open tile ahead and the flag two steps off round the corner; symbol a flag on a sheet of map | Round: a 3x3 picture | "exit known" | `exit_known()` |
+| Head for the exit (block 4.33) | A route with one corner ending in an arrowhead next to a flag | Arrow (moving) | "head for the exit" | `head_for_exit()` |
 | Pick a way (block 4.22) | A spinner: a circle in three slices and a pointer | Arrow (moving) | "pick a way" | `pick_a_way()` |
 | The roll on the board (block 4.22) | Above the hero: a coin showing the picked way's arrow (two ways), or an equal spinner, one slice per way with its arrow, the picked slice with a heavy rim and the pointer | Round | — | (the dice, `Dice`) |
 | A rule | A card: WHEN half and DO half joined | Card | "rule" | `if ...:` |

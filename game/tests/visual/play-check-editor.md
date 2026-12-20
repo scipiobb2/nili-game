@@ -24,6 +24,7 @@ NO RULES 'No rule is switched on. Press 1-9 or Edit rules to switch one on.' str
 START leads_nowhere:chalk_here, only_one_way_on:take_that_way, dead_end:turn_back
 TEST REAL HERO UNMOVED true
 TEST HERO MOVED true
+WHEN CARDS condition exit_known=true
 DO CARDS action new=true
 LOOKING true placed=only_one_way_on:take_that_way
 TAPPED TWICE leads_nowhere:chalk_here, only_one_way_on:turn_back, dead_end:turn_back
@@ -58,7 +59,8 @@ used here, since its count depends on frame timing; an automated test covers its
 | `01-editor-open` | The editor screen fills the window; no maze. Top bar: "Done", "not saved" on a light outlined button, "Save", the undo icon dimmed, "Programs", "Test", "Pictures" (pressed), "Symbols", "Words". Left: one block, its head "Block 1: once", three rules each a number, an "off" outline pill and a picture card, then the dashed "+ new rule" slot, then "+ new block". Right: the help line and the program as code |
 | `01b-test-running` | Top bar has "Test"; right: tabs "Code" and "Test" (filled), then Go and Step (greyed), Stop, Restart, New maze (greyed: the check's level is hand-made), a row "Test run: <id>" and "Copy" (or "Test run: no log", since this check keeps no logs), a row "Slower -", "Speed 1x", "+ Faster", and the maze she came from, drawn to fit, the test hero on it; on the left rule 2 carries the pointer frame and "yes"; "Done", "Programs" and the tabs greyed |
 | `01c-test-done` | The test hero one tile on from the start; Go light again; "Done", "Programs" and the tabs light again; rule 2 still shows "yes" |
-| `02-do-half-selected` | Rule 2's Do half carries the heavy frame with the filled corner tab; nothing else does. Right: only Do cards, under "Move", "Marks", "Chance", each heading with its sentence; the chalk card carries the "new" badge |
+| `01d-when-half-selected` | Rule 2's When half carries the heavy frame. Right: only When cards, under "Around me", "Facing" and "Memory", each heading with its sentence; Memory reads "Where I have been, and what my lamp has shown me." and holds "been here" and "exit known", a flag two tiles off round a corner (block 4.33) |
+| `02-do-half-selected` | Rule 2's Do half carries the heavy frame with the filled corner tab; nothing else does. Right: only Do cards, under "Move", "Marks", "Chance", each heading with its sentence; the chalk card carries the "new" badge; Move ends with "step to the exit" and "head for the exit", a route round a corner to a flag (block 4.33) |
 | `03-explanation` | A box at the top of the right side: the turn-back card large, "turn back", its sentence, `hero.turn_back()`, and "Put it in"; the turn-back card among the choices has a dashed outline; rule 2 still shows its old Do half |
 | `04-rule-dragged` | The "been here" rule is now rule 1 with the U-turn; the others moved down one: rule 2 is leads nowhere with chalk, rule 3 one way on with the U-turn |
 | `05-rule-settings` | Rule 1's number has the heavy frame. Right: "Rule 1", the on/off pill and its sentence, "Otherwise" with "not joined (chosen)" filled and the first-rule sentence, up and down arrows with words, the bin with "remove" |

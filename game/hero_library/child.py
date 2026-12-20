@@ -10,6 +10,10 @@
 # - times_here(): visits to this tile
 # - exit_way(): the way to the exit
 #   next to me, or None
+# - exit_on_my_map(): has my lamp
+#   shown me the exit?
+# - way_to_the_exit(): the first step
+#   of the shortest way I know, or None
 # - ahead(), left(), right(): ways as
 #   I face; is_wall(way); face(way)
 # - back(): the way it came from
@@ -64,6 +68,11 @@ class Hero(Givens):
             return False
         return self.exit_way() is not None
 
+    def exit_known(self):
+        if self.at_goal():
+            return False
+        return self.exit_on_my_map()
+
     def take_that_way(self):
         if self.count_ways_on() == 1:
             self.move(self.one_way_on())
@@ -87,6 +96,10 @@ class Hero(Givens):
     def step_to_exit(self):
         if self.exit_way() is not None:
             self.move(self.exit_way())
+
+    def head_for_exit(self):
+        if self.way_to_the_exit() is not None:
+            self.move(self.way_to_the_exit())
 
     def pick_a_way(self):
         way = self.any_way_on()

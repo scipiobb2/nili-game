@@ -8,6 +8,8 @@ class_name HeroMap
 const KIND_FLOOR := "floor"
 const KIND_WALL := "wall"
 const KIND_EXIT := "exit"
+## What `exit_tile` gives when the exit is not known: outside every maze.
+const NO_EXIT := Vector2i(-1, -1)
 
 ## Each known tile (`Vector2i`) and its kind.
 var _known := {}
@@ -35,6 +37,25 @@ func learn(world: GridWorld, lit: Dictionary) -> Array[Vector2i]:
 ## Whether the hero knows `tile`.
 func knows(tile: Vector2i) -> bool:
 	return _known.has(tile)
+
+
+## Whether the exit is on the map ("the exit is known", block 4.33).
+func knows_exit() -> bool:
+	return exit_tile() != NO_EXIT
+
+
+## The exit's tile when the map knows it, else `NO_EXIT`.
+func exit_tile() -> Vector2i:
+	for tile in _known:
+		if _known[tile] == KIND_EXIT:
+			return tile
+	return NO_EXIT
+
+
+## Whether `tile` is known and the hero could stand on it: floor or the exit.
+func is_known_open(tile: Vector2i) -> bool:
+	var kind: String = _known.get(tile, "")
+	return kind == KIND_FLOOR or kind == KIND_EXIT
 
 
 ## What `tile` is, or "" when the hero does not know it.

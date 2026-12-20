@@ -2,7 +2,8 @@ extends RefCounted
 class_name Rule
 ## One reflex rule: "if <condition>: <action>", switched on or off. The hero runs its rules
 ## each step, top to bottom (`RuleRunner`). Conditions sense only the tiles next to the
-## hero (`ADR-0011`) and the tile it came from (`ADR-0030`).
+## hero (`ADR-0011`) and the tile it came from (`ADR-0030`); the map cards read what the
+## hero's lamp has shown (`ADR-0047`).
 
 const CONDITION_ONE_WAY_ON := "only_one_way_on"
 const CONDITION_DEAD_END := "dead_end"
@@ -18,6 +19,8 @@ const CONDITION_EXIT_NEXT_TO_ME := "exit_next_to_me"
 const CONDITION_WALL_AHEAD := "wall_ahead"
 const CONDITION_WALL_LEFT := "wall_left"
 const CONDITION_WALL_RIGHT := "wall_right"
+## The exit is on the hero's map: its lamp has shown it (block 4.33, `ADR-0047`).
+const CONDITION_EXIT_KNOWN := "exit_known"
 const CONDITIONS: Array[String] = [
 	CONDITION_ONE_WAY_ON,
 	CONDITION_DEAD_END,
@@ -28,6 +31,7 @@ const CONDITIONS: Array[String] = [
 	CONDITION_WALL_AHEAD,
 	CONDITION_WALL_LEFT,
 	CONDITION_WALL_RIGHT,
+	CONDITION_EXIT_KNOWN,
 ]
 
 const ACTION_TAKE_THAT_WAY := "take_that_way"
@@ -42,6 +46,8 @@ const ACTION_STEP_TO_EXIT := "step_to_exit"
 const ACTION_STEP := "step"
 const ACTION_TURN_LEFT := "turn_left"
 const ACTION_TURN_RIGHT := "turn_right"
+## One step along the shortest way to the exit over known tiles (block 4.33).
+const ACTION_HEAD_FOR_EXIT := "head_for_exit"
 const ACTIONS: Array[String] = [
 	ACTION_TAKE_THAT_WAY,
 	ACTION_TURN_BACK,
@@ -51,6 +57,7 @@ const ACTIONS: Array[String] = [
 	ACTION_STEP,
 	ACTION_TURN_LEFT,
 	ACTION_TURN_RIGHT,
+	ACTION_HEAD_FOR_EXIT,
 ]
 ## An empty half: a rule started from one card, the other half still to choose
 ## (`ADR-0041`). It is drawn as a dashed "?" and never runs.
@@ -58,7 +65,12 @@ const EMPTY := ""
 
 ## Actions that move the hero; a move ends the step.
 const MOVING_ACTIONS: Array[String] = [
-	ACTION_TAKE_THAT_WAY, ACTION_TURN_BACK, ACTION_PICK_A_WAY, ACTION_STEP_TO_EXIT, ACTION_STEP
+	ACTION_TAKE_THAT_WAY,
+	ACTION_TURN_BACK,
+	ACTION_PICK_A_WAY,
+	ACTION_STEP_TO_EXIT,
+	ACTION_STEP,
+	ACTION_HEAD_FOR_EXIT,
 ]
 ## Actions that turn the hero without moving it (block 4.25).
 const TURNING_ACTIONS: Array[String] = [ACTION_TURN_LEFT, ACTION_TURN_RIGHT]
