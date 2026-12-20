@@ -17,9 +17,8 @@ Resume pointer. When it disagrees with the disk, the disk is right.
 - The owner played the editor and found it hard to use: the redesign is decided in
   `ADR-0043` (its own screen, slot first, explanations, on/off in words, repeat blocks
   one after another). The chalk order stays a puzzle (the owner's answer).
-- Tests: `./game/run_tests.sh` (335, plus the hero library's Python check over 28 stored
-  runs). Play checks: `play-check-editor.md`, `play-check-rules.md`,
-  `play-check-random.md`, `play-check-maze.md`; records dated 2026-12-19.
+- Tests: `./game/run_tests.sh` (335, plus the Python check over 28 stored runs). Play
+  checks in `game/tests/visual/`, records dated 2026-12-19.
 - Pushed to origin on 2026-12-19 after two Codex push reviews
   (`_meta/audits/push-review-2026-12-19-b/` and `-c/`, 33 findings, all fixed).
 
@@ -37,6 +36,5 @@ Resume pointer. When it disagrees with the disk, the disk is right.
 editor screen from `ADR-0043`, including where named programs are saved and loaded;
 Codex design review; then build 4.21e (screen and repeat blocks; `ProgramStore` version
 2) and 4.21f (test maze); a Codex push review before each push. Later: 4.30 (programs at
-scale: save, load, analyse), 4.20 and 4.26 after the lamp decision. Two notes from the
-owner for session 8, in the plan: show the previous run's id (4.29 follow-up), and the
-"go back once from a tile I have been on" question for the memory design (4.20).
+scale), 4.20 and 4.26 after the lamp decision. The owner's last notes are in the plan:
+the previous run's id (4.29) and "go back once from a visited tile" (4.20).
