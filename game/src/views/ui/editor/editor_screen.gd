@@ -25,6 +25,7 @@ const HEAD_HEIGHT := 48.0
 const GAP := 4
 const BLOCK_GAP := 6
 const NUMBER_WIDTH := 44.0
+const COUNT_WIDTH := 52.0
 const TOGGLE_WIDTH := 64.0
 const PIECE_SIZE := Vector2(96, 76)
 const LOOKING_PIECE_SIZE := Vector2(168, 152)
@@ -365,6 +366,7 @@ func _block_frame(block: RuleBlock, block_index: int, first: int) -> PanelContai
 	)
 	head.custom_minimum_size = Vector2(0, HEAD_HEIGHT)
 	head.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_plain(head)
 	_frame_if(head, _editor.is_selected(ProgramEditor.SELECT_BLOCK, block_index))
 	_heads.append(head)
 	column.add_child(head)
@@ -386,6 +388,7 @@ func _rule_row(rule: Rule, index: int) -> HBoxContainer:
 	row.add_theme_constant_override("separation", 8)
 	var number := _button(str(index + 1), func(): _select(ProgramEditor.SELECT_RULE, index))
 	number.custom_minimum_size = Vector2(NUMBER_WIDTH, RuleCard.HEIGHT)
+	_plain(number)
 	_frame_if(number, _editor.is_selected(ProgramEditor.SELECT_RULE, index))
 	_numbers.append(number)
 	row.add_child(number)
@@ -609,18 +612,20 @@ func _build_block_settings(block_index: int) -> void:
 		_choices.add_child(choice)
 		_choices.add_child(_label(CardCatalogue.RUNS_SENTENCES[how], SMALL_FONT_SIZE, true))
 	if block.runs == RuleBlock.RUNS_TIMES:
-		_choices.add_child(_label("How many times", FONT_SIZE))
+		# The chosen count is filled and named in words above the grid; "(chosen)" on a
+		# number widened its column (play check, 2026-12-19).
+		_choices.add_child(_label("How many times: %d" % block.count, FONT_SIZE))
 		var grid := GridContainer.new()
 		grid.columns = 7
 		for count in range(RuleBlock.REPEAT_MIN, RuleBlock.REPEAT_MAX + 1):
 			var times := count
-			var number := _choice(
+			var number := _button(
 				str(count),
-				block.count == count,
 				func():
 					_act(func(): _editor.set_block_runs(block_index, RuleBlock.RUNS_TIMES, times))
 			)
-			number.custom_minimum_size = Vector2(TARGET, TARGET)
+			_style(number, block.count == count)
+			number.custom_minimum_size = Vector2(COUNT_WIDTH, TARGET)
 			_settings_buttons[str(count)] = number
 			grid.add_child(number)
 		_choices.add_child(grid)
@@ -819,6 +824,21 @@ func _style(button: Button, filled: bool) -> void:
 	var text := PAPER if filled else INK
 	for state in ["font_color", "font_hover_color", "font_pressed_color"]:
 		button.add_theme_color_override(state, text)
+
+
+## A light button with an ink outline: heads and rule numbers, so the selection's heavy
+## frame and corner tab stand out on them (play check, 2026-12-19).
+func _plain(button: Button) -> void:
+	var style := StyleBoxFlat.new()
+	style.bg_color = PAPER
+	style.set_border_width_all(2)
+	style.border_color = INK
+	style.set_corner_radius_all(6)
+	style.set_content_margin_all(8)
+	for state in ["normal", "hover", "pressed", "focus"]:
+		button.add_theme_stylebox_override(state, style)
+	for state in ["font_color", "font_hover_color", "font_pressed_color"]:
+		button.add_theme_color_override(state, INK)
 
 
 func _frame_if(control: Control, selected: bool) -> void:

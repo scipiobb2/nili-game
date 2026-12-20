@@ -58,11 +58,11 @@ used here, since its count depends on frame timing; an automated test covers its
 | `04-rule-dragged` | The "been here" rule is now rule 1; the others moved down one; rule 2's Do half is the U-turn |
 | `05-rule-settings` | Rule 1's number has the heavy frame. Right: "Rule 1", the on/off pill and its sentence, "Otherwise" with "not joined (chosen)" filled and the first-rule sentence, up and down arrows with words, the bin with "remove" |
 | `06-new-rule-do-next` | A fourth rule in block 1: the leads-nowhere picture, its Do half a dashed "?" with "not finished", and the heavy frame on that Do half; right: the Do cards |
-| `07-block-count` | Block 1's head is framed and reads "Block 1: repeat 4 times". Right: "Once", "Repeat N times (chosen)" filled, "Repeat until stuck", each with its sentence; a grid 2 to 20, seven a row, 4 filled and marked chosen |
-| `08-repeat-pass-2` | The column: the head "Repeat ×4   left: 2" above a bracket round the rules; switches read "1 off", "2 off", "3 on"; the hero one or two tiles on |
+| `07-block-count` | Block 1's head, a light outlined button, carries the heavy frame and corner tab and reads "Block 1: repeat 4 times". Right: "Once", "Repeat N times (chosen)" filled, "Repeat until stuck", each with its sentence; "How many times: 4" over a grid 2 to 20 of equal pills, seven a row, 4 filled; "Move" with up and down. Nothing from the maze screen (strip, hint, lab button) shows through |
+| `08-repeat-pass-2` | The column: the head "Repeat ×4   left: 2" above a bracket round the rules; switches read "1 off", "2 off" (hollow outlines) and "3 on" (a lit pill); the hero one or two tiles on |
 | `08b-repeat-code` | `for _ in range(4):` with the rule indented under it, and no count comment once the run is over |
 | `08c-two-blocks-edit` | Two block frames: "Block 1: repeat 2 times" with two rules, "Block 2: repeat until stuck" with the walker; the walker's number keeps the frame |
-| `08d-two-blocks-running` | The column: two brackets, "Block 1: Repeat ×2" and "Block 2: Repeat until stuck   round 2"; the hero walking |
+| `08d-two-blocks-running` | The column: two brackets, "Block 1: Repeat ×2   done" and "Block 2: Repeat until stuck   round 2"; the hero walking |
 | `08e-programs-naming` | Right: "Back", "Programs", a name field holding "Program 1", "Save" and "Cancel" |
 | `08f-otherwise-skipped` | Rule 1 (the walker) shows a tick and "yes"; rule 2 carries an "otherwise" tag, is dimmed and shows a dash and "skipped"; the hero one tile on |
 | `09-queue-held` | A large line "4 more Gos waiting (Esc stops)"; the Go button reads "Go (Space) +4" |

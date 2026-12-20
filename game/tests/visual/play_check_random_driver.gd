@@ -42,6 +42,15 @@ func _initialize() -> void:
 func _run() -> void:
 	_clear_progress()
 	await _start(_plus_level())
+	# A window that opened behind another is throttled until it is brought forward: wait
+	# for it (as the editor check does) rather than refuse at once.
+	var waited := 0.0
+	if Engine.get_frames_per_second() < MIN_FPS:
+		print("WAITING for the game window to be in front (up to 30 s)")
+	while Engine.get_frames_per_second() < MIN_FPS and waited < 30.0:
+		await _settle(0.5)
+		waited += 0.5
+	await _settle(1.0)
 	var fps := Engine.get_frames_per_second()
 	if fps < MIN_FPS:
 		print("PLAY CHECK REFUSED: %d fps; keep the game window visible and rerun" % fps)

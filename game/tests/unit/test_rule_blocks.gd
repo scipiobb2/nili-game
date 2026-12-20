@@ -212,3 +212,20 @@ func test_esc_ends_the_whole_go_and_stuck_starts_fresh_in_each_block():
 	play.stop_repeat()
 	assert_false(play.has_passes_left(), "Esc ends the Go, later passes and blocks too")
 	assert_eq(play.get_current_position().x, 1)
+
+
+# The design: the running block's head counts its passes; a block that has run says "done".
+func test_the_panel_heads_count_and_say_done():
+	var book := RuleBook.new()
+	book.add(_walker())
+	var second := book.add_block()
+	book.set_block_runs(second, RuleBlock.RUNS_UNTIL_STUCK)
+	book.add_to_block(second, _walker())
+	var panel := RulePanel.new()
+	panel.set_book(book)
+	panel.show_block(2)
+	panel.show_pass(3, 0)
+	assert_eq(panel.get_repeat_text(), "Block 2: Repeat until stuck   round 3")
+	assert_eq(panel._heads[0].text, "Block 1: once   done")
+	assert_eq(panel.get_switch(0).text, "1 on", "on and off in words")
+	panel.free()

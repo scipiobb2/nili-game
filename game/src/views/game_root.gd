@@ -149,6 +149,9 @@ func _ready() -> void:
 	_build_map_editor()
 	_build_controls_hint()
 	_build_maze_lab()
+	# The editor screen covers everything while open, so it is drawn last (play check,
+	# 2026-12-19: the strip, the hint and the lab button showed through it).
+	$HUD.move_child(_editor_screen, -1)
 	if is_inside_tree():
 		get_viewport().size_changed.connect(_apply_layout)
 	_connect_input()

@@ -48,6 +48,8 @@ func test_edit_rules_opens_the_screen_and_done_closes_it():
 	var game_root := _game_root()
 	var screen := _open(game_root)
 	assert_true(screen.visible)
+	# Play check, 2026-12-19: the strip, the hint and the lab button showed through it.
+	assert_eq(screen.get_index(), screen.get_parent().get_child_count() - 1, "drawn over all")
 	assert_eq(screen.get_rule_cards().size(), game_root._rule_book.size())
 	assert_true(screen.get_choices_text().contains(EditorScreen.HELP), "help with nothing selected")
 	assert_true(screen.get_choices_text().contains("# Go runs these once"), "and the code")

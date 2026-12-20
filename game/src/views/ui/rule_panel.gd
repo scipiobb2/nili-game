@@ -35,6 +35,8 @@ const LAYOUT_WORKSHOP := "workshop"
 ## The layouts, in order: key and button label (`ADR-0016`, `ADR-0032`).
 const LAYOUTS := [[LAYOUT_COLUMN, "Column"], [LAYOUT_WORKSHOP, "Workshop"]]
 const EDIT_TEXT := "Edit rules"
+## A block's head once it has run in this Go.
+const DONE_WORD := "done"
 ## A switch's width: room for "off" at a 44-pixel target (U4).
 const SWITCH_WIDTH := 52.0
 
@@ -529,6 +531,9 @@ func _head_text(block: RuleBlock, block_index: int) -> String:
 		text = "Block %d: %s" % [block_index + 1, text]
 	if _running_block == block_index + 1 and _loop_note() != "":
 		text += "   " + _loop_note()
+	elif _running_block > block_index + 1:
+		# A block that has run in this Go (`design/rule-editor.md`, The screen).
+		text += "   " + DONE_WORD
 	return text
 
 
@@ -578,13 +583,16 @@ func _play_row(index: int, rule: Rule) -> Control:
 	switch.add_theme_font_size_override("font_size", 14)
 	switch.pressed.connect(func(): toggle_rule(index))
 	var style := StyleBoxFlat.new()
-	style.bg_color = RuleCard.INK if rule.enabled else RuleCard.PAPER
+	# On the dark column "on" is lit and "off" hollow, so "off" never looks lit (play check,
+	# 2026-12-19); the word says it either way.
+	style.bg_color = RuleCard.PAPER
+	style.draw_center = rule.enabled
 	style.set_border_width_all(2)
-	style.border_color = RuleCard.INK
+	style.border_color = RuleCard.PAPER
 	style.set_corner_radius_all(16)
 	for state in ["normal", "hover", "pressed"]:
 		switch.add_theme_stylebox_override(state, style)
-	var text_color := RuleCard.PAPER if rule.enabled else RuleCard.INK
+	var text_color := RuleCard.INK if rule.enabled else RuleCard.PAPER
 	for state in ["font_color", "font_hover_color", "font_pressed_color"]:
 		switch.add_theme_color_override(state, text_color)
 	var card := RuleCard.new(rule)

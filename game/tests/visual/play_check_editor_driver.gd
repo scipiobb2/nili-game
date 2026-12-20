@@ -14,6 +14,8 @@ extends SceneTree
 ## Below this frame rate the steps' timing no longer holds (a hidden or covered window is
 ## throttled, once to 1 fps), so the check refuses rather than report a false result.
 const MIN_FPS := 20.0
+## How long it waits for the window to come forward before it refuses.
+const FPS_WAIT_SECONDS := 30.0
 const PROGRAMS := "user://play_check_programs"
 
 var _out := ""
@@ -46,6 +48,15 @@ func _run() -> void:
 	_game.program_directory = PROGRAMS
 	root.add_child(_game)
 	await _settle(1.2)
+	# A window that opened behind another is throttled until it is brought forward: wait
+	# for it, then start, so nobody has to race the first second.
+	var waited := 0.0
+	if Engine.get_frames_per_second() < MIN_FPS:
+		print("WAITING for the game window to be in front (up to %d s)" % FPS_WAIT_SECONDS)
+	while Engine.get_frames_per_second() < MIN_FPS and waited < FPS_WAIT_SECONDS:
+		await _settle(0.5)
+		waited += 0.5
+	await _settle(1.0)
 	var fps := Engine.get_frames_per_second()
 	if fps < MIN_FPS:
 		print("PLAY CHECK REFUSED: %d fps; keep the game window visible and rerun" % fps)
