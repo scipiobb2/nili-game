@@ -36,7 +36,7 @@ Resume pointer. When it disagrees with the disk, the disk is right.
 **Block 4.21d, at once, without asking again** (the owner, 2026-12-19): `/design` the
 editor screen from `ADR-0043`, including where named programs are saved and loaded;
 Codex design review; then build 4.21e (screen and repeat blocks; `ProgramStore` version
-2) and 4.21f (test maze). Before a push, the short review above. Later: 4.30 (programs at
+2) and 4.21f (test maze); a Codex push review before each push. Later: 4.30 (programs at
 scale: save, load, analyse), 4.20 and 4.26 after the lamp decision. Two notes from the
 owner for session 8, in the plan: show the previous run's id (4.29 follow-up), and the
 "go back once from a tile I have been on" question for the memory design (4.20).
