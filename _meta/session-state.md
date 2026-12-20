@@ -42,4 +42,6 @@ going on it in session 8 without asking again: `/design` 4.21d, Codex review, th
 4.21e (screen and blocks) and 4.21f (test maze). 4.20 and 4.26 wait on the lamp decision.
 Also done at the end of session 7, from the owner's last play: the round limit raised to
 500 (4.28), a log per run named by the id in the maze lab (4.29); the chalk order stays a
-puzzle (the owner's answer).
+puzzle (the owner's answer). The game now keeps the program between launches
+(`user://programs/current.json`); named save and load belong to 4.21d, programs at scale
+to 4.30.

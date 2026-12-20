@@ -116,6 +116,7 @@ func _start(level: LevelData) -> void:
 	_game.telemetry_enabled = false
 	_game.progress_directory = PROGRESS
 	_game.run_log_directory = ""
+	_game.program_directory = ""
 	root.add_child(_game)
 	await _settle(1.0)
 

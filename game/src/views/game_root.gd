@@ -46,6 +46,8 @@ const FALLBACK_VIEWPORT := Vector2(1152, 648)
 @export var level_data: LevelData
 ## Off in tests, so scene tests write no telemetry files.
 @export var telemetry_enabled := true
+## Where the player's program is kept between launches; empty keeps none.
+@export var program_directory := ProgramStore.DIRECTORY
 ## Where each run's log goes (block 4.29); empty writes none.
 @export var run_log_directory := RunLog.DIRECTORY
 ## Where the honey jars' total is saved (`ADR-0033`); tests point it elsewhere so they never
@@ -76,6 +78,7 @@ var _telemetry: TelemetrySink
 ## The honey jars' saved total, opened at the first scored walk (`ADR-0033`).
 var _progress: ProgressStore
 var _run_log: RunLog
+var _program_store: ProgramStore
 ## The maze of this run, for the run log's header; null for a hand-made level.
 var _maze_spec: MazeSpec
 var _bear_view: BearView
@@ -121,6 +124,10 @@ var _log_strip: LogStrip
 
 
 func _ready() -> void:
+	# The program kept from the last launch, if there is one (`ProgramStore`).
+	if program_directory != "":
+		_program_store = ProgramStore.new(program_directory)
+		_program_store.load_into(_rule_book)
 	_controls = load(CONTROLS_PATH)
 	if bear_seconds_per_step < 0.0:
 		bear_seconds_per_step = _controls.bear_seconds_per_action
@@ -919,6 +926,8 @@ func _on_rules_changed() -> void:
 		_telemetry.record_rules(_rule_book)
 	if _run_log != null:
 		_run_log.record_program(_rule_book)
+	if _program_store != null:
+		_program_store.save(_rule_book)
 
 
 ## The map editor of E3 B, filling the right-hand column while the player cleans a route.

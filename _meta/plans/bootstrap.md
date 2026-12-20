@@ -399,7 +399,11 @@ in brackets.
   block is added, removed, given its count and filled; how rules move between blocks.
   Reopens `ADR-0021` and `ADR-0024`: the core runs blocks in order, the Code view and both
   hero libraries show them, and the stored cases move to blocks. Ends in an updated
-  `design/rule-editor.md` and its UX checklist, reviewed by Codex (core-rule 12).
+  `design/rule-editor.md` and its UX checklist, reviewed by Codex (core-rule 12). Also
+  (the owner, 2026-12-19, "I keep redoing the rules"): where named programs are saved and
+  loaded on the editor screen. The current program is already kept between launches
+  (`ProgramStore`, `user://programs/current.json`, version 1); repeat blocks need its
+  version 2, reading version 1.
 - [ ] 4.21e `/build` the editor screen and repeat blocks, from 4.21d.
 - [ ] 4.21f `/build` a small test maze on the editor screen, with "new maze", to watch the
   rules run (`ADR-0043` point 6).
@@ -476,6 +480,13 @@ in brackets.
   a restart included, gets a new 8-character id, shown in the maze lab's "Run" row with a
   "Copy" button. Tests and play checks write no run logs. Not done: old logs are never
   deleted; if they pile up, keep the newest ones only.
+- [ ] 4.30 `/design` programs at scale (the owner, 2026-12-19: "you might have your own
+  rule structure that can have like hundreds of rules ... something you can save and load
+  and maybe even analyze"). A program as a thing she keeps: a library of saved programs,
+  names, versions, sharing between players, and ways to look at a big program (which
+  rules fire, which never do, from the run logs of 4.29). "Proper design and
+  investigation" first: research how programming games store and show large programs.
+  After 4.21d; not urgent.
 - [ ] 4.17 Mazes of other shapes: hex cells, rings, floors joined by ladders (the owner,
   2026-12-19: "it's still a grid"). On the backlog. The rules already work on any shape;
   the work is a cells-and-links world model (generator, movement, path finding, analyzer,
