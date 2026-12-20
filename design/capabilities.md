@@ -16,7 +16,8 @@ later (the owner's idea); this file gives the cost to build, not the price in th
 
 This is a catalogue to choose from, not a plan. What is chosen becomes a decision record
 and plan blocks. Where it meets her is the teaching ladder (block 4.1x). Memory and data
-structures, and exploring in the dark, get their own `/design` (block 4.20).
+structures, and exploring in the dark, get their own `/design` (block 4.20, done 2026-12-20:
+`design/exploring-in-the-dark.md`).
 
 ## How to read an entry
 
@@ -129,7 +130,7 @@ hero's row and column only.
 | L4 | Can I see the exit from here (a straight line, no wall between)? | `see_exit()` | yes/no | Running for the exit in sight | Conditionals on far things | — | S |
 | L5 | Is this way warmer (closer to the exit as the crow flies)? | `warmer_ahead()` | yes/no | Greedy walking, and its failure in dead ends | Heuristics, and why they fail | B1 | S |
 | L6 | How many ways at the next crossroads | `ways_at_next()` | a number | Avoiding busy junctions | Operators | L2, S8 | M |
-| L7 | Send a scout that walks ahead and reports | `scout(5)` | a report: what it reached first within 5 steps (a dead end, a crossroads, the exit), or "nothing" | Knowing far without walking | Functions that return a value | L2, a card that reads a report; the design of helpers is block 4.20 | L |
+| L7 | Send the pet ahead: it walks and comes back | `send_pet()` | nothing to read: it walks up to 5 steps, lights the tiles next to each, so it can make known one tile beyond its last step; all of it joins the hero's map (`ADR-0048`); a report she reads needs S8 first | Knowing far without walking | A call with a side effect: it changes the shared map (`ADR-0048`) | L2; the helper is a pet that walks one way and comes back, and what it lights joins the hero's map (`ADR-0048`, `ADR-0047`) | L |
 | L8 | Echo: how far to the wall ahead | `echo()` | a number | Measuring corridors | Numbers as data | B1, S8 | M |
 | L9 | A bigger lamp, found or bought | — | — | Each L sensor reaches further | Parameters, resources | E9 | M |
 
@@ -340,16 +341,22 @@ review showed what each needs first.
    onto it. Build S.
 4. **Facing and turns: B1, W5, W6, D4, D5** with X1, once `ADR-0010` is reopened. Opens
    wall following, and gives looking ahead a direction. Build M.
-5. **Looking ahead: L2, then L1**, once `ADR-0011` is revisited. Build S, then M.
+5. **Looking ahead: L2, then L1**, reading the hero's map (`ADR-0047`, block 4.26). Build
+   S, then M.
 
 Each goes into the lab first as an owner prototype, like the maze tools.
 
 ## Open decisions for the owner
 
-1. Which first slice, and in what order (above).
-2. Random choice: R1, R2, R3 or R4.
+1. Which first slice, and in what order (above). Answered by the owner, 2026-12-19
+   (`ADR-0040`, point 1).
+2. Random choice: R1, R2, R3 or R4. Answered by the owner, 2026-12-19: R3 (`ADR-0040`,
+   point 2).
 3. Looking ahead: does the hero keep seeing only its neighbours (`ADR-0011`), or may some
-   cards see further? Linked: the lamp as the normal mode (block 4.20).
+   cards see further? Linked: the lamp as the normal mode (block 4.20). Answered 2026-12-20,
+   in two parts: the lamp as the normal mode by the owner (`ADR-0046`); cards read the
+   hero's map, which is what the lamp has shown, taken on recommendation (`ADR-0047`).
 4. Facing: does the hero get a visible facing and turns (reopening `ADR-0010`), and do the
-   cards switch from "ways on" to "left, ahead, right", or carry both?
+   cards switch from "ways on" to "left, ahead, right", or carry both? Answered by the owner,
+   2026-12-19: facing yes, both kinds of card (`ADR-0040`, point 4; built in `ADR-0042`).
 5. Prices: one currency for all capabilities, or a different cost per kind (later).

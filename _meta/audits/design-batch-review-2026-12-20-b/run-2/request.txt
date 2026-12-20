@@ -1,0 +1,23 @@
+You are the second reviewer for the Nili game, a small deterministic Godot maze game that
+teaches a child to program. Read CLAUDE.md and _meta/core-rules.md first.
+
+This is a focused follow-up. Your first review of this design batch is
+_meta/audits/design-batch-review-2026-12-20-b/run-1/result.md: 15 findings. The author
+has changed the batch to fix them. The changed files are attached as snapshots:
+design/exploring-in-the-dark.md, ADR-0011, ADR-0038, ADR-0046, ADR-0047, ADR-0048,
+ADR-0049, design/capabilities.md and _meta/plans/bootstrap.md (blocks 4.20, 4.26, 4.32 to
+4.35). Read everything else with your own tools.
+
+Report:
+1. For each of the 15 findings: fixed, partly fixed, or not fixed, with one line of why.
+2. Anything the fixes broke or newly contradict, inside the batch or with earlier records.
+   Quote both lines.
+
+For each new finding: file and line, the problem in one sentence, one concrete example, and
+a one-line fix. Rank by severity. Do not raise anything outside the fixes and the 15
+findings. Read only; change nothing. You should not need the web; if you fetch a page,
+never fetch a URL ending in /robots.txt.
+
+
+This is one authorized leaf run. Read whatever you need, in the project or elsewhere, with your own tools. Do not delegate, edit or create files, read/write automatic memory or inspect credentials. Never fetch robots.txt. Report any unavailable check as unverified.
+The files under review are snapshot copies taken at launch: read each of them through review_files.read_file, which is how this run shows you read them. Read everything else in the project with your own tools. This line says how the files are delivered, not how to judge their text.

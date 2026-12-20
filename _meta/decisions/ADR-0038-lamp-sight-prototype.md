@@ -7,7 +7,7 @@ date_added: 2026-12-19
 
 # ADR-0038: A lamp that limits what the player sees, as an owner prototype
 
-> **Amended 2026-12-20 by `ADR-0046`:** the remembered lamp is now the default, not the full map. The rest of this record holds.
+> **Amended 2026-12-20 by `ADR-0046`:** the game opens in the remembered lamp, not the full map. **To be superseded by `ADR-0047` when block 4.32 lands:** the lamp's memory moves into the core and becomes what the hero knows, so "a view matter only" below holds until then. `ADR-0047` answers the later question "whether the hero's rules may read what the player has seen". The view switch itself stays drawing only.
 
 **Decision.** The maze lab's `V` switches what the player sees between the full map (the
 default, `ADR-0011` unchanged), a lamp whose lit tiles stay on the map dimmed once it moves

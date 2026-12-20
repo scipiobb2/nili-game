@@ -1,0 +1,103 @@
+{
+  "author": "claude",
+  "automatic_memory": false,
+  "caller_session_id": "3b316a9d-e72e-4b9d-b368-05e6a63f3c52",
+  "caller_session_ledger": "/tmp/claude-1000/-home-boris--claude-spares-spare-UHrHbN/3b316a9d-e72e-4b9d-b368-05e6a63f3c52/scratchpad/session-ledger.json",
+  "cwd": "/home/boris/claude_projects/Nili game",
+  "desktop": {
+    "cwd": "/home/boris/claude_projects/Nili game",
+    "delivery_mode": "open",
+    "delivery_status": "open-requested",
+    "error": null,
+    "session_id": "01a29563-8bdd-7d80-b30b-c365b129fc02",
+    "target": "codex",
+    "uri": "codex://threads/01a29563-8bdd-7d80-b30b-c365b129fc02",
+    "visibility": "not-verified"
+  },
+  "effort_verification": "Native startup header",
+  "elapsed_seconds": 169.11,
+  "executable": "/usr/lib/chatgpt/resources/codex",
+  "exit_code": 0,
+  "files": [
+    {
+      "path": "_meta/decisions/ADR-0046-lamp-is-the-normal-mode.md",
+      "sha256": "ddfd948e0ca78a201e6087e9f59eed7712aeb2880dbb37fe24f0ec3c4a7d2a82"
+    },
+    {
+      "path": "_meta/decisions/ADR-0047-the-heros-map.md",
+      "sha256": "91b00bb50d3c79c9120591dbfb9fcb3cda55be8d0f14bc3151a8ec526cf2b214"
+    },
+    {
+      "path": "_meta/decisions/ADR-0048-the-helper-is-a-pet.md",
+      "sha256": "abd334ccfb4fe891937b97ae6033b3e6fe9e5224ff1bf0a0e0b8e2589591578f"
+    },
+    {
+      "path": "_meta/decisions/ADR-0049-passage-marks-not-fire-once.md",
+      "sha256": "3a9b701cf45efa399f163092e3530acc2f20317a6c351bf2f60fc1c444e2adf4"
+    },
+    {
+      "path": "_meta/plans/bootstrap.md",
+      "sha256": "ecf5c2d0433a7359d9290f664bdfcba7176a8431cc69217eade8dc8c9d2ba637"
+    },
+    {
+      "path": "design/curriculum.md",
+      "sha256": "e86fb1ee7f3364cc99ff4bfc952f00fe8a737e32693cf8b790e090db940f2df2"
+    },
+    {
+      "path": "design/exploring-in-the-dark.md",
+      "sha256": "9e5deb6a1874f9f15f35bc1236b72374232a30656ae5e972e9f97fec249d7041"
+    },
+    {
+      "path": "/home/boris/claude_projects/Agent compatibility/_meta/evidence/codex-judge-legion-v-2026-12-19/approval.json",
+      "sha256": "e705f010f86125cdd979942dab8962d019627799ba151d0cc995997a65610341"
+    }
+  ],
+  "files_read": [
+    "/home/boris/claude_projects/Nili game/_meta/decisions/ADR-0046-lamp-is-the-normal-mode.md",
+    "/home/boris/claude_projects/Nili game/_meta/decisions/ADR-0047-the-heros-map.md",
+    "/home/boris/claude_projects/Nili game/_meta/decisions/ADR-0048-the-helper-is-a-pet.md",
+    "/home/boris/claude_projects/Nili game/_meta/decisions/ADR-0049-passage-marks-not-fire-once.md",
+    "/home/boris/claude_projects/Nili game/_meta/plans/bootstrap.md",
+    "/home/boris/claude_projects/Nili game/design/curriculum.md",
+    "/home/boris/claude_projects/Nili game/design/exploring-in-the-dark.md"
+  ],
+  "files_required": [
+    "/home/boris/claude_projects/Nili game/_meta/decisions/ADR-0046-lamp-is-the-normal-mode.md",
+    "/home/boris/claude_projects/Nili game/_meta/decisions/ADR-0047-the-heros-map.md",
+    "/home/boris/claude_projects/Nili game/_meta/decisions/ADR-0048-the-helper-is-a-pet.md",
+    "/home/boris/claude_projects/Nili game/_meta/decisions/ADR-0049-passage-marks-not-fire-once.md",
+    "/home/boris/claude_projects/Nili game/_meta/plans/bootstrap.md",
+    "/home/boris/claude_projects/Nili game/design/curriculum.md",
+    "/home/boris/claude_projects/Nili game/design/exploring-in-the-dark.md"
+  ],
+  "finished_at": "2026-12-20T21:40:27.800632+00:00",
+  "judge_policy": {
+    "approval": {
+      "path": "/home/boris/claude_projects/Agent compatibility/_meta/evidence/codex-judge-legion-v-2026-12-19/approval.json",
+      "sha256": "e705f010f86125cdd979942dab8962d019627799ba151d0cc995997a65610341"
+    },
+    "mode": "guarded_read_only",
+    "project_root": "/home/boris/claude_projects/Nili game",
+    "strict_tool_exclusion_verified": false
+  },
+  "kind": "acceptance",
+  "launch": 2,
+  "level": null,
+  "native_session_persistence": true,
+  "replacements": [],
+  "reported_effort": "high",
+  "reported_model": "gpt-6.3-astra",
+  "requested_effort": "high",
+  "requested_max_turns": null,
+  "requested_model": "gpt-6.3-astra",
+  "review_eligible": true,
+  "session_grant": null,
+  "session_id": "01a29563-8bdd-7d80-b30b-c365b129fc02",
+  "session_launch": 2,
+  "session_launch_ceiling": 25,
+  "started_at": "2026-12-20T21:37:38.689222+00:00",
+  "status": "completed",
+  "target": "codex",
+  "timeout_seconds": 900,
+  "version": "codex-cli 0.179.0-alpha.5.1"
+}

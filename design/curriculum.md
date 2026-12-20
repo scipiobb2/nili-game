@@ -95,3 +95,23 @@ Decided by the owner on 2026-12-19 (`ADR-0043`) and designed in block 4.21d
 - **What to watch in a playtest:** does she split the program herself, or only when shown?
   Does she read "done" on a head as "the next block now"? Does she choose how a block runs
   before or after filling it?
+
+## Exploring in the dark: the hero's map (designed, not built)
+
+Designed in block 4.20 on 2026-12-20 (`design/exploring-in-the-dark.md`; `ADR-0046` to
+`ADR-0049`), taken on recommendation (owner to review). A hypothesis until she plays it
+(core-rule 11). Where it sits on the ladder is block 4.1x's.
+
+- **The concept it teaches:** a program can use data it gathered earlier. The hero keeps a
+  map of what its lamp has lit; the dark part of the board is what it does not know.
+- **The concept it assumes:** rules, repeat until stuck, and breadcrumbs ("been here").
+- **How she meets it:** a maze in the remembered lamp where the hero walks back through
+  explored ground although the exit has been seen. The card "the exit is known" with "head
+  for the exit", one rule in a "repeat until stuck" block, walks it straight there over
+  known tiles, one step each time the action runs.
+- **Cards allowed:** the rungs above, plus "the exit is known" and "head for the exit";
+  later "a dead end ahead, that I know of", passage marks, and sending the pet.
+- **Failure:** a card about far tiles answers "no" in the dark, so the hero walks on as
+  before; nothing breaks, and the dark on the board shows why.
+- **What to watch in a playtest:** does she read the dark as "the hero does not know"? Does
+  "that I know of" make sense, or does she expect the card to see through walls?

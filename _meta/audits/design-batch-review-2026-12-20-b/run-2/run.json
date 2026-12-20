@@ -1,0 +1,115 @@
+{
+  "author": "claude",
+  "automatic_memory": false,
+  "caller_session_id": "3b316a9d-e72e-4b9d-b368-05e6a63f3c52",
+  "caller_session_ledger": "/tmp/claude-1000/-home-boris--claude-spares-spare-UHrHbN/3b316a9d-e72e-4b9d-b368-05e6a63f3c52/scratchpad/session-ledger.json",
+  "cwd": "/home/boris/claude_projects/Nili game",
+  "desktop": {
+    "cwd": "/home/boris/claude_projects/Nili game",
+    "delivery_mode": "open",
+    "delivery_status": "open-requested",
+    "error": null,
+    "session_id": "01a29568-b6d4-7532-bfd8-84c871a1cd00",
+    "target": "codex",
+    "uri": "codex://threads/01a29568-b6d4-7532-bfd8-84c871a1cd00",
+    "visibility": "not-verified"
+  },
+  "effort_verification": "Native startup header",
+  "elapsed_seconds": 134.6,
+  "executable": "/usr/lib/chatgpt/resources/codex",
+  "exit_code": 0,
+  "files": [
+    {
+      "path": "_meta/decisions/ADR-0011-visible-maze.md",
+      "sha256": "426865bff1a9d211dff32648f3f48d52be2fb06996c66c36dde7b8d53164f350"
+    },
+    {
+      "path": "_meta/decisions/ADR-0038-lamp-sight-prototype.md",
+      "sha256": "9482fc5c0bd8d479cdcea23067afe1008a378dc20b93fab9af54f70ac01d44a4"
+    },
+    {
+      "path": "_meta/decisions/ADR-0046-lamp-is-the-normal-mode.md",
+      "sha256": "55d8160c4ffc9e2ee2e2f25d745698e4e97be22c8f95ef186fab94848f215c59"
+    },
+    {
+      "path": "_meta/decisions/ADR-0047-the-heros-map.md",
+      "sha256": "b51717706575b00fa388d0f57f7d3c262cd09766d2d6d8bf73c109df830450ea"
+    },
+    {
+      "path": "_meta/decisions/ADR-0048-the-helper-is-a-pet.md",
+      "sha256": "d79ef9e4e768c17d9a6be47f8317cd9f312a303cf94cc75727807bf54e5f434c"
+    },
+    {
+      "path": "_meta/decisions/ADR-0049-passage-marks-not-fire-once.md",
+      "sha256": "82287c2cb069c8b7669588c3af1d92615f8443908625c6f502bf168839bfd084"
+    },
+    {
+      "path": "_meta/plans/bootstrap.md",
+      "sha256": "dfef80fac7231d93cc3e31d10526b0bf2a1396e9b9dd5c15c6dbc2c715424f61"
+    },
+    {
+      "path": "design/capabilities.md",
+      "sha256": "34545ad5df4b77f077cd7e5d8003c98738a597c860941ba27e7ba0a3b5995d3f"
+    },
+    {
+      "path": "design/exploring-in-the-dark.md",
+      "sha256": "dba27a47b2b2a8fddb5e0e1ddaef537538ffe1355320f064c7c77ec358ab051b"
+    },
+    {
+      "path": "/home/boris/claude_projects/Agent compatibility/_meta/evidence/codex-judge-legion-v-2026-12-19/approval.json",
+      "sha256": "e705f010f86125cdd979942dab8962d019627799ba151d0cc995997a65610341"
+    }
+  ],
+  "files_read": [
+    "/home/boris/claude_projects/Nili game/_meta/decisions/ADR-0011-visible-maze.md",
+    "/home/boris/claude_projects/Nili game/_meta/decisions/ADR-0038-lamp-sight-prototype.md",
+    "/home/boris/claude_projects/Nili game/_meta/decisions/ADR-0046-lamp-is-the-normal-mode.md",
+    "/home/boris/claude_projects/Nili game/_meta/decisions/ADR-0047-the-heros-map.md",
+    "/home/boris/claude_projects/Nili game/_meta/decisions/ADR-0048-the-helper-is-a-pet.md",
+    "/home/boris/claude_projects/Nili game/_meta/decisions/ADR-0049-passage-marks-not-fire-once.md",
+    "/home/boris/claude_projects/Nili game/_meta/plans/bootstrap.md",
+    "/home/boris/claude_projects/Nili game/design/capabilities.md",
+    "/home/boris/claude_projects/Nili game/design/exploring-in-the-dark.md"
+  ],
+  "files_required": [
+    "/home/boris/claude_projects/Nili game/_meta/decisions/ADR-0011-visible-maze.md",
+    "/home/boris/claude_projects/Nili game/_meta/decisions/ADR-0038-lamp-sight-prototype.md",
+    "/home/boris/claude_projects/Nili game/_meta/decisions/ADR-0046-lamp-is-the-normal-mode.md",
+    "/home/boris/claude_projects/Nili game/_meta/decisions/ADR-0047-the-heros-map.md",
+    "/home/boris/claude_projects/Nili game/_meta/decisions/ADR-0048-the-helper-is-a-pet.md",
+    "/home/boris/claude_projects/Nili game/_meta/decisions/ADR-0049-passage-marks-not-fire-once.md",
+    "/home/boris/claude_projects/Nili game/_meta/plans/bootstrap.md",
+    "/home/boris/claude_projects/Nili game/design/capabilities.md",
+    "/home/boris/claude_projects/Nili game/design/exploring-in-the-dark.md"
+  ],
+  "finished_at": "2026-12-20T21:45:31.901105+00:00",
+  "judge_policy": {
+    "approval": {
+      "path": "/home/boris/claude_projects/Agent compatibility/_meta/evidence/codex-judge-legion-v-2026-12-19/approval.json",
+      "sha256": "e705f010f86125cdd979942dab8962d019627799ba151d0cc995997a65610341"
+    },
+    "mode": "guarded_read_only",
+    "project_root": "/home/boris/claude_projects/Nili game",
+    "strict_tool_exclusion_verified": false
+  },
+  "kind": "acceptance",
+  "launch": 3,
+  "level": null,
+  "native_session_persistence": true,
+  "replacements": [],
+  "reported_effort": "high",
+  "reported_model": "gpt-6.3-astra",
+  "requested_effort": "high",
+  "requested_max_turns": null,
+  "requested_model": "gpt-6.3-astra",
+  "review_eligible": true,
+  "session_grant": null,
+  "session_id": "01a29568-b6d4-7532-bfd8-84c871a1cd00",
+  "session_launch": 4,
+  "session_launch_ceiling": 25,
+  "started_at": "2026-12-20T21:43:17.295698+00:00",
+  "status": "completed",
+  "target": "codex",
+  "timeout_seconds": 900,
+  "version": "codex-cli 0.179.0-alpha.5.1"
+}
