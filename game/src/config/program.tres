@@ -4,5 +4,5 @@
 
 [resource]
 script = ExtResource("1_prg")
-round_limit = 30
+round_limit = 500
 undo_limit = 20

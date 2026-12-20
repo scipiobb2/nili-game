@@ -7,6 +7,7 @@ func _create_game_root() -> Node2D:
 	instance.level_data = load("res://src/data/levels/demo_level.tres")
 	instance.telemetry_enabled = false
 	instance.progress_directory = "user://test_progress"
+	instance.run_log_directory = ""
 	instance.bear_seconds_per_step = 0.0
 	instance.rule_seconds_per_step = 0.0
 	instance._ready()
@@ -158,6 +159,7 @@ func test_go_plays_one_pass_back_on_the_cards_and_in_the_log():
 	game_root.level_data = load("res://src/data/levels/demo_level.tres")
 	game_root.telemetry_enabled = false
 	game_root.progress_directory = "user://test_progress"
+	game_root.run_log_directory = ""
 	game_root.bear_seconds_per_step = 0.0
 	game_root.rule_seconds_per_step = 0.0
 	add_child_autofree(game_root)
@@ -201,6 +203,7 @@ func _fitted_game_root() -> Node2D:
 	game_root.level_data = level
 	game_root.telemetry_enabled = false
 	game_root.progress_directory = "user://test_progress"
+	game_root.run_log_directory = ""
 	add_child_autofree(game_root)
 	return game_root
 
@@ -212,6 +215,7 @@ func _timed_game_root() -> Node2D:
 	game_root.level_data = load("res://src/data/levels/demo_level.tres")
 	game_root.telemetry_enabled = false
 	game_root.progress_directory = "user://test_progress"
+	game_root.run_log_directory = ""
 	game_root.bear_seconds_per_step = 0.0
 	game_root.rule_seconds_per_step = 0.05
 	add_child_autofree(game_root)
@@ -333,6 +337,7 @@ func test_the_undo_limit_comes_from_the_program_config():
 	game_root.level_data = load("res://src/data/levels/demo_level.tres")
 	game_root.telemetry_enabled = false
 	game_root.progress_directory = "user://test_progress"
+	game_root.run_log_directory = ""
 	var config := ProgramConfig.new()
 	config.undo_limit = 3
 	game_root.program_config = config
@@ -396,6 +401,7 @@ func test_the_strip_lights_the_bears_first_step_while_it_walks():
 	game_root.level_data = load("res://src/data/levels/demo_level.tres")
 	game_root.telemetry_enabled = false
 	game_root.progress_directory = "user://test_progress"
+	game_root.run_log_directory = ""
 	game_root.bear_seconds_per_step = 0.3
 	game_root.rule_seconds_per_step = 0.0
 	add_child_autofree(game_root)
@@ -823,6 +829,7 @@ func test_a_rule_checked_too_early_shows_too_late_on_its_card_and_in_code():
 	game_root.level_data = level
 	game_root.telemetry_enabled = false
 	game_root.progress_directory = "user://test_progress"
+	game_root.run_log_directory = ""
 	game_root.rule_seconds_per_step = 0.0
 	add_child_autofree(game_root)
 	var panel: RulePanel = game_root._rule_panel
@@ -865,6 +872,7 @@ func test_enter_on_the_win_screen_goes_to_the_next_campaign_maze():
 	var game_root: Node2D = scene.instantiate()
 	game_root.telemetry_enabled = false
 	game_root.progress_directory = "user://test_progress"
+	game_root.run_log_directory = ""
 	game_root.bear_seconds_per_step = 0.0
 	game_root._ready()
 	assert_eq(game_root._level_index, 0, "the campaign starts on its first maze")
@@ -891,6 +899,7 @@ func test_arrow_keys_reach_the_focused_map_list():
 	game_root.level_data = load("res://src/data/levels/demo_level.tres")
 	game_root.telemetry_enabled = false
 	game_root.progress_directory = "user://test_progress"
+	game_root.run_log_directory = ""
 	game_root.bear_seconds_per_step = 0.0
 	add_child_autofree(game_root)
 	_win_demo_level(game_root)
@@ -1083,6 +1092,7 @@ func _ring_root(step_seconds: float, config: ProgramConfig = null) -> Node2D:
 	game_root.program_config = config
 	game_root.telemetry_enabled = false
 	game_root.progress_directory = "user://test_progress"
+	game_root.run_log_directory = ""
 	game_root.bear_seconds_per_step = 0.0
 	game_root.rule_seconds_per_step = step_seconds
 	add_child_autofree(game_root)
@@ -1155,6 +1165,7 @@ func test_stepping_down_a_long_map_list_keeps_the_line_in_view():
 	game_root.level_data = load("res://src/data/levels/demo_level.tres")
 	game_root.telemetry_enabled = false
 	game_root.progress_directory = "user://test_progress"
+	game_root.run_log_directory = ""
 	game_root.bear_seconds_per_step = 0.0
 	add_child_autofree(game_root)
 	# About 90 lines at 27 px: taller than the list in any window this test runs in.
@@ -1205,6 +1216,7 @@ func test_a_go_cell_with_rules_on_marks_only_a_go_that_changed_nothing():
 	chalker.level_data = _corridor_level()
 	chalker.telemetry_enabled = false
 	chalker.progress_directory = "user://test_progress"
+	chalker.run_log_directory = ""
 	chalker.bear_seconds_per_step = 0.0
 	chalker.rule_seconds_per_step = 0.0
 	chalker._ready()
@@ -1256,6 +1268,7 @@ func test_shift_click_stretches_from_the_line_the_keys_chose():
 	game_root.level_data = load("res://src/data/levels/demo_level.tres")
 	game_root.telemetry_enabled = false
 	game_root.progress_directory = "user://test_progress"
+	game_root.run_log_directory = ""
 	game_root.bear_seconds_per_step = 0.0
 	add_child_autofree(game_root)
 	_win_demo_level(game_root)
@@ -1286,6 +1299,7 @@ func test_lab_keys_remake_the_maze_harder_from_the_same_seed():
 	game_root.level_data = level
 	game_root.telemetry_enabled = false
 	game_root.progress_directory = "user://test_progress"
+	game_root.run_log_directory = ""
 	game_root._ready()
 	assert_eq(game_root._world.get_walls(), level.create_world(0, 50).get_walls())
 	assert_eq(game_root._maze_seed, 7, "a level's fixed seed is the one telemetry gets")
@@ -1315,6 +1329,7 @@ func test_lab_new_maze_keeps_the_lab_size_and_difficulty():
 	game_root.level_data = level
 	game_root.telemetry_enabled = false
 	game_root.progress_directory = "user://test_progress"
+	game_root.run_log_directory = ""
 	game_root._ready()
 	var lab: MazeLab = game_root._maze_lab
 	lab.get_bigger_button().pressed.emit()
@@ -1381,6 +1396,7 @@ func test_lab_views_turn_the_board_and_keep_it_on_screen():
 	game_root.level_data = level
 	game_root.telemetry_enabled = false
 	game_root.progress_directory = "user://test_progress"
+	game_root.run_log_directory = ""
 	game_root._ready()
 	var lab: MazeLab = game_root._maze_lab
 	var board: WorldView = game_root._world_view
@@ -1447,6 +1463,7 @@ func test_a_fixed_seed_maze_reaches_telemetry_whole():
 	level.tile_size = 0.0
 	game_root.level_data = level
 	game_root.progress_directory = "user://test_progress"
+	game_root.run_log_directory = ""
 	game_root._telemetry = TelemetrySink.new(
 		directory, "maze", SteadyClock.new(), UuidSource.new(), "test", "desktop"
 	)
@@ -1489,3 +1506,39 @@ func _expected_axes(kind: int, config: MazeConfig) -> Array:
 			var squash := config.diamond_squash
 			return [Vector2(half, half * squash), Vector2(-half, half * squash)]
 	return [Vector2(1, 0), Vector2(0, 1)]
+
+
+# Block 4.29: each run gets a log named by the short id the maze lab shows; a restart
+# starts a new one; the log holds the maze, the program and the run's events.
+func test_each_run_writes_a_log_named_by_the_id_the_lab_shows():
+	var folder := "user://test_runs"
+	var absolute := ProjectSettings.globalize_path(folder)
+	if DirAccess.dir_exists_absolute(absolute):
+		for file in DirAccess.get_files_at(absolute):
+			DirAccess.remove_absolute(absolute.path_join(file))
+	var scene: PackedScene = load("res://src/views/game_root.tscn")
+	var game_root: Node2D = scene.instantiate()
+	game_root.level_data = load("res://src/data/levels/demo_level.tres")
+	game_root.telemetry_enabled = false
+	game_root.progress_directory = "user://test_progress"
+	game_root.run_log_directory = folder
+	add_child_autofree(game_root)
+	var first: String = game_root._maze_lab.get_run_id()
+	assert_eq(first.length(), RunLog.SHORT_ID_LENGTH, "the lab shows a short id")
+	game_root._on_move_attempted(Vector2i.UP)
+	game_root._on_restart_requested()
+	var second: String = game_root._maze_lab.get_run_id()
+	assert_ne(second, first, "a restart is a new run")
+	var lines := FileAccess.get_file_as_string(folder.path_join("run-%s.jsonl" % first)).split(
+		"\n", false
+	)
+	var header: Dictionary = JSON.parse_string(lines[0])
+	assert_eq(header["kind"], "run")
+	assert_eq(header["run_id"], first)
+	assert_true(header.has("maze_seed"))
+	var kinds := []
+	for line in lines.slice(1):
+		var record: Dictionary = JSON.parse_string(line)
+		kinds.append(record.get("kind", record.get("event_kind", "?")))
+	assert_has(kinds, "program", "the program is written")
+	assert_true(FileAccess.file_exists(folder.path_join("run-%s.jsonl" % second)))

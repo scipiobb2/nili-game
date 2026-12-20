@@ -69,6 +69,9 @@ var _panel: PanelContainer
 var _open_button: Button
 var _new_maze_button: Button
 var _seed_label: Label
+var _run_label: Label
+var _copy_run_button: Button
+var _run_id := ""
 var _smaller_button: Button
 var _bigger_button: Button
 var _level_size_button: Button
@@ -311,9 +314,25 @@ func handle_key(keycode: int) -> bool:
 ## the play check.
 func get_text() -> String:
 	return (
-		"Maze %s\nSize %s\nDifficulty %s\n%s"
-		% [_seed_label.text, _size_label.text, _difficulty_label.text, _measures.text]
+		"Maze %s\nRun %s\nSize %s\nDifficulty %s\n%s"
+		% [_seed_label.text, _run_id, _size_label.text, _difficulty_label.text, _measures.text]
 	)
+
+
+## Shows the short id of the run now playing (block 4.29).
+func show_run_id(run_id: String) -> void:
+	_run_id = run_id
+	_run_label.text = run_id
+
+
+func get_run_id() -> String:
+	return _run_id
+
+
+## Puts the run's id on the clipboard, to paste where the run is talked about.
+func copy_run_id() -> void:
+	if _run_id != "":
+		DisplayServer.clipboard_set(_run_id)
 
 
 func get_new_maze_button() -> Button:
@@ -374,6 +393,11 @@ func _build() -> void:
 	_new_maze_button = _button("New maze", new_maze)
 	_seed_label = _label("")
 	rows.add_child(_row("Maze", [_new_maze_button, _seed_label]))
+
+	# The run's short id (block 4.29): its log is `user://runs/run-<id>.jsonl`.
+	_run_label = _label("")
+	_copy_run_button = _button("Copy", copy_run_id)
+	rows.add_child(_row("Run", [_run_label, _copy_run_button]))
 
 	_size_label = _label("")
 	_smaller_button = _button("Smaller", step_size.bind(-1))

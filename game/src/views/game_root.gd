@@ -46,6 +46,8 @@ const FALLBACK_VIEWPORT := Vector2(1152, 648)
 @export var level_data: LevelData
 ## Off in tests, so scene tests write no telemetry files.
 @export var telemetry_enabled := true
+## Where each run's log goes (block 4.29); empty writes none.
+@export var run_log_directory := RunLog.DIRECTORY
 ## Where the honey jars' total is saved (`ADR-0033`); tests point it elsewhere so they never
 ## add jars to the player's real total.
 @export var progress_directory := ProgressStore.DIRECTORY
@@ -73,6 +75,9 @@ var _has_won := false
 var _telemetry: TelemetrySink
 ## The honey jars' saved total, opened at the first scored walk (`ADR-0033`).
 var _progress: ProgressStore
+var _run_log: RunLog
+## The maze of this run, for the run log's header; null for a hand-made level.
+var _maze_spec: MazeSpec
 var _bear_view: BearView
 var _bear_route: Route
 var _controls: ControlsConfig
@@ -167,6 +172,7 @@ func _initialize_world(seed_mode: int = SEED_NEW_LEVEL) -> void:
 		_maze_seed, _maze_lab.get_difficulty_override(), _maze_lab.get_size_override()
 	)
 	_world = _level_config.world_for(spec) if spec != null else _level_config.create_world()
+	_maze_spec = spec
 	_manual_play = ManualPlay.new(_world, MovementService.new())
 	_manual_play.set_random_seed(_maze_seed)
 	_manual_play.set_rules(_rule_book)
@@ -674,7 +680,32 @@ func _forward_events() -> Array[RunEvent]:
 	var events := _manual_play.take_new_events()
 	if _telemetry != null:
 		_telemetry.record(events)
+	_log_run(events)
 	return events
+
+
+## Writes the events to this run's log (block 4.29); a run's start opens a new file, named
+## by the short id the maze lab shows.
+func _log_run(events: Array[RunEvent]) -> void:
+	if run_log_directory == "":
+		return
+	if _run_log == null:
+		_run_log = RunLog.new(run_log_directory)
+	for event in events:
+		if event.kind == RunEvent.KIND_RUN_STARTED:
+			_maze_lab.show_run_id(_run_log.start(_run_header()))
+			_run_log.record_program(_rule_book)
+	_run_log.record(events)
+
+
+## What names the maze of this run in its log.
+func _run_header() -> Dictionary:
+	var header := {"level_id": _level_id(), "maze_seed": _maze_seed}
+	if _maze_spec != null:
+		header["maze_cols"] = _maze_spec.cols
+		header["maze_rows"] = _maze_spec.rows
+		header["maze_difficulty"] = _maze_spec.difficulty
+	return header
 
 
 func _level_id() -> String:
@@ -886,6 +917,8 @@ func _on_rules_changed() -> void:
 		_rule_panel.set_note("" if _rule_book.has_enabled_rules() else _no_rules_note())
 	if _telemetry != null:
 		_telemetry.record_rules(_rule_book)
+	if _run_log != null:
+		_run_log.record_program(_rule_book)
 
 
 ## The map editor of E3 B, filling the right-hand column while the player cleans a route.

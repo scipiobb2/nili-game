@@ -452,13 +452,16 @@ in brackets.
   ahead (L3 to L9, with 4.20), memory (K, with 4.20), structures (S), the dice unlock
   (R3), execution (X2, X3), then world elements (E). Order to be set at the
   end of 4.26.
-- [ ] 4.28 The round limit (the owner's play, 2026-12-19: "I'm not sure it's relevant
+- [x] 4.28 The round limit (the owner's play, 2026-12-19: "I'm not sure it's relevant
   anymore"). "Repeat until stuck" stops after 30 rounds (`config/program.tres`,
   `ADR-0024`), which random walks and memory programs outgrow. Recommendation: keep a
   limit only as a safety net against a program that never ends, raise it far (for
   example 500), and keep Esc to stop; the stored Python case "until stuck on a ring stops
   at the round limit" moves with it. To settle with the owner at the start of the block.
-- [ ] 4.29 A reference for one run (the owner, 2026-12-19: "how do I reference ... my
+  Done 2026-12-19, the owner: "raise it significantly ... You can keep it." 500 in
+  `config/program.tres` (`ADR-0024` amended). The stored Python cases keep a fixed limit
+  of 30 of their own, so the setting never rewrites them.
+- [x] 4.29 A reference for one run (the owner, 2026-12-19: "how do I reference ... my
   specific run?"). Today the device keeps telemetry in
   `~/.local/share/godot/app_userdata/Nili game/telemetry/session-<id>.jsonl`: each
   attempt's id, the maze's seed, size and difficulty, the rules, and every move, but not
@@ -466,6 +469,13 @@ in brackets.
   shows the run's short id and a "copy" button, and the game writes each attempt's full
   core events (checks, picks, turns) to `user://runs/<attempt id>.jsonl`, so a run can be
   quoted and replayed. Telemetry stays as it is (`ADR-0003`).
+  Done 2026-12-19, the owner: "not literally the file name on screen, but kind of the
+  session ID". `RunLog` writes `user://runs/run-<id>.jsonl` (on Linux
+  `~/.local/share/godot/app_userdata/Nili game/runs/`): a header with the level, seed,
+  size and difficulty, the program each time it changes, and every core event. Each run,
+  a restart included, gets a new 8-character id, shown in the maze lab's "Run" row with a
+  "Copy" button. Tests and play checks write no run logs. Not done: old logs are never
+  deleted; if they pile up, keep the newest ones only.
 - [ ] 4.17 Mazes of other shapes: hex cells, rings, floors joined by ladders (the owner,
   2026-12-19: "it's still a grid"). On the backlog. The rules already work on any shape;
   the work is a cells-and-links world model (generator, movement, path finding, analyzer,
@@ -571,7 +581,9 @@ both once there is evidence:
   for the capability levels and keep the full map for the first rungs, since solving by
   eye is the fun `ADR-0011` was chosen for. Not taken on recommendation: it changes what
   the game is, and the owner tied it to their own play.
-- **Why didn't my chalk rules fire?** (the owner's play, 2026-12-19, rules: leads
+- **Why didn't my chalk rules fire?** Answered by the owner, 2026-12-19: "let's leave it
+  as a puzzle" (option c): `ADR-0014`'s plain `if`s stay, and finding the order is part
+  of the game. The question as it was asked: (the owner's play, 2026-12-19, rules: leads
   nowhere: chalk; dead end: chalk; one way on: take it; dead end: turn back; crossroads:
   pick a way; until stuck.) The hero reaches a dead end by rule 3; in the same pass rule
   4 turns it back at once; rules 1 and 2 were checked before it got there, so no pass

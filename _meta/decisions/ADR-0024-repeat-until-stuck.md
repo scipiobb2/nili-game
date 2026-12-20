@@ -5,6 +5,9 @@ status: accepted
 date_added: 2026-12-07
 ---
 
+> **Amended 2026-12-19 (the owner, block 4.28):** the round limit rises from 30 to 500. It
+> stays only as a safety net against a program that never ends; Esc still stops a loop.
+
 # ADR-0024: "Repeat until stuck" reads `while not hero.stuck():`; a hidden round limit stops endless loops
 
 **Decision.**

@@ -155,3 +155,11 @@ it must answer" when its feature is built. Recorder: `record_mode_enter`,
 - Never rename an event. If its meaning changes, add a new event name.
 - Never reuse an enum value with a different meaning.
 - A breaking change bumps `schema_version`, and both versions are read during the move.
+
+## Run logs (block 4.29)
+
+Apart from telemetry, the game keeps one local file per run, `user://runs/run-<id>.jsonl`,
+named by the short id the maze lab shows, so the owner can point at a run. It holds the
+maze's level, seed, size and difficulty, the program as the Code view prints it, and the
+run's core events. It is never sent and is not telemetry (`ADR-0003`); it holds no free
+text and nothing about the player.

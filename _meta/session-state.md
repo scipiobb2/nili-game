@@ -14,7 +14,7 @@ Resume pointer. When it disagrees with the disk, the disk is right.
   `ADR-0041`, two Codex design reviews) and built (4.21a card box, 4.21b count chip and
   "new" badges); capabilities 4.22 random choice, 4.23 breadcrumbs, 4.24 the exit next to
   me, 4.25 facing and turns (`ADR-0042`).
-- Commits `093d301..0852354` are local, not pushed. The Codex push review ran on them
+- Commits from `093d301` to HEAD are local, not pushed. The Codex push review ran on them
   (`_meta/audits/push-review-2026-12-19-b/`): 20 findings, all fixed and recorded.
 - Tests: `./game/run_tests.sh` (324, plus the hero library's Python check over 28 stored
   runs). Play checks: `play-check-editor.md`, `play-check-rules.md`,
@@ -22,7 +22,9 @@ Resume pointer. When it disagrees with the disk, the disk is right.
 
 ## Waiting on the owner
 
-- **The push:** say yes to push `093d301..0852354` (core-rule 7); the review is done.
+- **The push:** say yes to push from `093d301` to HEAD (core-rule 7). The push review
+  covered up to `0852354`; the later commits (records, round limit, run log) need a short
+  review first.
 - **Is the lamp the game's normal mode?** Blocks 4.20 and 4.26 wait on it (plan, Open
   decisions, with a recommendation). Play the maze lab's lamp first (4.12).
 - Review the "Taken on recommendation" list: `ADR-0041`, `ADR-0042`, the 4.21b split,
@@ -38,5 +40,6 @@ found it hard to use; the redesign is decided (`ADR-0043`: its own screen, slot 
 explanations, on/off in words, repeat blocks one after another). The owner said to keep
 going on it in session 8 without asking again: `/design` 4.21d, Codex review, then build
 4.21e (screen and blocks) and 4.21f (test maze). 4.20 and 4.26 wait on the lamp decision.
-Also from the owner's last play, in the plan: the round limit (4.28), a reference for one
-run (4.29), and the open question "Why didn't my chalk rules fire?", which bears on 4.21d.
+Also done at the end of session 7, from the owner's last play: the round limit raised to
+500 (4.28), a log per run named by the id in the maze lab (4.29); the chalk order stays a
+puzzle (the owner's answer).

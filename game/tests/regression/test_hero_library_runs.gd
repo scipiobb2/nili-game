@@ -12,7 +12,9 @@ extends GutTest
 
 const CASES_PATH := "res://tests/regression/hero_library/cases.json"
 const GOLDEN_PATH := "res://tests/regression/golden/hero_library_runs.json"
-const PROGRAM_CONFIG_PATH := "res://src/config/program.tres"
+## The round limit of every stored case: fixed here, not read from the game's config, so
+## a change of the setting never rewrites the stored runs (a fixture, not the live game).
+const CASE_ROUND_LIMIT := 30
 const REGENERATE_ENV := "NILI_REGENERATE_GOLDEN"
 const GENERATED_BY := "tests/regression/test_hero_library_runs.gd with NILI_REGENERATE_GOLDEN=1; do not edit"
 
@@ -20,7 +22,7 @@ const GENERATED_BY := "tests/regression/test_hero_library_runs.gd with NILI_REGE
 func test_the_game_runs_match_the_stored_runs():
 	var cases: Array = JSON.parse_string(FileAccess.get_file_as_string(CASES_PATH))["cases"]
 	assert_gt(cases.size(), 0, "the case file has cases")
-	var round_limit: int = load(PROGRAM_CONFIG_PATH).round_limit
+	var round_limit := CASE_ROUND_LIMIT
 	var runs := []
 	for case in cases:
 		runs.append(_run(case, round_limit))
