@@ -43,6 +43,12 @@ should not need the web; if you fetch a page, never fetch a URL ending in /robot
 
 ## Push (before the commits leave the machine)
 
+The reviewed commit is the commit pushed. A fix made after the review, even to the review's
+own findings, gets a focused follow-up review before the push, and the push request names
+the reviewed commit; a mismatch stops the push. Example: on 2026-12-20 `ace0a22` (fixes to
+a push review) was pushed unreviewed, and push review `-d` found a bug in it. Check: `git
+rev-parse HEAD` equals the last reviewed commit named in the review's `review.md`.
+
 Save the log and the diff in the review's audit folder first (`review.py` creates the run
 folder itself and refuses one that exists): `git log --stat <last pushed>..HEAD` into
 `log.txt`, and `git diff <last pushed>..HEAD -- <area>` into one `diff-<area>.patch` per
