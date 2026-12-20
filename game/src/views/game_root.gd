@@ -79,6 +79,9 @@ var _telemetry: TelemetrySink
 var _progress: ProgressStore
 var _run_log: RunLog
 var _program_store: ProgramStore
+## The editor screen and what it edits with (`ADR-0044`).
+var _program_editor: ProgramEditor
+var _editor_screen: EditorScreen
 ## The maze of this run, for the run log's header; null for a hand-made level.
 var _maze_spec: MazeSpec
 var _bear_view: BearView
@@ -796,8 +799,10 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		# first; only when nothing plays does Esc put back a card or close the drawer
 		# (`ADR-0041`).
 		var looping := _manual_play != null and _manual_play.has_passes_left()
-		if _is_playing_pass or _queued_gos > 0 or looping or not _rule_panel.handle_escape():
+		if _is_playing_pass or _queued_gos > 0 or looping:
 			_drop_waiting_gos()
+		elif _rule_panel.is_editing():
+			_editor_screen.handle_escape()
 		return
 	elif _rule_panel.is_editing():
 		pass
@@ -885,18 +890,45 @@ func _build_rule_panel() -> void:
 	_rule_panel.offset_top = SPEED_ROW_BOTTOM + 8
 	_rule_panel.offset_bottom = -MARGIN
 	_rule_panel.set_book(_rule_book)
-	if program_config != null:
-		_rule_panel.set_undo_limit(program_config.undo_limit)
+	_rule_panel.rules_changed.connect(_on_rules_changed)
+	_rule_panel.go_requested.connect(_on_go_requested)
+	_rule_panel.layout_changed.connect(func(_layout: String): _apply_layout())
+	_rule_panel.edit_mode_changed.connect(_on_edit_mode_changed)
+	$HUD.add_child(_rule_panel)
+	_build_editor_screen()
+
+
+## The editor screen (`ADR-0043`, `ADR-0044`), over everything while it is open. It edits the
+## same book as the panel and the hero, with its own undo.
+func _build_editor_screen() -> void:
+	var undo_limit := program_config.undo_limit if program_config != null else 20
+	_program_editor = ProgramEditor.new(
+		_rule_book, EditHistory.new(undo_limit), CardCatalogue.new()
+	)
+	_program_editor.program_changed.connect(
+		func():
+			_rule_panel.refresh()
+			_on_rules_changed()
+	)
+	var library := ProgramLibrary.new(program_directory) if program_directory != "" else null
+	_editor_screen = EditorScreen.new()
+	_editor_screen.setup(_program_editor, library, _rule_panel.get_view())
 	# "New" badges for cards the owner has not seen in an earlier build (`ADR-0041`).
 	var keys: Array[String] = []
 	for card in CardCatalogue.new().all():
 		keys.append(card.key)
-	_rule_panel.set_new_cards(_progress_store(keys).unseen_cards(keys))
-	_rule_panel.cards_seen.connect(func(seen: Array[String]): _progress.mark_cards_seen(seen))
-	_rule_panel.rules_changed.connect(_on_rules_changed)
-	_rule_panel.go_requested.connect(_on_go_requested)
-	_rule_panel.layout_changed.connect(func(_layout: String): _apply_layout())
-	$HUD.add_child(_rule_panel)
+	_editor_screen.set_new_cards(_progress_store(keys).unseen_cards(keys))
+	_editor_screen.cards_seen.connect(func(seen: Array[String]): _progress.mark_cards_seen(seen))
+	_editor_screen.done_pressed.connect(func(): _rule_panel.set_editing(false))
+	$HUD.add_child(_editor_screen)
+
+
+func _on_edit_mode_changed(editing: bool) -> void:
+	if editing:
+		_editor_screen.set_view(_rule_panel.get_view())
+		_editor_screen.open()
+	else:
+		_editor_screen.close()
 
 
 ## The log strip under the maze (`ADR-0019`), following the program's view switch.

@@ -515,102 +515,12 @@ func test_the_rule_book_moves_a_rule_to_another_place():
 	assert_eq(book.get_rules(), [a, b, c] as Array[Rule], "out of range changes nothing")
 
 
-# ADR-0023, ADR-0041: edit mode keeps the picture cards; the card box's drawers hold the
-# pieces, one drawer at a time.
-func test_edit_mode_shows_the_card_box_and_picture_cards():
-	var panel := RulePanel.new()
-	panel.set_book(RuleBook.starter())
-	var box := panel.get_card_box()
-	assert_false(box.visible, "no card box out of edit mode")
-	panel.set_editing(true)
-	assert_true(box.visible, "the card box shows while editing")
-	assert_eq(_edit_cards(panel).size(), 3, "every rule is a card")
-	box.open(Card.ROLE_WHEN)
-	assert_eq(panel.get_pieces().size(), Rule.CONDITIONS.size(), "one piece per condition")
-	box.open(Card.ROLE_DO)
-	assert_eq(panel.get_pieces().size(), Rule.ACTIONS.size(), "one piece per action")
-	box.open(Card.ROLE_STRUCTURE)
-	assert_eq(panel.get_pieces().size(), 3, "Repeat, Until stuck and Otherwise")
-	panel.set_editing(false)
-	assert_false(box.is_drawer_open(), "leaving edit mode closes the drawer")
-	panel.free()
-
-
-# ADR-0023, the second way: tap a piece, then tap a rule.
-func test_a_tapped_piece_goes_into_the_next_tapped_rule():
-	var book := RuleBook.starter()
-	var panel := RulePanel.new()
-	panel.set_book(book)
-	panel.set_editing(true)
-	panel.get_card_box().open(Card.ROLE_WHEN)
-	var dead_end: RulePiece = null
-	for piece in panel.get_pieces():
-		if piece.key == Rule.CONDITION_DEAD_END:
-			dead_end = piece
-	dead_end.tapped.emit()
-	assert_eq(panel.get_held(), [RulePiece.KIND_CONDITION, Rule.CONDITION_DEAD_END])
-	assert_ne(book.get_rules()[0].condition, Rule.CONDITION_DEAD_END, "nothing changes yet")
-	_edit_cards(panel)[0].tapped.emit()
-	assert_eq(book.get_rules()[0].condition, Rule.CONDITION_DEAD_END, "rule 1 takes it")
-	assert_eq(panel.get_held(), [], "the piece is put back")
-	panel.hold_piece(RulePiece.KIND_ACTION, Rule.ACTION_CHALK_HERE)
-	panel.hold_piece(RulePiece.KIND_ACTION, Rule.ACTION_CHALK_HERE)
-	assert_eq(panel.get_held(), [], "a second tap on the same piece puts it back")
-	panel.free()
-
-
-# ADR-0023, the first way: drop a piece on a rule, or a rule on another rule.
-func test_a_dropped_piece_or_rule_changes_the_program():
-	var book := RuleBook.starter()
-	var panel := RulePanel.new()
-	panel.set_book(book)
-	panel.set_editing(true)
-	var cards := _edit_cards(panel)
-	var turn_back := RulePiece.new(RulePiece.KIND_ACTION, Rule.ACTION_TURN_BACK)
-	assert_true(cards[1]._can_drop_data(Vector2.ZERO, turn_back.drag_data()))
-	cards[1]._drop_data(Vector2.ZERO, turn_back.drag_data())
-	assert_eq(book.get_rules()[1].action, Rule.ACTION_TURN_BACK, "a do piece sets the action")
-	cards = _edit_cards(panel)
-	var before := book.get_rules()
-	assert_false(cards[2]._can_drop_data(Vector2.ZERO, cards[2].drag_data()), "not on itself")
-	assert_true(cards[0]._can_drop_data(Vector2.ZERO, cards[2].drag_data()))
-	cards[0]._drop_data(Vector2.ZERO, cards[2].drag_data())
-	assert_eq(
-		book.get_rules(),
-		[before[2], before[0], before[1]] as Array[Rule],
-		"rule 3 dragged onto rule 1 goes to the top; the others move down, not swap"
-	)
-	assert_false(cards[0]._can_drop_data(Vector2.ZERO, "text"), "other drags are refused")
-	turn_back.free()
-	panel.free()
-
-
 ## Every rule's condition, action and switch, in order, plus the Repeat count.
 func _snapshot(book: RuleBook) -> Array:
 	var state := [book.get_repeat(), book.is_until_stuck()]
 	for rule in book.get_rules():
 		state.append([rule.condition, rule.action, rule.enabled, rule.otherwise])
 	return state
-
-
-func test_pieces_cannot_change_a_locked_program():
-	var book := RuleBook.starter()
-	var panel := RulePanel.new()
-	panel.set_book(book)
-	panel.set_editing(true)
-	var before := _snapshot(book)
-	panel.set_locked(true)
-	panel.put_piece(0, RulePiece.KIND_ACTION, Rule.ACTION_TURN_BACK)
-	panel.put_piece(1, RulePiece.KIND_CONDITION, Rule.CONDITION_DEAD_END)
-	panel.move_rule_to(2, 0)
-	panel.hold_piece(RulePiece.KIND_ACTION, Rule.ACTION_TAKE_THAT_WAY)
-	panel.tap_rule(2)
-	panel.set_repeat(3)
-	panel.toggle_rule(0)
-	panel.set_otherwise(1, true)
-	panel.set_until_stuck(true)
-	assert_eq(_snapshot(book), before, "no field, order, switch or count changed")
-	panel.free()
 
 
 func _click(card: Control, pressed: bool) -> void:
@@ -726,14 +636,8 @@ func test_the_rule_panel_shows_and_edits_the_repeat_card():
 	var panel := RulePanel.new()
 	panel.set_book(book)
 	assert_eq(panel.get_repeat_text(), "", "no card, no line")
-	panel.set_editing(true)
-	panel.set_repeat(3)
-	# While editing the count sits on its chip (`ADR-0041` section 4), not in the words.
-	assert_eq(panel.get_repeat_text(), "Repeat")
-	assert_eq(panel.get_count_chip().text, "×3")
-	panel.change_repeat(1)
-	assert_eq(book.get_repeat(), 4, "+ adds one")
-	panel.set_editing(false)
+	panel.set_repeat(4)
+	assert_eq(panel.get_repeat_text(), "Repeat ×4", "the block's head")
 	panel.show_pass(2, 4)
 	assert_eq(panel.get_repeat_text(), "Repeat ×4   left: 2", "the count goes down as it runs")
 	assert_true(panel.get_python().contains("for _ in range(4):  # left: 2"), "code view too")
@@ -741,7 +645,6 @@ func test_the_rule_panel_shows_and_edits_the_repeat_card():
 	assert_eq(panel.get_repeat_text(), "Repeat ×4   left: 0", "down to 0 on the last pass")
 	panel.show_pass(0, 0)
 	assert_eq(panel.get_repeat_text(), "Repeat ×4", "and gone after the run")
-	panel.set_editing(true)
 	panel.set_locked(true)
 	panel.set_repeat(0)
 	assert_eq(book.get_repeat(), 4, "a locked program keeps its card")
@@ -763,42 +666,6 @@ func test_clearing_the_rules_ends_a_repeat():
 	play.run_rules()
 	play.set_rules(_walker())
 	assert_false(play.has_passes_left(), "a different book ends the loop too")
-
-
-# Push review follow-up: the Repeat controls themselves, not only the panel's methods. Since
-# block 4.21b the count is a chip with a picker of 2 to 20 (`ADR-0041` section 4).
-func test_the_repeat_card_chip_and_bin_add_count_and_remove_the_card():
-	var book := _walker()
-	var panel := RulePanel.new()
-	panel.set_book(book)
-	panel.set_editing(true)
-	var chip := panel.get_count_chip()
-	var remove := panel.get_loop_button(IconButton.ICON_BIN)
-	assert_false(panel._loop_head.visible, "no loop head without a loop")
-	panel.get_card_box().open(Card.ROLE_STRUCTURE)
-	panel.get_card_box().get_piece(CardCatalogue.STRUCTURE_REPEAT).tapped.emit()
-	_edit_cards(panel)[0].tapped.emit()
-	assert_eq(book.get_repeat(), 2, "the Repeat card, tapped then put on a rule, starts at 2")
-	assert_true(panel._loop_head.visible)
-	assert_true(chip.visible)
-	chip.pressed.emit()
-	assert_true(chip.is_picker_open(), "a tap opens the picker")
-	var values := chip.get_picker().get_values()
-	assert_eq(values.front(), RuleBook.REPEAT_MIN, "from 2")
-	assert_eq(values.back(), RuleBook.REPEAT_MAX, "to 20, nothing else")
-	assert_eq(values.size(), RuleBook.REPEAT_MAX - RuleBook.REPEAT_MIN + 1)
-	assert_true(chip.get_picker().get_button(2).button_pressed, "the count now is marked")
-	chip.get_picker().get_button(7).pressed.emit()
-	assert_eq(book.get_repeat(), 7, "a picked number is the count")
-	assert_false(chip.is_picker_open(), "and the picker closes")
-	assert_eq(chip.text, "×7")
-	chip.pressed.emit()
-	assert_true(panel.handle_escape(), "Esc closes the picker first")
-	assert_false(chip.is_picker_open())
-	remove.pressed.emit()
-	assert_eq(book.get_repeat(), 0, "the bin takes the card away")
-	assert_false(panel._loop_head.visible)
-	panel.free()
 
 
 # ADR-0024: repeat until a round changes nothing.
@@ -856,28 +723,6 @@ func test_the_until_stuck_card_reads_as_a_while_loop_and_replaces_repeat():
 	)
 	book.set_repeat(2)
 	assert_false(book.is_until_stuck(), "and Repeat takes it away again")
-
-
-func test_the_until_stuck_buttons_and_line():
-	var book := _walker()
-	var panel := RulePanel.new()
-	panel.set_book(book)
-	panel.set_editing(true)
-	panel.get_card_box().open(Card.ROLE_STRUCTURE)
-	panel.get_card_box().get_piece(CardCatalogue.STRUCTURE_UNTIL_STUCK).tapped.emit()
-	panel.tap_new_rule()
-	assert_true(book.is_until_stuck(), "the Until stuck card, put on the slot, adds the loop")
-	assert_eq(panel.get_repeat_text(), "Repeat until stuck")
-	assert_false(panel.get_count_chip().visible, "no count to change")
-	assert_true(panel.get_loop_button(IconButton.ICON_BIN).visible, "but a bin")
-	panel.set_editing(false)
-	panel.show_pass(3, 0)
-	assert_eq(panel.get_repeat_text(), "Repeat until stuck   round 3", "it counts the rounds")
-	assert_true(panel.get_python().contains("while not hero.stuck():  # round 3"))
-	panel.set_editing(true)
-	panel.get_loop_button(IconButton.ICON_BIN).pressed.emit()
-	assert_false(book.is_until_stuck(), "the bin takes it away")
-	panel.free()
 
 
 # ADR-0024: a chalk mark is a change too, so a round that only chalks is not stuck.
@@ -980,14 +825,8 @@ func test_the_rule_panel_shows_skips_and_switches_otherwise():
 	panel.show_skip(2)
 	assert_eq(panel.get_check(2), RuleCard.CHECK_SKIPPED)
 	assert_eq(panel.get_pointer(), 2, "the pointer stops on a skipped rule")
-	panel.set_editing(true)
-	# ADR-0041: "otherwise" is a card from the Repeat & join drawer, put on a rule.
-	panel.get_card_box().open(Card.ROLE_STRUCTURE)
-	panel.get_card_box().get_piece(CardCatalogue.STRUCTURE_OTHERWISE).tapped.emit()
-	for node in panel.find_children("*", "EditRuleCard", true, false):
-		if node.index == 1:
-			node.tapped.emit()
-	assert_true(book.get_rules()[1].otherwise, "the card sets rule 2's otherwise")
+	panel.set_otherwise(1, true)
+	assert_true(book.get_rules()[1].otherwise, "rule 2 joins the chain")
 	assert_true(panel.get_python().contains("elif hero."), "and the code shows elif")
 	panel.free()
 

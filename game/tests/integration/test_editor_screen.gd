@@ -1,0 +1,236 @@
+extends GutTest
+## The editor screen in the game (`EditorScreen`, `design/rule-editor.md`, The editor
+## screen; `ADR-0043`, `ADR-0044`): it opens from "Edit rules", draws the program as blocks,
+## offers only what fits the selection, and its checks U4, U6, U12 and U18 to U23.
+
+const PROGRAMS := "user://test_editor_programs"
+## The size the UX checklist measures at (`design/rule-editor.md`, UX checklist).
+const SCREEN := Vector2(1600, 900)
+
+
+func before_each():
+	for folder in [ProgramLibrary.SAVED_FOLDER, ProgramLibrary.REMOVED_FOLDER, ""]:
+		var absolute := ProjectSettings.globalize_path(PROGRAMS.path_join(folder))
+		if DirAccess.dir_exists_absolute(absolute):
+			for file in DirAccess.get_files_at(absolute):
+				DirAccess.remove_absolute(absolute.path_join(file))
+
+
+func _game_root(program_directory: String = "") -> Node2D:
+	var scene: PackedScene = load("res://src/views/game_root.tscn")
+	var game_root: Node2D = scene.instantiate()
+	game_root.level_data = load("res://src/data/levels/demo_level.tres")
+	game_root.telemetry_enabled = false
+	game_root.progress_directory = "user://test_progress"
+	game_root.run_log_directory = ""
+	game_root.program_directory = program_directory
+	add_child_autofree(game_root)
+	return game_root
+
+
+func _open(game_root: Node2D) -> EditorScreen:
+	game_root._rule_panel.set_editing(true)
+	var screen: EditorScreen = game_root._editor_screen
+	screen.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	screen.size = SCREEN
+	return screen
+
+
+func _key(keycode: Key, ctrl := false) -> InputEventKey:
+	var event := InputEventKey.new()
+	event.keycode = keycode
+	event.pressed = true
+	event.ctrl_pressed = ctrl
+	return event
+
+
+func test_edit_rules_opens_the_screen_and_done_closes_it():
+	var game_root := _game_root()
+	var screen := _open(game_root)
+	assert_true(screen.visible)
+	assert_eq(screen.get_rule_cards().size(), game_root._rule_book.size())
+	assert_true(screen.get_choices_text().contains(EditorScreen.HELP), "help with nothing selected")
+	assert_true(screen.get_choices_text().contains("# Go runs these once"), "and the code")
+	assert_eq(screen.get_name_text(), EditorScreen.NOT_SAVED)
+	screen.done_pressed.emit()
+	assert_false(screen.visible)
+	assert_false(game_root._rule_panel.is_editing())
+
+
+# U18 and U20: a tapped half shows only its cards; a tap shows, a second puts in.
+func test_tap_a_half_then_a_card_twice():
+	var game_root := _game_root()
+	game_root._rule_panel.toggle_rule(0)
+	var screen := _open(game_root)
+	screen.get_rule_cards()[0].half_tapped.emit(0, RuleCard.HALF_DO)
+	for piece in screen.get_pieces():
+		assert_eq(piece.kind, RulePiece.KIND_ACTION, "only Do cards")
+	assert_true(screen.get_choices_text().contains("Move"), "under their section")
+	assert_true(
+		screen.get_choices_text().contains(CardCatalogue.SECTION_SENTENCES["move"]),
+		"with its sentence"
+	)
+	var step: RulePiece = null
+	for piece in screen.get_pieces():
+		if piece.key == Rule.ACTION_STEP:
+			step = piece
+	step.tapped.emit()
+	assert_not_null(screen.get_put_in_button(), "the explanation box is open")
+	assert_true(screen.get_choices_text().contains(CardCatalogue.SENTENCES[Rule.ACTION_STEP]))
+	assert_ne(game_root._rule_book.get_rules()[0].action, Rule.ACTION_STEP, "nothing placed")
+	screen.get_put_in_button().pressed.emit()
+	assert_eq(game_root._rule_book.get_rules()[0].action, Rule.ACTION_STEP, "Put it in placed it")
+	assert_true(game_root._rule_panel.get_python().contains("hero.step()"), "the panel follows")
+
+
+# U19 and Esc's order on the screen: the box, then the selection.
+func test_esc_closes_the_box_then_lets_go():
+	var game_root := _game_root()
+	var screen := _open(game_root)
+	screen.get_rule_cards()[1].half_tapped.emit(1, RuleCard.HALF_WHEN)
+	screen.get_pieces()[0].tapped.emit()
+	game_root._unhandled_key_input(_key(KEY_ESCAPE))
+	assert_null(screen.get_put_in_button(), "the box closed")
+	assert_true(
+		screen.get_rule_cards()[1].get_selected_half() == RuleCard.HALF_WHEN, "still selected"
+	)
+	game_root._unhandled_key_input(_key(KEY_ESCAPE))
+	assert_eq(screen.get_rule_cards()[1].get_selected_half(), "", "let go")
+	assert_true(screen.visible, "Esc never leaves the screen")
+
+
+# U21 and U22: on/off in words; a block's head says how it runs; block edits undo.
+func test_blocks_and_on_off_in_words():
+	var game_root := _game_root()
+	var screen := _open(game_root)
+	assert_eq(screen.get_toggles()[0].text, "off", "the starter rules start off")
+	screen.get_toggles()[0].pressed.emit()
+	assert_eq(screen.get_toggles()[0].text, "on")
+	screen.get_new_block_button().pressed.emit()
+	assert_eq(screen.get_heads().size(), 2)
+	assert_eq(screen.get_heads()[1].text, "Block 2: once")
+	screen.get_settings_button("Repeat until stuck").pressed.emit()
+	assert_eq(screen.get_heads()[1].text, "Block 2: repeat until stuck")
+	screen.get_heads()[0].pressed.emit()
+	screen.get_settings_button(CardCatalogue.RUNS_WORDS[RuleBlock.RUNS_TIMES]).pressed.emit()
+	screen.get_settings_button("7").pressed.emit()
+	assert_eq(screen.get_heads()[0].text, "Block 1: repeat 7 times")
+	screen._unhandled_key_input(_key(KEY_Z, true))
+	assert_eq(screen.get_heads()[0].text, "Block 1: repeat 2 times", "Ctrl+Z undid the count")
+	assert_true(game_root._rule_panel.get_repeat_text().begins_with("Block 1: Repeat ×2"))
+
+
+# A new rule from the slot: When, then Do, in its block.
+func test_the_slot_starts_a_rule_when_then_do():
+	var game_root := _game_root()
+	var screen := _open(game_root)
+	var before: int = game_root._rule_book.size()
+	screen.get_slots()[0].tapped.emit()
+	assert_eq(game_root._rule_book.size(), before, "a tap makes no rule")
+	var piece := screen.get_pieces()[0]
+	piece.tapped.emit()
+	screen.get_pieces()[0].tapped.emit()
+	assert_eq(game_root._rule_book.size(), before + 1)
+	assert_eq(screen.get_rule_cards()[before].get_selected_half(), RuleCard.HALF_DO, "Do is next")
+	for shown in screen.get_pieces():
+		assert_eq(shown.kind, RulePiece.KIND_ACTION)
+
+
+# U4: targets of at least 44 by 44, cards at least 76 high.
+func test_targets_are_big_enough():
+	var game_root := _game_root()
+	var screen := _open(game_root)
+	await wait_process_frames(2)
+	for control in screen.get_numbers() + screen.get_toggles() + screen.get_heads():
+		assert_gte(control.size.y, 44.0)
+		assert_gte(control.size.x, 44.0)
+	for card in screen.get_rule_cards():
+		assert_gte(card.size.y, RuleCard.HEIGHT)
+	assert_gte(screen.get_new_block_button().size.y, 44.0)
+	screen.get_heads()[0].pressed.emit()
+	screen.get_settings_button(CardCatalogue.RUNS_WORDS[RuleBlock.RUNS_TIMES]).pressed.emit()
+	await wait_process_frames(2)
+	for count in range(RuleBlock.REPEAT_MIN, RuleBlock.REPEAT_MAX + 1):
+		var button := screen.get_settings_button(str(count))
+		assert_gte(button.size.x, 44.0, str(count))
+
+
+# U6: two blocks, seven plain rules: both heads, all seven and block 1's slot show.
+func test_seven_rules_in_two_blocks_show_without_scrolling():
+	var game_root := _game_root()
+	var book: RuleBook = game_root._rule_book
+	book.restore(RuleBook.new())
+	for count in 4:
+		book.add(Rule.new(Rule.CONDITION_DEAD_END, Rule.ACTION_TURN_BACK))
+	var second := book.add_block()
+	for count in 3:
+		book.add_to_block(second, Rule.new(Rule.CONDITION_ONE_WAY_ON, Rule.ACTION_TAKE_THAT_WAY))
+	var screen := _open(game_root)
+	await wait_process_frames(3)
+	var visible_area := screen._program_scroll.get_global_rect()
+	for control in screen.get_heads() + screen.get_rule_cards():
+		assert_lte(control.get_global_rect().end.y, visible_area.end.y + 0.5, control.name)
+	assert_lte(screen.get_slots()[0].get_global_rect().end.y, visible_area.end.y + 0.5, "slot 1")
+	# With five of them joined, their cards are taller: at least six rules still show.
+	for index in [1, 2, 3, 5, 6]:
+		book.get_rules()[index].otherwise = true
+	screen._refresh()
+	await wait_process_frames(3)
+	for card in screen.get_rule_cards().slice(0, 6):
+		assert_lte(card.get_global_rect().end.y, visible_area.end.y + 0.5, "joined %d" % card.index)
+
+
+# U12: the owner's "new" badge shows the first time its cards are offered, then goes.
+func test_a_new_card_is_badged_until_its_half_is_offered():
+	var game_root := _game_root()
+	var screen := _open(game_root)
+	var seen := []
+	screen.cards_seen.connect(func(keys: Array[String]): seen.append_array(keys))
+	screen.set_new_cards([Rule.CONDITION_BEEN_HERE] as Array[String])
+	screen.get_rule_cards()[0].half_tapped.emit(0, RuleCard.HALF_DO)
+	assert_false(screen.is_badged(Rule.CONDITION_BEEN_HERE), "not among the Do cards")
+	screen.get_rule_cards()[0].half_tapped.emit(0, RuleCard.HALF_WHEN)
+	assert_true(screen.is_badged(Rule.CONDITION_BEEN_HERE))
+	assert_eq(seen, [Rule.CONDITION_BEEN_HERE], "and now counts as seen")
+	screen.get_rule_cards()[1].half_tapped.emit(1, RuleCard.HALF_DO)
+	screen.get_rule_cards()[1].half_tapped.emit(1, RuleCard.HALF_WHEN)
+	assert_false(screen.is_badged(Rule.CONDITION_BEEN_HERE), "gone the next time")
+
+
+# U23: save as new, change, load back by name; the name shows on top.
+func test_a_saved_program_loads_back_by_name():
+	var game_root := _game_root(PROGRAMS)
+	var screen := _open(game_root)
+	screen.open_programs()
+	screen.get_settings_button("Save as new").pressed.emit()
+	assert_eq(screen.get_name_field().text, "Program 1", "the default name")
+	screen.get_name_field().text = "Fox"
+	screen._finish_naming()
+	assert_eq(screen.get_name_text(), "Fox")
+	var saved: RuleBook = game_root._rule_book.copy()
+	screen.get_toggles()[0].pressed.emit()
+	assert_eq(screen.get_name_text(), "Fox · changed")
+	screen.open_programs()
+	screen.get_settings_button("Load Fox").pressed.emit()
+	assert_true(game_root._rule_book.same_as(saved), "the saved program came back")
+	assert_eq(screen.get_name_text(), "Fox")
+	screen.undo()
+	assert_eq(screen.get_name_text(), "Fox · changed", "undo brings back the changed one")
+
+
+func test_a_taken_name_is_refused_and_esc_cancels_typing():
+	var game_root := _game_root(PROGRAMS)
+	var screen := _open(game_root)
+	screen.open_programs()
+	screen.get_settings_button("Save as new").pressed.emit()
+	screen._finish_naming()
+	screen.get_settings_button("Save as new").pressed.emit()
+	screen.get_name_field().text = "program 1"
+	screen._finish_naming()
+	assert_not_null(screen.get_name_field(), "still typing")
+	assert_true(screen.get_choices_text().contains(ProgramLibrary.NAME_TAKEN % "program 1"))
+	game_root._unhandled_key_input(_key(KEY_ESCAPE))
+	assert_null(screen.get_name_field(), "Esc cancelled the name")
+	assert_true(screen.is_programs_open(), "and kept the list open")
+	game_root._unhandled_key_input(_key(KEY_ESCAPE))
+	assert_false(screen.is_programs_open(), "the next Esc closes it")

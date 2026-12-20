@@ -270,6 +270,13 @@ func load_program(loaded: RuleBook) -> bool:
 	return changed
 
 
+## Records that the program now comes from saved program `id` ("" for none, after its file
+## was removed). Not a program edit, so not undone; announced, so the current file keeps it.
+func mark_saved(id: String) -> void:
+	_book.saved_id = id
+	program_changed.emit()
+
+
 ## Takes back the last edit. Nothing happens during a Go or with nothing to undo.
 func undo() -> bool:
 	if _locked or not _history.can_undo():

@@ -347,12 +347,13 @@ func test_the_undo_limit_comes_from_the_program_config():
 	config.undo_limit = 3
 	game_root.program_config = config
 	add_child_autofree(game_root)
-	var panel: RulePanel = game_root._rule_panel
+	# The editor screen's undo (`ADR-0044`) keeps as many edits as the config says.
+	var editor: ProgramEditor = game_root._program_editor
 	for count in [2, 3, 4, 5, 6]:
-		panel.set_repeat(count)
+		editor.set_block_runs(0, RuleBlock.RUNS_TIMES, count)
 	for step in 3:
-		panel.undo()
-	assert_false(panel.can_undo(), "three edits kept, no more")
+		editor.undo()
+	assert_false(editor.can_undo(), "three edits kept, no more")
 
 
 # Push review, 2026-12-19: the no-run hint follows the program: removing the unfinished
@@ -580,9 +581,8 @@ func test_esc_ends_a_repeat_after_the_pass_playing_now():
 # The program column is fixed; anything wider pushes Go and Done off the screen. A long
 # Python header once did (2026-12-07), so the widest state, editing with a Repeat card,
 # must still fit.
-func test_the_rule_panel_fits_its_column_while_editing_a_repeat():
+func test_the_rule_panel_fits_its_column_with_a_repeat():
 	var game_root := _timed_game_root()
-	game_root._rule_panel.set_editing(true)
 	game_root._rule_panel.set_repeat(RuleBook.REPEAT_MAX)
 	await wait_process_frames(2)
 	var panel: RulePanel = game_root._rule_panel
@@ -677,34 +677,6 @@ func test_switching_layout_during_a_go_keeps_the_hero_where_the_playback_shows_i
 	game_root._rule_panel.set_layout(RulePanel.LAYOUT_COLUMN)
 
 
-# The editor play check of 2026-12-08: in Column a two-line note pushed the third rule out
-# of view while editing. In Workshop the card box sits beside the rules, its drawer open
-# (`ADR-0041`), and all three fit.
-func test_in_workshop_editing_three_rules_and_a_note_fit():
-	var game_root := _timed_game_root()
-	var panel: RulePanel = game_root._rule_panel
-	var box := panel.get_card_box()
-	panel.set_editing(true)
-	panel.set_note("A note that runs over two lines, as the no-rules hint and the round limit do.")
-	await wait_process_frames(3)
-	# In Column the tabs stand above the rules, so the first rule starts below them.
-	var column_top: float = panel._rows.get_global_rect().position.y
-	var tabs_height: float = panel._top_tray.size.y
-	assert_true(box.is_floating(), "in Column the drawer floats beside the panel")
-	panel.set_layout(RulePanel.LAYOUT_WORKSHOP)
-	await wait_process_frames(3)
-	var workshop_top: float = panel._rows.get_global_rect().position.y
-	assert_lt(workshop_top, column_top - tabs_height * 0.8, "the rules move up by the tabs")
-	var visible_area := panel._scroll.get_global_rect()
-	for row in panel._rows.get_children():
-		assert_lte(row.get_global_rect().end.y, visible_area.end.y, "each rule shows")
-	assert_true(box.get_parent() == panel._side_tray, "the card box is beside the rules")
-	assert_false(box.is_floating(), "with its drawer in place")
-	assert_true(box.is_drawer_open(), "and open")
-	panel.set_layout(RulePanel.LAYOUT_COLUMN)
-	assert_true(box.get_parent() == panel._top_tray, "and above them in Column")
-
-
 # Block 4.23: the board shows a crumb on every tile the hero walked, and a restart leaves
 # only the start's.
 func test_the_board_shows_crumbs_where_the_hero_walked_and_a_restart_clears_them():
@@ -722,75 +694,6 @@ func test_the_board_shows_crumbs_where_the_hero_walked_and_a_restart_clears_them
 		[Vector2i(start.x, start.y)] as Array[Vector2i],
 		"after a restart only the start's"
 	)
-
-
-# U7 (`design/rule-editor.md`): in Workshop the card box, its open drawer and the rules
-# fit the program's width, so nothing is cut off at the right edge (play check, 2026-12-19).
-func test_in_workshop_editing_the_panel_fits_its_width_and_the_drawer_shows_cards():
-	var game_root := _timed_game_root()
-	var panel: RulePanel = game_root._rule_panel
-	panel.set_layout(RulePanel.LAYOUT_WORKSHOP)
-	panel.set_editing(true)
-	await wait_process_frames(3)
-	var width := panel.offset_right - panel.offset_left
-	assert_lte(panel.get_combined_minimum_size().x, width, "the panel fits its width")
-	assert_gt(panel.get_card_box().get_drawer().size.y, RuleCard.HEIGHT, "the drawer has room")
-	assert_eq(panel.get_pieces().size(), Rule.CONDITIONS.size(), "and holds the When cards")
-
-
-# U6 (`design/rule-editor.md`): in Column edit mode at least five rules show without
-# scrolling, now that a rule is one card high and the tray is a row of tabs.
-func test_in_column_edit_mode_five_rules_show_without_scrolling():
-	var game_root := _timed_game_root()
-	var panel: RulePanel = game_root._rule_panel
-	panel.add_rule()
-	panel.add_rule()
-	panel.set_editing(true)
-	await wait_process_frames(3)
-	assert_eq(panel._rows.get_child_count(), 5)
-	var visible_area := panel._scroll.get_global_rect()
-	for row in panel._rows.get_children():
-		assert_lte(row.get_global_rect().end.y, visible_area.end.y, "each of the five shows")
-	assert_eq(panel._scroll.scroll_vertical, 0, "with no scrolling")
-
-
-# The owner's play, 2026-12-08: the pieces must stay put while the rules scroll, or a piece
-# cannot be dragged onto a rule further down. The drawer floats, so it never scrolls.
-func test_while_editing_in_column_the_card_box_stays_above_the_scrolling_rules():
-	var game_root := _timed_game_root()
-	var panel: RulePanel = game_root._rule_panel
-	var box := panel.get_card_box()
-	for count in 6:
-		panel.add_rule()
-	panel.set_editing(true)
-	box.open(Card.ROLE_WHEN)
-	await wait_process_frames(3)
-	assert_false(panel._scroll.is_ancestor_of(box), "the card box is outside the scroll")
-	var tabs_top: float = box.get_global_rect().position.y
-	var drawer_top: float = box.get_drawer().get_global_rect().position.y
-	panel._scroll.scroll_vertical = 400
-	await wait_process_frames(2)
-	assert_gt(panel._scroll.scroll_vertical, 0, "the rules scrolled")
-	assert_eq(box.get_global_rect().position.y, tabs_top, "the tabs did not move")
-	assert_eq(box.get_drawer().get_global_rect().position.y, drawer_top, "nor did the drawer")
-
-
-# The owner's play, 2026-12-08: the Code tab in edit mode showed no code. Each rule card
-# now turns to its code side.
-func test_the_code_tab_while_editing_turns_each_rule_card_to_its_code():
-	var game_root := _timed_game_root()
-	var panel: RulePanel = game_root._rule_panel
-	panel.set_editing(true)
-	panel.set_view("code")
-	await wait_process_frames(1)
-	var cards := _edit_cards(panel._rows)
-	assert_eq(cards.size(), 3, "one card per starter rule")
-	for card in cards:
-		assert_true(card.is_flipped(), "the code side shows")
-	panel.set_view(RuleCard.VIEW_PICTURES)
-	await wait_process_frames(1)
-	for card in _edit_cards(panel._rows):
-		assert_false(card.is_flipped(), "pictures again")
 
 
 ## Every `RuleCard` under `node`.
@@ -1144,13 +1047,12 @@ func test_the_round_limit_note_survives_a_waiting_go():
 
 # Push review, 2026-12-08: a Go started from the editor shows what the play view shows: a
 # skipped card with the pointer on it, `# skipped` and the round in the preview.
-func test_a_go_from_the_editor_shows_its_playback():
+func test_a_go_shows_skips_and_rounds_in_the_panel():
 	var game_root := _timed_game_root()
 	var panel: RulePanel = game_root._rule_panel
 	panel.toggle_rule(2)
 	panel.set_otherwise(2, true)
 	game_root._rule_book.set_until_stuck(true)
-	panel.set_editing(true)
 	panel._go_button.pressed.emit()
 	var seen := false
 	while game_root._is_playing_pass and not seen:
@@ -1159,11 +1061,8 @@ func test_a_go_from_the_editor_shows_its_playback():
 			await wait_process_frames(1)
 	assert_true(seen, "rule 3 was skipped: the walker held")
 	assert_eq(panel.get_pointer(), 3, "the pointer is on it")
-	var card: EditRuleCard = null
-	for node in panel.find_children("*", "", true, false):
-		if node is EditRuleCard and node.index == 2:
-			card = node
-	assert_eq(card.get_check(), RuleCard.CHECK_SKIPPED, "its edit card shows it")
+	var cards := panel.find_children("*", "RuleCard", true, false)
+	assert_eq((cards[2] as RuleCard).get_check(), RuleCard.CHECK_SKIPPED, "its card shows it")
 	assert_true(panel.get_python().contains("hero.dead_end():  # skipped"), "so does the preview")
 	assert_true(panel.get_python().contains("while not hero.stuck():  # round "), "and the round")
 
@@ -1590,7 +1489,7 @@ func test_the_program_is_kept_between_launches():
 	first.run_log_directory = ""
 	first.program_directory = folder
 	add_child_autofree(first)
-	first._rule_panel.add_rule_with(RulePiece.KIND_CONDITION, Rule.CONDITION_AT_CROSSROADS)
+	first._rule_book.add(Rule.new(Rule.CONDITION_AT_CROSSROADS, Rule.EMPTY))
 	first._rule_panel.set_repeat(6)
 	var saved: RuleBook = first._rule_book.copy()
 	var second: Node2D = scene.instantiate()
