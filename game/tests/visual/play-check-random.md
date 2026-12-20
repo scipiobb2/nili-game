@@ -34,9 +34,8 @@ RANDOM CHECK DONE
 | `01-do-pictures`, exit | "Move" holds six cards: take it, turn back, step, turn left, turn right, and last (block 4.24) an arrow onto a flag |
 | `01-when-symbols` | The fourth card is a circle with a fork: one stem, two arrows |
 | `01-when-words` | The fourth card reads "crossroads" |
-| `01-when-code` | Each card shows its whole call, `at_crossroads()` included; none is cut off |
 | `01-do-pictures` | A "Chance" section under "Marks" holds a spinner card: a circle in three slices and an arrow |
-| `01-do-words`, `01-do-code` | "pick a way"; `pick_a_way()` whole |
+| `01-do-words` | "pick a way" (the Code view is not on the editor screen; each card's code line shows in its explanation, `ADR-0044`) |
 | `03-spinner` | Above the hero on the junction, a round spinner with three slices, each with its way's arrow (up, right, down); the right slice has a heavy rim and the pointer; rule 1 shows "yes" |
 | `04-code-view` | `if hero.at_crossroads():` and `hero.pick_a_way()` in the program |
 | `03-spinner`, `05-coin`, the board | A brown dot low on the left of every tile the hero walked (block 4.23), none on tiles it did not |

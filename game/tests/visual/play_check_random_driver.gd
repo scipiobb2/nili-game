@@ -48,15 +48,20 @@ func _run() -> void:
 		quit(1)
 		return
 	var panel: RulePanel = _game._rule_panel
+	# The cards on the editor screen (`ADR-0044`): a selected half offers its own cards, in
+	# each of the screen's views; Code shows on its right side instead.
 	panel.set_editing(true)
-	for view in [RuleCard.VIEW_PICTURES, RuleCard.VIEW_SYMBOLS, RuleCard.VIEW_WORDS, "code"]:
-		panel.set_view(view)
-		for role in [Card.ROLE_WHEN, Card.ROLE_DO]:
-			panel.get_card_box().open(role)
+	var screen: EditorScreen = _game._editor_screen
+	var editor: ProgramEditor = _game._program_editor
+	for view in [RuleCard.VIEW_PICTURES, RuleCard.VIEW_SYMBOLS, RuleCard.VIEW_WORDS]:
+		screen.set_view(view)
+		for kind in [ProgramEditor.SELECT_WHEN, ProgramEditor.SELECT_DO]:
+			editor.select(kind, 0)
+			screen._refresh()
 			await _settle(0.15)
-			await _shot("01-%s-%s" % [role, view])
-	panel.set_view(RuleCard.VIEW_PICTURES)
-	panel.get_card_box().close()
+			await _shot("01-%s-%s" % [kind, view])
+	screen.set_view(RuleCard.VIEW_PICTURES)
+	editor.let_go()
 	_use_random_walker()
 	panel.set_editing(false)
 	await _settle(0.1)

@@ -14,6 +14,7 @@ extends SceneTree
 ## Below this frame rate the steps' timing no longer holds (a hidden or covered window is
 ## throttled, once to 1 fps), so the check refuses rather than report a false result.
 const MIN_FPS := 20.0
+const PROGRAMS := "user://play_check_programs"
 
 var _out := ""
 var _game: Node
@@ -36,7 +37,13 @@ func _run() -> void:
 	_game.telemetry_enabled = false
 	_game.progress_directory = "user://test_progress"
 	_game.run_log_directory = ""
-	_game.program_directory = ""
+	# Saved programs go to a folder of the check's own, emptied first (`ADR-0044`).
+	var saved := ProjectSettings.globalize_path(PROGRAMS.path_join(ProgramLibrary.SAVED_FOLDER))
+	if DirAccess.dir_exists_absolute(saved):
+		for file in DirAccess.get_files_at(saved):
+			DirAccess.remove_absolute(saved.path_join(file))
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(PROGRAMS.path_join("current.json")))
+	_game.program_directory = PROGRAMS
 	root.add_child(_game)
 	await _settle(1.2)
 	var fps := Engine.get_frames_per_second()
@@ -56,108 +63,128 @@ func _run() -> void:
 	# drags cannot reach it; clear it so they start from the layout they were written for.
 	panel.set_note("")
 
-	# A card the owner has not seen yet carries "new" (`ADR-0041` section 5).
-	panel.set_new_cards([Rule.ACTION_CHALK_HERE] as Array[String])
+	# The editor screen (`ADR-0043`, `ADR-0044`): "Edit rules" opens it over everything.
+	var screen: EditorScreen = _game._editor_screen
+	screen.set_new_cards([Rule.ACTION_CHALK_HERE] as Array[String])
 	await _click(panel._edit_button)
-	await _settle(0.2)
+	await _settle(0.3)
 	_print_rules("START")
-	await _shot("00b-new-badge-on-tab")
-	await _open(Card.ROLE_DO)
-	print("NEW ON CARD %s" % panel.get_card_box().shows_new(Rule.ACTION_CHALK_HERE))
-	await _shot("01-edit-card-box")
-	await _drag(_piece(Rule.ACTION_TURN_BACK), _edit_cards()[1])
+	await _shot("01-editor-open")
+	# Tap rule 2's Do half: only the Do cards show, by section; chalk carries "new".
+	await _click_half(screen.get_rule_cards()[1], RuleCard.HALF_DO)
+	print("DO CARDS %s new=%s" % [_piece_kinds(screen), screen.is_badged(Rule.ACTION_CHALK_HERE)])
+	await _shot("02-do-half-selected")
+	# A tap shows the card; a second tap puts it in (`ADR-0044` point 1).
+	await _click(_screen_piece(screen, Rule.ACTION_TURN_BACK))
+	print("LOOKING %s placed=%s" % [screen.get_put_in_button() != null, _rule_text(1)])
+	await _shot("03-explanation")
+	await _click(_screen_piece(screen, Rule.ACTION_TURN_BACK))
+	_print_rules("TAPPED TWICE")
+	# A drag skips the box: the "been here" card dropped on rule 3 fills its When half.
+	await _click_half(screen.get_rule_cards()[0], RuleCard.HALF_WHEN)
+	await _drag(_screen_piece(screen, Rule.CONDITION_BEEN_HERE), screen.get_rule_cards()[2])
 	_print_rules("PIECE DRAGGED")
-	await _shot("02-piece-dragged")
-	await _drag(_edit_cards()[2], _edit_cards()[0])
+	await _drag(screen.get_rule_cards()[2], screen.get_rule_cards()[0])
 	_print_rules("RULE DRAGGED")
-	await _shot("03-rule-dragged")
-	await _open(Card.ROLE_WHEN)
-	await _click(_piece(Rule.CONDITION_DEAD_END))
-	await _shot("04-piece-chosen")
-	await _click(_edit_cards()[1])
-	_print_rules("PIECE TAPPED")
-	await _shot("05-piece-placed")
-
-	# The selected rule's icon buttons, then a new rule from the slot, then undo (`ADR-0041`).
-	await _click(_edit_cards()[0])
-	print("SELECTED %d icons %s" % [panel.get_selected(), _icons()])
-	await _shot("05b-rule-selected")
-	await _click(_edit_cards()[0])
-	await _click(_piece(Rule.CONDITION_LEADS_NOWHERE))
-	await _click(panel.get_new_rule_slot())
+	await _shot("04-rule-dragged")
+	await _click(screen.get_numbers()[0])
+	await _shot("05-rule-settings")
+	await _click(screen.get_numbers()[0])
+	# A new rule from the slot: When, then Do; then undo with Ctrl+Z.
+	await _click(screen.get_slots()[0])
+	await _click(_screen_piece(screen, Rule.CONDITION_LEADS_NOWHERE))
+	await _click(_screen_piece(screen, Rule.CONDITION_LEADS_NOWHERE))
 	_print_rules("NEW RULE")
-	await _shot("05c-new-rule-unfinished")
-	await _click(panel.get_undo_button())
+	print("NEXT HALF %s" % screen.get_rule_cards()[3].get_selected_half())
+	await _shot("06-new-rule-do-next")
+	await _key(KEY_Z, false, true)
 	_print_rules("UNDONE")
 	await _key(KEY_ESCAPE)
-	print("ESC CLOSES DRAWER open=%s" % panel.get_card_box().is_drawer_open())
+	print("ESC LETS GO %s" % _editor_selection())
 
 	# A known program for the rest: rule 3 is the walker, the only rule on.
-	_game._on_restart_requested()
-	panel.put_piece(2, RulePiece.KIND_CONDITION, Rule.CONDITION_ONE_WAY_ON)
-	panel.put_piece(2, RulePiece.KIND_ACTION, Rule.ACTION_TAKE_THAT_WAY)
-	panel.toggle_rule(2)
-	await _settle(0.1)
-	# The real cards and chip: the Repeat card tapped, then rule 1: ×2; then the count chip
-	# and 4 in its picker.
-	await _open(Card.ROLE_STRUCTURE)
-	await _click(_piece(CardCatalogue.STRUCTURE_REPEAT))
-	await _click(_edit_cards()[0])
-	await _click(panel.get_count_chip())
-	await _settle(0.1)
-	await _shot("06a-count-picker")
-	await _click(panel.get_count_chip().get_picker().get_button(4))
+	_game._rule_book.restore(RuleBook.starter())
+	_game._rule_book.get_rules()[2].condition = Rule.CONDITION_ONE_WAY_ON
+	_game._rule_book.get_rules()[2].action = Rule.ACTION_TAKE_THAT_WAY
+	_game._rule_book.get_rules()[2].enabled = true
+	screen._refresh()
+	panel.refresh()
+	# Block 1 repeats 4 times, with the real head, "Repeat N times" and 4 in its grid.
+	await _click(screen.get_heads()[0])
+	await _click(screen.get_settings_button(CardCatalogue.RUNS_WORDS[RuleBlock.RUNS_TIMES]))
+	await _click(screen.get_settings_button("4"))
 	await _settle(0.2)
-	await _shot("06-repeat-edit")
-	panel.set_editing(false)
+	await _shot("07-block-count")
+	await _click(screen.get_heads()[0])
+	await _click(_done_button(screen))
+	_game._on_restart_requested()
 	await _settle(0.1)
 	await _key(KEY_SPACE)
 	# Each pass plays three steps of 0.35 s at 1x (its start, the check, the move): pass 2
 	# runs from about 1.05 s to 2.1 s.
 	await _settle(1.55)
 	print("REPEAT MID '%s'" % panel.get_repeat_text())
-	await _shot("07-repeat-pass-2")
+	await _shot("08-repeat-pass-2")
 	await _settle(4.0)
 	panel.set_view("code")
 	await _settle(0.1)
-	await _shot("08-repeat-code")
+	await _shot("08b-repeat-code")
 	panel.set_view(RuleCard.VIEW_PICTURES)
 
-	# Repeat until stuck, with the real bin and card: the walker runs to the junction and
-	# stops.
-	panel.set_editing(true)
-	await _settle(0.1)
-	await _click(panel.get_loop_button(IconButton.ICON_BIN))
-	await _open(Card.ROLE_STRUCTURE)
-	await _click(_piece(CardCatalogue.STRUCTURE_UNTIL_STUCK))
-	await _click(panel.get_new_rule_slot())
-	panel.set_editing(false)
+	# Two blocks: block 1 Repeat ×2, block 2 until stuck with the walker moved into it.
+	await _click(panel._edit_button)
+	await _settle(0.2)
+	await _click(screen.get_heads()[0])
+	await _click(screen.get_settings_button("2"))
+	await _click(screen.get_new_block_button())
+	await _click(screen.get_settings_button(CardCatalogue.RUNS_WORDS[RuleBlock.RUNS_UNTIL_STUCK]))
+	await _click(screen.get_numbers()[2])
+	await _click(screen.get_settings_button("Block 2: repeat until stuck"))
+	await _settle(0.2)
+	_print_blocks("TWO BLOCKS")
+	await _shot("08c-two-blocks-edit")
+	await _click(_done_button(screen))
 	_game._on_restart_requested()
 	await _settle(0.1)
 	await _key(KEY_SPACE)
+	await _settle(2.2)
+	print("BLOCK 2 RUNNING '%s'" % panel.get_repeat_text())
+	await _shot("08d-two-blocks-running")
 	await _settle(6.0)
 	var at: GridPos = _game.get_current_grid_position()
-	print("UNTIL STUCK at %d,%d rounds %d" % [at.x, at.y, _pass_count()])
-	await _shot("08b-until-stuck")
+	print("UNTIL STUCK at %d,%d" % [at.x, at.y])
 
-	panel.set_until_stuck(false)
+	# Saved programs: "Save as new" with a typed name, shown on top.
+	await _click(panel._edit_button)
+	await _settle(0.2)
+	await _click(screen._programs_button)
+	await _click(screen.get_settings_button("Save as new"))
+	await _settle(0.1)
+	await _shot("08e-programs-naming")
+	await _key(KEY_ESCAPE)
+	await _key(KEY_ESCAPE)
+	await _click(_done_button(screen))
+	print("SCREEN CLOSED %s" % (not screen.visible))
+
+	# Back to one block for the rest.
+	_game._rule_book.restore(RuleBook.starter())
+	_game._rule_book.get_rules()[2].condition = Rule.CONDITION_ONE_WAY_ON
+	_game._rule_book.get_rules()[2].action = Rule.ACTION_TAKE_THAT_WAY
+	_game._rule_book.get_rules()[2].enabled = true
+	panel.refresh()
 
 	# An "otherwise" chain: the walker first, then "dead end: turn back" switched on and
 	# joined to it with the real "otherwise" card. The walker holds, so rule 2 is skipped.
-	panel.move_rule_to(2, 0)
+	panel.move_rule(2, -1)
+	panel.move_rule(1, -1)
 	panel.toggle_rule(1)
-	panel.set_editing(true)
-	await _settle(0.1)
-	await _open(Card.ROLE_STRUCTURE)
-	await _click(_piece(CardCatalogue.STRUCTURE_OTHERWISE))
-	await _click(_edit_cards()[1])
-	panel.set_editing(false)
+	panel.set_otherwise(1, true)
 	_game._on_restart_requested()
 	await _settle(0.1)
 	await _key(KEY_SPACE)
 	await _settle(2.0)
 	print("CHAIN %s,%s" % [panel.get_check(1), panel.get_check(2)])
-	await _shot("08c-otherwise-skipped")
+	await _shot("08f-otherwise-skipped")
 	panel.set_otherwise(1, false)
 	_game._on_restart_requested()
 	await _settle(0.1)
@@ -204,20 +231,51 @@ func _run() -> void:
 	quit()
 
 
-## Opens the card box's drawer for `role` with a real click on its tab, unless it is open.
-func _open(role: String) -> void:
-	var box: CardBox = _game._rule_panel.get_card_box()
-	if box.get_open_role() != role:
-		await _click(box.get_tab(role))
+## Clicks the middle of `which` half of a rule card on the editor screen.
+func _click_half(card: ScreenRuleCard, which: String) -> void:
+	var rect := card.half_rect(which)
+	var at := card.get_global_transform() * rect.get_center()
+	await _motion(at, false)
+	await _button(at, true)
+	await _button(at, false)
 	await _settle(0.1)
 
 
-## The icon buttons under the selected rule, by icon.
-func _icons() -> Array:
-	var icons := []
-	for button in _game._rule_panel._rows.find_children("*", "IconButton", true, false):
-		icons.append(button.icon_key)
-	return icons
+func _screen_piece(screen: EditorScreen, key: String) -> Control:
+	for piece in screen.get_pieces():
+		if piece.key == key:
+			return piece
+	return null
+
+
+func _piece_kinds(screen: EditorScreen) -> String:
+	var kinds := {}
+	for piece in screen.get_pieces():
+		kinds[piece.kind] = true
+	return ",".join(kinds.keys())
+
+
+func _done_button(screen: EditorScreen) -> Button:
+	for button in screen.find_children("*", "Button", true, false):
+		if (button as Button).text == "Done":
+			return button
+	return null
+
+
+func _editor_selection() -> String:
+	return _game._program_editor.get_selection_kind()
+
+
+func _rule_text(index: int) -> String:
+	var rule: Rule = _game._rule_book.get_rules()[index]
+	return "%s:%s" % [rule.condition, rule.action]
+
+
+func _print_blocks(label: String) -> void:
+	var parts: Array[String] = []
+	for block in _game._rule_book.get_blocks():
+		parts.append("%s[%d]" % [block.describe(), block.rules.size()])
+	print("%s %s" % [label, ", ".join(parts)])
 
 
 ## The rounds of the last loop run, from the core's events since the last restart.
@@ -236,21 +294,6 @@ func _print_rules(label: String) -> void:
 	for rule in _game._rule_book.get_rules():
 		parts.append("%s:%s" % [rule.condition, rule.action])
 	print("%s %s" % [label, ", ".join(parts)])
-
-
-func _edit_cards() -> Array[EditRuleCard]:
-	var cards: Array[EditRuleCard] = []
-	for node in _game._rule_panel.find_children("*", "", true, false):
-		if node is EditRuleCard:
-			cards.append(node)
-	return cards
-
-
-func _piece(key: String) -> Control:
-	for piece in _game._rule_panel.get_pieces():
-		if piece.key == key:
-			return piece
-	return null
 
 
 func _drag(from: Control, to: Control) -> void:
@@ -294,16 +337,17 @@ func _motion(at: Vector2, held: bool) -> void:
 	await process_frame
 
 
-func _key(keycode: Key, shift := false) -> void:
-	await _send_key(keycode, true, shift)
-	await _send_key(keycode, false, shift)
+func _key(keycode: Key, shift := false, ctrl := false) -> void:
+	await _send_key(keycode, true, shift, ctrl)
+	await _send_key(keycode, false, shift, ctrl)
 
 
-func _send_key(keycode: Key, pressed: bool, shift := false) -> void:
+func _send_key(keycode: Key, pressed: bool, shift := false, ctrl := false) -> void:
 	var event := InputEventKey.new()
 	event.keycode = keycode
 	event.physical_keycode = keycode
 	event.shift_pressed = shift
+	event.ctrl_pressed = ctrl
 	event.pressed = pressed
 	root.push_input(event)
 	await process_frame

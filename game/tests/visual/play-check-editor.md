@@ -1,10 +1,11 @@
-# Play check: the card box, editing with cards, the loop cards, the queue, the end of a maze
+# Play check: the editor screen, blocks, saved programs, the queue, the end of a maze
 
-The visual half of the editor, Repeat, queue and end-of-maze tests (`~/.claude/CLAUDE.md`
-§ Code, a visual check is still a test). Since block 4.21a it also covers the "look" checks
-of the UX checklist (`design/rule-editor.md`, UX checklist) for the card box. The automated tests prove what the program and
-the panel decide; this check proves the screen shows it, with mouse and keys sent through
-Godot's input pipeline. Controls and states are mapped in `game-screen-map.md`.
+The visual half of the editor, block, queue and end-of-maze tests (`~/.claude/CLAUDE.md`
+§ Code, a visual check is still a test). Since block 4.21e it covers the editor screen
+(`design/rule-editor.md`, The editor screen; `ADR-0044`) and the "look" checks of its UX
+checklist. The automated tests prove what the program, the editor and the panel decide;
+this check proves the screen shows it, with mouse and keys sent through Godot's input
+pipeline. Controls and states are mapped in `game-screen-map.md`.
 
 ## Run
 
@@ -21,16 +22,20 @@ The driver prints these lines; any other value is a fail before looking at the s
 ```text
 NO RULES 'No rule is switched on. Press 1-9 or Edit rules to switch one on.' strip '# Go: nothing happened'
 START leads_nowhere:chalk_here, only_one_way_on:take_that_way, dead_end:turn_back
-NEW ON CARD true
-PIECE DRAGGED leads_nowhere:chalk_here, only_one_way_on:turn_back, dead_end:turn_back
-RULE DRAGGED dead_end:turn_back, leads_nowhere:chalk_here, only_one_way_on:turn_back
-PIECE TAPPED dead_end:turn_back, dead_end:chalk_here, only_one_way_on:turn_back
-SELECTED 0 icons ["up", "down", "bin"]
-NEW RULE dead_end:turn_back, dead_end:chalk_here, only_one_way_on:turn_back, leads_nowhere:
-UNDONE dead_end:turn_back, dead_end:chalk_here, only_one_way_on:turn_back
-ESC CLOSES DRAWER open=false
+DO CARDS action new=true
+LOOKING true placed=only_one_way_on:take_that_way
+TAPPED TWICE leads_nowhere:chalk_here, only_one_way_on:turn_back, dead_end:turn_back
+PIECE DRAGGED leads_nowhere:chalk_here, only_one_way_on:turn_back, been_here:turn_back
+RULE DRAGGED been_here:turn_back, leads_nowhere:chalk_here, only_one_way_on:turn_back
+NEW RULE been_here:turn_back, leads_nowhere:chalk_here, only_one_way_on:turn_back, leads_nowhere:
+NEXT HALF do
+UNDONE been_here:turn_back, leads_nowhere:chalk_here, only_one_way_on:turn_back
+ESC LETS GO none
 REPEAT MID 'Repeat ×4   left: 2'
-UNTIL STUCK at 3,2 rounds 4
+TWO BLOCKS repeat 2 times[2], repeat until stuck[1]
+BLOCK 2 RUNNING 'Block 2: Repeat until stuck   round 2'
+UNTIL STUCK at 3,2
+SCREEN CLOSED true
 CHAIN yes,skipped
 QUEUE '4 more Gos waiting  (Esc stops)'
 ESC 'Stopped: 4 waiting Go presses dropped.'
@@ -47,20 +52,19 @@ used here, since its count depends on frame timing; an automated test covers its
 | Shot | Pass when |
 |---|---|
 | `00-go-no-rules` | The note "No rule is switched on. Press 1-9 or Edit rules to switch one on." under the header; the strip holds one cell: an outlined play triangle with a dash |
-| `00b-new-badge-on-tab` | Edit mode, no drawer open; the "Do" tab carries a "new" badge (a star outline and the word) in its top-right corner; "When" and "Repeat & join" do not |
-| `01-edit-card-box` | Under the view tabs, the help line ("Tap a tab for cards..."), then the tabs "When", "Do" (pressed), "Repeat & join" and the undo icon, dimmed; the Do drawer beside the column over the maze, as tall as its cards: "Move" with six cards (take it, turn back, step, turn left, turn right, step to the exit), "Marks" with the chalk cross, which carries the "new" badge, and "Chance" with the spinner; the drawer may scroll; the Do tab's badge is gone; each rule is one picture card high with no buttons under it; the dashed "+ new rule" slot; "Go (Space)" and "Done" fully on screen |
-| `02-piece-dragged` | Rule 2's arrow half shows the U-turn |
-| `03-rule-dragged` | The dead-end card is now rule 1; the others moved down one |
-| `04-piece-chosen` | The When drawer is open; the dead-end piece has a heavy frame and the other two are faded; each rule's WHEN half has a heavy dashed outline; the note reads "Now tap a rule to put this card in it." |
-| `05-piece-placed` | Rule 2 shows the dead-end picture; no piece is faded; the note is gone |
-| `05b-rule-selected` | Under rule 1, three light icons: an up arrow (dimmed: it is the first rule), a down arrow, a bin; no other rule has icons |
-| `05c-new-rule-unfinished` | Rule 4 shows the leads-nowhere picture, bright, its DO half a dashed outline with "?", and a "not finished" badge; its switch is on; the undo icon is light, not dimmed |
-| `06a-count-picker` | The loop's head reads "Repeat", then the chip "×2" and a bin; under the chip a grid of big buttons 2 to 20, five a row, with 2 pressed |
-| `06-repeat-edit` | Reached by tapping the Repeat card in the Repeat & join drawer, then rule 1, then the chip and 4 in its picker: "Repeat" with the chip "×4" and a light bin above the rules, which sit in a bracket (a bar down the left and a foot); nothing cut off at the right edge |
-| `07-repeat-pass-2` | "Repeat ×4   left: 2"; the hero one or two tiles on |
-| `08-repeat-code` | `for _ in range(4):` with the rule indented under it, and no count comment once the run is over; no empty frame under the tabs |
-| `08b-until-stuck` | Reached with the head's real bin, then the Until stuck card tapped and the "+ new rule" slot tapped: "Repeat until stuck" above the bracket; the hero on the junction, three tiles right of the start; the strip ends with three arrows badged 3 |
-| `08c-otherwise-skipped` | Reached with the real Otherwise card, tapped, then rule 2. Rule 1 (the walker) shows a tick and "yes"; rule 2 carries an "otherwise" tag, is dimmed and shows a dash and "skipped"; the hero one tile on |
+| `01-editor-open` | The editor screen fills the window; no maze. Top bar: "Done", "not saved", the undo icon dimmed, "Programs", "Pictures" (pressed), "Symbols", "Words". Left: one block, its head "Block 1: once", three rules each a number, an "off" outline pill and a picture card, then the dashed "+ new rule" slot, then "+ new block". Right: the help line and the program as code |
+| `02-do-half-selected` | Rule 2's Do half carries the heavy frame with the filled corner tab; nothing else does. Right: only Do cards, under "Move", "Marks", "Chance", each heading with its sentence; the chalk card carries the "new" badge |
+| `03-explanation` | A box at the top of the right side: the turn-back card large, "turn back", its sentence, `hero.turn_back()`, and "Put it in"; the turn-back card among the choices has a dashed outline; rule 2 still shows its old Do half |
+| `04-rule-dragged` | The "been here" rule is now rule 1; the others moved down one; rule 2's Do half is the U-turn |
+| `05-rule-settings` | Rule 1's number has the heavy frame. Right: "Rule 1", the on/off pill and its sentence, "Otherwise" with "not joined (chosen)" filled and the first-rule sentence, up and down arrows with words, the bin with "remove" |
+| `06-new-rule-do-next` | A fourth rule in block 1: the leads-nowhere picture, its Do half a dashed "?" with "not finished", and the heavy frame on that Do half; right: the Do cards |
+| `07-block-count` | Block 1's head is framed and reads "Block 1: repeat 4 times". Right: "Once", "Repeat N times (chosen)" filled, "Repeat until stuck", each with its sentence; a grid 2 to 20, seven a row, 4 filled and marked chosen |
+| `08-repeat-pass-2` | The column: the head "Repeat ×4   left: 2" above a bracket round the rules; switches read "1 off", "2 off", "3 on"; the hero one or two tiles on |
+| `08b-repeat-code` | `for _ in range(4):` with the rule indented under it, and no count comment once the run is over |
+| `08c-two-blocks-edit` | Two block frames: "Block 1: repeat 2 times" with two rules, "Block 2: repeat until stuck" with the walker; the walker's number keeps the frame |
+| `08d-two-blocks-running` | The column: two brackets, "Block 1: Repeat ×2" and "Block 2: Repeat until stuck   round 2"; the hero walking |
+| `08e-programs-naming` | Right: "Back", "Programs", a name field holding "Program 1", "Save" and "Cancel" |
+| `08f-otherwise-skipped` | Rule 1 (the walker) shows a tick and "yes"; rule 2 carries an "otherwise" tag, is dimmed and shows a dash and "skipped"; the hero one tile on |
 | `09-queue-held` | A large line "4 more Gos waiting (Esc stops)"; the Go button reads "Go (Space) +4" |
 | `10-queue-esc` | The large line is gone; the note reads "Stopped: 4 waiting Go presses dropped."; the hint under the maze names "Esc: stop Gos" and still ends with "R: restart" |
 | `11-map-list-stepped` | "Clean your map" with lines 1 and 2 selected; the help names Down, Up and Shift; the selected stretch is marked on the maze |

@@ -86,7 +86,14 @@ first draft's shorter words were never built.
 | Repeat until stuck | The same bracket; on its head the circle of arrow and "stuck?" | Bracket | "until stuck" | `while not hero.stuck():` |
 | Otherwise | A tag joined by two short lines to the card above | Tag (joining) | "otherwise" | `elif` |
 | An unfinished half | A dashed outline with "?" | The half's own shape | "not finished" | `# rule N: not finished` |
-| The card box's tabs | Three buttons over the drawer: When, Do, Repeat & join | Button | "When", "Do", "Repeat & join" | — |
+| The card box's tabs (superseded by block 4.21e, `ADR-0044`: a selected half offers its cards) | Three buttons over the drawer: When, Do, Repeat & join | Button | "When", "Do", "Repeat & join" | — |
+| A block (block 4.21e, `ADR-0044`) | A frame round its rules, its head on top saying how it runs | Bracket (holding) | "once", "repeat 4 times", "repeat until stuck" | `# block 2: …`, then nothing, `for`, or `while` |
+| On and off (`ADR-0043`) | A pill: filled for on, an outline for off | Pill (switch) | "on", "off" | (a switched-off rule is left out) |
+| The selection | A 4-pixel frame with a filled tab in its top-left corner | Frame | — | — |
+| A card being looked at | A dashed outline; the explanation box above the cards | The card's own shape | "Put it in" | the card's code line |
+| A chosen way to run or count | Filled, with "(chosen)" | Pill | "chosen" | — |
+| New block | A full-width button under the last block | Button | "+ new block" | — |
+| Saved programs | A list: name, "Load", "Rename", bin | Button | "Programs", "Save as new", "Save" | — |
 | Edit buttons | Up and down arrows, a bin, a broken link (unjoin), a curved arrow (undo) | Icon | "up", "down", "bin", "unjoin", "undo" | — |
 | The bear's map | A rolled paper map | Item | "map" | (the route) |
 | Cut a detour | Scissors over a loop of path | Tool | "cut" | (an edit) |
