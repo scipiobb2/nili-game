@@ -432,6 +432,8 @@ in brackets.
   window was not in front (the owner checks at the end).
   Then, the owner's additions (`ADR-0045`): name and "Save" in the editor's top bar; speed
   in the Test tab, the game's one speed. 359 tests; both seen to fail on planted breaks.
+  Then Step (one round, pause), Stop, and the test run's own log and id with Copy. 361
+  tests.
 - [x] 4.21g `/build` one layout and the program on the panel (`ADR-0045` points 1 and 3):
   the Workshop layout and its switch go; "Program: <name>" under the panel's header and a
   "Switch" list of saved programs; U25.

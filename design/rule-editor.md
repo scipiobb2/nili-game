@@ -546,8 +546,17 @@ home for them. `block_started` is a run event, kept in the run logs and not sent
   "Done", "Programs", "Test", the tabs and "New maze" wait; Esc stops it after the pass
   playing now. A Go that changed nothing says "Nothing changed."
 - **The exit.** The note says "The test hero reached the exit." No honey, no bear, no map.
-- **Records.** A test run is recorded nowhere: no telemetry event and no run log
-  (`design/telemetry.md`, Test runs). Edits made on the screen are recorded as edits are.
+- **Step and Stop** (the owner, 2026-12-20). "Step" runs one round, one pass of the running
+  block, and pauses with "Paused after this round. Step for the next, Go to play on, Stop
+  to end."; the cards keep their yes and no. "Go" plays on to the end. "Stop" ends a paused
+  Go at once and a playing one after the round playing now, as Esc does. A paused Go is
+  still a Go: editing waits until it ends.
+- **Records.** A test run is no telemetry event (`design/telemetry.md`, Test runs). It has a
+  run log of its own (block 4.29), in the same folder as the maze's, never sent: its header
+  says `"context": "editor_test"` and names the maze it ran on (level, seed, size,
+  difficulty, settings version), so it can be replayed. The tab shows "Test run: <id>" and
+  "Copy"; Restart and New maze start a new run. (Changed 2026-12-20 at the owner's request:
+  the first version kept no log.) Edits made on the screen are recorded as edits are.
 - **Later.** Mazes made for one card or block (a corridor of turns for the facing cards)
   come with the teaching ladder (4.1x) and programs at scale (4.30), as another choice here.
 

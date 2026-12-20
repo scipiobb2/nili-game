@@ -158,10 +158,11 @@ it must answer" when its feature is built. Recorder: `record_mode_enter`,
 
 ## Test runs (`ADR-0045`)
 
-The editor screen's Test tab runs the program on a play of its own. Nothing of it is
-recorded: no `level_start`, move, `level_win` or `level_fail`, and no run log. It never
-starts, ends or changes the maze's attempt. Edits made on the screen still send
-`rules_changed`.
+The editor screen's Test tab runs the program on a play of its own. No telemetry event
+records it: no `level_start`, move, `level_win` or `level_fail`. It never starts, ends or
+changes the maze's attempt. Edits made on the screen still send `rules_changed`. Since
+2026-12-20 a test run has a run log of its own (Run logs, below), its header marked
+`"context": "editor_test"`, naming the maze it ran on.
 
 ## Run logs (block 4.29)
 

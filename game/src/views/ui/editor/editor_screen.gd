@@ -243,9 +243,21 @@ func setup_test(
 	round_limit: int,
 	step_seconds: Callable,
 	new_maze: Callable,
-	change_speed: Callable = Callable()
+	change_speed: Callable = Callable(),
+	run_log: RunLog = null,
+	header: Dictionary = {}
 ) -> void:
-	_test.setup(world, seed, _editor.get_book(), round_limit, step_seconds, new_maze, change_speed)
+	_test.setup(
+		world,
+		seed,
+		_editor.get_book(),
+		round_limit,
+		step_seconds,
+		new_maze,
+		change_speed,
+		run_log,
+		header
+	)
 	_clear_test_results()
 
 

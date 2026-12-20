@@ -539,3 +539,84 @@ func test_the_test_tab_sets_the_speed() -> void:
 	game_root._unhandled_key_input(_key(KEY_MINUS))
 	assert_eq(game_root._speed_index, start, "the - key, on the editor screen")
 	assert_eq(test.get_speed_text(), game_root._speed_label.text)
+
+
+func _passes_run(test: TestMaze) -> int:
+	return (
+		test
+		. _play
+		. get_events()
+		. filter(func(event: RunEvent) -> bool: return event.kind == RunEvent.KIND_PASS_STARTED)
+		. size()
+	)
+
+
+# The owner, 2026-12-20: Step runs one round and pauses; Step again runs the next; Go plays
+# on to the end; editing waits while the Go is paused; Stop ends a paused Go at once.
+func test_step_runs_one_round_at_a_time() -> void:
+	var game_root := _game_root()
+	game_root.rule_seconds_per_step = 0.0
+	game_root._rule_book.set_repeat(5)
+	var screen := _open(game_root)
+	screen.open_test()
+	var test := screen.get_test()
+	test.step()
+	await wait_process_frames(2)
+	assert_true(test.is_paused())
+	assert_eq(_passes_run(test), 1, "one round")
+	assert_eq(test.get_note(), TestMaze.PAUSED_NOTE)
+	assert_false(game_root._program_editor.toggle(0), "editing waits while paused")
+	test.step()
+	await wait_process_frames(2)
+	assert_eq(_passes_run(test), 2, "the next round")
+	test.go()
+	await wait_process_frames(2)
+	assert_false(test.is_running(), "Go played on to the end")
+	assert_eq(_passes_run(test), 5)
+	test.restart()
+	test.step()
+	await wait_process_frames(2)
+	assert_true(test._stop_button.pressed.get_connections().size() > 0)
+	test._stop_button.pressed.emit()
+	assert_false(test.is_running(), "Stop ends a paused Go at once")
+	assert_eq(_passes_run(test), 1)
+	assert_true(game_root._program_editor.toggle(0), "editing again")
+
+
+# The owner, 2026-12-20: the test's run has an id to point at, and a log of its own that
+# says it is a test and names the maze it ran on.
+func test_the_test_run_has_its_own_log_and_id() -> void:
+	var logs := "user://test_editor_runs"
+	var absolute := ProjectSettings.globalize_path(logs)
+	if DirAccess.dir_exists_absolute(absolute):
+		for file in DirAccess.get_files_at(absolute):
+			DirAccess.remove_absolute(absolute.path_join(file))
+	var scene: PackedScene = load("res://src/views/game_root.tscn")
+	var game_root: Node2D = scene.instantiate()
+	game_root.level_data = load("res://src/data/levels/demo_level.tres")
+	game_root.telemetry_enabled = false
+	game_root.progress_directory = "user://test_progress"
+	game_root.run_log_directory = logs
+	game_root.program_directory = ""
+	game_root.rule_seconds_per_step = 0.0
+	add_child_autofree(game_root)
+	_rolling_walker(game_root)
+	var maze_id: String = game_root._run_log.get_run_id()
+	var screen := _open(game_root)
+	screen.open_test()
+	var test := screen.get_test()
+	var id := test.get_run_id()
+	assert_ne(id, "")
+	assert_ne(id, maze_id, "its own run")
+	assert_eq(test._run_label.text, TestMaze.RUN_TEXT % id)
+	test.go()
+	await wait_process_frames(2)
+	var lines := FileAccess.get_file_as_string(test._run_log.get_path()).strip_edges().split("\n")
+	var header: Dictionary = JSON.parse_string(lines[0])
+	assert_eq(header["context"], TestMaze.LOG_CONTEXT)
+	assert_eq(header["level_id"], game_root._level_id(), "the maze it ran on")
+	assert_eq(header["run_id"], id)
+	assert_true(lines.size() > 3, "the program and the moves follow")
+	assert_eq(game_root._run_log.get_run_id(), maze_id, "the maze's own log is untouched")
+	test.restart()
+	assert_ne(test.get_run_id(), id, "a restart is a new run")

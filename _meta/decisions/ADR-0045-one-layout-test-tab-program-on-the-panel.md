@@ -44,6 +44,17 @@ The owner's own additions after trying it, 2026-12-20:
   the button done.")
 - **Speed in the Test tab:** "Slower -", "Speed Nx", "+ Faster" and the - and + keys, the
   game's one speed. ("It doesn't make sense to test on initial speed all the time.")
+- **Stop and Step in the Test tab:** "Stop" beside Go; "Step" runs one round and pauses.
+  ("I should also have a stop ... a way to run like only one step of a loop".) Taken on
+  recommendation (owner to review): a step is one round, a pass of the running block, not
+  one rule check, since the core runs a pass at a time; a paused Go still holds editing.
+- **The test run's id:** a run log of its own with "Test run: <id>" and "Copy" ("see the
+  name of the log of the maze, so I can refer it to the agent"). This reverses the detail
+  above that a test run is recorded nowhere: still no telemetry, but a local log, never
+  sent, its header marked `editor_test` with the maze it ran on, as the design review of
+  2026-12-20 asked for any test log (finding 9).
+- **More complex work stays on the main screen** (the owner's view, agreed): the Test tab is
+  for quick checks; long runs, the log strip, the bear and the maze lab are the maze's.
 
 **Why.** The owner, 2026-12-20: "do we need the workshop and column layouts anymore?";
 "after I create a program ... I do want to be able to test it"; "where do I see the name of

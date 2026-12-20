@@ -83,6 +83,7 @@ var _program_store: ProgramStore
 var _program_editor: ProgramEditor
 var _editor_screen: EditorScreen
 var _program_library: ProgramLibrary
+var _test_run_log: RunLog
 ## The maze of this run, for the run log's header; null for a hand-made level.
 var _maze_spec: MazeSpec
 var _bear_view: BearView
@@ -955,7 +956,27 @@ func _new_test_maze() -> Dictionary:
 	)
 	if spec == null:
 		return {}
-	return {"world": _level_config.world_for(spec), "seed": seed}
+	var header := {
+		"level_id": _level_id(),
+		"maze_seed": seed,
+		"maze_cols": spec.cols,
+		"maze_rows": spec.rows,
+		"maze_difficulty": spec.difficulty,
+		"maze_version": spec.generator_version,
+	}
+	return {"world": _level_config.world_for(spec), "seed": seed, "header": header}
+
+
+## The Test tab's run log (the owner, 2026-12-20: a run id to point at): the same folder as
+## the maze's logs, its own runs, never sent. None when the game keeps no logs.
+func _test_log() -> RunLog:
+	if run_log_directory == "":
+		return null
+	if _test_run_log == null:
+		_test_run_log = RunLog.new(
+			run_log_directory, program_config.run_logs_kept, program_config.run_log_max_lines
+		)
+	return _test_run_log
 
 
 ## The panel's "Program: …" row and its "Switch" list, after any change (`ADR-0045`).
@@ -992,7 +1013,9 @@ func _on_edit_mode_changed(editing: bool) -> void:
 			program_config.round_limit,
 			_step_seconds,
 			_new_test_maze if can_make else Callable(),
-			_speed_step
+			_speed_step,
+			_test_log(),
+			_run_header()
 		)
 		_editor_screen.open()
 	else:
