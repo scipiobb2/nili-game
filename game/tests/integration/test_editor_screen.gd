@@ -693,6 +693,7 @@ func test_the_test_run_has_its_own_log_and_id() -> void:
 	assert_eq(header["run_id"], id)
 	assert_eq(int(header.get("reach", -1)), 5, "the reach she chose")
 	assert_eq(test._play.get_reach(), 5, "and the test hero has it")
+	_assert_test_header(header, "the first test run")
 	var maze: Dictionary = header.duplicate()
 	for key in ["context", "run_id", "kind"]:
 		maze.erase(key)
@@ -721,6 +722,7 @@ func test_the_test_run_has_its_own_log_and_id() -> void:
 	assert_ne(test.get_run_id(), id, "a restart is a new run")
 	var restart_lines := FileAccess.get_file_as_string(test._run_log.get_path()).split("\n")
 	assert_true(restart_lines[1].contains('"entry":"restart"'), "and says restart")
+	_assert_test_header(JSON.parse_string(restart_lines[0]), "the restart")
 	# A new test maze keeps the reach, in the hero and in its log (push review 2026-12-20-d).
 	test.new_maze()
 	assert_eq(test._play.get_reach(), 5, "New maze keeps the reach")
@@ -730,6 +732,30 @@ func test_the_test_run_has_its_own_log_and_id() -> void:
 		FileAccess.get_file_as_string(test._run_log.get_path()).split("\n")[0]
 	)
 	assert_eq(int(fresh.get("reach", -1)), 5, "and its log says so")
+	_assert_test_header(fresh, "the new maze")
+
+
+## The keys every Test-tab log header on a generated maze has, written out here rather than
+## taken from the game's own header code (push review 2026-12-20-d follow-up).
+const TEST_HEADER_KEYS := [
+	"context",
+	"kind",
+	"level_id",
+	"maze_cols",
+	"maze_difficulty",
+	"maze_rows",
+	"maze_seed",
+	"maze_version",
+	"reach",
+	"run_id",
+]
+
+
+func _assert_test_header(header: Dictionary, which: String) -> void:
+	var keys := header.keys()
+	keys.sort()
+	assert_eq(keys, TEST_HEADER_KEYS, "%s: the header's keys" % which)
+	assert_eq(int(header.get("reach", -1)), 5, "%s: the reach she chose" % which)
 
 
 # Push review, 2026-12-20: the name field belongs to the program it was opened for; a load

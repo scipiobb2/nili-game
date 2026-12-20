@@ -368,9 +368,9 @@
 			"gos": 1
 		},
 		{
-			"name": "head for the exit: chalk on the shorter way, so the detour",
-			"maze": ["#####", "#...#", "#S#G#", "#...#", "#####"],
-			"reach": 5,
+			"name": "head for the exit: chalk on the short way, so the longer detour",
+			"maze": ["#####", "#...#", "#S#G#", "#.#.#", "#...#", "#####"],
+			"reach": 6,
 			"keys": ["up"],
 			"rules": [
 				["only_one_way_on", "chalk_here", false],

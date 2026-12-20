@@ -45,6 +45,22 @@ def known_from(effects: list[str]) -> dict[tuple[int, int], str]:
     return known
 
 
+def maps_along(effects: list[str]) -> list[dict[tuple[int, int], str]]:
+    """The map the game's effects describe at each "know" and "reach" effect, in order: what
+    `HeroBody.map_snapshots` must hold.
+    """
+    known: dict[tuple[int, int], str] = {}
+    maps: list[dict[tuple[int, int], str]] = []
+    for effect in effects:
+        if effect.startswith("know "):
+            for x, y, kind in KNOWN_TILE.findall(effect):
+                known[(int(x), int(y))] = kind
+            maps.append(dict(known))
+        elif effect.startswith("reach "):
+            maps.append(dict(known))
+    return maps
+
+
 class LibraryRun:
     """Plays one stored run with one level of the library."""
 
@@ -96,6 +112,9 @@ class HeroLibraryTest(unittest.TestCase):
                     # The map it keeps, not only the tiles it reported (push review
                     # 2026-12-20-d): a library that forgot tiles later would still match.
                     self.assertEqual(played.hero.knows(), known_from(run["effects"]))
+                    # And the map at every change, so a tile spoilt and later mended fails
+                    # too (its follow-up).
+                    self.assertEqual(played.hero.map_snapshots, maps_along(run["effects"]))
 
     def test_the_log_lines_run_in_every_level(self) -> None:
         # The log strip shows key presses as these calls (`game/src/views/ui/log_strip.gd`).
@@ -133,8 +152,11 @@ class HeroLibraryTest(unittest.TestCase):
             with self.subTest(level=level), self.assertRaises(ValueError):
                 hero_class(maze, start, 1, 0, -1)
             hero = hero_class(maze, start, 1, 0, 1)
+            before = (hero.knows(), list(hero.effects), hero.reach)
             with self.subTest(level=level), self.assertRaises(ValueError):
                 hero.set_reach(-1)
+            # Nothing changed, not even for a moment (its follow-up).
+            self.assertEqual((hero.knows(), hero.effects, hero.reach), before)
             self.assertFalse(hero.exit_known(), "the refused reach changed nothing")
 
     def test_an_ambiguous_maze_is_refused(self) -> None:

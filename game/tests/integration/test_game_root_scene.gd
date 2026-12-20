@@ -254,14 +254,28 @@ func test_the_lamp_size_waits_during_a_go_and_changes_the_reach_between_gos():
 	var game_root := _timed_game_root()
 	var lab: MazeLab = game_root._maze_lab
 	assert_eq(game_root._manual_play.get_reach(), lab.get_lamp_radius(), "the lab's size")
+	# Repeat ×3, so the core still has passes left while the first one plays.
+	game_root._rule_book.set_repeat(3)
 	game_root._on_go_requested()
+	assert_true(game_root._manual_play.has_passes_left())
 	assert_true(game_root._is_playing_pass)
 	assert_true(lab.get_lamp_buttons()[3].disabled, "the sizes wait")
 	lab.choose_lamp(3)
 	game_root._unhandled_key_input(_key(KEY_L))
 	assert_eq(lab.get_lamp_radius(), 2, "neither the button nor L changed it")
 	assert_eq(game_root._manual_play.get_reach(), 2)
-	await wait_seconds(0.4)
+	# Should a change slip past the wait, the core refuses it, says so, and the lab and the
+	# board go back to the hero's reach (push review 2026-12-20-d follow-up).
+	lab._lamp_index = 3
+	game_root._on_lab_sight_changed(lab.make_sight())
+	assert_push_error("during a Go")
+	assert_eq(game_root._manual_play.get_reach(), 2)
+	assert_eq(lab.get_lamp_radius(), 2, "the lab is put back")
+	assert_eq(game_root._world_view.get_sight()._lamp.radius, 2, "the board draws the hero's")
+	for tick in 50:
+		if not game_root._is_playing_pass:
+			break
+		await wait_seconds(0.1)
 	assert_false(game_root._is_playing_pass)
 	assert_false(lab.get_lamp_buttons()[3].disabled, "free again")
 	lab.choose_lamp(3)
@@ -346,10 +360,13 @@ func test_a_tile_stays_dark_until_the_step_that_finds_it_plays():
 	await wait_seconds(1.0)
 	assert_true(game_root._is_playing_pass)
 	assert_false(game_root._world_view.get_sight()._seen.has(found_late), "not yet")
+	# And not drawn either: the board could show it without remembering it (its follow-up).
+	assert_true(game_root._world_view.get_sight().is_hidden(found_late), "dark on the board")
 	assert_true(game_root._world_view.get_sight()._seen.has(Vector2i(0, 4)), "the first's")
 	await wait_seconds(1.4)
 	assert_false(game_root._is_playing_pass)
 	assert_true(game_root._world_view.get_sight()._seen.has(found_late), "shown with its step")
+	assert_false(game_root._world_view.get_sight().is_hidden(found_late), "drawn now")
 
 
 func test_restart_stops_a_playback():

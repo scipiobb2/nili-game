@@ -280,6 +280,15 @@ func choose_lamp(index: int) -> void:
 	sight_changed.emit(make_sight())
 
 
+## Marks the lamp size `radius` as chosen, without telling anyone: for putting the lab back
+## to the hero's reach after a refused change. A size not in the list changes nothing.
+func show_lamp_radius(radius: int) -> void:
+	var index: int = _config.lamp_radii.find(radius)
+	if index >= 0:
+		_lamp_index = index
+		_refresh()
+
+
 ## The lamp's size now, in steps of walking: the hero's reach.
 func get_lamp_radius() -> int:
 	return _config.lamp_radii[_lamp_index]

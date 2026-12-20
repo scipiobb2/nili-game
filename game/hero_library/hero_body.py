@@ -177,6 +177,9 @@ class HeroBody:
         _check_reach(reach)
         self.reach = reach
         self._known: dict[Tile, str] = {}
+        # The map after each change, for the check (push review 2026-12-20-d follow-up): a
+        # library that spoils its map between reports must fail too.
+        self.map_snapshots: list[dict[Tile, str]] = []
         self._light()
 
     def _light(self) -> None:
@@ -193,6 +196,11 @@ class HeroBody:
             self._known[tile] = self.maze.kind_of(tile)
         listed = ", ".join(f"({x}, {y}) {self._known[(x, y)]}" for x, y in added)
         self.effects.append(f"know {listed}")
+        self._snapshot()
+
+    def _snapshot(self) -> None:
+        """Keeps a copy of the map as it is now: one per "know" and "reach" effect."""
+        self.map_snapshots.append(dict(self._known))
 
     def set_reach(self, reach: int) -> None:
         """Changes the lamp's reach between Gos, then lights from where the hero stands."""
@@ -201,6 +209,7 @@ class HeroBody:
             return
         self.reach = reach
         self.effects.append(f"reach {reach}")
+        self._snapshot()
         self._light()
 
     def knows(self) -> dict[Tile, str]:

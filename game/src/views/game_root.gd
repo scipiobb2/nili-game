@@ -1147,22 +1147,24 @@ func _build_maze_lab() -> void:
 ## A new sight from the lab. Its mode only changes the drawing; its lamp size is the hero's
 ## reach (`ADR-0047`), changed in the core between Gos (the lab waits during a Go).
 func _on_lab_sight_changed(sight: Sight) -> void:
-	_world_view.set_sight(sight)
 	if _manual_play == null:
+		_world_view.set_sight(sight)
 		return
 	var reach := _maze_lab.get_lamp_radius()
-	if reach == _manual_play.get_reach():
-		return
-	if not _manual_play.set_reach(reach):
-		# The lab waits during a Go, so this is a bug: say so, rather than draw a lamp the
-		# hero does not have (push review 2026-12-20-d).
+	if reach != _manual_play.get_reach() and not _manual_play.set_reach(reach):
+		# The lab waits during a Go, so this is a bug: say so, and put the lab and the board
+		# back to the hero's reach rather than draw a lamp it does not have (push review
+		# 2026-12-20-d and its follow-up).
 		push_error(
 			(
 				"The lamp changed to %d during a Go; the hero keeps %d"
 				% [reach, _manual_play.get_reach()]
 			)
 		)
+		_maze_lab.show_lamp_radius(_manual_play.get_reach())
+		_world_view.set_sight(_maze_lab.make_sight())
 		return
+	_world_view.set_sight(sight)
 	_forward_events()
 	_world_view.show_known(_manual_play.get_known())
 
