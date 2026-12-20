@@ -98,7 +98,9 @@ number in `rule`. `auto_move` is still sent as above; what is not sent is the
 them yet. Adding them is a change to this list. The same holds for `pass_started` (one per
 pass of a loop run, `ADR-0021`, `ADR-0024`) `loop_limit_reached` (a "repeat until
 stuck" run stopped at the round limit, `ADR-0024`), `block_started` (a block of the program begins, `ADR-0044`) and `rule_skipped` (a rule in an
-"otherwise" chain not checked, `ADR-0025`).
+"otherwise" chain not checked, `ADR-0025`). The hero's map events, `map_grew` and
+`reach_changed` (block 4.32, `ADR-0047`), are not sent either: the local run log replays the
+map exactly, and telemetry gains them only for a named learning question.
 
 Both positions are sent so a run can be rebuilt even when an event is lost.
 In the core's event stream both are `move` events; the field `source` (`manual` or `auto`)

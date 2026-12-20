@@ -124,9 +124,9 @@ func test_standing_walls_never_hide_chalk_or_the_route() -> void:
 	view.free()
 
 
-# Push review, 2026-12-19: every tile walked is remembered, however fast the walk is drawn,
-# and the lamp follows a hero that is not a child of the board.
-func test_the_lamp_remembers_every_tile_walked_and_follows_a_watched_hero() -> void:
+# Push review, 2026-12-19: the lamp follows a hero that is not a child of the board. Block
+# 4.32 (`ADR-0047`): what stays on the map is the core's, never the view's own memory.
+func test_the_lamp_follows_a_watched_hero_and_only_the_heros_map_stays() -> void:
 	var world := world_from(BRANCH_ROWS)
 	var board := WorldView.new()
 	board.tile_size = 10.0
@@ -137,10 +137,19 @@ func test_the_lamp_remembers_every_tile_walked_and_follows_a_watched_hero() -> v
 	board.watch_hero(hero)
 	var walk: Array[GridPos] = [GridPos.new(2, 1), GridPos.new(3, 1), GridPos.new(4, 1)]
 	hero.move_along(walk, 0.0)
-	assert_false(board.get_sight().is_hidden(Vector2i(3, 2)), "the branch passed at (3, 1)")
-	assert_true(board.get_sight().is_hidden(Vector2i(4, 3)), "never in reach")
 	board._process(0.0)
-	assert_false(board.get_sight().is_dimmed(Vector2i(5, 1)), "lit now: the lamp is at (4, 1)")
-	assert_true(board.get_sight().is_dimmed(Vector2i(2, 1)), "passed: remembered, dimmed")
+	assert_false(board.get_sight().is_hidden(Vector2i(5, 1)), "lit now: the lamp is at (4, 1)")
+	assert_true(board.get_sight().is_hidden(Vector2i(2, 1)), "the view remembers nothing")
+	board.learn_tiles([Vector2i(2, 1), Vector2i(3, 2)] as Array[Vector2i])
+	assert_true(board.get_sight().is_dimmed(Vector2i(2, 1)), "the map's tile: dimmed")
+	assert_true(board.get_sight().is_dimmed(Vector2i(3, 2)))
+	board.show_known({Vector2i(3, 2): HeroMap.KIND_FLOOR})
+	assert_true(board.get_sight().is_hidden(Vector2i(2, 1)), "the core's map replaces it")
+	assert_true(board.get_sight().is_dimmed(Vector2i(3, 2)))
+	# In the full map the map still grows, and shows once the lamp is back.
+	board.set_sight(Sight.new(Sight.Mode.FULL, Lamp.new(1)))
+	board.learn_tiles([Vector2i(6, 1)] as Array[Vector2i])
+	board.set_sight(Sight.new(Sight.Mode.LAMP_REMEMBERED, Lamp.new(1)))
+	assert_false(board.get_sight().is_hidden(Vector2i(6, 1)))
 	hero.free()
 	board.free()

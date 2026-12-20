@@ -1,8 +1,8 @@
 extends RefCounted
 class_name Sight
-## What the player sees of the maze (`ADR-0038`, a prototype for the owner): the whole map,
-## or only what the hero's lamp lights, remembered or not. A view matter only: the hero's
-## rules and the run do not change with it (core-rule 9).
+## What the player sees of the maze (`ADR-0038`, `ADR-0046`): the whole map, or the lamp,
+## remembered or not. The remembered tiles are the hero's map, kept in the core (`ADR-0047`);
+## the mode only decides what is drawn, never what the hero knows (core-rule 9).
 
 enum Mode {
 	## The whole maze, as before (`ADR-0011`).
@@ -37,18 +37,26 @@ func describe() -> String:
 	return "%s, %d" % [MODE_NAMES[mode], _lamp.radius]
 
 
-## The lamp is at `tile` now.
+## The lamp is at `tile` now: what it lights is drawn bright. It remembers nothing itself;
+## what stays on the map is the hero's map (`ADR-0047`), given by `learn` and `set_known`.
 func look_from(world: GridWorld, tile: Vector2i) -> void:
 	_lit = _lamp.lit_tiles(world, tile)
-	for lit_tile in _lit:
-		_seen[lit_tile] = true
 
 
-## Remembers what the lamp lights from a tile the hero walked through, without moving the
-## lamp there: the lamp moves with the drawing, memory with the walk.
-func remember_from(world: GridWorld, tile: Vector2i) -> void:
-	for lit_tile in _lamp.lit_tiles(world, tile):
-		_seen[lit_tile] = true
+## The hero's map learned these tiles (a `map_grew` event, shown as it plays back).
+func learn(tiles: Array[Vector2i]) -> void:
+	for tile in tiles:
+		_seen[tile] = true
+
+
+## The hero's map as the core holds it now, in place of what was shown.
+##
+## Args:
+##     known: The core's known tiles, as keys (`ManualPlay.get_known`).
+func set_known(known: Dictionary) -> void:
+	_seen = {}
+	for tile in known:
+		_seen[tile] = true
 
 
 ## Keeps what an earlier sight on the same run had seen, and its exit reveal, so changing

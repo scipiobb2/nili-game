@@ -117,9 +117,10 @@ func _process(_delta: float) -> void:
 	_follow_hero()
 
 
-## Follows a hero view: the lamp moves with it as it is drawn walking, and every tile it
-## walks through is remembered at once, however fast the walk is drawn (push review,
-## 2026-12-19). The scene's caller wires it once.
+## Follows a hero view: the lamp's bright light moves with it as it is drawn walking, and
+## every tile it walks through gets its crumb at once, however fast the walk is drawn (push
+## review, 2026-12-19). What stays on the map is the core's (`learn_tiles`, `show_known`).
+## The scene's caller wires it once.
 func watch_hero(hero: HeroView) -> void:
 	_hero = hero
 	hero.tiles_entered.connect(_on_hero_tiles_entered)
@@ -129,10 +130,19 @@ func _on_hero_tiles_entered(tiles: Array[Vector2i]) -> void:
 	for tile in tiles:
 		_crumbs[tile] = true
 	queue_redraw()
-	if _world == null or _sight.mode == Sight.Mode.FULL:
-		return
-	for tile in tiles:
-		_sight.remember_from(_world, tile)
+
+
+## The hero's map learned these tiles (a `map_grew` event as it plays back, `ADR-0047`), in
+## every sight mode; the mode decides what is drawn.
+func learn_tiles(tiles: Array[Vector2i]) -> void:
+	_sight.learn(tiles)
+	queue_redraw()
+
+
+## Shows the hero's map as the core holds it now: after a key move, a restart, a new maze or
+## a new reach, when nothing is playing back.
+func show_known(known: Dictionary) -> void:
+	_sight.set_known(known)
 	queue_redraw()
 
 

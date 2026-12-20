@@ -61,6 +61,11 @@ func _kinds(events: Array[RunEvent]) -> Array:
 	return kinds
 
 
+## The stream without the hero's map events (block 4.32); `test_hero_map.gd` covers those.
+func _without_map(events: Array[RunEvent]) -> Array[RunEvent]:
+	return events.filter(func(event: RunEvent): return event.kind != RunEvent.KIND_MAP_GREW)
+
+
 func test_facing_follows_every_attempt_even_a_bump():
 	var play := _play(false)
 	# ADR-0042: the start faces its first open way in up, right, down, left: right here.
@@ -764,7 +769,7 @@ func test_otherwise_skips_the_rest_of_a_chain_once_a_rule_holds():
 		)
 	)
 	play.run_rules()
-	var events := play.get_events().slice(1)
+	var events := _without_map(play.get_events()).slice(1)
 	assert_eq(
 		_kinds(events),
 		[
@@ -849,7 +854,7 @@ func test_a_chain_skips_every_later_elif_then_the_next_if_is_checked():
 		)
 	)
 	play.run_rules()
-	var events := play.get_events().slice(1)
+	var events := _without_map(play.get_events()).slice(1)
 	var trace := []
 	for event in events:
 		trace.append([event.kind, event.get_fields().get("rule", 0)])

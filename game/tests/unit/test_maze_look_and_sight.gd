@@ -45,6 +45,8 @@ func test_remembered_sight_dims_what_was_seen_and_reset_forgets_it() -> void:
 	var world := world_from(BRANCH_ROWS)
 	var sight := Sight.new(Sight.Mode.LAMP_REMEMBERED, Lamp.new(1))
 	sight.look_from(world, Vector2i(1, 1))
+	# What stays is the hero's map, from the core (`ADR-0047`).
+	sight.learn(_lit(world, Vector2i(1, 1)))
 	sight.look_from(world, Vector2i(5, 1))
 	assert_false(sight.is_hidden(Vector2i(1, 1)), "seen before stays on the map")
 	assert_true(sight.is_dimmed(Vector2i(1, 1)), "dimmed while unlit")
@@ -61,6 +63,7 @@ func test_a_new_sight_keeps_what_the_old_one_had_seen() -> void:
 	var world := world_from(BRANCH_ROWS)
 	var old := Sight.new(Sight.Mode.LAMP_REMEMBERED, Lamp.new(1))
 	old.look_from(world, Vector2i(1, 1))
+	old.learn(_lit(world, Vector2i(1, 1)))
 	var bigger := Sight.new(Sight.Mode.LAMP_REMEMBERED, Lamp.new(3))
 	bigger.carry_over(old)
 	bigger.look_from(world, Vector2i(5, 1))
@@ -322,6 +325,13 @@ func test_the_start_sight_comes_from_the_config() -> void:
 	assert_push_error("start_sight 3 is not a Sight row")
 	assert_eq(unknown.make_sight().mode, Sight.Mode.FULL)
 	unknown.free()
+
+
+## What a lamp of reach 1 lights from `tile`, as the hero's map would learn it.
+func _lit(world: GridWorld, tile: Vector2i) -> Array[Vector2i]:
+	var tiles: Array[Vector2i] = []
+	tiles.assign(Lamp.new(1).lit_tiles(world, tile).keys())
+	return tiles
 
 
 func _lab() -> MazeLab:

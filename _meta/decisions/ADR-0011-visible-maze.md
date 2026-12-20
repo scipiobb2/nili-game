@@ -7,7 +7,7 @@ date_added: 2026-12-03
 
 # ADR-0011: The player sees the whole maze; the hero senses only its neighbours
 
-> **Amended 2026-12-20 by `ADR-0046`:** the game opens in the remembered lamp; the full map is one click away. **To be superseded by `ADR-0047` when block 4.32 lands:** the hero's rules will read the map the lamp has shown, not only the neighbouring tiles. Until then the hero's senses are as below.
+> **Amended 2026-12-20 by `ADR-0046`:** the game opens in the remembered lamp; the full map is one click away. **Amended by `ADR-0047` (block 4.32, built 2026-12-20):** the hero keeps a map of what its lamp has shown, in the core. Its rules still sense only the neighbouring tiles until a card reads the map (blocks 4.33 and 4.26).
 
 **Decision.** Mazes are drawn whole, from above, like a maze-book page: the player can
 solve them by eye. The hero's rules, when they arrive, can sense only the tiles next to

@@ -190,7 +190,8 @@ func _initialize_world(seed_mode: int = SEED_NEW_LEVEL) -> void:
 	)
 	_world = _level_config.world_for(spec) if spec != null else _level_config.create_world()
 	_maze_spec = spec
-	_manual_play = ManualPlay.new(_world, MovementService.new())
+	# The lamp's size in the lab is the hero's reach (`ADR-0047`).
+	_manual_play = ManualPlay.new(_world, MovementService.new(), _maze_lab.get_lamp_radius())
 	_manual_play.set_random_seed(_maze_seed)
 	_manual_play.set_rules(_rule_book)
 	if program_config == null:
@@ -203,6 +204,7 @@ func _initialize_world(seed_mode: int = SEED_NEW_LEVEL) -> void:
 	_forward_events()
 
 	_world_view.set_world(_world)
+	_world_view.show_known(_manual_play.get_known())
 	if spec != null:
 		_maze_lab.show_maze(_world, spec.maze_seed)
 	_stop_pass()
@@ -290,6 +292,8 @@ func _on_move_attempted(direction: Vector2i) -> void:
 	var from := _manual_play.get_current_position()
 	var result := _manual_play.try_move(direction)
 	_forward_events()
+	# A key move is shown at once, so the hero's map is too (`ADR-0047`).
+	_world_view.show_known(_manual_play.get_known())
 	# A bump turns the hero too (`ADR-0010`), so the nose follows before either branch.
 	_hero_view.set_facing(_manual_play.get_facing())
 	_log_strip.add_move(direction, result.is_moved(), 0)
@@ -363,6 +367,7 @@ func _step_seconds() -> float:
 ## nothing too, and the hero waits for the player.
 func _play_pass(events: Array[RunEvent]) -> void:
 	_is_playing_pass = true
+	_maze_lab.set_lamp_waiting(true)
 	_rule_panel.set_locked(true)
 	var generation := _pass_generation
 	var changes := 0
@@ -447,6 +452,14 @@ func _play_pass(events: Array[RunEvent]) -> void:
 				)
 			RunEvent.KIND_GOAL_REACHED:
 				_log_strip.add_goal()
+			RunEvent.KIND_MAP_GREW:
+				# The tiles join the map with the move that found them, not from the end of the
+				# pass (`ADR-0047`, `ADR-0030`). Not a step of its own.
+				var learned: Array[Vector2i] = []
+				for tile in fields["tiles"]:
+					learned.append(Vector2i(tile["x"], tile["y"]))
+				_world_view.learn_tiles(learned)
+				continue
 			_:
 				continue
 		if _step_seconds() > 0.0 and is_inside_tree():
@@ -465,6 +478,7 @@ func _play_pass(events: Array[RunEvent]) -> void:
 	_rule_panel.end_checks()
 	_rule_panel.show_pass(0, 0)
 	_is_playing_pass = false
+	_maze_lab.set_lamp_waiting(false)
 	_rule_panel.set_locked(false)
 	if _go_changes == 0:
 		_log_strip.mark_last_go_empty()
@@ -494,6 +508,8 @@ func _play_pass(events: Array[RunEvent]) -> void:
 func _stop_pass() -> void:
 	_pass_generation += 1
 	_is_playing_pass = false
+	if _maze_lab != null:
+		_maze_lab.set_lamp_waiting(false)
 	_set_queued(0)
 	_shown_chalk.clear()
 	_world_view.set_chalk(_shown_chalk)
@@ -541,6 +557,7 @@ func _reset_run() -> void:
 	_world_view.clear_crumbs()
 	_sync_hero_to_state()
 	_world_view.reset_sight()
+	_world_view.show_known(_manual_play.get_known())
 
 
 ## The maze lab changed the difficulty: the same seed, made again at the new difficulty.
@@ -724,6 +741,9 @@ func _log_run(events: Array[RunEvent]) -> void:
 ## What names the maze of this run in its log.
 func _run_header() -> Dictionary:
 	var header := {"level_id": _level_id(), "maze_seed": _maze_seed}
+	# The lamp's reach at the run's start (block 4.32); later changes are events in the log.
+	if _manual_play != null:
+		header["reach"] = _manual_play.get_reach()
 	if _maze_spec != null:
 		header["maze_cols"] = _maze_spec.cols
 		header["maze_rows"] = _maze_spec.rows
@@ -1111,7 +1131,7 @@ func _build_maze_lab() -> void:
 	_maze_lab.size_changed.connect(_rebuild_maze.unbind(1))
 	_maze_lab.new_maze_requested.connect(_new_lab_maze)
 	_maze_lab.style_changed.connect(_on_lab_style_changed)
-	_maze_lab.sight_changed.connect(_world_view.set_sight)
+	_maze_lab.sight_changed.connect(_on_lab_sight_changed)
 	# The game opens in the lab's start sight, the remembered lamp (`ADR-0046`).
 	_world_view.set_sight(_maze_lab.make_sight())
 	_maze_lab.view_changed.connect(_on_lab_view_changed)
@@ -1122,6 +1142,18 @@ func _build_maze_lab() -> void:
 	$HUD.add_child(_maze_3d)
 	$HUD.move_child(_maze_3d, 0)
 	$HUD.add_child(_maze_lab)
+
+
+## A new sight from the lab. Its mode only changes the drawing; its lamp size is the hero's
+## reach (`ADR-0047`), changed in the core between Gos (the lab waits during a Go).
+func _on_lab_sight_changed(sight: Sight) -> void:
+	_world_view.set_sight(sight)
+	if _manual_play == null:
+		return
+	var reach := _maze_lab.get_lamp_radius()
+	if reach != _manual_play.get_reach() and _manual_play.set_reach(reach):
+		_forward_events()
+		_world_view.show_known(_manual_play.get_known())
 
 
 func _on_lab_style_changed(style: MazeStyle) -> void:

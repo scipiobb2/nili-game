@@ -180,7 +180,10 @@ func _use(world: GridWorld, seed: int, header: Dictionary = {}) -> void:
 	_header = header
 	_world = world
 	_seed = seed
-	_play = ManualPlay.new(world, MovementService.new())
+	# The same reach as the maze she came from, so its log header tells the truth (block
+	# 4.32). The tab still draws the full map (`ADR-0046`).
+	var reach := int(header.get("reach", ManualPlay.DEFAULT_REACH))
+	_play = ManualPlay.new(world, MovementService.new(), reach)
 	_play.set_random_seed(seed)
 	_play.set_round_limit(_round_limit)
 	_play.set_rules(_book)

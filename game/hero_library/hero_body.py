@@ -85,11 +85,45 @@ class Maze:
                     goal = (x, y)
         return cls(len(rows[0]), len(rows), walls, goal), start
 
+    def is_inside(self, tile: Tile) -> bool:
+        """Whether `tile` is inside the grid."""
+        x, y = tile
+        return 0 <= x < self.width and 0 <= y < self.height
+
     def is_open(self, tile: Tile) -> bool:
         """Whether `tile` is inside the grid and not a wall."""
-        x, y = tile
-        inside = 0 <= x < self.width and 0 <= y < self.height
-        return inside and tile not in self.walls
+        return self.is_inside(tile) and tile not in self.walls
+
+    def kind_of(self, tile: Tile) -> str:
+        """What a tile is, as the hero's map names it: "wall", "exit" or "floor"."""
+        if tile in self.walls:
+            return "wall"
+        return "exit" if tile == self.goal else "floor"
+
+    def lit_from(self, tile: Tile, reach: int) -> set[Tile]:
+        """What a lamp at `tile` lights, as the game's `Lamp` does: every open tile within
+        `reach` steps of walking, and every wall inside the grid touching one, corners
+        included.
+        """
+        walk = {tile: 0}
+        frontier = [tile]
+        while frontier:
+            here = frontier.pop(0)
+            if walk[here] == reach:
+                continue
+            for way in (UP, RIGHT, DOWN, LEFT):
+                there = (here[0] + way[0], here[1] + way[1])
+                if there not in walk and self.is_open(there):
+                    walk[there] = walk[here] + 1
+                    frontier.append(there)
+        lit = set(walk)
+        for x, y in walk:
+            for dx in (-1, 0, 1):
+                for dy in (-1, 0, 1):
+                    side = (x + dx, y + dy)
+                    if self.is_inside(side) and side in self.walls:
+                        lit.add(side)
+        return lit
 
 
 class HeroBody:
@@ -106,12 +140,16 @@ class HeroBody:
     # The game's order (`RuleRunner.WAY_ORDER`): a roll's number means the same way in both.
     DIRECTIONS = (UP, RIGHT, DOWN, LEFT)
 
-    def __init__(self, maze: Maze, start: Tile, round_limit: int, seed: int = 0) -> None:
+    def __init__(
+        self, maze: Maze, start: Tile, round_limit: int, seed: int = 0, reach: int = 2
+    ) -> None:
         """Args:
         maze: The maze the hero walks.
         start: Where the hero starts.
         round_limit: The most rounds a "repeat until stuck" loop runs (`ADR-0024`).
         seed: The maze's seed, which starts the dice (block 4.22).
+        reach: How many steps of walking the hero's lamp lights (block 4.32); 2 as the
+            game's `ManualPlay.DEFAULT_REACH`.
         """
         self.maze = maze
         self._dice = Dice(seed)
@@ -128,6 +166,36 @@ class HeroBody:
         self._changes = 0
         self._changes_at_round_start = 0
         self._rounds = 0
+        # The hero's map (block 4.32, ADR-0047): each tile the lamp has lit, and its kind.
+        self.reach = reach
+        self._known: dict[Tile, str] = {}
+        self._light()
+
+    def _light(self) -> None:
+        """The lamp lights from where the hero stands; the tiles it newly shows are one
+        "know" effect, none when nothing is new, as the game's `map_grew` event.
+        """
+        lit = self.maze.lit_from(self.position, self.reach)
+        # By row, then column, as the game's `HeroMap.reads_before`.
+        added = sorted((tile for tile in lit if tile not in self._known), key=lambda t: (t[1], t[0]))
+        if not added:
+            return
+        for tile in added:
+            self._known[tile] = self.maze.kind_of(tile)
+        listed = ", ".join(f"({x}, {y}) {self._known[(x, y)]}" for x, y in added)
+        self.effects.append(f"know {listed}")
+
+    def set_reach(self, reach: int) -> None:
+        """Changes the lamp's reach between Gos, then lights from where the hero stands."""
+        if reach == self.reach:
+            return
+        self.reach = reach
+        self.effects.append(f"reach {reach}")
+        self._light()
+
+    def knows(self) -> dict[Tile, str]:
+        """A copy of the hero's map: each known tile and its kind."""
+        return dict(self._known)
 
     def _next(self, way: Way) -> Tile:
         return (self.position[0] + way[0], self.position[1] + way[1])
@@ -164,6 +232,7 @@ class HeroBody:
         self._way_back = (-way[0], -way[1])
         self._visits[self.position] = self._visits.get(self.position, 0) + 1
         self.effects.append(f"move {WAY_NAMES[way]} ({self.position[0]}, {self.position[1]})")
+        self._light()
 
     def chalk(self) -> None:
         """Marks the hero's tile, unless it is marked already or is the goal."""

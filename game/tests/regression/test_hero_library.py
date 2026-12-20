@@ -41,9 +41,14 @@ class LibraryRun:
     def effects(self) -> list[str]:
         """Plays the hand moves, then each Go's program text, and returns the effects."""
         maze, start = hero_body.Maze.from_rows(self.run["maze"])
-        hero = self.hero_class(maze, start, self.run["round_limit"], self.run.get("seed", 0))
+        hero = self.hero_class(
+            maze, start, self.run["round_limit"], self.run.get("seed", 0), self.run["reach"]
+        )
         for key in self.run["keys"]:
             hero.move(WAYS[key])
+        # A reach change between the hand moves and the Gos (block 4.32).
+        if "reach_before_gos" in self.run:
+            hero.set_reach(self.run["reach_before_gos"])
         for _ in range(self.run["gos"]):
             hero.new_go()
             try:
@@ -82,8 +87,10 @@ class HeroLibraryTest(unittest.TestCase):
                 maze, start = hero_body.Maze.from_rows(["G.#", ".S.", "..."])
                 hero = importlib.import_module(level).Hero(maze, start, 1)
                 exec(line + "  # bonk\n# goal reached", {"hero": hero})
+                # The lamp's "know" effects are the map's (block 4.32), checked by the runs.
+                moves = [e for e in hero.effects if not e.startswith("know ")]
                 with self.subTest(level=level, line=line):
-                    self.assertEqual(hero.effects, [effect])
+                    self.assertEqual(moves, [effect])
 
     def test_the_dice_match_the_game_and_the_way_order_is_shared(self) -> None:
         # The first rolls of seed 7 on 2, 3 and 4 sides, as the game's `Dice` gives them

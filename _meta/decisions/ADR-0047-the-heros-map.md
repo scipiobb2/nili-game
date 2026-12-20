@@ -28,8 +28,22 @@ and what it is after each event (`ADR-0031` widened). The order and the checks a
 "whether the hero's rules may read what the player has seen": yes, because the two are the
 same map.
 
-Until block 4.32 is built, today's behaviour holds: the lamp is drawing only and the rules
-sense only the neighbouring tiles (`ADR-0011`, `ADR-0038`).
+Built in block 4.32, 2026-12-20. No card reads the map yet: the rules still sense only the
+neighbouring tiles until blocks 4.33 and 4.26.
+
+How block 4.32 built it, taken on recommendation (owner to review):
+- `HeroMap` (entities) holds each known tile and its kind: floor, wall or exit.
+- Two core events: `map_grew` (cause start, move or reach, and each new tile as x, y and
+  kind, sorted by row then column) and `reach_changed` (the new reach). A move's
+  `map_grew` comes right after the `move` and before `goal_reached`.
+- `ManualPlay` takes the reach when it is made (2 when none is named, the lab's starting
+  size) and refuses a new one while a Go is running; the lab's lamp sizes and `L` wait
+  while a Go plays back.
+- The editor's Test tab runs with the reach of the maze she came from, so its log's header
+  is true; it still draws the full map (`ADR-0046`).
+- In the Python check each map change is a "know" effect naming every new tile and its
+  kind, and a reach change a "reach" effect; two stored cases exercise a reach of 1 then 3
+  and a lamp that finds the exit.
 
 **Why.** Since `ADR-0046` the player sees the remembered lamp. If the hero knew less (its
 four neighbours), the memory and looking cards would have nothing on screen to point at.

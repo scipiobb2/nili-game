@@ -31,6 +31,17 @@ const KIND_LOOP_LIMIT_REACHED := "loop_limit_reached"
 const KIND_WAY_PICKED := "way_picked"
 ## A rule turned the hero a quarter turn without moving it (block 4.25).
 const KIND_TURNED := "turned"
+## The hero's map learned tiles (block 4.32, `ADR-0047`): why, and each new tile with its
+## kind. Stays in the core's stream and the run logs; telemetry does not send it.
+const KIND_MAP_GREW := "map_grew"
+## The lamp's reach changed between Gos (block 4.32). Stays in the core's stream and the
+## run logs.
+const KIND_REACH_CHANGED := "reach_changed"
+
+## Why the map grew: the run's start, a move that landed, a larger reach.
+const MAP_CAUSE_START := "start"
+const MAP_CAUSE_MOVE := "move"
+const MAP_CAUSE_REACH := "reach"
 
 const SOURCE_MANUAL := "manual"
 const SOURCE_AUTO := "auto"
@@ -164,6 +175,26 @@ static func turned(rule_number: int, action: String, facing: Vector2i) -> RunEve
 	return RunEvent.new(
 		KIND_TURNED, {"rule": rule_number, "side": side, "facing": direction_name(facing)}
 	)
+
+
+## Builds the event of the map learning tiles.
+##
+## Args:
+##     cause: `MAP_CAUSE_START`, `MAP_CAUSE_MOVE` or `MAP_CAUSE_REACH`.
+##     tiles: The tiles newly known, in `HeroMap.reads_before` order.
+##     kinds: The map's kinds by tile (`HeroMap.get_known`), to name what each is.
+## Returns:
+##     A `map_grew` event listing each tile as x, y and kind.
+static func map_grew(cause: String, tiles: Array[Vector2i], kinds: Dictionary) -> RunEvent:
+	var listed := []
+	for tile in tiles:
+		listed.append({"x": tile.x, "y": tile.y, "kind": kinds[tile]})
+	return RunEvent.new(KIND_MAP_GREW, {"cause": cause, "tiles": listed})
+
+
+## The lamp's reach is `reach` steps of walking from now on (block 4.32).
+static func reach_changed(reach: int) -> RunEvent:
+	return RunEvent.new(KIND_REACH_CHANGED, {"reach": reach})
 
 
 static func loop_limit_reached(rounds: int) -> RunEvent:

@@ -697,13 +697,15 @@ func test_the_test_run_has_its_own_log_and_id() -> void:
 		JSON.stringify(JSON.parse_string(JSON.stringify(game_root._run_header())), "", true),
 		"every field that replays the maze"
 	)
-	# The run's start, the program as the Code view prints it, then every other event.
+	# The run's start and the lamp's first light (block 4.32), the program as the Code view
+	# prints it, then every other event.
 	var events := test._play.get_events()
-	var expected: Array[String] = [events[0].to_json()]
+	assert_eq(events[1].kind, RunEvent.KIND_MAP_GREW)
+	var expected: Array[String] = [events[0].to_json(), events[1].to_json()]
 	expected.append(
 		JSON.stringify({"kind": "program", "code": game_root._rule_book.to_python()}, "", true)
 	)
-	for event in events.slice(1):
+	for event in events.slice(2):
 		expected.append(event.to_json())
 	assert_eq(Array(lines.slice(1)), expected, "the program, then every event of the run")
 	assert_eq(FileAccess.get_file_as_string(maze_path), maze_before, "the maze's log is untouched")

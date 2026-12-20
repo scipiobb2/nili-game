@@ -30,10 +30,13 @@ func _conditions(book: RuleBook) -> Array:
 	return names
 
 
+## The kinds of the events, leaving out the hero's map events (block 4.32), which
+## `test_hero_map.gd` covers: these tests are about blocks.
 func _kinds(events: Array[RunEvent]) -> Array:
 	var kinds := []
 	for event in events:
-		kinds.append(event.kind)
+		if event.kind != RunEvent.KIND_MAP_GREW:
+			kinds.append(event.kind)
 	return kinds
 
 

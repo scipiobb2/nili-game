@@ -59,6 +59,8 @@ var _maze_seed := 0
 var _style_index := 0
 var _sight_index := 0
 var _lamp_index := 1
+## Whether a Go is playing, so the lamp's size waits (block 4.32).
+var _lamp_waiting := false
 var _view_index := 0
 var _view_buttons: Array[Button] = []
 var _compass: ViewCompass
@@ -269,10 +271,25 @@ func choose_sight(index: int) -> void:
 	sight_changed.emit(make_sight())
 
 
+## A new lamp size, which is the hero's reach too (`ADR-0047`): it waits while a Go plays.
 func choose_lamp(index: int) -> void:
+	if _lamp_waiting:
+		return
 	_lamp_index = posmod(index, _config.lamp_radii.size())
 	_refresh()
 	sight_changed.emit(make_sight())
+
+
+## The lamp's size now, in steps of walking: the hero's reach.
+func get_lamp_radius() -> int:
+	return _config.lamp_radii[_lamp_index]
+
+
+## While a Go plays, the lamp sizes and `L` wait (block 4.32): the reach changes only
+## between Gos, so a run and its replay light the same tiles.
+func set_lamp_waiting(waiting: bool) -> void:
+	_lamp_waiting = waiting
+	_refresh()
 
 
 ## Another angle (`ADR-0039`) or the 3D peek. The compass beside the "Maze lab" button shows
@@ -554,7 +571,9 @@ func _refresh() -> void:
 		_mark(_sight_buttons[index], SIGHT_LABELS[index], index == _sight_index)
 	for index in _lamp_buttons.size():
 		_mark(_lamp_buttons[index], str(_config.lamp_radii[index]), index == _lamp_index)
-		_lamp_buttons[index].disabled = SIGHT_ORDER[_sight_index] == Sight.Mode.FULL
+		_lamp_buttons[index].disabled = (
+			SIGHT_ORDER[_sight_index] == Sight.Mode.FULL or _lamp_waiting
+		)
 	for index in _view_buttons.size():
 		_mark(_view_buttons[index], VIEW_LABELS[index], index == _view_index)
 		# The bear walks in pixels; a new angle mid-walk would send it to old positions

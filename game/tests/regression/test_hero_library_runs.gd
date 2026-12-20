@@ -15,6 +15,8 @@ const GOLDEN_PATH := "res://tests/regression/golden/hero_library_runs.json"
 ## The round limit of every stored case: fixed here, not read from the game's config, so
 ## a change of the setting never rewrites the stored runs (a fixture, not the live game).
 const CASE_ROUND_LIMIT := 30
+## The lamp's reach of a case that names none (block 4.32): fixed here for the same reason.
+const CASE_REACH := 2
 const REGENERATE_ENV := "NILI_REGENERATE_GOLDEN"
 const GENERATED_BY := "tests/regression/test_hero_library_runs.gd with NILI_REGENERATE_GOLDEN=1; do not edit"
 
@@ -87,7 +89,8 @@ func test_every_case_has_effects():
 func _run(case: Dictionary, round_limit: int) -> Dictionary:
 	assert_eq(_maze_problem(case["maze"]), "", "%s: a clear maze" % case["name"])
 	var parsed := _world_from_rows(case["maze"])
-	var play := ManualPlay.new(parsed["world"], MovementService.new())
+	var reach := int(case.get("reach", CASE_REACH))
+	var play := ManualPlay.new(parsed["world"], MovementService.new(), reach)
 	play.set_round_limit(round_limit)
 	# The dice's seed (block 4.22); 0 when the case names none.
 	var seed := int(case.get("seed", 0))
@@ -96,20 +99,26 @@ func _run(case: Dictionary, round_limit: int) -> Dictionary:
 	play.set_rules(book)
 	for key in case["keys"]:
 		play.try_move(RunEvent.direction_vector(key))
+	if case.has("reach_before_gos"):
+		assert_true(play.set_reach(int(case["reach_before_gos"])), "between Gos")
 	for go in int(case["gos"]):
 		play.run_rules()
 		while play.has_passes_left():
 			play.run_next_pass()
-	return {
+	var run := {
 		"name": case["name"],
 		"maze": case["maze"],
 		"seed": seed,
+		"reach": reach,
 		"keys": case["keys"],
 		"gos": int(case["gos"]),
 		"round_limit": round_limit,
 		"program": book.to_python(),
 		"effects": _effects(play.get_events()),
 	}
+	if case.has("reach_before_gos"):
+		run["reach_before_gos"] = int(case["reach_before_gos"])
+	return run
 
 
 ## The case's program: its blocks (`ADR-0044`), or one block from its rules and loop.
@@ -156,6 +165,15 @@ func _effects(events: Array[RunEvent]) -> Array:
 				effects.append("chalk (%d, %d)" % [fields["tile"]["x"], fields["tile"]["y"]])
 			RunEvent.KIND_TURNED:
 				effects.append("face %s" % fields["facing"])
+			# The hero's map (block 4.32): every new tile and what it is, so a library that
+			# forgets a tile or names it wrong fails.
+			RunEvent.KIND_MAP_GREW:
+				var listed := []
+				for tile in fields["tiles"]:
+					listed.append("(%d, %d) %s" % [tile["x"], tile["y"], tile["kind"]])
+				effects.append("know %s" % ", ".join(listed))
+			RunEvent.KIND_REACH_CHANGED:
+				effects.append("reach %d" % fields["reach"])
 	return effects
 
 

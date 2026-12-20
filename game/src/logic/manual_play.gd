@@ -52,13 +52,24 @@ var _round_limit := 0
 ## so "Play again" makes the same picks (core-rule 9, block 4.22).
 var _random_seed := 0
 var _dice := Dice.new(0)
+## The lamp's reach when the caller names none: the maze lab's starting lamp size (2 in
+## `config/maze.tres`, `lamp_radii`). The game passes the lab's size; tests may rely on this.
+const DEFAULT_REACH := 2
+## The hero's map (block 4.32, `ADR-0047`): what its lamp has lit this run. The lamp's reach
+## is part of the run; it changes only between Gos.
+var _reach := DEFAULT_REACH
+var _lamp := Lamp.new(DEFAULT_REACH)
+var _map := HeroMap.new()
 
 
-func _init(world: GridWorld, movement_service: MovementService):
+func _init(world: GridWorld, movement_service: MovementService, reach: int = DEFAULT_REACH):
 	assert(world != null, "ManualPlay requires a world")
 	assert(movement_service != null, "ManualPlay requires a movement_service")
+	assert(reach >= 0, "A lamp's reach is at least 0")
 	_world = world
 	_movement_service = movement_service
+	_reach = reach
+	_lamp = Lamp.new(reach)
 	_start_position = GridPos.new(world.start.x, world.start.y)
 	_current_position = GridPos.new(_start_position.x, _start_position.y)
 	assert(
@@ -318,9 +329,51 @@ func _apply_move(direction: Vector2i, rule_number: int) -> MoveResult:
 		_current_position = GridPos.new(result.destination.x, result.destination.y)
 		_way_back = -direction
 		_crumbs.drop(Vector2i(_current_position.x, _current_position.y))
+		# The lamp lights from the new tile before the goal is announced, so a replay shows
+		# the exit known when the hero stands on it.
+		_light(RunEvent.MAP_CAUSE_MOVE)
 		if is_at_goal():
 			_events.append(RunEvent.goal_reached(_moves_in_run))
 	return result
+
+
+## Changes the lamp's reach (block 4.32): only between Gos, so a run and its replay light the
+## same tiles at the same moment (core-rule 9). A new reach is a `reach_changed` event, then
+## the lamp lights from where the hero stands. A smaller reach forgets nothing.
+##
+## Args:
+##     reach: Steps of walking the lamp lights, at least 0.
+## Returns:
+##     False while a Go is running, and nothing changes; true otherwise.
+func set_reach(reach: int) -> bool:
+	assert(reach >= 0, "A lamp's reach is at least 0")
+	if _go_running:
+		return false
+	if reach == _reach:
+		return true
+	_reach = reach
+	_lamp = Lamp.new(reach)
+	_events.append(RunEvent.reach_changed(reach))
+	_light(RunEvent.MAP_CAUSE_REACH)
+	return true
+
+
+func get_reach() -> int:
+	return _reach
+
+
+## A copy of the hero's map: each known tile (`Vector2i`) and its kind (`HeroMap`).
+func get_known() -> Dictionary:
+	return _map.get_known()
+
+
+## The lamp lights from where the hero stands; the tiles it newly shows become one
+## `map_grew` event, none when nothing is new.
+func _light(cause: String) -> void:
+	var here := Vector2i(_current_position.x, _current_position.y)
+	var added := _map.learn(_world, _lamp.lit_tiles(_world, here))
+	if not added.is_empty():
+		_events.append(RunEvent.map_grew(cause, added, _map.get_known()))
 
 
 ## Puts the hero back on the start tile and begins a new run in the event stream.
@@ -360,3 +413,6 @@ func _start_run(entry: String) -> void:
 	_crumbs.clear()
 	_crumbs.drop(Vector2i(_current_position.x, _current_position.y))
 	_events.append(RunEvent.run_started(_world, entry))
+	# A new run starts an empty map, lit from the start with the reach in use.
+	_map.clear()
+	_light(RunEvent.MAP_CAUSE_START)

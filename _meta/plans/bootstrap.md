@@ -11,7 +11,7 @@ date_added: 2026-12-02
 
 | | |
 |---|---|
-| Phase | 0–3 done (3.4 parked, `ADR-0009`). Phase 4: experiments E1–E3 and rule cards built on 2026-12-03; execution model designed 2026-12-04 (`ADR-0013` to `ADR-0018`); 4.1k and 4.1l built 2026-12-04; outer-loop `/design` closed 2026-12-07 (`ADR-0021`, `ADR-0022`, review dispositioned); 4.1r, 4.1s, 4.1t, 4.1h and 4.1u built 2026-12-07; pushed up to `26a9ed9` 2026-12-08; 4.1v and 4.1w built 2026-12-07; Phase 6 done 2026-12-08; 4.1m, 4.1n, 4.1o, 4.1p, 4.1q, 4.6 and 4.7 built 2026-12-08; pushed up to `1b208d7` 2026-12-09; 4.8, 4.9 and 4.10 (the maze's difficulty, looks and lamp), 4.13 and 4.14 (the maze lab's buttons, new maze and sizes) built 2026-12-19; 4.15 (a look-back "missed" mark) put on the backlog; 4.18 and 4.19 (view angles, 3D peek) built and 4.16 (the capabilities catalogue) done 2026-12-19; the owner chose the capabilities roadmap (`ADR-0040`); 4.21 to 4.25 (the editor at scale and four capabilities) built 2026-12-19 (`ADR-0041`, `ADR-0042`). The owner played the editor and asked for its own screen with repeat blocks (`ADR-0043`). 4.21d (the editor screen's design) and 4.21e (its build) done 2026-12-19 (`ADR-0044`). 4.21f (the Test tab) and 4.21g (one layout, the program on the panel) done 2026-12-20 (`ADR-0045`), with the owner's additions (top-bar name and Save, speed, Step, Stop, the test run's log); pushed 2026-12-20 after three Codex push reviews. On 2026-12-20 the owner checked the editor screen ("it seems okay") and made the remembered lamp the normal mode (`ADR-0046`), which unblocks 4.20 and 4.26. Same day: 4.31 (the lamp as the default) and 4.29b (the previous run's id) built, the editor play check's new steps run, and 4.20 designed (`ADR-0047` to `ADR-0049`). Next: 4.32 (the hero's map in the core). Still waiting: the owner's play of 4.1u to 4.1w, the "too late" mark and the maze lab (4.12) |
+| Phase | 0–3 done (3.4 parked, `ADR-0009`). Phase 4: experiments E1–E3 and rule cards built on 2026-12-03; execution model designed 2026-12-04 (`ADR-0013` to `ADR-0018`); 4.1k and 4.1l built 2026-12-04; outer-loop `/design` closed 2026-12-07 (`ADR-0021`, `ADR-0022`, review dispositioned); 4.1r, 4.1s, 4.1t, 4.1h and 4.1u built 2026-12-07; pushed up to `26a9ed9` 2026-12-08; 4.1v and 4.1w built 2026-12-07; Phase 6 done 2026-12-08; 4.1m, 4.1n, 4.1o, 4.1p, 4.1q, 4.6 and 4.7 built 2026-12-08; pushed up to `1b208d7` 2026-12-09; 4.8, 4.9 and 4.10 (the maze's difficulty, looks and lamp), 4.13 and 4.14 (the maze lab's buttons, new maze and sizes) built 2026-12-19; 4.15 (a look-back "missed" mark) put on the backlog; 4.18 and 4.19 (view angles, 3D peek) built and 4.16 (the capabilities catalogue) done 2026-12-19; the owner chose the capabilities roadmap (`ADR-0040`); 4.21 to 4.25 (the editor at scale and four capabilities) built 2026-12-19 (`ADR-0041`, `ADR-0042`). The owner played the editor and asked for its own screen with repeat blocks (`ADR-0043`). 4.21d (the editor screen's design) and 4.21e (its build) done 2026-12-19 (`ADR-0044`). 4.21f (the Test tab) and 4.21g (one layout, the program on the panel) done 2026-12-20 (`ADR-0045`), with the owner's additions (top-bar name and Save, speed, Step, Stop, the test run's log); pushed 2026-12-20 after three Codex push reviews. On 2026-12-20 the owner checked the editor screen ("it seems okay") and made the remembered lamp the normal mode (`ADR-0046`), which unblocks 4.20 and 4.26. Same day: 4.31 (the lamp as the default) and 4.29b (the previous run's id) built, the editor play check's new steps run, and 4.20 designed (`ADR-0047` to `ADR-0049`). Then 4.32 (the hero's map in the core) built. Next: 4.33 ("the exit is known", "head for the exit"). Still waiting: the owner's play of 4.1u to 4.1w, the "too late" mark and the maze lab (4.12) |
 | Working mode | Plan-wide `auto-start` since 2026-12-02 and backlog mode since 2026-12-08, both the owner's; what each allows and where each still stops is `vector-protocol.md`, Two shortcuts. Decisions taken on recommendation are listed below |
 | Where to work | `~/claude_projects/Nili game/`. Open sessions here and run `/start` |
 | Old folder | `~/PycharmProjects/nili-game` is the pre-scaffold clone. Not used any more; the owner may delete it once this folder is confirmed |
@@ -600,7 +600,7 @@ in brackets.
   fail on planted breaks. Maze and editor play checks run, the editor's Test, Step and
   Switch steps for the first time
   (`game/tests/visual/records/2026-12-20-lamp-default-and-editor.md`).
-- [ ] 4.32 `/build` the hero's map in the core (`ADR-0047`;
+- [x] 4.32 `/build` the hero's map in the core (`ADR-0047`;
   `design/exploring-in-the-dark.md`, section 1): the tiles the lamp has lit, kept per run
   beside the breadcrumbs, changed only by ordered core events that name the tiles they made
   known (the run's start, each move that lands, a reach change, restart). The reach in the
@@ -609,6 +609,16 @@ in brackets.
   mode's own rule decides what is drawn. Both hero libraries keep the same map, with stored
   cases comparing every known tile and what it is (floor, wall, exit) after
   each event. No new card. Before 4.33, 4.26, 4.34 and 4.35.
+  Done 2026-12-20: `HeroMap`; `map_grew` and `reach_changed` events; `ManualPlay` takes the
+  reach and refuses a change during a Go; `Sight` draws the core's map (`learn`,
+  `set_known`) and no longer remembers on its own; the playback learns tiles with their
+  move; the lab's sizes and `L` wait during a Go; the reach in the run log's header; the
+  Test tab uses the maze's reach. Python: the same lamp and map in `hero_body.py`, "know"
+  and "reach" effects, two new stored cases (35). 377 tests; planted breaks seen to fail
+  (a wall stored as floor, a forgotten corner wall, no light on a move, a reach change
+  during a Go, the playback not learning, the lab not waiting). Goldens regenerated (map
+  events only). Play checks: `game/tests/visual/records/2026-12-20-hero-map.md`. Details
+  taken on recommendation are in `ADR-0047`.
 - [ ] 4.33 `/build` "the exit is known" and "head for the exit": one step each time the
   action runs, along the shortest way over known floor; chalk is a wall; may go back the way
   it came; ties up, right, down, left; no route, no move
@@ -765,7 +775,7 @@ weighed; the owner reviews them together and may reverse any.
   without loop cards, removed programs kept, telemetry's `blocks`, the test maze's tab
   (block 4.21d).
 - `ADR-0046`: the first rungs keep the full map once 4.1x marks them, until then the game launches in the lamp and changing levels keeps the chosen sight; the lamp's size stays the lab's default; one `start_sight` setting; the Test tab keeps the full map (block 4.31).
-- `ADR-0047` to `ADR-0049` (block 4.20, 2026-12-20): the hero's map is what the lamp has
+- `ADR-0047` to `ADR-0049` (block 4.20, 2026-12-20; `ADR-0047`'s build details in block 4.32): the hero's map is what the lamp has
   shown and its reach is the range; the helper is a pet, not a spell; passage marks and
   Trémaux's cards instead of the owner's fire-once rule, the thread after. The build order
   4.32, 4.33, 4.26, 4.34, 4.35.

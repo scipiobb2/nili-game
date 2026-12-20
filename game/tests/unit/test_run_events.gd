@@ -9,6 +9,12 @@ func _play() -> ManualPlay:
 	return ManualPlay.new(world, MovementService.new())
 
 
+## The stream without the hero's map events (block 4.32), which `test_hero_map.gd` covers;
+## these tests are about everything else.
+func _core(events: Array[RunEvent]) -> Array[RunEvent]:
+	return events.filter(func(event: RunEvent): return event.kind != RunEvent.KIND_MAP_GREW)
+
+
 func _sorted_keys(event: RunEvent) -> Array:
 	var keys := event.get_fields().keys()
 	keys.sort()
@@ -16,7 +22,7 @@ func _sorted_keys(event: RunEvent) -> Array:
 
 
 func test_a_new_play_opens_a_run():
-	var events := _play().get_events()
+	var events := _core(_play().get_events())
 	assert_eq(events.size(), 1, "one event at the start")
 	assert_eq(events[0].kind, RunEvent.KIND_RUN_STARTED)
 	assert_eq(events[0].get_fields()["entry"], RunEvent.ENTRY_START)
@@ -28,7 +34,7 @@ func test_moves_record_both_positions_and_the_outcome():
 	var play := _play()
 	play.try_move(Vector2i.RIGHT)
 	play.try_move(Vector2i.DOWN)
-	var events := play.get_events()
+	var events := _core(play.get_events())
 
 	var moved: Dictionary = events[1].get_fields()
 	assert_eq(moved["sequence_index"], 0)
@@ -50,7 +56,7 @@ func test_reaching_the_goal_adds_goal_reached_with_steps():
 	play.try_move(Vector2i.UP)
 	play.try_move(Vector2i.RIGHT)
 	play.try_move(Vector2i.RIGHT)
-	var events := play.get_events()
+	var events := _core(play.get_events())
 	assert_eq(events.size(), 5, "start, three moves, goal")
 	assert_eq(events[1].get_fields()["blocked_reason"], "bounds")
 	assert_eq(events[4].kind, RunEvent.KIND_GOAL_REACHED)
@@ -62,7 +68,7 @@ func test_reset_starts_a_new_run_and_restarts_the_count():
 	play.try_move(Vector2i.RIGHT)
 	play.reset()
 	play.try_move(Vector2i.DOWN)
-	var events := play.get_events()
+	var events := _core(play.get_events())
 	assert_eq(events[2].kind, RunEvent.KIND_RUN_STARTED)
 	assert_eq(events[2].get_fields()["entry"], RunEvent.ENTRY_RESTART)
 	assert_eq(events[3].get_fields()["sequence_index"], 0, "count restarts with the run")
@@ -71,11 +77,11 @@ func test_reset_starts_a_new_run_and_restarts_the_count():
 
 func test_take_new_events_delivers_each_event_once():
 	var play := _play()
-	assert_eq(play.take_new_events().size(), 1, "the opening event")
+	assert_eq(_core(play.take_new_events()).size(), 1, "the opening event")
 	play.try_move(Vector2i.RIGHT)
-	assert_eq(play.take_new_events().size(), 1, "only the new move")
-	assert_eq(play.take_new_events().size(), 0, "nothing twice")
-	assert_eq(play.get_events().size(), 2, "the full stream is kept")
+	assert_eq(_core(play.take_new_events()).size(), 1, "only the new move")
+	assert_eq(_core(play.take_new_events()).size(), 0, "nothing twice")
+	assert_eq(_core(play.get_events()).size(), 2, "the full stream is kept")
 
 
 func test_the_same_moves_give_the_same_stream():
@@ -96,7 +102,7 @@ func test_field_names_are_fixed():
 	play.try_move(Vector2i.UP)
 	play.try_move(Vector2i.RIGHT)
 	play.try_move(Vector2i.RIGHT)
-	var events := play.get_events()
+	var events := _core(play.get_events())
 	assert_eq(_sorted_keys(events[0]), ["entry", "goal", "level_height", "level_width", "start"])
 	assert_eq(
 		_sorted_keys(events[1]),
@@ -111,12 +117,26 @@ func test_field_names_are_fixed():
 		]
 	)
 	assert_eq(_sorted_keys(events[4]), ["steps_taken"])
+	# Block 4.32: the map's events.
+	var map_event: RunEvent = play.get_events()[1]
+	assert_eq(map_event.kind, RunEvent.KIND_MAP_GREW)
+	assert_eq(_sorted_keys(map_event), ["cause", "tiles"])
+	var tile: Dictionary = map_event.get_fields()["tiles"][0]
+	var tile_keys := tile.keys()
+	tile_keys.sort()
+	assert_eq(tile_keys, ["kind", "x", "y"])
+	play.set_reach(3)
+	var reach_events := play.get_events().filter(
+		func(event: RunEvent): return event.kind == RunEvent.KIND_REACH_CHANGED
+	)
+	assert_eq(reach_events.size(), 1)
+	assert_eq(_sorted_keys(reach_events[0]), ["reach"])
 
 
 func test_invalid_offsets_are_named_invalid():
 	var play := _play()
 	play.try_move(Vector2i(1, 1))
-	var fields: Dictionary = play.get_events()[1].get_fields()
+	var fields: Dictionary = _core(play.get_events())[1].get_fields()
 	assert_eq(fields["direction"], "invalid")
 	assert_eq(fields["blocked_reason"], "unknown")
 
@@ -124,7 +144,7 @@ func test_invalid_offsets_are_named_invalid():
 func test_moves_record_their_source():
 	var play := _play()
 	play.try_move(Vector2i.RIGHT)
-	assert_eq(play.get_events()[1].get_fields()["source"], RunEvent.SOURCE_MANUAL)
+	assert_eq(_core(play.get_events())[1].get_fields()["source"], RunEvent.SOURCE_MANUAL)
 
 
 func test_rule_events_name_the_rule_that_caused_them():
@@ -136,9 +156,9 @@ func test_rule_events_name_the_rule_that_caused_them():
 	play.set_rules(book)
 	play.try_move(Vector2i.DOWN)
 	play.try_move(Vector2i.DOWN)
-	play.take_new_events()
+	_core(play.take_new_events())
 	play.run_rules()
-	var events := play.take_new_events()
+	var events := _core(play.take_new_events())
 	var kinds := []
 	for event in events:
 		kinds.append(event.kind)

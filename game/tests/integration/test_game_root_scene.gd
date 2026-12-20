@@ -248,6 +248,75 @@ func test_key_presses_wait_and_go_presses_queue_during_a_playback():
 	)
 
 
+# Block 4.32 (`ADR-0047`): the lamp's size is the hero's reach; it waits while a Go plays and
+# changes the reach between Gos.
+func test_the_lamp_size_waits_during_a_go_and_changes_the_reach_between_gos():
+	var game_root := _timed_game_root()
+	var lab: MazeLab = game_root._maze_lab
+	assert_eq(game_root._manual_play.get_reach(), lab.get_lamp_radius(), "the lab's size")
+	game_root._on_go_requested()
+	assert_true(game_root._is_playing_pass)
+	assert_true(lab.get_lamp_buttons()[3].disabled, "the sizes wait")
+	lab.choose_lamp(3)
+	game_root._unhandled_key_input(_key(KEY_L))
+	assert_eq(lab.get_lamp_radius(), 2, "neither the button nor L changed it")
+	assert_eq(game_root._manual_play.get_reach(), 2)
+	await wait_seconds(0.4)
+	assert_false(game_root._is_playing_pass)
+	assert_false(lab.get_lamp_buttons()[3].disabled, "free again")
+	lab.choose_lamp(3)
+	assert_eq(game_root._manual_play.get_reach(), 5)
+	var kinds := []
+	for event in game_root._manual_play.get_events():
+		kinds.append(event.kind)
+	assert_true(kinds.has(RunEvent.KIND_REACH_CHANGED))
+
+
+## Every tile of the board is shown exactly when the hero's map knows it (remembered lamp).
+func _assert_board_is_the_map(game_root: Node2D, when: String) -> void:
+	var world_view: WorldView = game_root._world_view
+	world_view._process(0.0)
+	var known: Dictionary = game_root._manual_play.get_known()
+	var wrong := []
+	for y in game_root._world.height:
+		for x in game_root._world.width:
+			var tile := Vector2i(x, y)
+			if world_view.get_sight().is_hidden(tile) == known.has(tile):
+				wrong.append(tile)
+	assert_eq(wrong, [], "%s: the board shows the hero's map" % when)
+	# And what it remembers is the map itself, not only what the lamp lights now.
+	var remembered: Array = world_view.get_sight()._seen.keys()
+	var map_tiles: Array = known.keys()
+	remembered.sort()
+	map_tiles.sort()
+	assert_eq(remembered, map_tiles, "%s: the board remembers the hero's map" % when)
+
+
+# Block 4.32 (`ADR-0047`): what the board remembers is the core's map, after a key move, a Go,
+# a new reach and a restart.
+func test_the_board_draws_exactly_the_heros_map():
+	var game_root: Node2D = _create_game_root()
+	assert_eq(game_root._world_view.get_sight().mode, Sight.Mode.LAMP_REMEMBERED)
+	_assert_board_is_the_map(game_root, "at the start")
+	game_root._on_move_attempted(Vector2i.DOWN)
+	_assert_board_is_the_map(game_root, "after a key move")
+	# Demo level: at (1, 2) facing down, the wall (2, 2) is on the left, so the rule steps
+	# down to (1, 3) and the lamp lights new tiles: the board must learn them as it plays.
+	var stepper := Rule.new(Rule.CONDITION_WALL_LEFT, Rule.ACTION_STEP)
+	stepper.enabled = true
+	game_root._rule_book.add(stepper)
+	var known_before: int = game_root._manual_play.get_known().size()
+	game_root._on_go_requested()
+	assert_gt(game_root._manual_play.get_known().size(), known_before, "the Go lit new tiles")
+	_assert_board_is_the_map(game_root, "after a Go")
+	game_root._maze_lab.choose_lamp(0)
+	game_root._maze_lab.choose_lamp(3)
+	_assert_board_is_the_map(game_root, "after a new reach")
+	game_root._on_restart_requested()
+	_assert_board_is_the_map(game_root, "after a restart")
+	game_root.free()
+
+
 func test_restart_stops_a_playback():
 	var game_root := _timed_game_root()
 	game_root._on_go_requested()

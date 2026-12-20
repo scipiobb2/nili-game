@@ -1,5 +1,5 @@
 {
-	"about": "Cases for the hero-library check (ADR-0031). Maze rows: # wall, . open, S start, G goal. keys: hand moves before the Gos. rules: [condition, action, otherwise]; an empty name is an unfinished half (ADR-0041). seed: the dice's seed, 0 when left out (block 4.22). loop: none, repeat or until_stuck. blocks, in place of rules, loop and repeat: the program's blocks in order, each with runs (once, times, until_stuck), count and rules (ADR-0044).",
+	"about": "Cases for the hero-library check (ADR-0031). Maze rows: # wall, . open, S start, G goal. keys: hand moves before the Gos. rules: [condition, action, otherwise]; an empty name is an unfinished half (ADR-0041). seed: the dice's seed, 0 when left out (block 4.22). reach: the lamp's reach, 2 when left out; reach_before_gos: a reach change after the keys and before the Gos (block 4.32). loop: none, repeat or until_stuck. blocks, in place of rules, loop and repeat: the program's blocks in order, each with runs (once, times, until_stuck), count and rules (ADR-0044).",
 	"cases": [
 		{
 			"name": "walker after a bump",
@@ -314,6 +314,27 @@
 				{"runs": "until_stuck", "count": 0, "rules": [["wall_left", "turn_right", false], ["wall_right", "turn_left", false]]},
 				{"runs": "once", "count": 0, "rules": [["only_one_way_on", "take_that_way", false]]}
 			],
+			"gos": 1
+		},
+		{
+			"name": "a lamp of 1, then 3 between the Gos",
+			"maze": ["S..#", "##.#", "....", "##G#"],
+			"reach": 1,
+			"keys": ["right"],
+			"reach_before_gos": 3,
+			"rules": [["only_one_way_on", "take_that_way", false]],
+			"loop": "until_stuck",
+			"repeat": 0,
+			"gos": 1
+		},
+		{
+			"name": "the lamp lights the exit before the hero reaches it",
+			"maze": ["#######", "#S..#G#", "#.#.#.#", "#.#...#", "#######"],
+			"reach": 3,
+			"keys": ["right", "right"],
+			"rules": [["only_one_way_on", "take_that_way", false]],
+			"loop": "until_stuck",
+			"repeat": 0,
 			"gos": 1
 		}
 	]
