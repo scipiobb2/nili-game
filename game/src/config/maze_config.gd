@@ -58,6 +58,10 @@ class_name MazeConfig
 @export var lab_difficulty_step: int = 10
 ## The lamp sizes `L` steps through, in steps of walking distance (`ADR-0038`).
 @export var lamp_radii: Array[int] = [1, 2, 3, 5]
+## What the player sees when the game opens, in the order of the lab's Sight row
+## (`MazeLab.SIGHT_ORDER`). The remembered lamp is the normal mode (`ADR-0046`); 0 switches
+## the game back to the full map.
+@export_enum("Full map", "Lamp remembered", "Lamp only") var start_sight: int = 1
 ## The maze sizes "Smaller" and "Bigger" step through, in cells across and down, from
 ## smallest to largest. Each keeps roughly the window's shape; the middle three are the E1
 ## mazes' sizes.

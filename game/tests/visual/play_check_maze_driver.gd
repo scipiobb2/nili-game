@@ -44,10 +44,15 @@ func _run() -> void:
 	_game.program_directory = ""
 	root.add_child(_game)
 	await _settle(0.3)
+	# Block 4.31 (`ADR-0046`): the game opens in the remembered lamp.
+	print("START SIGHT ", _game._world_view.get_sight().describe())
 	await _shot("m01-old-maze", true)
 	var lab: MazeLab = _game._maze_lab
 	await _click(lab.get_open_button())
 	await _shot("m02-lab-old-maze")
+	# The maze's shape needs the whole map: one click switches back to it.
+	await _click(lab.get_sight_buttons()[0])
+	print("SIGHT ", _game._world_view.get_sight().describe())
 
 	# Block 4.13: the panel's buttons, clicked as the owner would. From the old maze, the
 	# first "Harder" gives 10; eight clicks reach 80.

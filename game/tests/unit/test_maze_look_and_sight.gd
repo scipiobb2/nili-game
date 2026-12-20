@@ -127,17 +127,18 @@ func test_lab_cycles_looks_and_sight() -> void:
 	lab.handle_key(KEY_M)
 	assert_eq(lab.get_style().display_name, "Lines")
 	assert_signal_emitted(lab, "style_changed")
-	assert_eq(lab.make_sight().mode, Sight.Mode.FULL)
-	lab.handle_key(KEY_V)
+	# The remembered lamp is the start (`ADR-0046`); V steps on and wraps round to it.
 	assert_eq(lab.make_sight().mode, Sight.Mode.LAMP_REMEMBERED)
 	assert_eq(lab.make_sight().describe(), "lamp, remembered, 2")
 	lab.handle_key(KEY_L)
 	assert_eq(lab.make_sight().describe(), "lamp, remembered, 3")
-	assert_signal_emit_count(lab, "sight_changed", 2)
 	lab.handle_key(KEY_V)
 	assert_eq(lab.make_sight().mode, Sight.Mode.LAMP_ONLY)
+	assert_signal_emit_count(lab, "sight_changed", 2)
 	lab.handle_key(KEY_V)
-	assert_eq(lab.make_sight().mode, Sight.Mode.FULL, "wraps round")
+	assert_eq(lab.make_sight().mode, Sight.Mode.FULL)
+	lab.handle_key(KEY_V)
+	assert_eq(lab.make_sight().mode, Sight.Mode.LAMP_REMEMBERED, "wraps round")
 	assert_false(lab.handle_key(KEY_Q), "not a lab key")
 	assert_false(lab.is_panel_open(), "the panel stays closed until opened")
 	lab.handle_key(KEY_I)
@@ -172,6 +173,8 @@ func test_lab_buttons_do_what_the_keys_do_and_show_the_choice() -> void:
 		lab.get_style_buttons()[2].text, MazeLab.CHOSEN_MARK + "Hedge", "marked, not only coloured"
 	)
 	assert_eq(lab.get_style_buttons()[0].text, "Blocks")
+	assert_false(lab.get_lamp_buttons()[0].disabled, "the lamp is on from the start")
+	lab.get_sight_buttons()[0].pressed.emit()
 	assert_true(lab.get_lamp_buttons()[0].disabled, "lamp sizes wait for a lamp")
 	lab.get_sight_buttons()[2].pressed.emit()
 	assert_eq(lab.make_sight().mode, Sight.Mode.LAMP_ONLY)
@@ -275,6 +278,50 @@ func test_lab_maze_buttons_wait_while_she_must_choose_and_on_hand_made_levels() 
 	assert_true(lab.get_harder_button().disabled)
 	assert_string_contains(lab.get_text(), "Size fixed")
 	lab.free()
+
+
+# Block 4.29b: the run before this one keeps its id in the "Last run" row, so winning and
+# going on to the next maze does not hide it; a run without a log passes on "no log".
+func test_the_last_run_row_keeps_the_run_before() -> void:
+	var lab := _lab()
+	assert_true(lab._copy_run_button.disabled, "no run id yet, nothing to copy")
+	lab.show_run_id("aaaaaaaa")
+	assert_false(lab._copy_run_button.disabled)
+	assert_eq(lab.get_previous_run_id(), "")
+	assert_eq(lab._previous_run_label.text, MazeLab.NO_PREVIOUS_TEXT)
+	assert_true(lab._copy_previous_button.disabled, "nothing to copy yet")
+	lab.show_run_id("bbbbbbbb")
+	assert_eq(lab.get_run_id(), "bbbbbbbb")
+	assert_eq(lab.get_previous_run_id(), "aaaaaaaa")
+	assert_eq(lab._previous_run_label.text, "aaaaaaaa")
+	assert_false(lab._copy_previous_button.disabled)
+	lab.show_run_id("")
+	assert_eq(lab._run_label.text, MazeLab.NO_LOG_TEXT)
+	assert_eq(lab._previous_run_label.text, "bbbbbbbb")
+	lab.show_run_id("cccccccc")
+	assert_eq(lab._previous_run_label.text, MazeLab.NO_LOG_TEXT, "the last run had no log")
+	assert_true(lab._copy_previous_button.disabled)
+	assert_string_contains(lab.get_text(), "Last run no log")
+	lab.free()
+
+
+# Block 4.31 (`ADR-0046`): the start sight is a setting, so the full map is one line away,
+# and a value that names no Sight row says so and shows the full map.
+func test_the_start_sight_comes_from_the_config() -> void:
+	var config: MazeConfig = load("res://src/config/maze.tres").duplicate()
+	config.start_sight = 0
+	var full := MazeLab.new(config, MazeAnalyzer.new(config))
+	assert_eq(full.make_sight().mode, Sight.Mode.FULL)
+	full.free()
+	config.start_sight = 2
+	var lamp_only := MazeLab.new(config, MazeAnalyzer.new(config))
+	assert_eq(lamp_only.make_sight().mode, Sight.Mode.LAMP_ONLY)
+	lamp_only.free()
+	config.start_sight = 3
+	var unknown := MazeLab.new(config, MazeAnalyzer.new(config))
+	assert_push_error("start_sight 3 is not a Sight row")
+	assert_eq(unknown.make_sight().mode, Sight.Mode.FULL)
+	unknown.free()
 
 
 func _lab() -> MazeLab:

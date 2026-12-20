@@ -1112,6 +1112,8 @@ func _build_maze_lab() -> void:
 	_maze_lab.new_maze_requested.connect(_new_lab_maze)
 	_maze_lab.style_changed.connect(_on_lab_style_changed)
 	_maze_lab.sight_changed.connect(_world_view.set_sight)
+	# The game opens in the lab's start sight, the remembered lamp (`ADR-0046`).
+	_world_view.set_sight(_maze_lab.make_sight())
 	_maze_lab.view_changed.connect(_on_lab_view_changed)
 	_maze_config = config
 	# The 3D peek is drawn first in the HUD, under the win screen and every panel; the lab

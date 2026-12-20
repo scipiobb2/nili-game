@@ -1,6 +1,6 @@
 # Play check: the maze lab
 
-The visual half of the maze tests (blocks 4.8 to 4.10, 4.13, 4.14, 4.18 and 4.19; `ADR-0036` to `ADR-0038`). The
+The visual half of the maze tests (blocks 4.8 to 4.10, 4.13, 4.14, 4.18, 4.19, 4.29b and 4.31; `ADR-0036` to `ADR-0038`, `ADR-0046`). The
 automated tests prove what the generator, the lamp and the lab decide; this check proves
 the screen shows it. Controls are mapped in `game-screen-map.md`.
 
@@ -12,7 +12,7 @@ From the repository root. A game window opens for about 15 seconds.
 ~/.local/bin/godot --path game --resolution 1600x900 --script res://tests/visual/play_check_maze_driver.gd -- /tmp/nili-maze-check
 ```
 
-The driver prints `LAB DIFFICULTY 80`, `LAB DIFFICULTY 20`, `STYLE Sketch`,
+The driver prints `START SIGHT lamp, remembered, 2`, `SIGHT full map`, `LAB DIFFICULTY 80`, `LAB DIFFICULTY 20`, `STYLE Sketch`,
 `SIGHT lamp only, 3`, `LAB SIZE 35 x 20`, `NEW MAZE GREYED true SEED KEPT true`, `COMPASS SHOWN true`, `DIAMOND STYLE Hedge`, `PEEK WALLS 572 OF 572`, and ends with
 `PLAY CHECK DONE at 1,3`. Any other value is a fail
 before looking at the shots.
@@ -21,9 +21,9 @@ before looking at the shots.
 
 | Shot | Pass when |
 |---|---|
-| `m01-old-maze` | The 21 x 12 maze in blocks, the goal's flag in the bottom-right corner; only the "Maze lab ▲" button, bottom-left above the strip |
-| `m01-old-maze-grey` | Walls and floor told apart at a glance; the hero and the flag show |
-| `m02-lab-old-maze` | The panel opens upward from the button, which now reads "Maze lab ▼", and does not cover the hero. Rows: Difficulty "Easier none (old maze), level Harder Level's own"; Look with "▶ Blocks"; Sight with "▶ Full map"; Lamp size 1 2 3 5 greyed; the six measures; the shortcuts line |
+| `m01-old-maze` | The game opens in the remembered lamp (`ADR-0046`): black everywhere but a small lit patch round the hero in the top-left corner, following the corridor, not through walls; the flag not shown; only the "Maze lab ▲" button, bottom-left above the strip |
+| `m01-old-maze-grey` | The lit patch and the black read apart; the hero shows |
+| `m02-lab-old-maze` | The panel opens upward from the button, which now reads "Maze lab ▼", and does not cover the hero. Rows: Run (empty here: the check writes no run log) and Copy greyed; Last run "none yet" and Copy greyed (block 4.29b); Difficulty "Easier none (old maze), level Harder Level's own"; Look with "▶ Blocks"; Sight with "▶ Lamp, remembered"; Lamp size 1 2 3 5 not greyed, "▶ 2"; the six measures; the shortcuts line. Then one click on "Full map" shows the whole maze for the shots that follow |
 | `m03-difficulty-80` | A different, branchier maze; the flag is no longer in the corner; the difficulty reads "80, lab", a score near 80 and a decoy depth, not "none" |
 | `m04-difficulty-20` | Longer corridors and fewer branches than `m03`; the flag back in the far corner; "20, lab" |
 | `m05-look-lines` | The same maze as `m03`, panel closed, walls drawn as thin straight strokes with closed corners, no grid |

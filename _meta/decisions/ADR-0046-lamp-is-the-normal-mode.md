@@ -18,6 +18,16 @@ full map, because solving a hard maze by eye is the fun `ADR-0011` was chosen fo
 rung first turns the lamp on is the teaching ladder's question (block 4.1x). The lamp's
 size stays the maze lab's current default.
 
+How block 4.31 built it, taken on recommendation (owner to review), 2026-12-20:
+- One setting, `start_sight` in `config/maze.tres` (0 full map, 1 remembered lamp, 2 lamp
+  only), is what the game opens in. Switching the game back is that one line.
+- No level is a first rung yet: today's levels are the E1 mazes the owner plays everything
+  on. So every level opens in the lamp until the teaching ladder (4.1x) marks its first
+  rungs, which then get a per-level choice. A per-level setting now would be read by no
+  level.
+- The editor's Test tab keeps the full map: it is for seeing what a program does, not for
+  exploring.
+
 **Why.** The owner, 2026-12-20: "let's make the lamp thing the normal mode. And we can
 always switch back." Hiding the maze is what a paper maze cannot do (block 4.20), and in
 the dark the memory and looking-ahead cards have a point: "a new tile seen", "a crossroads

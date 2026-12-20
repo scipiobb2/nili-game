@@ -74,6 +74,14 @@ var _copy_run_button: Button
 var _run_id := ""
 ## Shown in the Run row when this run could not be logged.
 const NO_LOG_TEXT := "no log"
+## The run before this one (block 4.29b), and whether there was one.
+var _previous_run_label: Label
+var _copy_previous_button: Button
+var _previous_run_id := ""
+var _has_previous := false
+var _has_run := false
+## Shown in the Last run row before a second run has started.
+const NO_PREVIOUS_TEXT := "none yet"
 var _smaller_button: Button
 var _bigger_button: Button
 var _level_size_button: Button
@@ -94,6 +102,12 @@ func _init(config: MazeConfig, analyzer: MazeAnalyzer):
 	_config = config
 	_analyzer = analyzer
 	_lamp_index = mini(_lamp_index, config.lamp_radii.size() - 1)
+	_sight_index = config.start_sight
+	if _sight_index < 0 or _sight_index >= SIGHT_ORDER.size():
+		push_error(
+			"MazeConfig.start_sight %d is not a Sight row; showing the full map" % _sight_index
+		)
+		_sight_index = 0
 	_build()
 	_refresh()
 
@@ -316,27 +330,56 @@ func handle_key(keycode: int) -> bool:
 ## the play check.
 func get_text() -> String:
 	return (
-		"Maze %s\nRun %s\nSize %s\nDifficulty %s\n%s"
-		% [_seed_label.text, _run_id, _size_label.text, _difficulty_label.text, _measures.text]
+		"Maze %s\nRun %s\nLast run %s\nSize %s\nDifficulty %s\n%s"
+		% [
+			_seed_label.text,
+			_run_id,
+			_previous_run_label.text,
+			_size_label.text,
+			_difficulty_label.text,
+			_measures.text
+		]
 	)
 
 
-## Shows the short id of the run now playing (block 4.29).
+## Shows the short id of the run now playing (block 4.29), and moves the one before it to
+## the Last run row (block 4.29b).
 func show_run_id(run_id: String) -> void:
+	if _has_run:
+		_previous_run_id = _run_id
+		_has_previous = true
+	_has_run = true
 	_run_id = run_id
 	# An empty id means the run has no log: say so, and offer nothing to copy.
 	_run_label.text = run_id if run_id != "" else NO_LOG_TEXT
 	_copy_run_button.disabled = run_id == ""
+	_previous_run_label.text = (
+		NO_PREVIOUS_TEXT
+		if not _has_previous
+		else (_previous_run_id if _previous_run_id != "" else NO_LOG_TEXT)
+	)
+	_copy_previous_button.disabled = _previous_run_id == ""
 
 
 func get_run_id() -> String:
 	return _run_id
 
 
+## The id of the run before this one; empty before a second run, or when it had no log.
+func get_previous_run_id() -> String:
+	return _previous_run_id
+
+
 ## Puts the run's id on the clipboard, to paste where the run is talked about.
 func copy_run_id() -> void:
 	if _run_id != "":
 		DisplayServer.clipboard_set(_run_id)
+
+
+## Puts the previous run's id on the clipboard.
+func copy_previous_run_id() -> void:
+	if _previous_run_id != "":
+		DisplayServer.clipboard_set(_previous_run_id)
 
 
 func get_new_maze_button() -> Button:
@@ -401,7 +444,14 @@ func _build() -> void:
 	# The run's short id (block 4.29): its log is `user://runs/run-<id>.jsonl`.
 	_run_label = _label("")
 	_copy_run_button = _button("Copy", copy_run_id)
+	# Nothing to copy until a run shows its id (the play check of 2026-12-20).
+	_copy_run_button.disabled = true
 	rows.add_child(_row("Run", [_run_label, _copy_run_button]))
+	# The run before it (block 4.29b): winning moves on to the next maze and a new run.
+	_previous_run_label = _label(NO_PREVIOUS_TEXT)
+	_copy_previous_button = _button("Copy", copy_previous_run_id)
+	_copy_previous_button.disabled = true
+	rows.add_child(_row("Last run", [_previous_run_label, _copy_previous_button]))
 
 	_size_label = _label("")
 	_smaller_button = _button("Smaller", step_size.bind(-1))

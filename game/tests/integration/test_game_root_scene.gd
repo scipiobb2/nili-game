@@ -1226,15 +1226,36 @@ func test_lab_new_maze_keeps_the_lab_size_and_difficulty():
 	game_root.free()
 
 
-# Blocks 4.9 and 4.10 (`ADR-0037`, `ADR-0038`): M changes the look; V turns on the lamp,
-# the exit lights the whole maze, and a restart forgets what the lamp showed.
+# Block 4.31 (`ADR-0046`): the game opens in the remembered lamp, the lab's Sight row says
+# so, and V steps on to the lamp alone and then back to the full map.
+func test_the_game_opens_in_the_remembered_lamp():
+	var game_root: Node2D = _create_game_root()
+	var world_view: WorldView = game_root._world_view
+	world_view._process(0.0)
+	# Demo level: start (1, 1), goal (4, 3); the lamp's 2 steps do not reach the goal.
+	assert_eq(world_view.get_sight().mode, Sight.Mode.LAMP_REMEMBERED)
+	assert_true(world_view.get_sight().is_hidden(Vector2i(4, 3)), "the goal starts dark")
+	assert_eq(world_view.get_sight()._lamp.radius, 2, "the lab's default lamp size")
+	var chosen: Array[String] = []
+	for button in game_root._maze_lab.get_sight_buttons():
+		if button.text.begins_with(MazeLab.CHOSEN_MARK):
+			chosen.append(button.text)
+	assert_eq(chosen, [MazeLab.CHOSEN_MARK + "Lamp, remembered"] as Array[String])
+	game_root._unhandled_key_input(_key(KEY_V))
+	assert_eq(world_view.get_sight().mode, Sight.Mode.LAMP_ONLY)
+	game_root._unhandled_key_input(_key(KEY_V))
+	assert_eq(world_view.get_sight().mode, Sight.Mode.FULL, "one switch back to the full map")
+	game_root.free()
+
+
+# Blocks 4.9 and 4.10 (`ADR-0037`, `ADR-0038`): M changes the look; the lamp is on from the
+# start (`ADR-0046`), the exit lights the whole maze, and a restart forgets what it showed.
 func test_lab_keys_change_the_look_and_the_sight():
 	var game_root: Node2D = _create_game_root()
 	var world_view: WorldView = game_root._world_view
 	game_root._unhandled_key_input(_key(KEY_M))
 	assert_eq(world_view.style.display_name, "Lines")
 	assert_true(world_view._painter is LineWallPainter)
-	game_root._unhandled_key_input(_key(KEY_V))
 	world_view._process(0.0)
 	# Demo level: start (1, 1), goal (4, 3); the lamp's 2 steps do not reach the goal.
 	var goal := Vector2i(4, 3)
@@ -1416,6 +1437,7 @@ func test_each_run_writes_a_log_named_by_the_id_the_lab_shows():
 	game_root._on_restart_requested()
 	var second: String = game_root._maze_lab.get_run_id()
 	assert_ne(second, first, "a restart is a new run")
+	assert_eq(game_root._maze_lab.get_previous_run_id(), first, "the Last run row keeps it")
 	var lines := FileAccess.get_file_as_string(folder.path_join("run-%s.jsonl" % first)).split(
 		"\n", false
 	)
