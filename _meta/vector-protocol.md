@@ -40,7 +40,10 @@ On entering a work verb (`/build`, `/design`, `/playtest`, `/ingest`):
   "take the top item without asking". **Report which item it took**, so a pick is never silent.
   - **Plan-wide**, the owner can switch it on for a whole plan; the plan's `You are here`
     says so and since when. Then go from block to block and record each decision as it is
-    made.
+    made. A verb marked manual-only stops the model from calling its skill, not from
+    doing its steps: after `/start`, an owner's "go on" starts the recommended block by
+    following that verb's `SKILL.md` (slip of 2026-12-20: the work stopped to ask for
+    `/build`).
   - **Backlog mode** (the owner, 2026-12-08), on top of plan-wide auto-start: at each
     design fork, take the recommended option without asking. Record it as a decision
     marked "taken on recommendation (owner to review)" and list it under the plan's
