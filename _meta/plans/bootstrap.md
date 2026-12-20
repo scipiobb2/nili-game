@@ -11,7 +11,7 @@ date_added: 2026-12-02
 
 | | |
 |---|---|
-| Phase | 0–3 done (3.4 parked, `ADR-0009`). Phase 4: experiments E1–E3 and rule cards built on 2026-12-03; execution model designed 2026-12-04 (`ADR-0013` to `ADR-0018`); 4.1k and 4.1l built 2026-12-04; outer-loop `/design` closed 2026-12-07 (`ADR-0021`, `ADR-0022`, review dispositioned); 4.1r, 4.1s, 4.1t, 4.1h and 4.1u built 2026-12-07; pushed up to `26a9ed9` 2026-12-08; 4.1v and 4.1w built 2026-12-07; Phase 6 done 2026-12-08; 4.1m, 4.1n, 4.1o, 4.1p, 4.1q, 4.6 and 4.7 built 2026-12-08; pushed up to `1b208d7` 2026-12-09; 4.8, 4.9 and 4.10 (the maze's difficulty, looks and lamp), 4.13 and 4.14 (the maze lab's buttons, new maze and sizes) built 2026-12-19; 4.15 (a look-back "missed" mark) put on the backlog; 4.18 and 4.19 (view angles, 3D peek) built and 4.16 (the capabilities catalogue) done 2026-12-19; the owner chose the capabilities roadmap (`ADR-0040`); 4.21 to 4.25 (the editor at scale and four capabilities) built 2026-12-19 (`ADR-0041`, `ADR-0042`). The owner played the editor and asked for its own screen with repeat blocks (`ADR-0043`). 4.21d (the editor screen's design) and 4.21e (its build) done 2026-12-19 (`ADR-0044`). 4.21f (the Test tab) and 4.21g (one layout, the program on the panel) done 2026-12-20 (`ADR-0045`), with the owner's additions (top-bar name and Save, speed, Step, Stop, the test run's log); pushed 2026-12-20 after three Codex push reviews. Next: the owner's play of the screen and the editor play check's new steps; 4.20 and 4.26 wait on the lamp decision. Still waiting on the owner's play: 4.1u to 4.1w, the "too late" mark and the maze lab (4.12) |
+| Phase | 0–3 done (3.4 parked, `ADR-0009`). Phase 4: experiments E1–E3 and rule cards built on 2026-12-03; execution model designed 2026-12-04 (`ADR-0013` to `ADR-0018`); 4.1k and 4.1l built 2026-12-04; outer-loop `/design` closed 2026-12-07 (`ADR-0021`, `ADR-0022`, review dispositioned); 4.1r, 4.1s, 4.1t, 4.1h and 4.1u built 2026-12-07; pushed up to `26a9ed9` 2026-12-08; 4.1v and 4.1w built 2026-12-07; Phase 6 done 2026-12-08; 4.1m, 4.1n, 4.1o, 4.1p, 4.1q, 4.6 and 4.7 built 2026-12-08; pushed up to `1b208d7` 2026-12-09; 4.8, 4.9 and 4.10 (the maze's difficulty, looks and lamp), 4.13 and 4.14 (the maze lab's buttons, new maze and sizes) built 2026-12-19; 4.15 (a look-back "missed" mark) put on the backlog; 4.18 and 4.19 (view angles, 3D peek) built and 4.16 (the capabilities catalogue) done 2026-12-19; the owner chose the capabilities roadmap (`ADR-0040`); 4.21 to 4.25 (the editor at scale and four capabilities) built 2026-12-19 (`ADR-0041`, `ADR-0042`). The owner played the editor and asked for its own screen with repeat blocks (`ADR-0043`). 4.21d (the editor screen's design) and 4.21e (its build) done 2026-12-19 (`ADR-0044`). 4.21f (the Test tab) and 4.21g (one layout, the program on the panel) done 2026-12-20 (`ADR-0045`), with the owner's additions (top-bar name and Save, speed, Step, Stop, the test run's log); pushed 2026-12-20 after three Codex push reviews. On 2026-12-20 the owner checked the editor screen ("it seems okay") and made the remembered lamp the normal mode (`ADR-0046`), which unblocks 4.20 and 4.26. Next: 4.31 (the lamp as the default), 4.29b (the previous run's id), then 4.20. Still waiting: the editor play check's new steps, and the owner's play of 4.1u to 4.1w, the "too late" mark and the maze lab (4.12) |
 | Working mode | Plan-wide `auto-start` since 2026-12-02 and backlog mode since 2026-12-08, both the owner's; what each allows and where each still stops is `vector-protocol.md`, Two shortcuts. Decisions taken on recommendation are listed below |
 | Where to work | `~/claude_projects/Nili game/`. Open sessions here and run `/start` |
 | Old folder | `~/PycharmProjects/nili-game` is the pre-scaffold clone. Not used any more; the owner may delete it once this folder is confirmed |
@@ -437,6 +437,8 @@ in brackets.
 - [x] 4.21g `/build` one layout and the program on the panel (`ADR-0045` points 1 and 3):
   the Workshop layout and its switch go; "Program: <name>" under the panel's header and a
   "Switch" list of saved programs; U25.
+  The owner checked the editor screen on 2026-12-20: "I checked what we have. It seems
+  okay." (U17, controls and build order only, core-rule 11.)
 - [ ] 4.21c `/build` her mode and locked cards (`design/rule-editor.md`, section 5): the
   maze's list of cards in `LevelData`; the lab's "Cards: all | this maze's" switch, kept on
   the device; locked cards in a kept program ("locked", a locked loop's code as a
@@ -480,7 +482,7 @@ in brackets.
   the hero. The rule checks now take one `Surroundings` value instead of six parameters.
   310 tests; two stored Python cases; the log strip gained turn cells and telemetry's
   log-cell list the two names (`design/telemetry.md`).
-- [ ] 4.26 Looking ahead (L2, then L1), after 4.20 decides `ADR-0011` and the lamp.
+- [ ] 4.26 Looking ahead (L2, then L1), after 4.20. The lamp is decided (`ADR-0046`).
 - [ ] 4.27 The rest of the catalogue, family by family, each family its own block when it
   starts: the remaining senses and actions (W, D), the compass (B2), the rest of looking
   ahead (L3 to L9, with 4.20), memory (K, with 4.20), structures (S), the dice unlock
@@ -513,6 +515,9 @@ in brackets.
   "no log".
   Follow-up for session 8 (the owner, 2026-12-19): show the previous run's id beside the
   current one, since winning and going on to the next maze hides the run just finished.
+  Not built yet (checked 2026-12-20): now block 4.29b.
+- [ ] 4.29b `/build` the previous run's id beside the current one in the maze lab's "Run"
+  row, with its own "Copy" (the follow-up above).
 - [ ] 4.30 `/design` programs at scale (the owner, 2026-12-19: "you might have your own
   rule structure that can have like hundreds of rules ... something you can save and load
   and maybe even analyze"). A program as a thing she keeps: a library of saved programs,
@@ -559,8 +564,21 @@ in brackets.
   marks K3 with Tarry and Trémaux, the thread K5, `design/capabilities.md`), and keep it
   a solid principle, neither too easy nor too hard for the player. Looking ahead (4.26)
   is the other half.
-  Waits, 2026-12-19: on the open decision "Is the lamp the game's normal mode?" (below),
-  which waits on the owner's play of the lamp (4.12).
+  Waited, 2026-12-19, on the open decision "Is the lamp the game's normal mode?".
+  Unblocked 2026-12-20: the remembered lamp is the normal mode (`ADR-0046`).
+  The owner's vision for this design, 2026-12-20: "how far you can look, how far you can
+  send ... spells, pets, whatever they can look for you, investigate". Questions it adds:
+  - Range: how far the lamp lights, how far the hero can look ahead (4.26), and how far a
+    helper can be sent. Is range a fixed rule of the level, or something she earns?
+  - The wrapper: a pet that walks the side way, or a spell that reveals it. The same
+    capability either way; the choice is the story's (open decision, story and characters).
+  - Forward and back as one family: looking ahead, looking back (4.15's "missed" mark),
+    sending ahead.
+  "We don't have to fully develop it now": the design names the family and its first
+  rung; the rest goes to 4.27.
+- [ ] 4.31 `/build` the remembered lamp as the default view (`ADR-0046`): the maze lab
+  opens on "Lamp, remembered", `V` still switches to the full map. Which rungs keep the
+  full map comes with the teaching ladder (4.1x). Tests and play-check shots move with it.
 - [ ] 4.12 Play the maze lab (the owner): harder mazes, the four looks and the lamp. Then
   tune `config/maze.tres`, nominate looks and sights to try further, or reverse any of
   `ADR-0036` to `ADR-0038`. Which level she meets them on is the teaching ladder's (4.1x).
@@ -633,6 +651,9 @@ both once there is evidence:
   for the capability levels and keep the full map for the first rungs, since solving by
   eye is the fun `ADR-0011` was chosen for. Not taken on recommendation: it changes what
   the game is, and the owner tied it to their own play.
+  **Answered by the owner, 2026-12-20 (`ADR-0046`):** "let's make the lamp thing the
+  normal mode. And we can always switch back." The full map for the first rungs is taken
+  on recommendation. Block 4.31 makes it the default; 4.20 and 4.26 are unblocked.
 - **Why didn't my chalk rules fire?** Answered by the owner, 2026-12-19: "let's leave it
   as a puzzle" (option c): `ADR-0014`'s plain `if`s stay, and finding the order is part
   of the game. The question as it was asked: (the owner's play, 2026-12-19, rules: leads
@@ -679,6 +700,8 @@ weighed; the owner reviews them together and may reverse any.
   (block 4.8).
 - `ADR-0037`: maze looks as style files, four looks, the order of later looks (block 4.9).
 - `ADR-0038`: the lamp as an owner prototype; the full map stays the default (block 4.10).
+  The default changed by the owner's choice, 2026-12-20 (`ADR-0046`).
+- `ADR-0046`: the first rungs keep the full map; the lamp's size stays the lab's default.
 - `ADR-0041`: the rule editor at scale: drawers by where a card goes, loops as cards,
   values as chips, new cards marked, undo (block 4.21).
 - `ADR-0042`: facing and turns: keys absolute, the start facing, a bump is no progress

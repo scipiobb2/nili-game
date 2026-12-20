@@ -22,7 +22,7 @@ plan. Claims marked **guess** are the researchers' judgement, not a source. Adop
 |---|---|---|
 | **Difficulty** | The maze graph: branches, dead ends, decoys, loops, where the goal is | `MazeGenerator` only |
 | **Style** | How the same graph is drawn, or a new graph shape | `WorldView` (skin) or the core (new shape) |
-| **Visibility** | What the player sees of the maze | `WorldView`, and `ADR-0011` (the player sees the whole maze) |
+| **Visibility** | What the player sees of the maze | `WorldView`, and `ADR-0011` (the player sees the whole maze), amended by `ADR-0046` (the remembered lamp is the default, 2026-12-20) |
 
 ## Why the mazes were easy (before 2026-12-19)
 

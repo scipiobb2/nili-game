@@ -1,11 +1,13 @@
 ---
 title: ADR-0011 The player sees the whole maze; the hero senses only its neighbours
 type: decision
-status: accepted
+status: accepted; amended by ADR-0046 (2026-12-20)
 date_added: 2026-12-03
 ---
 
 # ADR-0011: The player sees the whole maze; the hero senses only its neighbours
+
+> **Amended 2026-12-20 by `ADR-0046`:** the player now sees the remembered lamp by default, and the full map is one switch away. The hero's senses are unchanged.
 
 **Decision.** Mazes are drawn whole, from above, like a maze-book page: the player can
 solve them by eye. The hero's rules, when they arrive, can sense only the tiles next to

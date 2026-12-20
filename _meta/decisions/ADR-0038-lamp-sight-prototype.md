@@ -7,6 +7,8 @@ date_added: 2026-12-19
 
 # ADR-0038: A lamp that limits what the player sees, as an owner prototype
 
+> **Amended 2026-12-20 by `ADR-0046`:** the remembered lamp is now the default, not the full map. The rest of this record holds.
+
 **Decision.** The maze lab's `V` switches what the player sees between the full map (the
 default, `ADR-0011` unchanged), a lamp whose lit tiles stay on the map dimmed once it moves
 on, and a lamp that shows only what it lights now. `L` steps the lamp's size through
