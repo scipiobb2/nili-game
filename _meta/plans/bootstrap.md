@@ -11,7 +11,7 @@ date_added: 2026-12-02
 
 | | |
 |---|---|
-| Phase | 0–3 done (3.4 parked, `ADR-0009`). Phase 4: experiments E1–E3 and rule cards built on 2026-12-03; execution model designed 2026-12-04 (`ADR-0013` to `ADR-0018`); 4.1k and 4.1l built 2026-12-04; outer-loop `/design` closed 2026-12-07 (`ADR-0021`, `ADR-0022`, review dispositioned); 4.1r, 4.1s, 4.1t, 4.1h and 4.1u built 2026-12-07; pushed up to `26a9ed9` 2026-12-08; 4.1v and 4.1w built 2026-12-07; Phase 6 done 2026-12-08; 4.1m, 4.1n, 4.1o, 4.1p, 4.1q, 4.6 and 4.7 built 2026-12-08; pushed up to `1b208d7` 2026-12-09; 4.8, 4.9 and 4.10 (the maze's difficulty, looks and lamp), 4.13 and 4.14 (the maze lab's buttons, new maze and sizes) built 2026-12-19; 4.15 (a look-back "missed" mark) put on the backlog; 4.18 and 4.19 (view angles, 3D peek) built and 4.16 (the capabilities catalogue) done 2026-12-19; the owner chose the capabilities roadmap (`ADR-0040`); 4.21 to 4.25 (the editor at scale and four capabilities) built 2026-12-19 (`ADR-0041`, `ADR-0042`). The owner played the editor and asked for its own screen with repeat blocks (`ADR-0043`). Next: 4.21d, the editor screen's design, then 4.21e and 4.21f; 4.20 and 4.26 wait on the lamp decision. Still waiting on the owner's play: 4.1u to 4.1w, the "too late" mark and the maze lab (4.12) |
+| Phase | 0–3 done (3.4 parked, `ADR-0009`). Phase 4: experiments E1–E3 and rule cards built on 2026-12-03; execution model designed 2026-12-04 (`ADR-0013` to `ADR-0018`); 4.1k and 4.1l built 2026-12-04; outer-loop `/design` closed 2026-12-07 (`ADR-0021`, `ADR-0022`, review dispositioned); 4.1r, 4.1s, 4.1t, 4.1h and 4.1u built 2026-12-07; pushed up to `26a9ed9` 2026-12-08; 4.1v and 4.1w built 2026-12-07; Phase 6 done 2026-12-08; 4.1m, 4.1n, 4.1o, 4.1p, 4.1q, 4.6 and 4.7 built 2026-12-08; pushed up to `1b208d7` 2026-12-09; 4.8, 4.9 and 4.10 (the maze's difficulty, looks and lamp), 4.13 and 4.14 (the maze lab's buttons, new maze and sizes) built 2026-12-19; 4.15 (a look-back "missed" mark) put on the backlog; 4.18 and 4.19 (view angles, 3D peek) built and 4.16 (the capabilities catalogue) done 2026-12-19; the owner chose the capabilities roadmap (`ADR-0040`); 4.21 to 4.25 (the editor at scale and four capabilities) built 2026-12-19 (`ADR-0041`, `ADR-0042`). The owner played the editor and asked for its own screen with repeat blocks (`ADR-0043`). 4.21d (the editor screen's design) done 2026-12-19 (`ADR-0044`). Next: 4.21e and 4.21f; 4.20 and 4.26 wait on the lamp decision. Still waiting on the owner's play: 4.1u to 4.1w, the "too late" mark and the maze lab (4.12) |
 | Working mode | Plan-wide `auto-start` since 2026-12-02 and backlog mode since 2026-12-08, both the owner's; what each allows and where each still stops is `vector-protocol.md`, Two shortcuts. Decisions taken on recommendation are listed below |
 | Where to work | `~/claude_projects/Nili game/`. Open sessions here and run `/start` |
 | Old folder | `~/PycharmProjects/nili-game` is the pre-scaffold clone. Not used any more; the owner may delete it once this folder is confirmed |
@@ -391,7 +391,7 @@ in brackets.
   progress save's version 2 (honey kept, every existing card counted as seen). Moved to
   4.21c: the rest. Values in rules, run events and telemetry come with the first card
   that takes a value, since nothing would use them before. Done 2026-12-19, 289 tests.
-- [ ] 4.21d `/design` the editor screen (`ADR-0043`, the owner's play of 4.21a and 4.21b,
+- [x] 4.21d `/design` the editor screen (`ADR-0043`, the owner's play of 4.21a and 4.21b,
   2026-12-19): next, before any other block. One screen without the maze, program left
   and choices right; tap a rule's half to see only what fits there; one selection at a
   time and how to let it go; an explanation for each card (what "Memory" means); on/off
@@ -404,7 +404,17 @@ in brackets.
   loaded on the editor screen. The current program is already kept between launches
   (`ProgramStore`, `user://programs/current.json`, version 1); repeat blocks need its
   version 2, reading version 1.
-- [ ] 4.21e `/build` the editor screen and repeat blocks, from 4.21d.
+  Done 2026-12-19 (`ADR-0044`): `design/rule-editor.md`, The editor screen, with checks
+  U18 to U23; `design/curriculum.md`, Blocks one after another; `design/telemetry.md`
+  gains `blocks` and `block_started`. The owner chose "tap shows, tap again puts" and
+  typed names with a default; the rest taken on recommendation. Codex design review
+  (`_meta/audits/design-batch-review-2026-12-19-d/`): 12 findings, 11 fixed, 1 in part.
+- [ ] 4.21e `/build` the editor screen and repeat blocks, from 4.21d
+  (`design/rule-editor.md`, The editor screen; `ADR-0044`). In order: blocks in the core,
+  the code and both hero libraries, with the stored cases the design names; the program
+  file's version 2 with `saved_id`, and saved programs; telemetry's `blocks`; then the
+  screen (selection, explanations, on/off in words, block heads, Programs), its vocabulary
+  rows in `design/visual-language.md`, and checks U1 to U23 with the editor play check.
 - [ ] 4.21f `/build` a small test maze on the editor screen, with "new maze", to watch the
   rules run (`ADR-0043` point 6).
 - [ ] 4.21c `/build` her mode and locked cards (`design/rule-editor.md`, section 5): the
@@ -657,6 +667,11 @@ weighed; the owner reviews them together and may reverse any.
 - Block 4.21b split, 2026-12-19: the count chip, the owner's "new" badges and the save's
   version 2 built now; her mode, the maze's card list and locked cards moved to 4.21c,
   after the teaching ladder; values in rules come with the first card that takes one.
+- `ADR-0044` points 3 to 13: the editor screen's details: rules numbered across blocks,
+  one-block code unchanged, `stuck()` per block, the goal and Esc end the whole Go, a
+  removed block takes its rules, When then Do, no Repeat & join drawer, no block head
+  without loop cards, removed programs kept, telemetry's `blocks`, the test maze's tab
+  (block 4.21d).
 
 ## Exit criteria
 

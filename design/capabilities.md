@@ -41,7 +41,7 @@ structures, and exploring in the dark, get their own `/design` (block 4.20).
 Three conditions, **W1** one way on, **W2** dead end, **W3** leads nowhere; three actions,
 **D1** take it, **D2** turn back, **D3** chalk it; and the structures **S1** plain `if`s in
 order, **S2** otherwise (`elif`), **S3** Repeat ×N, **S4** repeat until stuck (`while`,
-with a round limit of 30, `ADR-0024`). The rules sense only the four tiles next to the
+with a round limit, `ADR-0024`; 500 since block 4.28, per block since `ADR-0044`). The rules sense only the four tiles next to the
 hero and the tile it came from (`ADR-0011`, `ADR-0030`) and never name a compass
 direction. The hero has a facing in the core (`ManualPlay.get_facing`, `ADR-0010`), which
 no rule reads; moves are absolute, with no turn-and-forward (`ADR-0010`).
@@ -52,7 +52,8 @@ Two facts the catalogue builds on:
   act on the exit tile itself.
 - **"Repeat until stuck" stops when a pass moves nothing and marks nothing**
   (`ManualPlay`: moves plus marks). Any action that changes something else (a turn, a
-  wait, an erased mark, an item) needs that rule widened first: entry **X1**.
+  wait, an erased mark, an item) needs that rule widened first: entry **X1**. *(Widened
+  for turns by block 4.25, `ADR-0042`: a turn is progress, a bump is not.)*
 
 ## Solving methods and what they need
 

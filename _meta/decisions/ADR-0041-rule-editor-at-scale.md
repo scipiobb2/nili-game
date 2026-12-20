@@ -5,6 +5,12 @@ status: accepted, taken on recommendation (owner to review)
 date_added: 2026-12-19
 ---
 
+> **Superseded in part 2026-12-19 (`ADR-0043`, `ADR-0044`):** where the drawer opens,
+> tap-a-card-first and the loop as a bracket round the whole list (points 2 to 4) give way
+> to the editor screen (`design/rule-editor.md`, The editor screen). Point 1's Repeat & join
+> tab goes too (`ADR-0044` point 9): the choices show the When or the Do cards for the
+> selected half. The card list, the "?" half, undo and the UX checklist stay.
+
 # ADR-0041: The rule editor at scale
 
 **Decision.** For block 4.21. The design is `design/rule-editor.md`; this record holds the

@@ -5,6 +5,10 @@ status: accepted
 date_added: 2026-12-07
 ---
 
+> **Amended 2026-12-19 (`ADR-0043`, `ADR-0044`, block 4.21d):** the program is a list of
+> blocks, and Repeat ×N is how one block runs, not a card round the whole program. The
+> count, the queue of Gos and Esc stay as written here.
+
 # ADR-0021: The Go queue stays a control; her first loop is a Repeat card around the rules
 
 **Decision.**

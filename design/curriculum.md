@@ -67,3 +67,31 @@ After Repeat ×N come "repeat until nothing changes" (`while`), "otherwise" (`el
 "end turn" (with the first function). They are built in that order, but where she meets
 each one is planned once all of them can be played (`ADR-0022`). Each gets its full entry
 here when that planning is done.
+
+## Blocks one after another (built first, placed later)
+
+Decided by the owner on 2026-12-19 (`ADR-0043`) and designed in block 4.21d
+(`design/rule-editor.md`, The editor screen; `ADR-0044`). A hypothesis until she plays it
+(core-rule 11). Where it sits among the next rungs is set with them (`ADR-0022`). Here
+"block" means a repeat block of the program, not a card.
+
+- **The concept it teaches:** a program runs in parts, one after another, and each part
+  says how often it runs: once, N times, or until nothing changes. In Python, statements in
+  sequence, each plain, a `for` or a `while`.
+- **The concept it assumes:** Repeat ×N and "repeat until stuck" round the whole program,
+  and that a pass that changes nothing means stuck.
+- **How she meets it:** a maze where two jobs get in each other's way when they run in one
+  loop. A small case, checked in both hero libraries by the design review of 2026-12-19
+  (`_meta/audits/design-batch-review-2026-12-19-d/`), with the facing and turn cards: the
+  maze `.##` over `S.G` (S the start, G the exit, # a wall). Block 1, until stuck: wall on
+  my left, turn right. Block 2, until stuck: wall on my right, step. The hero reaches the
+  exit. The same two rules in one "until stuck" block stall in the middle. The head of each
+  block shows "round 3", then "done". The level she plays is designed with the next rungs;
+  this one proves the mechanic, not the fun.
+- **Cards allowed:** the rungs above, plus "+ new block" and the three ways a block runs.
+  No block inside a block (`ADR-0043`).
+- **Failure:** the hero stops after the first block, or the second block starts too early.
+  Both show on the board and on the block heads. Never an error message.
+- **What to watch in a playtest:** does she split the program herself, or only when shown?
+  Does she read "done" on a head as "the next block now"? Does she choose how a block runs
+  before or after filling it?

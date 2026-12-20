@@ -97,7 +97,7 @@ number in `rule`. `auto_move` is still sent as above; what is not sent is the
 `rule_checked` events and the `rule` field: no question in "What it must answer" needs
 them yet. Adding them is a change to this list. The same holds for `pass_started` (one per
 pass of a loop run, `ADR-0021`, `ADR-0024`) `loop_limit_reached` (a "repeat until
-stuck" run stopped at the round limit, `ADR-0024`) and `rule_skipped` (a rule in an
+stuck" run stopped at the round limit, `ADR-0024`), `block_started` (a block of the program begins, `ADR-0044`) and `rule_skipped` (a rule in an
 "otherwise" chain not checked, `ADR-0025`).
 
 Both positions are sent so a run can be rebuilt even when an event is lost.
@@ -132,7 +132,7 @@ it must answer" when its feature is built. Recorder: `record_mode_enter`,
 
 | Event | When | Fields |
 |---|---|---|
-| `rules_changed` | The player switches, edits, adds, removes or reorders a rule, or changes a loop card or an "otherwise" switch | `rules`: the rules that run, in order (switched on and finished; a rule with an empty half is left out, `ADR-0041`), as `condition->action` names from the fixed lists; `otherwise`: for each of them, whether it continues a chain (`ADR-0025`); `loop`: `none`, `repeat` or `until_stuck`; `repeat_count`: N for Repeat ×N, else 0 (push review, 2026-12-08) |
+| `rules_changed` | The player switches, edits, adds, removes or reorders a rule, or changes a loop card or an "otherwise" switch; from block 4.21e, any change to what runs, block edits, loading a saved program and undo included (`ADR-0044`) | `rules`: the rules that run, in order (switched on and finished; a rule with an empty half is left out, `ADR-0041`), as `condition->action` names from the fixed lists; `otherwise`: for each of them, whether it continues a chain (`ADR-0025`); `loop`: `none`, `repeat` or `until_stuck`; `repeat_count`: N for Repeat ×N, else 0 (push review, 2026-12-08). From block 4.21e (`ADR-0044`), `blocks`, on every event from that build and absent only in older records: one entry per block of the program, its `runs` (`once`, `times`, `until_stuck`), `count` (N or 0) and `rules` (how many of the rules that run are in it), all describing what runs once locks apply; with two or more blocks `loop` is `blocks` and `repeat_count` 0, with one both keep their meaning. A record over the sink's size limit is still dropped, never the program |
 | `log_cell_opened` | The player taps a cell in the log strip to see its details (`ADR-0027`, block 4.1p) | `kind`: `move`, `bump`, `chalk`, `goal`, `go`, `turn_left` or `turn_right` (block 4.25); `cause`: `key`, `rule` or `none`. Nothing else: no rule content, no position |
 
 ### Errors

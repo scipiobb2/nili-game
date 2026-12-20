@@ -7,6 +7,12 @@ date_added: 2026-12-07
 
 > **Amended 2026-12-19 (the owner, block 4.28):** the round limit rises from 30 to 500. It
 > stays only as a safety net against a program that never ends; Esc still stops a loop.
+>
+> **Amended 2026-12-19 (`ADR-0043`, `ADR-0044`, block 4.21d):** "repeat until stuck" is how
+> one block runs, not a loop round the whole program. `hero.stuck()` and the round limit
+> count per block; Esc and the goal end the whole Go; at the limit the block ends and the
+> next block runs (`ADR-0044` point 14). "One loop card at a time" under Consequences now
+> means one way to run per block.
 
 # ADR-0024: "Repeat until stuck" reads `while not hero.stuck():`; a hidden round limit stops endless loops
 
