@@ -69,3 +69,10 @@ All shots in `play-check-editor.md` pass, with these notes:
 | U16 | auto: Esc stops a playing Go first (game root) |
 | U17 | record: the owner's play of the editor screen is still to come |
 | U19, U20, U21, U23 | auto: `test_program_editor.gd`, `test_editor_screen.gd` |
+
+## Correction, 2026-12-20
+
+The push review measured the "+ new rule" slot on the editor screen at 1.18:1 contrast
+(paper on the light block). U5 asks for 3:1, so U5 was not met, although the table above
+says pass. Fixed: the slot is drawn in ink on the editor screen (10.39:1); the column keeps
+paper on its dark panel.

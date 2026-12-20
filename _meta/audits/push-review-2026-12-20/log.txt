@@ -1,0 +1,336 @@
+commit cfaf9ea5774ee7ab99b947d87884992ed0f71b0a
+Author: boris <scipiobb2@gmail.com>
+Date:   Sun Dec 20 09:59:50 2026 -0500
+
+    Add the Test tab and panel row to the editor play check
+    
+    New steps: the Test tab running and done, the real hero unmoved, and the
+    panel's program row with its Switch list. Written, not yet run: the
+    window was not in front. Blocks 4.21f and 4.21g marked done in the plan.
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+ _meta/plans/bootstrap.md                      | 10 ++++++---
+ game/tests/visual/play-check-editor.md        |  6 ++++++
+ game/tests/visual/play_check_editor_driver.gd | 31 +++++++++++++++++++++++++--
+ 3 files changed, 42 insertions(+), 5 deletions(-)
+
+commit db6ea9caa529ebffd9c9ecdd2ea78c893a9c7a03
+Author: boris <scipiobb2@gmail.com>
+Date:   Sun Dec 20 09:58:24 2026 -0500
+
+    Add the Test tab, and record ADR-0045 after its review (blocks 4.21f, 4.21g)
+    
+    The editor screen gets a Test tab (ADR-0045): the maze she came from on
+    a play of its own (TestMaze), Go, Restart and New maze; the cards show
+    the pointer and yes or no, the block heads count passes; editing, Done,
+    Programs and the tabs wait while it plays; Esc stops it first. A test
+    run is recorded nowhere. The right side remembers Code or Test.
+    
+    After Codex's design review (12 findings, 11 fixed, 1 in part): the
+    maze's keys wait while the editor is open; keys 1-9 and the panel's
+    switches use the editor's undo; "changed" stands apart from a long
+    name; New maze is greyed where the lab's is. ADR-0016 and ADR-0032 get
+    banners; design/telemetry.md names the Test exception. U24 compares the
+    real maze's next Go with an untested twin; the new guards were seen to
+    fail on planted breaks. 350 tests.
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+ .../design-batch-review-2026-12-20/brief.txt       |   22 +
+ .../design-batch-review-2026-12-20/console.log     |    3 +
+ .../design-batch-review-2026-12-20/review.md       |   33 +
+ .../root-request.jsonl                             |    4 +
+ .../run-1/reads.jsonl                              |    3 +
+ .../run-1/request.txt                              |   26 +
+ .../design-batch-review-2026-12-20/run-1/result.md |  140 +
+ .../design-batch-review-2026-12-20/run-1/run.json  |   79 +
+ .../run-1/snapshots.json                           |   22 +
+ .../run-1/stderr.txt                               | 6884 ++++++++++++++++++++
+ .../run-1/stdout.txt                               |  140 +
+ _meta/decisions/ADR-0016-three-program-layouts.md  |    4 +
+ ...0032-workshop-first-version-and-code-pointer.md |    3 +
+ ...045-one-layout-test-tab-program-on-the-panel.md |   57 +
+ _meta/plans/bootstrap.md                           |   12 +-
+ design/rule-editor.md                              |   69 +-
+ design/telemetry.md                                |    9 +-
+ game/src/views/game_root.gd                        |   39 +-
+ game/src/views/ui/editor/editor_screen.gd          |  136 +-
+ game/src/views/ui/editor/test_maze.gd              |  282 +
+ game/src/views/ui/editor/test_maze.gd.uid          |    1 +
+ game/src/views/ui/rule_panel.gd                    |   30 +-
+ game/tests/integration/test_editor_screen.gd       |  101 +-
+ 23 files changed, 8064 insertions(+), 35 deletions(-)
+
+commit 9691793d850e3fe6f2ddd57f8ce6a69c224cc939
+Author: boris <scipiobb2@gmail.com>
+Date:   Sun Dec 20 09:50:05 2026 -0500
+
+    One layout, and the program's name and switch on the panel (block 4.21g)
+    
+    The Workshop layout and its switch go (ADR-0045): editing has its own
+    screen, so the column is the one layout. Under the panel's header a row
+    reads "Program: Fox", "Fox · changed" or "not saved", the same words as
+    the editor's top bar (ProgramLibrary.describe, one home), and "Switch"
+    lists the saved programs; a choice loads through the editor's undo,
+    nothing asked, refused while a Go plays. The two layout tests and the
+    rules check's Workshop shot retire. Two scene tests check U25; the switch
+    test was seen to fail on a planted break. 348 tests.
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+ game/src/data/program_library.gd               |  12 +++
+ game/src/views/game_root.gd                    |  45 ++++++++---
+ game/src/views/ui/editor/editor_screen.gd      |  14 ++--
+ game/src/views/ui/rule_panel.gd                | 103 ++++++++++++++++---------
+ game/tests/integration/test_editor_screen.gd   |  46 +++++++++++
+ game/tests/integration/test_game_root_scene.gd |  36 ---------
+ game/tests/visual/game-screen-map.md           |   2 +-
+ game/tests/visual/play-check-rules.md          |   4 +-
+ game/tests/visual/play_check_driver.gd         |   8 --
+ 9 files changed, 167 insertions(+), 103 deletions(-)
+
+commit 88071a7648df3531f852d886af29d0faf722281b
+Author: boris <scipiobb2@gmail.com>
+Date:   Sat Dec 19 23:42:15 2026 -0500
+
+    Fix five editor screen faults the play check found (block 4.21e)
+    
+    The editor, random and rules play checks ran in a real window:
+    - The strip, the hint and the lab button showed through the editor
+      screen; it is now drawn last, and a scene test checks that.
+    - "4 (chosen)" widened its count column; the numbers are equal pills,
+      the chosen one filled and named above the grid.
+    - The selection frame barely showed on the dark head and number
+      buttons; they are light with an ink outline.
+    - A block that has run now says "done" on its head, as designed.
+    - In the dark column "off" looked lit; "on" is lit, "off" hollow.
+    
+    The editor and random drivers wait up to 30 seconds for their window to
+    come forward instead of refusing at once. Record:
+    game/tests/visual/records/2026-12-19-editor-screen.md. Block 4.21e is
+    done in the plan; the owner's play of the screen is still to come.
+    348 tests.
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+ _meta/plans/bootstrap.md                           | 12 +++-
+ game/src/views/game_root.gd                        |  3 +
+ game/src/views/ui/editor/editor_screen.gd          | 28 +++++++--
+ game/src/views/ui/rule_panel.gd                    | 14 ++++-
+ game/tests/integration/test_editor_screen.gd       |  2 +
+ game/tests/unit/test_rule_blocks.gd                | 17 ++++++
+ game/tests/visual/play-check-editor.md             |  6 +-
+ game/tests/visual/play_check_editor_driver.gd      | 11 ++++
+ game/tests/visual/play_check_random_driver.gd      |  9 +++
+ .../visual/records/2026-12-19-editor-screen.md     | 71 ++++++++++++++++++++++
+ 10 files changed, 161 insertions(+), 12 deletions(-)
+
+commit 013a007108e15c71e3bc655810950908b38a9090
+Author: boris <scipiobb2@gmail.com>
+Date:   Sat Dec 19 23:33:22 2026 -0500
+
+    Move the play checks to the editor screen (block 4.21e)
+    
+    The editor play check now drives the editor screen with real clicks: a
+    half's cards, the explanation box and the second tap, a drag onto a
+    rule, a rule's and a block's settings, a new rule as When then Do,
+    Ctrl+Z, Esc, two blocks in a Go, and the saved programs' name field.
+    The random check shows the cards on the screen in each view; the rules
+    check's two in-column editing shots become play shots. The screen map
+    and the vocabulary (design/visual-language.md) gain the new controls.
+    
+    Not yet run to the end with these fixes: the window was throttled to
+    2 fps, so the driver refused (its own guard).
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+ design/visual-language.md                     |   9 +-
+ game/tests/visual/game-screen-map.md          |   6 +-
+ game/tests/visual/play-check-editor.md        |  62 +++----
+ game/tests/visual/play-check-random.md        |   3 +-
+ game/tests/visual/play-check-rules.md         |   4 +-
+ game/tests/visual/play_check_driver.gd        |  14 +-
+ game/tests/visual/play_check_editor_driver.gd | 238 +++++++++++++++-----------
+ game/tests/visual/play_check_random_driver.gd |  19 +-
+ 8 files changed, 205 insertions(+), 150 deletions(-)
+
+commit 990c21c810f551d687311831cd50c28bc65e0edb
+Author: boris <scipiobb2@gmail.com>
+Date:   Sat Dec 19 23:29:39 2026 -0500
+
+    Open the editor screen from Edit rules (block 4.21e)
+    
+    Editing moves off the column onto its own screen (ADR-0043): the program
+    as blocks on the left, and on the right what fits the selection: the
+    help line and code, the cards of the tapped half with an explanation box
+    and "Put it in", a rule's settings, a block's three ways to run and its
+    count, and the saved programs with typed names. One heavy frame with a
+    corner tab marks the selection; Esc closes the box, the name being
+    typed, the programs list, then lets go. Ctrl+Z undoes on the screen.
+    
+    The column becomes play-only: each block in a bracket under a head that
+    says how it runs and counts its passes, switches that read "on" or
+    "off". The old in-column editor (drawers, chosen card, selection bar,
+    slot, bin, count chip) and the tests that drove it are retired; the
+    rules, chains and Go tests stay, and new scene tests check the screen
+    against U4, U6, U12 and U18 to U23. U6 failed first and led to smaller
+    gaps. The old editor's unused classes (CardBox, LoopHead, ValueChip,
+    RuleBin, StructurePiece, NumberPicker) are removed. 347 tests.
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+ game/src/logic/program_editor.gd                 |   7 +
+ game/src/views/game_root.gd                      |  50 +-
+ game/src/views/ui/card_box.gd                    | 270 -------
+ game/src/views/ui/card_box.gd.uid                |   1 -
+ game/src/views/ui/editor/editor_screen.gd        | 856 +++++++++++++++++++++++
+ game/src/views/ui/editor/editor_screen.gd.uid    |   1 +
+ game/src/views/ui/editor/screen_rule_card.gd     |  67 ++
+ game/src/views/ui/editor/screen_rule_card.gd.uid |   1 +
+ game/src/views/ui/editor/selection_frame.gd      |  35 +
+ game/src/views/ui/editor/selection_frame.gd.uid  |   1 +
+ game/src/views/ui/loop_head.gd                   |  64 --
+ game/src/views/ui/loop_head.gd.uid               |   1 -
+ game/src/views/ui/number_picker.gd               |  65 --
+ game/src/views/ui/number_picker.gd.uid           |   1 -
+ game/src/views/ui/rule_bin.gd                    |  59 --
+ game/src/views/ui/rule_bin.gd.uid                |   1 -
+ game/src/views/ui/rule_panel.gd                  | 818 ++++++----------------
+ game/src/views/ui/structure_piece.gd             | 134 ----
+ game/src/views/ui/structure_piece.gd.uid         |   1 -
+ game/src/views/ui/value_chip.gd                  |  62 --
+ game/src/views/ui/value_chip.gd.uid              |   1 -
+ game/tests/integration/test_editor_screen.gd     | 236 +++++++
+ game/tests/integration/test_editor_screen.gd.uid |   1 +
+ game/tests/integration/test_game_root_scene.gd   | 121 +---
+ game/tests/unit/test_rule_editor.gd              | 341 ---------
+ game/tests/unit/test_rules.gd                    | 169 +----
+ 26 files changed, 1467 insertions(+), 1897 deletions(-)
+
+commit a72f05bf63d023ff56813abb7f9e5a88afe0b12c
+Author: boris <scipiobb2@gmail.com>
+Date:   Sat Dec 19 23:17:27 2026 -0500
+
+    Add the editor screen's logic and card explanations (block 4.21e)
+    
+    ProgramEditor holds what the editor screen does, apart from drawing:
+    at most one selection, a tap that shows a card and a second that puts
+    it in, drops where the card's role picks the half, a new rule as When
+    then Do, block edits, loads, and undo for each. Every card, section and
+    way a block runs gets a sentence in CardCatalogue. 365 tests.
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+ game/src/entities/card_catalogue.gd        |  60 +++++
+ game/src/logic/program_editor.gd           | 348 +++++++++++++++++++++++++++++
+ game/src/logic/program_editor.gd.uid       |   1 +
+ game/tests/unit/test_program_editor.gd     | 185 +++++++++++++++
+ game/tests/unit/test_program_editor.gd.uid |   1 +
+ 5 files changed, 595 insertions(+)
+
+commit 3ac37b40017cf2a5f5c9ce3aead7a32e93a1898b
+Author: boris <scipiobb2@gmail.com>
+Date:   Sat Dec 19 23:14:07 2026 -0500
+
+    Run the program as blocks one after another (block 4.21e, core)
+    
+    The program is now a list of blocks (RuleBlock), each run once, N times
+    or until stuck; a Go runs them top to bottom, pass by pass, through the
+    same calls the game already uses. Rules keep one number across blocks.
+    A one-block program reads and runs exactly as before.
+    
+    - Python: stuck() starts counting again once it says yes, so a second
+      while loop starts fresh, as each block does in the game.
+    - The program file moves to version 2 (ProgramFile): blocks and the id
+      of the saved program it came from; version 1 reads as one block.
+      SafeFile holds the whole-or-nothing write. ProgramLibrary keeps saved
+      programs by id, shown by name, removed ones set aside.
+    - Telemetry's rules_changed gains blocks (loop "blocks" from two).
+    - Five stored cases with blocks, checked in both hero libraries; the
+      Python check and the round-limit rule were each seen to fail on a
+      planted break. 353 tests.
+    
+    The editor screen itself is still to come; the column editor edits the
+    first block for now.
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+ game/hero_library/hero_body.py                     |  13 +-
+ game/src/data/program_file.gd                      | 188 ++++++++++++
+ game/src/data/program_file.gd.uid                  |   1 +
+ game/src/data/program_library.gd                   | 179 +++++++++++
+ game/src/data/program_library.gd.uid               |   1 +
+ game/src/data/program_store.gd                     | 118 +-------
+ game/src/data/safe_file.gd                         |  39 +++
+ game/src/data/safe_file.gd.uid                     |   1 +
+ game/src/data/telemetry_sink.gd                    |  24 +-
+ game/src/entities/rule_block.gd                    |  98 ++++++
+ game/src/entities/rule_block.gd.uid                |   1 +
+ game/src/entities/rule_book.gd                     | 329 +++++++++++++++------
+ game/src/entities/run_event.gd                     |   9 +
+ game/src/logic/manual_play.gd                      | 101 ++++---
+ game/src/views/game_root.gd                        |   3 +
+ game/src/views/ui/rule_panel.gd                    |  11 +-
+ .../tests/regression/golden/hero_library_runs.json | 140 +++++++++
+ game/tests/regression/hero_library/cases.json      |  52 +++-
+ game/tests/regression/test_hero_library_runs.gd    |  43 ++-
+ game/tests/unit/test_program_library.gd            |  86 ++++++
+ game/tests/unit/test_program_library.gd.uid        |   1 +
+ game/tests/unit/test_program_store.gd              |  35 ++-
+ game/tests/unit/test_rule_blocks.gd                | 214 ++++++++++++++
+ game/tests/unit/test_rule_blocks.gd.uid            |   1 +
+ game/tests/unit/test_rules.gd                      |   2 +-
+ game/tests/unit/test_telemetry_sink.gd             |  27 ++
+ 26 files changed, 1460 insertions(+), 257 deletions(-)
+
+commit 843fa9fab153468909bdb26887323006f53d7beb
+Author: boris <scipiobb2@gmail.com>
+Date:   Sat Dec 19 23:06:30 2026 -0500
+
+    Design the editor screen and repeat blocks (block 4.21d)
+    
+    The editor gets its own screen: program left, choices right, one
+    selection at a time, a tap shows a card's explanation and a second tap
+    puts it in, on/off in words. The program becomes blocks that run one
+    after another, each once, N times or until stuck. Saved programs get
+    typed names with a default. ADR-0044 records the forks; the owner chose
+    points 1 and 2, the rest are taken on recommendation.
+    
+    Codex reviewed the batch: 12 findings, 11 fixed, 1 in part (the round
+    limit ends a block, not the whole Go, to match Python).
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+ .../design-batch-review-2026-12-19-d/brief.txt     |   26 +
+ .../design-batch-review-2026-12-19-d/console.log   |    4 +
+ .../design-batch-review-2026-12-19-d/review.md     |   36 +
+ .../root-request.jsonl                             |    4 +
+ .../run-1/reads.jsonl                              |    7 +
+ .../run-1/request.txt                              |   30 +
+ .../run-1/result.md                                |  170 +
+ .../run-1/run.json                                 |  103 +
+ .../run-1/snapshots.json                           |   42 +
+ .../run-1/stderr.txt                               | 8046 ++++++++++++++++++++
+ .../run-1/stdout.txt                               |  170 +
+ .../ADR-0021-go-queue-and-first-repeat-card.md     |    4 +
+ _meta/decisions/ADR-0024-repeat-until-stuck.md     |    6 +
+ _meta/decisions/ADR-0041-rule-editor-at-scale.md   |    6 +
+ _meta/decisions/ADR-0044-editor-screen-details.md  |   81 +
+ _meta/plans/bootstrap.md                           |   21 +-
+ design/capabilities.md                             |    5 +-
+ design/curriculum.md                               |   28 +
+ design/rule-editor.md                              |  293 +-
+ design/telemetry.md                                |    4 +-
+ 20 files changed, 9070 insertions(+), 16 deletions(-)
+
+commit e0c8bce8b8cc8c96d49a3806645f0b710e0b1f91
+Author: boris <scipiobb2@gmail.com>
+Date:   Sat Dec 19 21:52:45 2026 -0500
+
+    Trim the resume pointer under its 40-line limit
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+ _meta/session-state.md | 10 ++++------
+ 1 file changed, 4 insertions(+), 6 deletions(-)

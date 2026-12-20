@@ -351,9 +351,10 @@ func test_the_undo_limit_comes_from_the_program_config():
 	var editor: ProgramEditor = game_root._program_editor
 	for count in [2, 3, 4, 5, 6]:
 		editor.set_block_runs(0, RuleBlock.RUNS_TIMES, count)
-	for step in 3:
-		editor.undo()
-	assert_false(editor.can_undo(), "three edits kept, no more")
+	for count in [5, 4, 3]:
+		assert_true(editor.undo())
+		assert_eq(game_root._rule_book.get_repeat(), count)
+	assert_false(editor.undo(), "three edits kept, no more")
 
 
 # Push review, 2026-12-19: the no-run hint follows the program: removing the unfinished

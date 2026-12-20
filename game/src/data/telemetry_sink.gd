@@ -157,8 +157,12 @@ func record_rules(book: RuleBook) -> void:
 		rules.append("%s->%s" % [rule.condition, rule.action])
 		otherwise.append(book.continues_chain(index))
 	# Each block: how it runs and how many of the rules that run are in it (`ADR-0044`).
-	var blocks := []
+	var blocks: Array[Dictionary] = []
 	for block in book.get_blocks():
+		# Only names from the fixed list leave (push review 2026-12-20).
+		if not RuleBlock.RUNS.has(block.runs):
+			print_debug("Telemetry: dropped rules_changed, a block mode is not on the fixed list")
+			return
 		var running := 0
 		for rule in block.rules:
 			if rule.runs():

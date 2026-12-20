@@ -5,7 +5,7 @@ extends GutTest
 const DIRECTORY := "user://test_program_library"
 
 
-func before_each():
+func before_each() -> void:
 	for folder in [ProgramLibrary.SAVED_FOLDER, ProgramLibrary.REMOVED_FOLDER]:
 		var absolute := ProjectSettings.globalize_path(DIRECTORY.path_join(folder))
 		if DirAccess.dir_exists_absolute(absolute):
@@ -19,7 +19,7 @@ func _book(condition: String) -> RuleBook:
 	return book
 
 
-func test_a_saved_program_loads_back_by_id_and_lists_by_name():
+func test_a_saved_program_loads_back_by_id_and_lists_by_name() -> void:
 	var library := ProgramLibrary.new(DIRECTORY)
 	var book := _book(Rule.CONDITION_DEAD_END)
 	var fox := library.save_new("  Fox ", book)
@@ -32,7 +32,7 @@ func test_a_saved_program_loads_back_by_id_and_lists_by_name():
 	assert_eq(library.name_of(owl), "owl")
 
 
-func test_names_are_checked():
+func test_names_are_checked() -> void:
 	var library := ProgramLibrary.new(DIRECTORY)
 	assert_eq(library.default_name(), "Program 1")
 	var first := library.save_new(library.default_name(), _book(Rule.CONDITION_DEAD_END))
@@ -49,20 +49,22 @@ func test_names_are_checked():
 
 # Design review 2026-12-19, finding 3: Save writes to the file of the program's id, never
 # to one found by name, even after a rename gives another program the old name.
-func test_save_over_follows_the_id_not_the_name():
+func test_save_over_follows_the_id_not_the_name() -> void:
 	var library := ProgramLibrary.new(DIRECTORY)
 	var fox_book := _book(Rule.CONDITION_DEAD_END)
 	var fox := library.save_new("Fox", fox_book)
-	var owl := library.save_new("Owl", _book(Rule.CONDITION_ONE_WAY_ON))
+	var owl_book := _book(Rule.CONDITION_ONE_WAY_ON)
+	var owl := library.save_new("Owl", owl_book)
+	var owl_before := library.load_program(owl)
 	assert_true(library.remove(fox))
 	assert_eq(library.rename(owl, "Fox"), "")
 	assert_false(library.save_over(fox_book), "the program it came from is gone")
-	assert_true(library.load_program(owl).same_as(library.load_program(owl)))
+	assert_true(library.load_program(owl).same_as(owl_before), "Owl is whole, as it was")
 	assert_eq(library.load_program(owl).get_rules()[0].condition, Rule.CONDITION_ONE_WAY_ON)
 	assert_true(library.has_changed(fox_book), "a program whose saved file is gone has changed")
 
 
-func test_save_over_and_has_changed():
+func test_save_over_and_has_changed() -> void:
 	var library := ProgramLibrary.new(DIRECTORY)
 	var book := _book(Rule.CONDITION_DEAD_END)
 	library.save_new("Fox", book)
@@ -74,7 +76,7 @@ func test_save_over_and_has_changed():
 	assert_eq(library.name_of(book.saved_id), "Fox", "the name is kept")
 
 
-func test_a_removed_program_is_kept_aside_and_a_strange_id_opens_nothing():
+func test_a_removed_program_is_kept_aside_and_a_strange_id_opens_nothing() -> void:
 	var library := ProgramLibrary.new(DIRECTORY)
 	var fox := library.save_new("Fox", _book(Rule.CONDITION_DEAD_END))
 	assert_true(library.remove(fox))

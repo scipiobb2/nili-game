@@ -1,0 +1,661 @@
+diff --git a/game/src/data/program_file.gd b/game/src/data/program_file.gd
+new file mode 100644
+index 0000000..8d9232f
+--- /dev/null
++++ b/game/src/data/program_file.gd
+@@ -0,0 +1,188 @@
++extends RefCounted
++class_name ProgramFile
++## The program's file format, shared by the current program (`ProgramStore`) and the saved
++## programs (`ProgramLibrary`). Writes version 2 (`ADR-0044`): a name and blocks of rules.
++## Reads version 1 as one block. A file that is not a whole valid program reads as nothing,
++## never as part of one.
++##
++## Version 2: {"version": 2, "name": <text, may be empty>, "saved_id": <the saved program's
++## id, or empty>, "blocks": [{"runs": "once" |
++## "times" | "until_stuck", "count": 0 or 2 to 20, "rules": [[condition, action, switched
++## on, otherwise], ...]}, ...]}, at least one block.
++
++const VERSION := 2
++const VERSION_1 := 1
++## The fields of each version; tests pin them so a rename cannot slip through.
++const FIELDS: Array[String] = ["version", "name", "saved_id", "blocks"]
++const BLOCK_FIELDS: Array[String] = ["runs", "count", "rules"]
++const VERSION_1_FIELDS: Array[String] = ["version", "rules", "repeat", "until_stuck"]
++## The longest name a program may have, after trimming spaces (`ADR-0044`).
++const NAME_MAX := 30
++
++## The program read, and its name ("" for none). Null book: nothing was read.
++var book: RuleBook
++var name := ""
++## Why the text was not read, or "" when it was.
++var problem := ""
++
++
++## The text of a version-2 file for `program`, named `program_name`.
++static func encode(program: RuleBook, program_name: String) -> String:
++	var blocks := []
++	for block in program.get_blocks():
++		var rules: Array[Array] = []
++		for rule in block.rules:
++			rules.append([rule.condition, rule.action, rule.enabled, rule.otherwise])
++		blocks.append({"runs": block.runs, "count": block.count, "rules": rules})
++	var fields := {
++		"version": VERSION, "name": program_name, "saved_id": program.saved_id, "blocks": blocks
++	}
++	return JSON.stringify(fields, "", true) + "\n"
++
++
++## Reads `text` as a program file of version 1 or 2.
++##
++## Returns:
++##     A `ProgramFile` whose `book` is the program, or null with `problem` saying why.
++static func decode(text: String) -> ProgramFile:
++	var result := ProgramFile.new()
++	var json := JSON.new()
++	if json.parse(text) != OK or not json.data is Dictionary:
++		result.problem = "is damaged"
++		return result
++	var saved: Dictionary = json.data
++	if saved.get("version") is float and saved["version"] == float(VERSION_1):
++		result._read_version_1(saved)
++	else:
++		result._read_version_2(saved)
++	return result
++
++
++func _read_version_2(saved: Dictionary) -> void:
++	problem = _fields_problem(saved, FIELDS)
++	if problem != "":
++		return
++	if not (saved["version"] is float and saved["version"] == float(VERSION)):
++		problem = "has another version"
++		return
++	if not saved["name"] is String or saved["name"].strip_edges().length() > NAME_MAX:
++		problem = "has a name that is not text of at most %d letters" % NAME_MAX
++		return
++	if not saved["saved_id"] is String or not is_id(saved["saved_id"]):
++		problem = "has a saved id that is not an id"
++		return
++	if not saved["blocks"] is Array or saved["blocks"].is_empty():
++		problem = "has no list of blocks"
++		return
++	var read := RuleBook.new()
++	for index in saved["blocks"].size():
++		var spec: Variant = saved["blocks"][index]
++		if not spec is Dictionary:
++			problem = "has a block that is not a block"
++			return
++		problem = _block_problem(spec)
++		if problem != "":
++			return
++		var block_index := 0 if index == 0 else read.add_block()
++		read.set_block_runs(block_index, spec["runs"], int(spec["count"]))
++		for rule_spec: Array in spec["rules"]:
++			read.add_to_block(block_index, _rule(rule_spec))
++	read.saved_id = saved["saved_id"]
++	book = read
++	name = saved["name"].strip_edges()
++
++
++func _read_version_1(saved: Dictionary) -> void:
++	problem = _fields_problem(saved, VERSION_1_FIELDS)
++	if problem != "":
++		return
++	if not saved["rules"] is Array:
++		problem = "has no list of rules"
++		return
++	for spec: Variant in saved["rules"]:
++		if not _is_rule(spec):
++			problem = "has a rule this build cannot read"
++			return
++	var repeat: Variant = saved["repeat"]
++	if not (repeat is float and repeat == floorf(repeat)):
++		problem = "has a count that is not a whole number"
++		return
++	var count := int(repeat)
++	if count != 0 and (count < RuleBlock.REPEAT_MIN or count > RuleBlock.REPEAT_MAX):
++		problem = "has a count out of range"
++		return
++	if not saved["until_stuck"] is bool:
++		problem = "has an until-stuck switch that is not yes or no"
++		return
++	if count > 0 and saved["until_stuck"]:
++		problem = "has two loops at once"
++		return
++	var read := RuleBook.new()
++	for spec: Array in saved["rules"]:
++		read.add(_rule(spec))
++	if count > 0:
++		read.set_block_runs(0, RuleBlock.RUNS_TIMES, count)
++	elif saved["until_stuck"]:
++		read.set_block_runs(0, RuleBlock.RUNS_UNTIL_STUCK)
++	book = read
++
++
++## What is wrong with one block of a version-2 file, or "".
++func _block_problem(spec: Dictionary) -> String:
++	var missing := _fields_problem(spec, BLOCK_FIELDS)
++	if missing != "":
++		return "has a block that " + missing.trim_prefix("has ")
++	if not (spec["runs"] is String and RuleBlock.RUNS.has(spec["runs"])):
++		return "has a block that runs in an unknown way"
++	var count: Variant = spec["count"]
++	if not (count is float and count == floorf(count)):
++		return "has a count that is not a whole number"
++	var times: bool = spec["runs"] == RuleBlock.RUNS_TIMES
++	if times and (int(count) < RuleBlock.REPEAT_MIN or int(count) > RuleBlock.REPEAT_MAX):
++		return "has a count out of range"
++	if not times and int(count) != 0:
++		return "has a count on a block that does not repeat N times"
++	if not spec["rules"] is Array:
++		return "has a block with no list of rules"
++	for rule_spec: Variant in spec["rules"]:
++		if not _is_rule(rule_spec):
++			return "has a rule this build cannot read"
++	return ""
++
++
++## "" when `saved` has exactly `fields`, else what is wrong.
++static func _fields_problem(saved: Dictionary, fields: Array[String]) -> String:
++	for field in fields:
++		if not saved.has(field):
++			return "has no %s" % field
++	if saved.size() != fields.size():
++		return "has fields this version does not know"
++	return ""
++
++
++## Whether `text` can be a saved program's id: empty, or letters, digits and "-" only, so an
++## id never names a path outside the programs folder.
++static func is_id(text: String) -> bool:
++	for letter in text:
++		if not (
++			letter == "-" or (letter >= "a" and letter <= "z") or (letter >= "0" and letter <= "9")
++		):
++			return false
++	return text.length() <= 64
++
++
++static func _rule(spec: Array) -> Rule:
++	var rule := Rule.new(spec[0], spec[1], spec[2])
++	rule.otherwise = spec[3]
++	return rule
++
++
++## Whether `spec` is [condition, action, switched on, otherwise] with known names.
++static func _is_rule(spec: Variant) -> bool:
++	if not (spec is Array and spec.size() == 4):
++		return false
++	var condition_ok: bool = (
++		spec[0] is String and (spec[0] == Rule.EMPTY or Rule.CONDITIONS.has(spec[0]))
++	)
++	var action_ok: bool = spec[1] is String and (spec[1] == Rule.EMPTY or Rule.ACTIONS.has(spec[1]))
++	return condition_ok and action_ok and spec[2] is bool and spec[3] is bool
+diff --git a/game/src/data/program_file.gd.uid b/game/src/data/program_file.gd.uid
+new file mode 100644
+index 0000000..442d5ef
+--- /dev/null
++++ b/game/src/data/program_file.gd.uid
+@@ -0,0 +1 @@
++uid://ntabamdb0v28
+diff --git a/game/src/data/program_library.gd b/game/src/data/program_library.gd
+new file mode 100644
+index 0000000..59e39f5
+--- /dev/null
++++ b/game/src/data/program_library.gd
+@@ -0,0 +1,191 @@
++extends RefCounted
++class_name ProgramLibrary
++## The saved programs (`ADR-0044`): one file each in `user://programs/saved/<id>.json`
++## (`ProgramFile`), found by id, shown by name. Names are typed, 1 to `ProgramFile.NAME_MAX`
++## letters after trimming spaces, and no two programs share one, whatever their capitals.
++## Names are free text, so they stay on the device: telemetry and run logs never see them.
++## A removed program moves to `removed/`, never deleted.
++
++const DIRECTORY := "user://programs"
++const SAVED_FOLDER := "saved"
++const REMOVED_FOLDER := "removed"
++const FILE_EXTENSION := ".json"
++## The default name of a new saved program: "Program 4", the first number not in use.
++const DEFAULT_NAME := "Program %d"
++
++## Why a name is refused, in the words the screen shows.
++const NAME_EMPTY := "A program needs a name."
++const NAME_TOO_LONG := "A name can have at most 30 letters."
++const NAME_TAKEN := "There is already a program called %s."
++## How a program's name reads when it is not saved, or differs from its saved copy.
++const NOT_SAVED := "not saved"
++const CHANGED := "changed"
++
++var _saved: String
++var _removed: String
++var _safe_file := SafeFile.new()
++var _ids := UuidSource.new()
++
++
++func _init(directory: String = DIRECTORY) -> void:
++	_saved = directory.path_join(SAVED_FOLDER)
++	_removed = directory.path_join(REMOVED_FOLDER)
++
++
++## The saved programs as [id, name] pairs, sorted by name without regard to capitals, then
++## by id, so the order never depends on the disk. Files that do not read are left out.
++func list() -> Array[Array]:
++	var entries: Array[Array] = []
++	var absolute := ProjectSettings.globalize_path(_saved)
++	if not DirAccess.dir_exists_absolute(absolute):
++		return entries
++	for file_name in DirAccess.get_files_at(absolute):
++		if not file_name.ends_with(FILE_EXTENSION):
++			continue
++		var id := file_name.trim_suffix(FILE_EXTENSION)
++		var read := _read(id)
++		if read != null:
++			entries.append([id, read.name])
++	entries.sort_custom(
++		func(a: Array, b: Array) -> bool:
++			var left: String = a[1].to_lower()
++			var right: String = b[1].to_lower()
++			return left < right if left != right else a[0] < b[0]
++	)
++	return entries
++
++
++## The name of the saved program `id`, or "" when there is no such program.
++func name_of(id: String) -> String:
++	if id == "":
++		return ""
++	var read := _read(id)
++	return "" if read == null else read.name
++
++
++## The first "Program N" no saved program uses.
++func default_name() -> String:
++	var number := 1
++	while _is_taken(DEFAULT_NAME % number, ""):
++		number += 1
++	return DEFAULT_NAME % number
++
++
++## Why `name` cannot name a program, or "" when it can. `except_id` is the program being
++## renamed, whose own name does not count as taken.
++func name_problem(name: String, except_id: String = "") -> String:
++	var trimmed := name.strip_edges()
++	if trimmed.is_empty():
++		return NAME_EMPTY
++	if trimmed.length() > ProgramFile.NAME_MAX:
++		return NAME_TOO_LONG
++	if _is_taken(trimmed, except_id):
++		return NAME_TAKEN % trimmed
++	return ""
++
++
++## Saves `book` as a new program named `name`. On success `book.saved_id` becomes the new
++## id, so the current program now comes from it.
++##
++## Returns:
++##     The new id, or "" when the name is refused or the file cannot be written.
++func save_new(name: String, book: RuleBook) -> String:
++	if name_problem(name) != "":
++		return ""
++	var id := _ids.next()
++	var copy := book.copy()
++	copy.saved_id = id
++	if not _safe_file.write(_path(id), ProgramFile.encode(copy, name.strip_edges())):
++		return ""
++	book.saved_id = id
++	return id
++
++
++## Writes `book` over the saved program it came from (`book.saved_id`), keeping its name.
++##
++## Returns:
++##     Whether it was written; false when `book` comes from no saved program that exists.
++func save_over(book: RuleBook) -> bool:
++	var read := _read(book.saved_id)
++	if read == null:
++		return false
++	return _safe_file.write(_path(book.saved_id), ProgramFile.encode(book, read.name))
++
++
++## The saved program `id`, or null when there is none or it does not read.
++func load_program(id: String) -> RuleBook:
++	var read := _read(id)
++	return null if read == null else read.book
++
++
++## Renames the saved program `id`.
++##
++## Returns:
++##     "" on success, else why not, in the screen's words.
++func rename(id: String, name: String) -> String:
++	var read := _read(id)
++	if read == null:
++		return NAME_EMPTY
++	var problem := name_problem(name, id)
++	if problem != "":
++		return problem
++	if not _safe_file.write(_path(id), ProgramFile.encode(read.book, name.strip_edges())):
++		return "The program could not be saved."
++	return ""
++
++
++## Moves the saved program `id` to the removed folder, where the owner can get it back.
++##
++## Returns:
++##     Whether it moved.
++func remove(id: String) -> bool:
++	if _read(id) == null:
++		return false
++	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(_removed))
++	var moved := DirAccess.rename_absolute(
++		ProjectSettings.globalize_path(_path(id)),
++		ProjectSettings.globalize_path(_removed.path_join(id + FILE_EXTENSION))
++	)
++	if moved != OK:
++		push_error("Programs: cannot move %s aside (error %d)" % [id, moved])
++	return moved == OK
++
++
++## The program's name as the editor's top bar and the panel show it (`ADR-0045`): "Fox",
++## "Fox · changed", or `NOT_SAVED` when it comes from no saved program that exists.
++func describe(book: RuleBook) -> String:
++	var name := name_of(book.saved_id)
++	if name == "":
++		return NOT_SAVED
++	return "%s · %s" % [name, CHANGED] if has_changed(book) else name
++
++
++## Whether `book` differs from the saved program it came from: true when that program is gone.
++func has_changed(book: RuleBook) -> bool:
++	var saved := load_program(book.saved_id)
++	return saved == null or not saved.same_as(book)
++
++
++func _is_taken(name: String, except_id: String) -> bool:
++	for entry in list():
++		if entry[0] != except_id and entry[1].to_lower() == name.strip_edges().to_lower():
++			return true
++	return false
++
++
++func _path(id: String) -> String:
++	return _saved.path_join(id + FILE_EXTENSION)
++
++
++## The saved file `id`, read whole, or null. An id that is not one (`ProgramFile`) reads as
++## nothing, so no path outside the folder is ever opened.
++func _read(id: String) -> ProgramFile:
++	if id == "" or not ProgramFile.is_id(id) or not FileAccess.file_exists(_path(id)):
++		return null
++	var read := ProgramFile.decode(FileAccess.get_file_as_string(_path(id)))
++	if read.book == null:
++		print_debug("Programs: %s %s; left out" % [id, read.problem])
++		return null
++	# The file's name is the id, whatever a copied file says inside.
++	read.book.saved_id = id
++	return read
+diff --git a/game/src/data/program_library.gd.uid b/game/src/data/program_library.gd.uid
+new file mode 100644
+index 0000000..a676e67
+--- /dev/null
++++ b/game/src/data/program_library.gd.uid
+@@ -0,0 +1 @@
++uid://bcrtt7ec0surp
+diff --git a/game/src/data/program_store.gd b/game/src/data/program_store.gd
+index 91a543b..fc00840 100644
+--- a/game/src/data/program_store.gd
++++ b/game/src/data/program_store.gd
+@@ -1,30 +1,24 @@
+ extends RefCounted
+ class_name ProgramStore
+-## The player's program kept on the device between launches (the owner, 2026-12-19: "I
+-## keep redoing the rules"): saved on every change, loaded at start. Versioned JSON in
+-## `user://programs/current.json`. Named programs to save and load come with the editor
+-## screen (block 4.21d).
++## The player's current program kept on the device between launches (the owner, 2026-12-19:
++## "I keep redoing the rules"): saved on every change, loaded at start, in
++## `user://programs/current.json` (`ProgramFile`, version 2; version 1 still reads). The
++## program carries the id of the saved program it came from (`RuleBook.saved_id`); the saved
++## programs themselves are `ProgramLibrary`'s.
+ ##
+ ## What it never does (push review, 2026-12-19): load a file that is not a whole valid
+ ## program (the starter rules stay); write over a file it cannot read (that file is first
+ ## set aside as `current.unreadable.json`, so a newer build's save survives); leave a
+-## half-written file (a save goes to a temporary file of its own, is checked, and only then
+-## replaces the old one).
++## half-written file (`SafeFile`).
+ 
+ const DIRECTORY := "user://programs"
+ const FILE_NAME := "current.json"
+ ## Where a file this build cannot read is kept before the first save replaces it.
+ const SET_ASIDE_NAME := "current.unreadable.json"
+-## Version 1: rules as [condition, action, switched on, otherwise], a Repeat count (0 for
+-## none, else `RuleBook.REPEAT_MIN` to `REPEAT_MAX`), and whether "repeat until stuck" is
+-## on. Repeat blocks (`ADR-0043`) will need version 2.
+-const VERSION := 1
+-## The fields of a version-1 file; tests pin them so a rename cannot slip through.
+-const FIELDS: Array[String] = ["version", "rules", "repeat", "until_stuck"]
+ 
+ var _directory: String
+ var _path: String
+-var _ids := UuidSource.new()
++var _safe_file := SafeFile.new()
+ 
+ 
+ func _init(directory: String = DIRECTORY) -> void:
+@@ -32,44 +26,14 @@ func _init(directory: String = DIRECTORY) -> void:
+ 	_path = directory.path_join(FILE_NAME)
+ 
+ 
+-## Saves `book` as it is now. A file this build cannot read is set aside first.
++## Saves `book` as it is now. A file this build cannot read is set aside first. The name in
++## the file is empty: a program's name is read from its saved file, by id (`ADR-0044`).
+ ##
+ ## Returns:
+ ##     Whether the program was saved; on failure the old file is left as it was.
+ func save(book: RuleBook) -> bool:
+ 	_set_aside_unreadable()
+-	var rules: Array[Array] = []
+-	for rule in book.get_rules():
+-		rules.append([rule.condition, rule.action, rule.enabled, rule.otherwise])
+-	var fields := {
+-		"version": VERSION,
+-		"rules": rules,
+-		"repeat": book.get_repeat(),
+-		"until_stuck": book.is_until_stuck(),
+-	}
+-	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(_directory))
+-	# A temporary file of its own, so two open games never write into the same one.
+-	var temporary := "%s.%s.new" % [_path, _ids.next()]
+-	var file := FileAccess.open(temporary, FileAccess.WRITE)
+-	if file == null:
+-		push_error("Program: cannot write %s" % temporary)
+-		return false
+-	var written := file.store_string(JSON.stringify(fields, "", true) + "\n")
+-	file.flush()
+-	var error := file.get_error()
+-	file.close()
+-	if not written or error != OK:
+-		push_error("Program: writing %s failed (error %d); the old file stays" % [temporary, error])
+-		DirAccess.remove_absolute(ProjectSettings.globalize_path(temporary))
+-		return false
+-	var renamed := DirAccess.rename_absolute(
+-		ProjectSettings.globalize_path(temporary), ProjectSettings.globalize_path(_path)
+-	)
+-	if renamed != OK:
+-		push_error("Program: cannot replace %s (error %d)" % [_path, renamed])
+-		DirAccess.remove_absolute(ProjectSettings.globalize_path(temporary))
+-		return false
+-	return true
++	return _safe_file.write(_path, ProgramFile.encode(book, ""))
+ 
+ 
+ ## Loads the saved program into `book`, in place (the game, the panel and the hero share
+@@ -103,61 +67,7 @@ func _set_aside_unreadable() -> void:
+ func _read() -> RuleBook:
+ 	if not FileAccess.file_exists(_path):
+ 		return null
+-	var json := JSON.new()
+-	if json.parse(FileAccess.get_file_as_string(_path)) != OK or not json.data is Dictionary:
+-		print_debug("Program: %s is damaged; using the starter rules" % _path)
+-		return null
+-	var saved: Dictionary = json.data
+-	var problem := _problem(saved)
+-	if problem != "":
+-		print_debug("Program: %s %s; using the starter rules" % [_path, problem])
+-		return null
+-	var book := RuleBook.new()
+-	for spec: Array in saved["rules"]:
+-		var rule := Rule.new(spec[0], spec[1], spec[2])
+-		rule.otherwise = spec[3]
+-		book.add(rule)
+-	if int(saved["repeat"]) > 0:
+-		book.set_repeat(int(saved["repeat"]))
+-	if saved["until_stuck"]:
+-		book.set_until_stuck(true)
+-	return book
+-
+-
+-## What makes `saved` not a whole valid version-1 program, or "" when nothing does: every
+-## field present with its type, known card names, a count in range, at most one loop.
+-func _problem(saved: Dictionary) -> String:
+-	for field in FIELDS:
+-		if not saved.has(field):
+-			return "has no %s" % field
+-	if saved.size() != FIELDS.size():
+-		return "has fields this version does not know"
+-	if not (saved["version"] is float and saved["version"] == float(VERSION)):
+-		return "has another version"
+-	if not saved["rules"] is Array:
+-		return "has no list of rules"
+-	for spec: Variant in saved["rules"]:
+-		if not _is_rule(spec):
+-			return "has a rule this build cannot read"
+-	var repeat: Variant = saved["repeat"]
+-	if not (repeat is float and repeat == floorf(repeat)):
+-		return "has a count that is not a whole number"
+-	var count := int(repeat)
+-	if count != 0 and (count < RuleBook.REPEAT_MIN or count > RuleBook.REPEAT_MAX):
+-		return "has a count out of range"
+-	if not saved["until_stuck"] is bool:
+-		return "has an until-stuck switch that is not yes or no"
+-	if count > 0 and saved["until_stuck"]:
+-		return "has two loops at once"
+-	return ""
+-
+-
+-## Whether `spec` is [condition, action, switched on, otherwise] with known names.
+-func _is_rule(spec: Variant) -> bool:
+-	if not (spec is Array and spec.size() == 4):
+-		return false
+-	var condition_ok: bool = (
+-		spec[0] is String and (spec[0] == Rule.EMPTY or Rule.CONDITIONS.has(spec[0]))
+-	)
+-	var action_ok: bool = spec[1] is String and (spec[1] == Rule.EMPTY or Rule.ACTIONS.has(spec[1]))
+-	return condition_ok and action_ok and spec[2] is bool and spec[3] is bool
++	var read := ProgramFile.decode(FileAccess.get_file_as_string(_path))
++	if read.book == null:
++		print_debug("Program: %s %s; using the starter rules" % [_path, read.problem])
++	return read.book
+diff --git a/game/src/data/safe_file.gd b/game/src/data/safe_file.gd
+new file mode 100644
+index 0000000..e1bb28f
+--- /dev/null
++++ b/game/src/data/safe_file.gd
+@@ -0,0 +1,39 @@
++extends RefCounted
++class_name SafeFile
++## Writes a file whole or not at all: the text goes to a temporary file of its own, is
++## checked, and only then replaces the old file (push review, 2026-12-19). Used by the
++## program files (`ProgramStore`, `ProgramLibrary`).
++
++var _ids := UuidSource.new()
++
++
++## Writes `text` to `path`, making its folder when needed.
++##
++## Returns:
++##     Whether the file now holds `text`; on failure the old file is left as it was.
++func write(path: String, text: String) -> bool:
++	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(path.get_base_dir()))
++	# A temporary file of its own, so two open games never write into the same one.
++	var temporary := "%s.%s.new" % [path, _ids.next()]
++	var file := FileAccess.open(temporary, FileAccess.WRITE)
++	if file == null:
++		push_error("SafeFile: cannot write %s" % temporary)
++		return false
++	var written := file.store_string(text)
++	file.flush()
++	var error := file.get_error()
++	file.close()
++	if not written or error != OK:
++		push_error(
++			"SafeFile: writing %s failed (error %d); the old file stays" % [temporary, error]
++		)
++		DirAccess.remove_absolute(ProjectSettings.globalize_path(temporary))
++		return false
++	var renamed := DirAccess.rename_absolute(
++		ProjectSettings.globalize_path(temporary), ProjectSettings.globalize_path(path)
++	)
++	if renamed != OK:
++		push_error("SafeFile: cannot replace %s (error %d)" % [path, renamed])
++		DirAccess.remove_absolute(ProjectSettings.globalize_path(temporary))
++		return false
++	return true
+diff --git a/game/src/data/safe_file.gd.uid b/game/src/data/safe_file.gd.uid
+new file mode 100644
+index 0000000..bb43e79
+--- /dev/null
++++ b/game/src/data/safe_file.gd.uid
+@@ -0,0 +1 @@
++uid://q77iyu3awm6w
+diff --git a/game/src/data/telemetry_sink.gd b/game/src/data/telemetry_sink.gd
+index 588631a..06eae68 100644
+--- a/game/src/data/telemetry_sink.gd
++++ b/game/src/data/telemetry_sink.gd
+@@ -24,7 +24,7 @@ const LOG_CELL_CAUSES: Array[String] = ["key", "rule", "none"]
+ const ALLOWED_PROPERTIES := {
+ 	"session_start": ["cold_start"],
+ 	"session_end": ["reason"],
+-	"rules_changed": ["rules", "otherwise", "loop", "repeat_count"],
++	"rules_changed": ["rules", "otherwise", "loop", "repeat_count", "blocks"],
+ 	"log_cell_opened": ["kind", "cause"],
+ 	"bear_scored": ["level_id", "attempt_id", "stars", "cuts", "bear_cost", "best_steps"],
+ 	"level_start":
+@@ -156,14 +156,32 @@ func record_rules(book: RuleBook) -> void:
+ 			return
+ 		rules.append("%s->%s" % [rule.condition, rule.action])
+ 		otherwise.append(book.continues_chain(index))
++	# Each block: how it runs and how many of the rules that run are in it (`ADR-0044`).
++	var blocks := []
++	for block in book.get_blocks():
++		var running := 0
++		for rule in block.rules:
++			if rule.runs():
++				running += 1
++		blocks.append({"runs": block.runs, "count": block.count, "rules": running})
+ 	var loop := "none"
+-	if book.get_repeat() > 0:
++	var repeat_count := book.get_repeat()
++	if book.block_count() > 1:
++		loop = "blocks"
++		repeat_count = 0
++	elif book.get_repeat() > 0:
+ 		loop = "repeat"
+ 	elif book.is_until_stuck():
+ 		loop = "until_stuck"
+ 	_emit(
+ 		"rules_changed",
+-		{"rules": rules, "otherwise": otherwise, "loop": loop, "repeat_count": book.get_repeat()}
++		{
++			"rules": rules,
++			"otherwise": otherwise,
++			"loop": loop,
++			"repeat_count": repeat_count,
++			"blocks": blocks,
++		}
+ 	)
+ 
+ 

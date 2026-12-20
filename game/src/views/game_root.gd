@@ -389,8 +389,9 @@ func _play_pass(events: Array[RunEvent]) -> void:
 				)
 				continue
 			RunEvent.KIND_BLOCK_STARTED:
+				# A step of its own, so an empty block is seen and Esc can stop before the
+				# next one (push review 2026-12-20).
 				_rule_panel.show_block(fields["block"])
-				continue
 			RunEvent.KIND_PASS_STARTED:
 				# A playback step of its own, so even a pass with no rule on is seen and can be
 				# stopped with Esc (push review follow-up, 2026-12-07).

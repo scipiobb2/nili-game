@@ -1,0 +1,685 @@
+diff --git a/game/tests/visual/game-screen-map.md b/game/tests/visual/game-screen-map.md
+index e241693..76792f3 100644
+--- a/game/tests/visual/game-screen-map.md
++++ b/game/tests/visual/game-screen-map.md
+@@ -10,11 +10,11 @@ and 4.1u, and 2026-12-19 for the maze lab (blocks 4.8 to 4.10).
+ 
+ | State | Controls | Indicators |
+ |---|---|---|
+-| **Play** (default) | Keys: arrows or WASD (move, held keys repeat), Space (Go; held, it adds Gos), Esc (drop waiting Gos, end a Repeat after this pass), 1-9 (switch rule N), - and + (speed), R (restart). Buttons: "Slower -", "+ Faster" (top of the right column), "Layout: Column | Workshop" (`ADR-0032`: Workshop widens the program to half the window, puts the card box beside the rules with its drawer open, and shrinks the maze), "Go (Space)", "Edit rules", view tabs "Pictures", "Symbols", "Words", "Code", one checkbox per rule (labelled 1, 2, 3...). A click on a card flips it. On the strip: the wheel or a drag scrolls, a "more" button pages, a tap on a cell opens its details card above the strip, a tap on the card or the same cell closes it | Maze with hero (yellow circle with a dark nose pointing the way it faces, block 4.25), goal (flag), chalk (X on tiles), the way back (dashed outline on the tile the hero came from, `ADR-0030`). Breadcrumbs: a small dot low on the left of every tile the hero has stood on since the last restart (block 4.23). "Speed Nx". Rule cards filling the right column (scroll when many), "off" on switched-off cards. Log strip under the maze (`ADR-0019`); when full, "◀ N more" and "N more ▶" buttons at its ends (`ADR-0027`). Controls hint under the strip |
++| **Play** (default) | Keys: arrows or WASD (move, held keys repeat), Space (Go; held, it adds Gos), Esc (drop waiting Gos, end a Repeat after this pass), 1-9 (switch rule N), - and + (speed), R (restart). Buttons: "Slower -", "+ Faster" (top of the right column), "Go (Space)", "Edit rules", view tabs "Pictures", "Symbols", "Words", "Code", one switch per rule, a pill that reads "1 on" (filled) or "1 off" (an outline), `ADR-0043`. A click on a card flips it. On the strip: the wheel or a drag scrolls, a "more" button pages, a tap on a cell opens its details card above the strip, a tap on the card or the same cell closes it | Maze with hero (yellow circle with a dark nose pointing the way it faces, block 4.25), goal (flag), chalk (X on tiles), the way back (dashed outline on the tile the hero came from, `ADR-0030`). Breadcrumbs: a small dot low on the left of every tile the hero has stood on since the last restart (block 4.23). "Speed Nx". Rule cards filling the right column (scroll when many), "off" on switched-off cards. Blocks (`ADR-0044`): a block that repeats, or every block when there are two or more, sits in a bracket under a head ("Repeat ×4", "Block 2: Repeat until stuck"), which counts its passes while it runs. Log strip under the maze (`ADR-0019`); when full, "◀ N more" and "N more ▶" buttons at its ends (`ADR-0027`). Controls hint under the strip |
+ | **Pass playing** (after Go, `ADR-0015`) | Moves are ignored until it ends; Space queues another Go. R still restarts | ">" pointer and heavy frame on the rule being read; badge "yes" (tick), "no" (cross) or "skipped" (dash) per card the pointer reaches, and "too late" (hollow tick, `ADR-0035`) on a card that said no but would say yes after a later move; "no" and "skipped" cards dim; in the Code view the line being read ends with `# <- now` and scrolls into view. A card in an "otherwise" chain carries an "otherwise" tag. "Go (Space) +N" and a large line "N more Gos waiting (Esc stops)" while N wait. With a loop card, "Repeat ×N   left: L" or "Repeat until stuck   round R" above the framed rules; a run stopped at the round limit leaves a note. When "pick a way" rolls (block 4.22), a coin (two ways: one arrow) or a spinner (three or more: a slice per way, the picked one with a heavy rim and the pointer) shows above the hero for that step. The strip adds cells badged with the rule's number. A pass that changes nothing drops the queue and shows a note under the header |
+ | **After a pass** | As Play | Badges stay; the pointer is gone. A key press or a rule edit clears the badges |
+ | **Code view** | As Play, without cards or checkboxes | The program as Python; each checked rule's `if` line ends `# yes` or `# no` |
+-| **Edit mode** ("Edit rules", `ADR-0023`, `ADR-0041`) | Card box: tabs "When", "Do", "Repeat & join" and the undo icon (curved arrow; also Ctrl+Z). A tab opens its drawer beside the column, over the maze (a second tap, Done, or Esc when nothing plays closes it); in Workshop the drawer sits beside the rules, always open. Drawer cards: drag onto a rule or the "+ new rule" slot, or tap, then tap where it goes; Repeat and Until stuck go round the whole list, Otherwise on any rule but the first. Per rule: checkbox "N" and an edit card (drop target, drag source; a tap with no card chosen selects it). The selected rule's icons: up, down, unjoin (an "otherwise" rule only), bin. The loop's head: a count chip "×N" (Repeat ×N only; a tap opens a grid of 2 to 20) and a bin; the head can be dragged to the bin. While a rule or the loop head is dragged, a bin shows under the rules. "Done" | Help line above the tabs; drawer sections with headings (When: "Around me", "Facing", "Memory"; Do: "Move", "Marks", "Chance"; Repeat & join: "Loops", "Joins"); a chosen card has a heavy frame and the others fade, with a note; the half a chosen or dragged card would fill has a heavy dashed outline; a rule with an empty half shows a dashed "?" and "not finished"; the loop is a bracket (bar down the left, foot); Python text under the rules |
++| **Editor screen** ("Edit rules", `ADR-0043`, `ADR-0044`; over everything, no maze) | Top bar: "Done", the program's name ("not saved", or its name with "· changed"), the undo icon (also Ctrl+Z), "Programs", "Pictures", "Symbols", "Words". Left: each block a frame with its head (tap: how it runs), its rules (tap the number: the rule's settings; tap the on/off pill; tap the When or Do half: its cards; drop a card on a rule; drag a rule onto another), its dashed "+ new rule" slot (tap: When cards; drop a card), then "+ new block". A tap on empty space lets go. Right, by selection: nothing, the help line and the code; a half or the slot, its cards by section, a first tap on a card opens the explanation box with "Put it in", a second puts it in; a rule, on/off, "joined to the rule above" or "not joined", up, down, "Move to block", bin; a block, "Once", "Repeat N times", "Repeat until stuck", a 2 to 20 grid, up, down, bin; Programs, "Back", "Save as new" (a name field, "Save", "Cancel"), "Save", and per program "Load", "Rename", bin. Esc: name field, box, Programs, selection, one per press; never leaves | The one selection has a 4-pixel frame with a filled corner tab; a card being looked at has a dashed outline; a chosen way to run or count is filled and reads "(chosen)"; a switched-on rule with an empty half shows a dashed "?" and "not finished"; section headings with a sentence each; the owner's "new" badge on a card the first time its half is offered; notes under the top bar (a removed block, a load) |
+ | **Map editor** (hero on the goal) | Route lines (select a stretch by click and shift-click, or Down, Up and Shift with them; the list has the keys when it opens), "Cut", "Undo", "Give the map to the bear" | Route drawn on the maze, status line; rule panel and strip hidden |
+ | **Bear walking** | Speed buttons and keys | Bear on the maze; the strip shows its route and lights the current step |
+ | **Maze lab** (the owner's tool, any state; the hint does not name it) | Button "Maze lab ▲" (bottom-left above the strip; "▼" while open) opens the panel above it. Rows of buttons: Run (the run's short id and "Copy", block 4.29); Maze "New maze" (a fresh seed; greyed when the level fixes its seed); Size "Smaller", "Bigger" (through the preset sizes), "Level's own"; Difficulty "Easier", "Harder" (10 a step), "Level's own"; Look "Blocks", "Lines", "Hedge", "Sketch"; Sight "Full map", "Lamp, remembered", "Lamp only"; Lamp size "1", "2", "3", "5"; View "Top", "Tilted", "Diamond", "3D peek". None takes keyboard focus. Shortcut keys for the same: I (panel), `[` `]` (difficulty; opens the panel), M (next look), V (next sight), L (next lamp size) | The chosen button in each row starts with "▶"; the seed reads "seed N" or "seed N, fixed", the size "21 x 12, level" or "35 x 20, lab", the difficulty "80, lab" or "20, level"; Smaller and Bigger grey out at the smallest and largest preset; every maze button greys out on a hand-made level; New maze, the size and difficulty buttons grey out on the win screen and in the map editor, Level's own also while the level's own is in use, the lamp sizes while the full map is on. Then the maze's six measures and a shortcuts line. With a lamp, unlit tiles are black and remembered ones dimmed. In the Diamond view a compass beside the button names where each arrow key goes on screen |
+@@ -39,7 +39,7 @@ and 4.1u, and 2026-12-19 for the maze lab (blocks 4.8 to 4.10).
+ - **R:** hero to start, chalk wiped, strip cleared, badges cleared, a playback and its
+   queue stop.
+ - **View tab:** cards and strip redraw in that view; Code hides the cards and shows the page buttons "Program", "Hero (simple)", "Hero (full)"; a page button swaps the program for that level of the hero's library (`ADR-0031`), and editing always shows the program.
+-- **Edit rules:** the cards stay (in the Code view, turned to their code side); the tray, pinned above the scrolling rules in Column and beside them in Workshop, the Repeat controls and the edit buttons appear
++- **Edit rules:** the editor screen opens over everything; "Done" closes it and the column shows the program as edited (block 4.21e)
+   in place.
+ - **Log cell tap:** a card above the strip says what happened in words and code, and its cause: the rule's own card as it fired, a key cap, or nothing; the cell gets a middle frame; telemetry `log_cell_opened`. A new cell, R or the bear's walk closes the scroll-back; R and the bear also close the card.
+ - **Wheel, drag or "more" button on the strip:** older or newer cells come in; reaching the end follows the newest again, as does any new cell.
+diff --git a/game/tests/visual/play-check-editor.md b/game/tests/visual/play-check-editor.md
+index dc67756..8884ca3 100644
+--- a/game/tests/visual/play-check-editor.md
++++ b/game/tests/visual/play-check-editor.md
+@@ -1,10 +1,11 @@
+-# Play check: the card box, editing with cards, the loop cards, the queue, the end of a maze
++# Play check: the editor screen, blocks, saved programs, the queue, the end of a maze
+ 
+-The visual half of the editor, Repeat, queue and end-of-maze tests (`~/.claude/CLAUDE.md`
+-§ Code, a visual check is still a test). Since block 4.21a it also covers the "look" checks
+-of the UX checklist (`design/rule-editor.md`, UX checklist) for the card box. The automated tests prove what the program and
+-the panel decide; this check proves the screen shows it, with mouse and keys sent through
+-Godot's input pipeline. Controls and states are mapped in `game-screen-map.md`.
++The visual half of the editor, block, queue and end-of-maze tests (`~/.claude/CLAUDE.md`
++§ Code, a visual check is still a test). Since block 4.21e it covers the editor screen
++(`design/rule-editor.md`, The editor screen; `ADR-0044`) and the "look" checks of its UX
++checklist. The automated tests prove what the program, the editor and the panel decide;
++this check proves the screen shows it, with mouse and keys sent through Godot's input
++pipeline. Controls and states are mapped in `game-screen-map.md`.
+ 
+ ## Run
+ 
+@@ -21,16 +22,23 @@ The driver prints these lines; any other value is a fail before looking at the s
+ ```text
+ NO RULES 'No rule is switched on. Press 1-9 or Edit rules to switch one on.' strip '# Go: nothing happened'
+ START leads_nowhere:chalk_here, only_one_way_on:take_that_way, dead_end:turn_back
+-NEW ON CARD true
+-PIECE DRAGGED leads_nowhere:chalk_here, only_one_way_on:turn_back, dead_end:turn_back
+-RULE DRAGGED dead_end:turn_back, leads_nowhere:chalk_here, only_one_way_on:turn_back
+-PIECE TAPPED dead_end:turn_back, dead_end:chalk_here, only_one_way_on:turn_back
+-SELECTED 0 icons ["up", "down", "bin"]
+-NEW RULE dead_end:turn_back, dead_end:chalk_here, only_one_way_on:turn_back, leads_nowhere:
+-UNDONE dead_end:turn_back, dead_end:chalk_here, only_one_way_on:turn_back
+-ESC CLOSES DRAWER open=false
++TEST REAL HERO UNMOVED true
++TEST HERO MOVED true
++DO CARDS action new=true
++LOOKING true placed=only_one_way_on:take_that_way
++TAPPED TWICE leads_nowhere:chalk_here, only_one_way_on:turn_back, dead_end:turn_back
++PIECE DRAGGED leads_nowhere:chalk_here, only_one_way_on:turn_back, been_here:turn_back
++RULE DRAGGED been_here:turn_back, leads_nowhere:chalk_here, only_one_way_on:turn_back
++NEW RULE been_here:turn_back, leads_nowhere:chalk_here, only_one_way_on:turn_back, leads_nowhere:
++NEXT HALF do
++UNDONE been_here:turn_back, leads_nowhere:chalk_here, only_one_way_on:turn_back
++ESC LETS GO none
+ REPEAT MID 'Repeat ×4   left: 2'
+-UNTIL STUCK at 3,2 rounds 4
++TWO BLOCKS repeat 2 times[2], repeat until stuck[1]
++BLOCK 2 RUNNING 'Block 2: Repeat until stuck   round 2'
++UNTIL STUCK at 3,2
++SCREEN CLOSED true
++PANEL 'Program: Program 1'
+ CHAIN yes,skipped
+ QUEUE '4 more Gos waiting  (Esc stops)'
+ ESC 'Stopped: 4 waiting Go presses dropped.'
+@@ -47,20 +55,22 @@ used here, since its count depends on frame timing; an automated test covers its
+ | Shot | Pass when |
+ |---|---|
+ | `00-go-no-rules` | The note "No rule is switched on. Press 1-9 or Edit rules to switch one on." under the header; the strip holds one cell: an outlined play triangle with a dash |
+-| `00b-new-badge-on-tab` | Edit mode, no drawer open; the "Do" tab carries a "new" badge (a star outline and the word) in its top-right corner; "When" and "Repeat & join" do not |
+-| `01-edit-card-box` | Under the view tabs, the help line ("Tap a tab for cards..."), then the tabs "When", "Do" (pressed), "Repeat & join" and the undo icon, dimmed; the Do drawer beside the column over the maze, as tall as its cards: "Move" with six cards (take it, turn back, step, turn left, turn right, step to the exit), "Marks" with the chalk cross, which carries the "new" badge, and "Chance" with the spinner; the drawer may scroll; the Do tab's badge is gone; each rule is one picture card high with no buttons under it; the dashed "+ new rule" slot; "Go (Space)" and "Done" fully on screen |
+-| `02-piece-dragged` | Rule 2's arrow half shows the U-turn |
+-| `03-rule-dragged` | The dead-end card is now rule 1; the others moved down one |
+-| `04-piece-chosen` | The When drawer is open; the dead-end piece has a heavy frame and the other two are faded; each rule's WHEN half has a heavy dashed outline; the note reads "Now tap a rule to put this card in it." |
+-| `05-piece-placed` | Rule 2 shows the dead-end picture; no piece is faded; the note is gone |
+-| `05b-rule-selected` | Under rule 1, three light icons: an up arrow (dimmed: it is the first rule), a down arrow, a bin; no other rule has icons |
+-| `05c-new-rule-unfinished` | Rule 4 shows the leads-nowhere picture, bright, its DO half a dashed outline with "?", and a "not finished" badge; its switch is on; the undo icon is light, not dimmed |
+-| `06a-count-picker` | The loop's head reads "Repeat", then the chip "×2" and a bin; under the chip a grid of big buttons 2 to 20, five a row, with 2 pressed |
+-| `06-repeat-edit` | Reached by tapping the Repeat card in the Repeat & join drawer, then rule 1, then the chip and 4 in its picker: "Repeat" with the chip "×4" and a light bin above the rules, which sit in a bracket (a bar down the left and a foot); nothing cut off at the right edge |
+-| `07-repeat-pass-2` | "Repeat ×4   left: 2"; the hero one or two tiles on |
+-| `08-repeat-code` | `for _ in range(4):` with the rule indented under it, and no count comment once the run is over; no empty frame under the tabs |
+-| `08b-until-stuck` | Reached with the head's real bin, then the Until stuck card tapped and the "+ new rule" slot tapped: "Repeat until stuck" above the bracket; the hero on the junction, three tiles right of the start; the strip ends with three arrows badged 3 |
+-| `08c-otherwise-skipped` | Reached with the real Otherwise card, tapped, then rule 2. Rule 1 (the walker) shows a tick and "yes"; rule 2 carries an "otherwise" tag, is dimmed and shows a dash and "skipped"; the hero one tile on |
++| `01-editor-open` | The editor screen fills the window; no maze. Top bar: "Done", "not saved", the undo icon dimmed, "Programs", "Pictures" (pressed), "Symbols", "Words". Left: one block, its head "Block 1: once", three rules each a number, an "off" outline pill and a picture card, then the dashed "+ new rule" slot, then "+ new block". Right: the help line and the program as code |
++| `01b-test-running` | Top bar has "Test"; right: tabs "Code" and "Test" (filled), then Go (greyed), Restart, New maze (greyed: the check's level is hand-made), and the maze she came from, drawn to fit, the test hero on it; on the left rule 2 carries the pointer frame and "yes"; "Done", "Programs" and the tabs greyed |
++| `01c-test-done` | The test hero one tile on from the start; Go light again; "Done", "Programs" and the tabs light again; rule 2 still shows "yes" |
++| `02-do-half-selected` | Rule 2's Do half carries the heavy frame with the filled corner tab; nothing else does. Right: only Do cards, under "Move", "Marks", "Chance", each heading with its sentence; the chalk card carries the "new" badge |
++| `03-explanation` | A box at the top of the right side: the turn-back card large, "turn back", its sentence, `hero.turn_back()`, and "Put it in"; the turn-back card among the choices has a dashed outline; rule 2 still shows its old Do half |
++| `04-rule-dragged` | The "been here" rule is now rule 1; the others moved down one; rule 2's Do half is the U-turn |
++| `05-rule-settings` | Rule 1's number has the heavy frame. Right: "Rule 1", the on/off pill and its sentence, "Otherwise" with "not joined (chosen)" filled and the first-rule sentence, up and down arrows with words, the bin with "remove" |
++| `06-new-rule-do-next` | A fourth rule in block 1: the leads-nowhere picture, its Do half a dashed "?" with "not finished", and the heavy frame on that Do half; right: the Do cards |
++| `07-block-count` | Block 1's head, a light outlined button, carries the heavy frame and corner tab and reads "Block 1: repeat 4 times". Right: "Once", "Repeat N times (chosen)" filled, "Repeat until stuck", each with its sentence; "How many times: 4" over a grid 2 to 20 of equal pills, seven a row, 4 filled; "Move" with up and down. Nothing from the maze screen (strip, hint, lab button) shows through |
++| `08-repeat-pass-2` | The column: the head "Repeat ×4   left: 2" above a bracket round the rules; switches read "1 off", "2 off" (hollow outlines) and "3 on" (a lit pill); the hero one or two tiles on |
++| `08b-repeat-code` | `for _ in range(4):` with the rule indented under it, and no count comment once the run is over |
++| `08c-two-blocks-edit` | Two block frames: "Block 1: repeat 2 times" with two rules, "Block 2: repeat until stuck" with the walker; the walker's number keeps the frame |
++| `08d-two-blocks-running` | The column: two brackets, "Block 1: Repeat ×2   done" and "Block 2: Repeat until stuck   round 2"; the hero walking |
++| `08e-programs-naming` | Right: "Back", "Programs", a name field holding "Program 1", "Save" and "Cancel" |
++| `08g-panel-switch-list` | The column: under "Hero's rules", a row "Program: Program 1" and "Switch"; under it a list with "Program 1" |
++| `08f-otherwise-skipped` | Rule 1 (the walker) shows a tick and "yes"; rule 2 carries an "otherwise" tag, is dimmed and shows a dash and "skipped"; the hero one tile on |
+ | `09-queue-held` | A large line "4 more Gos waiting (Esc stops)"; the Go button reads "Go (Space) +4" |
+ | `10-queue-esc` | The large line is gone; the note reads "Stopped: 4 waiting Go presses dropped."; the hint under the maze names "Esc: stop Gos" and still ends with "R: restart" |
+ | `11-map-list-stepped` | "Clean your map" with lines 1 and 2 selected; the help names Down, Up and Shift; the selected stretch is marked on the maze |
+diff --git a/game/tests/visual/play-check-random.md b/game/tests/visual/play-check-random.md
+index 429698e..be2aeee 100644
+--- a/game/tests/visual/play-check-random.md
++++ b/game/tests/visual/play-check-random.md
+@@ -34,9 +34,8 @@ RANDOM CHECK DONE
+ | `01-do-pictures`, exit | "Move" holds six cards: take it, turn back, step, turn left, turn right, and last (block 4.24) an arrow onto a flag |
+ | `01-when-symbols` | The fourth card is a circle with a fork: one stem, two arrows |
+ | `01-when-words` | The fourth card reads "crossroads" |
+-| `01-when-code` | Each card shows its whole call, `at_crossroads()` included; none is cut off |
+ | `01-do-pictures` | A "Chance" section under "Marks" holds a spinner card: a circle in three slices and an arrow |
+-| `01-do-words`, `01-do-code` | "pick a way"; `pick_a_way()` whole |
++| `01-do-words` | "pick a way" (the Code view is not on the editor screen; each card's code line shows in its explanation, `ADR-0044`) |
+ | `03-spinner` | Above the hero on the junction, a round spinner with three slices, each with its way's arrow (up, right, down); the right slice has a heavy rim and the pointer; rule 1 shows "yes" |
+ | `04-code-view` | `if hero.at_crossroads():` and `hero.pick_a_way()` in the program |
+ | `03-spinner`, `05-coin`, the board | A brown dot low on the left of every tile the hero walked (block 4.23), none on tiles it did not |
+diff --git a/game/tests/visual/play-check-rules.md b/game/tests/visual/play-check-rules.md
+index 0053582..ab352e1 100644
+--- a/game/tests/visual/play-check-rules.md
++++ b/game/tests/visual/play-check-rules.md
+@@ -12,7 +12,7 @@ From the repository root. A game window opens for about 20 seconds.
+ ~/.local/bin/godot --path game --resolution 1600x900 --script res://tests/visual/play_check_driver.gd -- /tmp/nili-play-check
+ ```
+ 
+-The driver prints `CODE PAGE full`, `LAYOUT workshop SIDE ...`, `WAY BACK (3, 1)`, `WALKER AT 5,2`, the two `STRIP` lines named below, `WIN SHOWN true`, and ends with `PLAY CHECK DONE at 8,4`. Any other
++The driver prints `CODE PAGE full`, `WAY BACK (3, 1)`, `WALKER AT 5,2`, the two `STRIP` lines named below, `WIN SHOWN true`, and ends with `PLAY CHECK DONE at 8,4`. Any other
+ position is a fail before looking at the shots.
+ 
+ ## Look at, and what counts as a pass
+@@ -26,8 +26,8 @@ position is a fail before looking at the shots.
+ | `06-code-view` | `# no, then yes: too late` (`ADR-0035`), `# yes`, `# yes` at the end of the three `if` lines; the strip reads `hero.move_right()` and so on, the same calls as the program |
+ | `06a-library-simple` | "Hero (simple)" is pressed under the view tabs; the column shows `child.py` as it is: the "Given" list, then `class Hero(Givens):` and its methods; no line runs past the column |
+ | `06b-library-full` | "Hero (full)" is pressed; the column shows `full.py` from its header to `ways_on` with its list. The driver prints `CODE PAGE full` |
+-| `06c-workshop-editing` | "Workshop" is pressed; the program fills about half the window with the card box on its left, its When drawer open, and all three rules and the "+ new rule" slot on its right; the maze, the strip and the hint shrink to the rest. The driver prints `LAYOUT workshop` and a `SIDE` wider than 376 |
+-| `06d-column-editing-code-scrolled` | Column, editing, Code tab, seven rules scrolled to the bottom: the card box's tabs and the undo icon still stand at the top of the column (`ADR-0041`), and the Python of the rules shows below |
++| `06c-workshop` | Retired 2026-12-20: one layout since `ADR-0045` |
++| `06d-column-code-scrolled` | Column, Code tab, seven rules scrolled to the bottom: the Python of the rules shows to its last line, nothing cut off at the right edge |
+ | `07-hand-up-stays` | The hero stands on the top tile after Up: no bounce; no badges |
+ | `07a-bump-keeps-way-back` | After a bump at the top edge the hero is still on the top tile and the dashed outline is still on T below it. The driver prints `WAY BACK (3, 1)` |
+ | `09-seal-go-2` | Both branch tiles show chalk; the hero is on the junction; the strip's chalk cells carry badges 3 and 1 |
+diff --git a/game/tests/visual/play_check_driver.gd b/game/tests/visual/play_check_driver.gd
+index d93f391..634538c 100644
+--- a/game/tests/visual/play_check_driver.gd
++++ b/game/tests/visual/play_check_driver.gd
+@@ -76,27 +76,15 @@ func _run() -> void:
+ 	print("CODE PAGE ", _game._rule_panel.get_code_page())
+ 	await _click_at(_code_page_button("program"))
+ 	_game._rule_panel.set_view("pictures")
+-	# Block 4.1n (`ADR-0032`): Workshop while editing: the tray beside the rules.
+-	await _click_at(_game._rule_panel._layout_buttons["workshop"].get_global_rect().get_center())
+-	_game._rule_panel.set_editing(true)
+-	await _settle(0.2)
+-	await _shot("06c-workshop-editing")
+-	print("LAYOUT ", _game._rule_panel.get_layout(), " SIDE ", _game._side_width)
+-	_game._rule_panel.set_editing(false)
+-	await _click_at(_game._rule_panel._layout_buttons["column"].get_global_rect().get_center())
+-	await _settle(0.2)
+-	# The owner's play, 2026-12-08: in Column editing the tray stays put while the rules
+-	# scroll, and the Code tab turns each card to its code.
++	# Many rules scroll in the column; the Code view scrolls too.
+ 	for count in 4:
+ 		_game._rule_panel.add_rule()
+-	_game._rule_panel.set_editing(true)
+ 	_game._rule_panel.set_view("code")
+ 	await _settle(0.2)
+ 	_game._rule_panel._scroll.scroll_vertical = 10000
+ 	await _settle(0.2)
+-	await _shot("06d-column-editing-code-scrolled")
++	await _shot("06d-column-code-scrolled")
+ 	_game._rule_panel.set_view("pictures")
+-	_game._rule_panel.set_editing(false)
+ 	for count in 4:
+ 		_game._rule_panel.remove_rule(3)
+ 	await _settle(0.2)
+diff --git a/game/tests/visual/play_check_editor_driver.gd b/game/tests/visual/play_check_editor_driver.gd
+index 7538230..f25f4a3 100644
+--- a/game/tests/visual/play_check_editor_driver.gd
++++ b/game/tests/visual/play_check_editor_driver.gd
+@@ -14,6 +14,9 @@ extends SceneTree
+ ## Below this frame rate the steps' timing no longer holds (a hidden or covered window is
+ ## throttled, once to 1 fps), so the check refuses rather than report a false result.
+ const MIN_FPS := 20.0
++## How long it waits for the window to come forward before it refuses.
++const FPS_WAIT_SECONDS := 30.0
++const PROGRAMS := "user://play_check_programs"
+ 
+ var _out := ""
+ var _game: Node
+@@ -36,9 +39,24 @@ func _run() -> void:
+ 	_game.telemetry_enabled = false
+ 	_game.progress_directory = "user://test_progress"
+ 	_game.run_log_directory = ""
+-	_game.program_directory = ""
++	# Saved programs go to a folder of the check's own, emptied first (`ADR-0044`).
++	var saved := ProjectSettings.globalize_path(PROGRAMS.path_join(ProgramLibrary.SAVED_FOLDER))
++	if DirAccess.dir_exists_absolute(saved):
++		for file in DirAccess.get_files_at(saved):
++			DirAccess.remove_absolute(saved.path_join(file))
++	DirAccess.remove_absolute(ProjectSettings.globalize_path(PROGRAMS.path_join("current.json")))
++	_game.program_directory = PROGRAMS
+ 	root.add_child(_game)
+ 	await _settle(1.2)
++	# A window that opened behind another is throttled until it is brought forward: wait
++	# for it, then start, so nobody has to race the first second.
++	var waited := 0.0
++	if Engine.get_frames_per_second() < MIN_FPS:
++		print("WAITING for the game window to be in front (up to %d s)" % FPS_WAIT_SECONDS)
++	while Engine.get_frames_per_second() < MIN_FPS and waited < FPS_WAIT_SECONDS:
++		await _settle(0.5)
++		waited += 0.5
++	await _settle(1.0)
+ 	var fps := Engine.get_frames_per_second()
+ 	if fps < MIN_FPS:
+ 		print("PLAY CHECK REFUSED: %d fps; keep the game window visible and rerun" % fps)
+@@ -56,108 +74,155 @@ func _run() -> void:
+ 	# drags cannot reach it; clear it so they start from the layout they were written for.
+ 	panel.set_note("")
+ 
+-	# A card the owner has not seen yet carries "new" (`ADR-0041` section 5).
+-	panel.set_new_cards([Rule.ACTION_CHALK_HERE] as Array[String])
++	# The editor screen (`ADR-0043`, `ADR-0044`): "Edit rules" opens it over everything.
++	var screen: EditorScreen = _game._editor_screen
++	screen.set_new_cards([Rule.ACTION_CHALK_HERE] as Array[String])
+ 	await _click(panel._edit_button)
+-	await _settle(0.2)
++	await _settle(0.3)
+ 	_print_rules("START")
+-	await _shot("00b-new-badge-on-tab")
+-	await _open(Card.ROLE_DO)
+-	print("NEW ON CARD %s" % panel.get_card_box().shows_new(Rule.ACTION_CHALK_HERE))
+-	await _shot("01-edit-card-box")
+-	await _drag(_piece(Rule.ACTION_TURN_BACK), _edit_cards()[1])
++	await _shot("01-editor-open")
++	# The Test tab (`ADR-0045`): the maze she came from on a play of its own; the walker on.
++	_game._rule_book.get_rules()[1].enabled = true
++	screen._refresh()
++	await _click(screen._test_button)
++	await _settle(0.3)
++	var test_start: GridPos = screen.get_test().get_hero_position()
++	var real_before: GridPos = _game.get_current_grid_position()
++	await _click(screen.get_test()._go_button)
++	await _settle(0.5)
++	await _shot("01b-test-running")
++	while screen.get_test().is_running():
++		await _settle(0.2)
++	var real: GridPos = _game.get_current_grid_position()
++	var tested: GridPos = screen.get_test().get_hero_position()
++	print("TEST REAL HERO UNMOVED %s" % (real.x == real_before.x and real.y == real_before.y))
++	print("TEST HERO MOVED %s" % (tested.x != test_start.x or tested.y != test_start.y))
++	await _shot("01c-test-done")
++	_game._rule_book.get_rules()[1].enabled = false
++	screen._refresh()
++	await _click(screen.get_settings_button("tab code"))
++	# Tap rule 2's Do half: only the Do cards show, by section; chalk carries "new".
++	await _click_half(screen.get_rule_cards()[1], RuleCard.HALF_DO)
++	print("DO CARDS %s new=%s" % [_piece_kinds(screen), screen.is_badged(Rule.ACTION_CHALK_HERE)])
++	await _shot("02-do-half-selected")
++	# A tap shows the card; a second tap puts it in (`ADR-0044` point 1).
++	await _click(_screen_piece(screen, Rule.ACTION_TURN_BACK))
++	print("LOOKING %s placed=%s" % [screen.get_put_in_button() != null, _rule_text(1)])
++	await _shot("03-explanation")
++	await _click(_screen_piece(screen, Rule.ACTION_TURN_BACK))
++	_print_rules("TAPPED TWICE")
++	# A drag skips the box: the "been here" card dropped on rule 3 fills its When half.
++	await _click_half(screen.get_rule_cards()[0], RuleCard.HALF_WHEN)
++	await _drag(_screen_piece(screen, Rule.CONDITION_BEEN_HERE), screen.get_rule_cards()[2])
+ 	_print_rules("PIECE DRAGGED")
+-	await _shot("02-piece-dragged")
+-	await _drag(_edit_cards()[2], _edit_cards()[0])
++	await _drag(screen.get_rule_cards()[2], screen.get_rule_cards()[0])
+ 	_print_rules("RULE DRAGGED")
+-	await _shot("03-rule-dragged")
+-	await _open(Card.ROLE_WHEN)
+-	await _click(_piece(Rule.CONDITION_DEAD_END))
+-	await _shot("04-piece-chosen")
+-	await _click(_edit_cards()[1])
+-	_print_rules("PIECE TAPPED")
+-	await _shot("05-piece-placed")
+-
+-	# The selected rule's icon buttons, then a new rule from the slot, then undo (`ADR-0041`).
+-	await _click(_edit_cards()[0])
+-	print("SELECTED %d icons %s" % [panel.get_selected(), _icons()])
+-	await _shot("05b-rule-selected")
+-	await _click(_edit_cards()[0])
+-	await _click(_piece(Rule.CONDITION_LEADS_NOWHERE))
+-	await _click(panel.get_new_rule_slot())
++	await _shot("04-rule-dragged")
++	await _click(screen.get_numbers()[0])
++	await _shot("05-rule-settings")
++	await _click(screen.get_numbers()[0])
++	# A new rule from the slot: When, then Do; then undo with Ctrl+Z.
++	await _click(screen.get_slots()[0])
++	await _click(_screen_piece(screen, Rule.CONDITION_LEADS_NOWHERE))
++	await _click(_screen_piece(screen, Rule.CONDITION_LEADS_NOWHERE))
+ 	_print_rules("NEW RULE")
+-	await _shot("05c-new-rule-unfinished")
+-	await _click(panel.get_undo_button())
++	print("NEXT HALF %s" % screen.get_rule_cards()[3].get_selected_half())
++	await _shot("06-new-rule-do-next")
++	await _key(KEY_Z, false, true)
+ 	_print_rules("UNDONE")
+ 	await _key(KEY_ESCAPE)
+-	print("ESC CLOSES DRAWER open=%s" % panel.get_card_box().is_drawer_open())
++	print("ESC LETS GO %s" % _editor_selection())
+ 
+ 	# A known program for the rest: rule 3 is the walker, the only rule on.
+-	_game._on_restart_requested()
+-	panel.put_piece(2, RulePiece.KIND_CONDITION, Rule.CONDITION_ONE_WAY_ON)
+-	panel.put_piece(2, RulePiece.KIND_ACTION, Rule.ACTION_TAKE_THAT_WAY)
+-	panel.toggle_rule(2)
+-	await _settle(0.1)
+-	# The real cards and chip: the Repeat card tapped, then rule 1: ×2; then the count chip
+-	# and 4 in its picker.
+-	await _open(Card.ROLE_STRUCTURE)
+-	await _click(_piece(CardCatalogue.STRUCTURE_REPEAT))
+-	await _click(_edit_cards()[0])
+-	await _click(panel.get_count_chip())
+-	await _settle(0.1)
+-	await _shot("06a-count-picker")
+-	await _click(panel.get_count_chip().get_picker().get_button(4))
++	_game._rule_book.restore(RuleBook.starter())
++	_game._rule_book.get_rules()[2].condition = Rule.CONDITION_ONE_WAY_ON
++	_game._rule_book.get_rules()[2].action = Rule.ACTION_TAKE_THAT_WAY
++	_game._rule_book.get_rules()[2].enabled = true
++	screen._refresh()
++	panel.refresh()
++	# Block 1 repeats 4 times, with the real head, "Repeat N times" and 4 in its grid.
++	await _click(screen.get_heads()[0])
++	await _click(screen.get_settings_button(CardCatalogue.RUNS_WORDS[RuleBlock.RUNS_TIMES]))
++	await _click(screen.get_settings_button("4"))
+ 	await _settle(0.2)
+-	await _shot("06-repeat-edit")
+-	panel.set_editing(false)
++	await _shot("07-block-count")
++	await _click(screen.get_heads()[0])
++	await _click(_done_button(screen))
++	_game._on_restart_requested()
+ 	await _settle(0.1)
+ 	await _key(KEY_SPACE)
+ 	# Each pass plays three steps of 0.35 s at 1x (its start, the check, the move): pass 2
+ 	# runs from about 1.05 s to 2.1 s.
+ 	await _settle(1.55)
+ 	print("REPEAT MID '%s'" % panel.get_repeat_text())
+-	await _shot("07-repeat-pass-2")
++	await _shot("08-repeat-pass-2")
+ 	await _settle(4.0)
+ 	panel.set_view("code")
+ 	await _settle(0.1)
+-	await _shot("08-repeat-code")
++	await _shot("08b-repeat-code")
+ 	panel.set_view(RuleCard.VIEW_PICTURES)
+ 
+-	# Repeat until stuck, with the real bin and card: the walker runs to the junction and
+-	# stops.
+-	panel.set_editing(true)
+-	await _settle(0.1)
+-	await _click(panel.get_loop_button(IconButton.ICON_BIN))
+-	await _open(Card.ROLE_STRUCTURE)
+-	await _click(_piece(CardCatalogue.STRUCTURE_UNTIL_STUCK))
+-	await _click(panel.get_new_rule_slot())
+-	panel.set_editing(false)
++	# Two blocks: block 1 Repeat ×2, block 2 until stuck with the walker moved into it.
++	await _click(panel._edit_button)
++	await _settle(0.2)
++	await _click(screen.get_heads()[0])
++	await _click(screen.get_settings_button("2"))
++	await _click(screen.get_new_block_button())
++	await _click(screen.get_settings_button(CardCatalogue.RUNS_WORDS[RuleBlock.RUNS_UNTIL_STUCK]))
++	await _click(screen.get_numbers()[2])
++	await _click(screen.get_settings_button("Block 2: repeat until stuck"))
++	await _settle(0.2)
++	_print_blocks("TWO BLOCKS")
++	await _shot("08c-two-blocks-edit")
++	await _click(_done_button(screen))
+ 	_game._on_restart_requested()
+ 	await _settle(0.1)
+ 	await _key(KEY_SPACE)
++	await _settle(2.2)
++	print("BLOCK 2 RUNNING '%s'" % panel.get_repeat_text())
++	await _shot("08d-two-blocks-running")
+ 	await _settle(6.0)
+ 	var at: GridPos = _game.get_current_grid_position()
+-	print("UNTIL STUCK at %d,%d rounds %d" % [at.x, at.y, _pass_count()])
+-	await _shot("08b-until-stuck")
++	print("UNTIL STUCK at %d,%d" % [at.x, at.y])
+ 
+-	panel.set_until_stuck(false)
++	# Saved programs: "Save as new" with a typed name, shown on top.
++	await _click(panel._edit_button)
++	await _settle(0.2)
++	await _click(screen._programs_button)
++	await _click(screen.get_settings_button("Save as new"))
++	await _settle(0.1)
++	await _shot("08e-programs-naming")
++	await _click(screen.get_settings_button("Save name"))
++	await _settle(0.2)
++	await _click(screen.get_settings_button("Back"))
++	await _click(_done_button(screen))
++	print("SCREEN CLOSED %s" % (not screen.visible))
++	# The program's name and "Switch" beside the maze (`ADR-0045` point 3).
++	print("PANEL '%s'" % panel.get_program_name())
++	await _click(panel._switch_button)
++	await _settle(0.3)
++	await _shot("08g-panel-switch-list")
++	panel.get_switch_list().hide()
++
++	# Back to one block for the rest.
++	_game._rule_book.restore(RuleBook.starter())
++	_game._rule_book.get_rules()[2].condition = Rule.CONDITION_ONE_WAY_ON
++	_game._rule_book.get_rules()[2].action = Rule.ACTION_TAKE_THAT_WAY
++	_game._rule_book.get_rules()[2].enabled = true
++	panel.refresh()
+ 
+ 	# An "otherwise" chain: the walker first, then "dead end: turn back" switched on and
+ 	# joined to it with the real "otherwise" card. The walker holds, so rule 2 is skipped.
+-	panel.move_rule_to(2, 0)
++	panel.move_rule(2, -1)
++	panel.move_rule(1, -1)
+ 	panel.toggle_rule(1)
+-	panel.set_editing(true)
+-	await _settle(0.1)
+-	await _open(Card.ROLE_STRUCTURE)
+-	await _click(_piece(CardCatalogue.STRUCTURE_OTHERWISE))
+-	await _click(_edit_cards()[1])
+-	panel.set_editing(false)
++	panel.set_otherwise(1, true)
+ 	_game._on_restart_requested()
+ 	await _settle(0.1)
+ 	await _key(KEY_SPACE)
+ 	await _settle(2.0)
+ 	print("CHAIN %s,%s" % [panel.get_check(1), panel.get_check(2)])
+-	await _shot("08c-otherwise-skipped")
++	await _shot("08f-otherwise-skipped")
+ 	panel.set_otherwise(1, false)
+ 	_game._on_restart_requested()
+ 	await _settle(0.1)
+@@ -204,20 +269,51 @@ func _run() -> void:
+ 	quit()
+ 
+ 
+-## Opens the card box's drawer for `role` with a real click on its tab, unless it is open.
+-func _open(role: String) -> void:
+-	var box: CardBox = _game._rule_panel.get_card_box()
+-	if box.get_open_role() != role:
+-		await _click(box.get_tab(role))
++## Clicks the middle of `which` half of a rule card on the editor screen.
++func _click_half(card: ScreenRuleCard, which: String) -> void:
++	var rect := card.half_rect(which)
++	var at := card.get_global_transform() * rect.get_center()
++	await _motion(at, false)
++	await _button(at, true)
++	await _button(at, false)
+ 	await _settle(0.1)
+ 
+ 
+-## The icon buttons under the selected rule, by icon.
+-func _icons() -> Array:
+-	var icons := []
+-	for button in _game._rule_panel._rows.find_children("*", "IconButton", true, false):
+-		icons.append(button.icon_key)
+-	return icons
++func _screen_piece(screen: EditorScreen, key: String) -> Control:
++	for piece in screen.get_pieces():
++		if piece.key == key:
++			return piece
++	return null
++
++
++func _piece_kinds(screen: EditorScreen) -> String:
++	var kinds := {}
++	for piece in screen.get_pieces():
++		kinds[piece.kind] = true
++	return ",".join(kinds.keys())
++
++
++func _done_button(screen: EditorScreen) -> Button:
++	for button in screen.find_children("*", "Button", true, false):
++		if (button as Button).text == "Done":
++			return button
++	return null
++
++
++func _editor_selection() -> String:
++	return _game._program_editor.get_selection_kind()
++
++
++func _rule_text(index: int) -> String:
++	var rule: Rule = _game._rule_book.get_rules()[index]
++	return "%s:%s" % [rule.condition, rule.action]
++
++
++func _print_blocks(label: String) -> void:
++	var parts: Array[String] = []
++	for block in _game._rule_book.get_blocks():
++		parts.append("%s[%d]" % [block.describe(), block.rules.size()])
++	print("%s %s" % [label, ", ".join(parts)])
+ 
+ 
+ ## The rounds of the last loop run, from the core's events since the last restart.
+@@ -238,21 +334,6 @@ func _print_rules(label: String) -> void:
+ 	print("%s %s" % [label, ", ".join(parts)])
+ 
+ 
+-func _edit_cards() -> Array[EditRuleCard]:
+-	var cards: Array[EditRuleCard] = []
+-	for node in _game._rule_panel.find_children("*", "", true, false):
+-		if node is EditRuleCard:
+-			cards.append(node)
+-	return cards
+-
+-
+-func _piece(key: String) -> Control:
+-	for piece in _game._rule_panel.get_pieces():
+-		if piece.key == key:
+-			return piece
+-	return null
+-
+-
+ func _drag(from: Control, to: Control) -> void:
+ 	var start := from.get_global_rect().get_center()
+ 	var end := to.get_global_rect().get_center()
+@@ -294,16 +375,17 @@ func _motion(at: Vector2, held: bool) -> void:
+ 	await process_frame
+ 
+ 
+-func _key(keycode: Key, shift := false) -> void:
+-	await _send_key(keycode, true, shift)
+-	await _send_key(keycode, false, shift)
++func _key(keycode: Key, shift := false, ctrl := false) -> void:
++	await _send_key(keycode, true, shift, ctrl)
++	await _send_key(keycode, false, shift, ctrl)
+ 
+ 
+-func _send_key(keycode: Key, pressed: bool, shift := false) -> void:
++func _send_key(keycode: Key, pressed: bool, shift := false, ctrl := false) -> void:
+ 	var event := InputEventKey.new()
+ 	event.keycode = keycode
+ 	event.physical_keycode = keycode
+ 	event.shift_pressed = shift
++	event.ctrl_pressed = ctrl
+ 	event.pressed = pressed
+ 	root.push_input(event)
+ 	await process_frame
+diff --git a/game/tests/visual/play_check_random_driver.gd b/game/tests/visual/play_check_random_driver.gd
+index bf49472..93575a9 100644
+--- a/game/tests/visual/play_check_random_driver.gd
++++ b/game/tests/visual/play_check_random_driver.gd
+@@ -42,21 +42,35 @@ func _initialize() -> void:
+ func _run() -> void:
+ 	_clear_progress()
+ 	await _start(_plus_level())
++	# A window that opened behind another is throttled until it is brought forward: wait
++	# for it (as the editor check does) rather than refuse at once.
++	var waited := 0.0
++	if Engine.get_frames_per_second() < MIN_FPS:
++		print("WAITING for the game window to be in front (up to 30 s)")
++	while Engine.get_frames_per_second() < MIN_FPS and waited < 30.0:
++		await _settle(0.5)
++		waited += 0.5
++	await _settle(1.0)
+ 	var fps := Engine.get_frames_per_second()
+ 	if fps < MIN_FPS:
+ 		print("PLAY CHECK REFUSED: %d fps; keep the game window visible and rerun" % fps)
+ 		quit(1)
+ 		return
+ 	var panel: RulePanel = _game._rule_panel
++	# The cards on the editor screen (`ADR-0044`): a selected half offers its own cards, in
++	# each of the screen's views; Code shows on its right side instead.
+ 	panel.set_editing(true)
+-	for view in [RuleCard.VIEW_PICTURES, RuleCard.VIEW_SYMBOLS, RuleCard.VIEW_WORDS, "code"]:
+-		panel.set_view(view)
+-		for role in [Card.ROLE_WHEN, Card.ROLE_DO]:
+-			panel.get_card_box().open(role)
++	var screen: EditorScreen = _game._editor_screen
++	var editor: ProgramEditor = _game._program_editor
++	for view in [RuleCard.VIEW_PICTURES, RuleCard.VIEW_SYMBOLS, RuleCard.VIEW_WORDS]:
++		screen.set_view(view)
++		for kind in [ProgramEditor.SELECT_WHEN, ProgramEditor.SELECT_DO]:
++			editor.select(kind, 0)
++			screen._refresh()
+ 			await _settle(0.15)
+-			await _shot("01-%s-%s" % [role, view])
+-	panel.set_view(RuleCard.VIEW_PICTURES)
+-	panel.get_card_box().close()
++			await _shot("01-%s-%s" % [kind, view])
++	screen.set_view(RuleCard.VIEW_PICTURES)
++	editor.let_go()
+ 	_use_random_walker()
+ 	panel.set_editing(false)
+ 	await _settle(0.1)
+diff --git a/game/tests/visual/records/2026-12-19-editor-screen.md b/game/tests/visual/records/2026-12-19-editor-screen.md
+new file mode 100644
+index 0000000..cd49de8
+--- /dev/null
++++ b/game/tests/visual/records/2026-12-19-editor-screen.md
+@@ -0,0 +1,71 @@
++# Editor, random and rules play checks, 2026-12-19: block 4.21e, the editor screen
++
++First runs after block 4.21e (`ADR-0043`, `ADR-0044`, `design/rule-editor.md`, The editor
++screen). Godot 4.7.2, 1600x900. The owner brought each window to the front; the editor and
++random drivers now wait up to 30 seconds for that instead of refusing after the first
++second (three runs had refused at 2 fps).
++
++## Printed lines
++
++- Editor check: every line matched the updated procedure (`DO CARDS action new=true`,
++  `LOOKING true placed=only_one_way_on:take_that_way`, `PIECE DRAGGED ... been_here:turn_back`,
++  `NEXT HALF do`, `ESC LETS GO none`, `REPEAT MID 'Repeat ×4   left: 2'`, `TWO BLOCKS repeat 2
++  times[2], repeat until stuck[1]`, `BLOCK 2 RUNNING 'Block 2: Repeat until stuck   round 2'`,
++  `UNTIL STUCK at 3,2`, and the unchanged chain, queue, map and win lines).
++- Random check: every line matched.
++- Rules check: no printed lines in its procedure; `LAYOUT workshop SIDE 654.0` and `PLAY
++  CHECK DONE at 8,4` as before.
++
++## Seen, and fixed in the block
++
++- Shots 02, 03, 07, first run: the log strip, the controls hint and the "Maze lab" button
++  showed through the editor screen and covered the bottom of both sides (the "Chance" card
++  was cut off). The screen was added to the HUD before them. Fixed: it is moved last; a
++  scene test checks it is the HUD's last child.
++- Shot 07, first run: "4 (chosen)" widened its grid column, so 11 and 18 were wider than
++  the rest. Fixed: the numbers are equal pills, the chosen one filled; "How many times: 4"
++  names it in words above the grid.
++- Shot 07, first run: the block's head and the rule numbers were the theme's dark buttons;
++  the selection's frame and corner tab barely showed on them. Fixed: light buttons with an
++  ink outline.
++- Shot 08d, first run: block 1 had run, but its head did not say "done", as the design says.
++  Fixed, with a unit test.
++- Shot 08d, first run: in the dark column "off" was a bright pill and "on" dark, so "off"
++  looked lit. Fixed: "on" is lit, "off" a hollow outline; the word says it either way.
++
++## Looked at, final run
++
++All shots in `play-check-editor.md` pass, with these notes:
++
++- `05-rule-settings`: the first rule offers "joined to the rule above" although it cannot
++  join; its sentence says so ("The first rule of a block has nothing above it to join."),
++  and a tap leaves it unjoined with that note. Kept: the sentence explains it.
++- `01-editor-open`: the "+ new rule" slot's words are faint, as in the column before. Not
++  changed in this block; recorded for the owner's play.
++- Random check `01-when-pictures`: the When cards on the screen under "Around me",
++  "Facing", "Memory", each with its sentence; no "Programs" button, since the check gives
++  no programs folder, as designed.
++- Rules check `04-pass-rule-2-yes`: switches read "1 on", "2 on", "3 on", lit; the checks
++  show as before.
++
++## UX checklist (`design/rule-editor.md`)
++
++| Check | Result |
++|---|---|
++| U1, U2, U18 | auto: `test_program_editor.gd`, `test_editor_screen.gd` |
++| U3 | auto: every edit has a tap path; drags tested in `test_program_editor.gd` and seen here |
++| U4 | auto: `test_targets_are_big_enough` |
++| U5 | look: pass after the fixes above; state by word and fill everywhere |
++| U6 | auto: seven plain rules in two blocks, and six of them when five are joined; it failed first and the gaps were made smaller |
++| U7 | auto (the column's width test) and look |
++| U8 | auto: views, choices and explanation; the hero library cases |
++| U9 | auto: no typing for values; names are typed by design (`ADR-0044` point 2) |
++| U10, U22 | auto: undo of every edit, block edits and a load |
++| U11 | look: heads count passes and say "done"; checks on the cards |
++| U12 | auto: the owner's badge until its half is offered |
++| U13 | auto: words from the card list |
++| U14 | look: a wrong program shows on the board (shot 08f) |
++| U15 | look: the help line names what to tap first |
++| U16 | auto: Esc stops a playing Go first (game root) |
++| U17 | record: the owner's play of the editor screen is still to come |
++| U19, U20, U21, U23 | auto: `test_program_editor.gd`, `test_editor_screen.gd` |

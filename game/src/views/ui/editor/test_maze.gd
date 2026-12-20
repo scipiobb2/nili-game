@@ -13,6 +13,8 @@ signal block_started(number: int)
 signal pass_started(number: int, of: int)
 ## A test Go starts (true) or has finished (false): the screen locks editing meanwhile.
 signal running_changed(running: bool)
+## The test started again: a restart or a new maze.
+signal reset_done
 
 const GO_TEXT := "Go"
 const RESTART_TEXT := "Restart"
@@ -123,6 +125,7 @@ func _use(world: GridWorld, seed: int) -> void:
 	_note.text = ""
 	_sync_hero()
 	_fit()
+	reset_done.emit()
 
 
 func is_running() -> bool:

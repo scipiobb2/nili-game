@@ -32,7 +32,9 @@ func _init(directory: String = DIRECTORY) -> void:
 ## Returns:
 ##     Whether the program was saved; on failure the old file is left as it was.
 func save(book: RuleBook) -> bool:
-	_set_aside_unreadable()
+	if not _set_aside_unreadable():
+		push_error("Program: %s cannot be set aside; not saving over it" % _path)
+		return false
 	return _safe_file.write(_path, ProgramFile.encode(book, ""))
 
 
@@ -51,9 +53,12 @@ func load_into(book: RuleBook) -> bool:
 
 ## Moves a file this build cannot read out of the way, so the next save does not destroy
 ## it. An older set-aside file is replaced by the newer one.
-func _set_aside_unreadable() -> void:
+##
+## Returns:
+##     Whether the way is clear: no unreadable file, or it was moved.
+func _set_aside_unreadable() -> bool:
 	if not FileAccess.file_exists(_path) or _read() != null:
-		return
+		return true
 	var aside := _directory.path_join(SET_ASIDE_NAME)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(aside))
 	var moved := DirAccess.rename_absolute(
@@ -61,6 +66,7 @@ func _set_aside_unreadable() -> void:
 	)
 	if moved != OK:
 		push_error("Program: cannot set %s aside (error %d)" % [_path, moved])
+	return moved == OK
 
 
 ## The saved program, or null for a missing file or one that is not a whole valid program.

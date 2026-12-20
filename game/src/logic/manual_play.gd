@@ -148,6 +148,9 @@ func run_next_pass() -> int:
 	var moves := _run_pass(block)
 	if _until_stuck and _pass == _passes and _last_changed and not is_at_goal():
 		_events.append(RunEvent.loop_limit_reached(_pass))
+	# A finished Go is over: a block added afterwards is not "left" (push review 2026-12-20).
+	if not has_passes_left():
+		_go_running = false
 	return moves
 
 

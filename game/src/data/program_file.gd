@@ -28,7 +28,7 @@ var problem := ""
 
 ## The text of a version-2 file for `program`, named `program_name`.
 static func encode(program: RuleBook, program_name: String) -> String:
-	var blocks := []
+	var blocks: Array[Dictionary] = []
 	for block in program.get_blocks():
 		var rules: Array[Array] = []
 		for rule in block.rules:

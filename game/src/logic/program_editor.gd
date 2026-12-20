@@ -327,12 +327,14 @@ func _fits(key: String) -> bool:
 func _moving(index: int, change: Callable) -> bool:
 	if index < 0 or index >= _book.size():
 		return false
-	var rule := _book.get_rules()[index]
-	var kind := _kind
-	var followed := _index == index and kind in [SELECT_RULE, SELECT_WHEN, SELECT_DO]
+	# The selected rule, whichever rule moves: a move of another rule can shift its number
+	# (push review 2026-12-20).
+	var selected: Rule = null
+	if _kind in [SELECT_RULE, SELECT_WHEN, SELECT_DO] and _index >= 0 and _index < _book.size():
+		selected = _book.get_rules()[_index]
 	var changed := _edit(change)
-	if changed and followed:
-		_index = _index_of(rule)
+	if changed and selected != null:
+		_index = _index_of(selected)
 	return changed
 
 

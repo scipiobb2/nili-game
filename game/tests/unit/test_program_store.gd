@@ -49,8 +49,10 @@ func test_a_missing_damaged_or_foreign_file_changes_nothing():
 		'{"version": 2, "name": "", "saved_id": "", "blocks": [{"runs": "times", "count": 1, "rules": []}]}',
 		'{"version": 2, "name": "", "saved_id": "", "blocks": [{"runs": "once", "count": 3, "rules": []}]}',
 		'{"version": 3, "name": "", "saved_id": "", "blocks": [{"runs": "once", "count": 0, "rules": []}]}',
-		'{"version": 1, "rules": [["fly", "take_that_way", true, false]]}',
-		'{"version": 1, "rules": [["dead_end", "turn_back", "yes", false]]}',
+		'{"version": 1, "rules": [["fly", "take_that_way", true, false]], "repeat": 0, "until_stuck": false}',
+		'{"version": 1, "rules": [["dead_end", "turn_back", "yes", false]], "repeat": 0, "until_stuck": false}',
+		'{"version": 2, "name": "", "saved_id": "", "blocks": [{"runs": "once", "count": 0, "rules": [["fly", "take_that_way", true, false]]}]}',
+		'{"version": 2, "name": "", "saved_id": "", "blocks": [{"runs": "once", "count": 0, "rules": [["dead_end", "turn_back", "yes", false]]}]}',
 		'{"version": 1, "rules": [], "repeat": 99, "until_stuck": false}',
 		'{"version": 1, "rules": [], "repeat": 3, "until_stuck": true}',
 		'{"version": 1, "rules": [], "repeat": 0}',
@@ -124,3 +126,20 @@ func test_blocks_and_the_saved_id_come_back():
 	assert_true(loaded.same_as(book), "three blocks, the empty one too, and the id")
 	assert_eq(loaded.get_blocks()[1].count, 7)
 	assert_eq(loaded.saved_id, "0f3e-aa")
+
+
+# Push review, 2026-12-20: when the unreadable file cannot be set aside (here a folder with a
+# file in it stands where it would go), the save stops and the newer file survives.
+func test_a_save_stops_when_the_newer_file_cannot_be_set_aside() -> void:
+	var newer := '{"version": 3, "blocks": []}'
+	_write(newer)
+	var aside := ProjectSettings.globalize_path(DIRECTORY.path_join(ProgramStore.SET_ASIDE_NAME))
+	DirAccess.make_dir_recursive_absolute(aside)
+	var keep := FileAccess.open(aside.path_join("keep.txt"), FileAccess.WRITE)
+	keep.close()
+	assert_false(ProgramStore.new(DIRECTORY).save(RuleBook.starter()), "the save stops")
+	assert_push_error("cannot set")
+	assert_push_error("not saving over it")
+	assert_eq(FileAccess.get_file_as_string(DIRECTORY.path_join(ProgramStore.FILE_NAME)), newer)
+	DirAccess.remove_absolute(aside.path_join("keep.txt"))
+	DirAccess.remove_absolute(aside)

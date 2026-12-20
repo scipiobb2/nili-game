@@ -1,0 +1,608 @@
+diff --git a/game/tests/integration/test_editor_screen.gd b/game/tests/integration/test_editor_screen.gd
+new file mode 100644
+index 0000000..ac736f8
+--- /dev/null
++++ b/game/tests/integration/test_editor_screen.gd
+@@ -0,0 +1,377 @@
++extends GutTest
++## The editor screen in the game (`EditorScreen`, `design/rule-editor.md`, The editor
++## screen; `ADR-0043`, `ADR-0044`): it opens from "Edit rules", draws the program as blocks,
++## offers only what fits the selection, and its checks U4, U6, U12 and U18 to U23.
++
++const PROGRAMS := "user://test_editor_programs"
++## The size the UX checklist measures at (`design/rule-editor.md`, UX checklist).
++const SCREEN := Vector2(1600, 900)
++
++
++func before_each():
++	for folder in [ProgramLibrary.SAVED_FOLDER, ProgramLibrary.REMOVED_FOLDER, ""]:
++		var absolute := ProjectSettings.globalize_path(PROGRAMS.path_join(folder))
++		if DirAccess.dir_exists_absolute(absolute):
++			for file in DirAccess.get_files_at(absolute):
++				DirAccess.remove_absolute(absolute.path_join(file))
++
++
++func _game_root(program_directory: String = "") -> Node2D:
++	var scene: PackedScene = load("res://src/views/game_root.tscn")
++	var game_root: Node2D = scene.instantiate()
++	game_root.level_data = load("res://src/data/levels/demo_level.tres")
++	game_root.telemetry_enabled = false
++	game_root.progress_directory = "user://test_progress"
++	game_root.run_log_directory = ""
++	game_root.program_directory = program_directory
++	add_child_autofree(game_root)
++	return game_root
++
++
++func _open(game_root: Node2D) -> EditorScreen:
++	game_root._rule_panel.set_editing(true)
++	var screen: EditorScreen = game_root._editor_screen
++	screen.set_anchors_preset(Control.PRESET_TOP_LEFT)
++	screen.size = SCREEN
++	return screen
++
++
++func _key(keycode: Key, ctrl := false) -> InputEventKey:
++	var event := InputEventKey.new()
++	event.keycode = keycode
++	event.pressed = true
++	event.ctrl_pressed = ctrl
++	return event
++
++
++func test_edit_rules_opens_the_screen_and_done_closes_it():
++	var game_root := _game_root()
++	var screen := _open(game_root)
++	assert_true(screen.visible)
++	# Play check, 2026-12-19: the strip, the hint and the lab button showed through it.
++	assert_eq(screen.get_index(), screen.get_parent().get_child_count() - 1, "drawn over all")
++	assert_eq(screen.get_rule_cards().size(), game_root._rule_book.size())
++	assert_true(screen.get_choices_text().contains(EditorScreen.HELP), "help with nothing selected")
++	assert_true(screen.get_choices_text().contains("# Go runs these once"), "and the code")
++	assert_eq(screen.get_name_text(), EditorScreen.NOT_SAVED)
++	screen.done_pressed.emit()
++	assert_false(screen.visible)
++	assert_false(game_root._rule_panel.is_editing())
++
++
++# U18 and U20: a tapped half shows only its cards; a tap shows, a second puts in.
++func test_tap_a_half_then_a_card_twice():
++	var game_root := _game_root()
++	game_root._rule_panel.toggle_rule(0)
++	var screen := _open(game_root)
++	screen.get_rule_cards()[0].half_tapped.emit(0, RuleCard.HALF_DO)
++	for piece in screen.get_pieces():
++		assert_eq(piece.kind, RulePiece.KIND_ACTION, "only Do cards")
++	assert_true(screen.get_choices_text().contains("Move"), "under their section")
++	assert_true(
++		screen.get_choices_text().contains(CardCatalogue.SECTION_SENTENCES["move"]),
++		"with its sentence"
++	)
++	var step: RulePiece = null
++	for piece in screen.get_pieces():
++		if piece.key == Rule.ACTION_STEP:
++			step = piece
++	step.tapped.emit()
++	assert_not_null(screen.get_put_in_button(), "the explanation box is open")
++	assert_true(screen.get_choices_text().contains(CardCatalogue.SENTENCES[Rule.ACTION_STEP]))
++	assert_ne(game_root._rule_book.get_rules()[0].action, Rule.ACTION_STEP, "nothing placed")
++	screen.get_put_in_button().pressed.emit()
++	assert_eq(game_root._rule_book.get_rules()[0].action, Rule.ACTION_STEP, "Put it in placed it")
++	assert_true(game_root._rule_panel.get_python().contains("hero.step()"), "the panel follows")
++
++
++# U19 and Esc's order on the screen: the box, then the selection.
++func test_esc_closes_the_box_then_lets_go():
++	var game_root := _game_root()
++	var screen := _open(game_root)
++	screen.get_rule_cards()[1].half_tapped.emit(1, RuleCard.HALF_WHEN)
++	screen.get_pieces()[0].tapped.emit()
++	game_root._unhandled_key_input(_key(KEY_ESCAPE))
++	assert_null(screen.get_put_in_button(), "the box closed")
++	assert_true(
++		screen.get_rule_cards()[1].get_selected_half() == RuleCard.HALF_WHEN, "still selected"
++	)
++	game_root._unhandled_key_input(_key(KEY_ESCAPE))
++	assert_eq(screen.get_rule_cards()[1].get_selected_half(), "", "let go")
++	assert_true(screen.visible, "Esc never leaves the screen")
++
++
++# U21 and U22: on/off in words; a block's head says how it runs; block edits undo.
++func test_blocks_and_on_off_in_words():
++	var game_root := _game_root()
++	var screen := _open(game_root)
++	assert_eq(screen.get_toggles()[0].text, "off", "the starter rules start off")
++	screen.get_toggles()[0].pressed.emit()
++	assert_eq(screen.get_toggles()[0].text, "on")
++	screen.get_new_block_button().pressed.emit()
++	assert_eq(screen.get_heads().size(), 2)
++	assert_eq(screen.get_heads()[1].text, "Block 2: once")
++	screen.get_settings_button("Repeat until stuck").pressed.emit()
++	assert_eq(screen.get_heads()[1].text, "Block 2: repeat until stuck")
++	screen.get_heads()[0].pressed.emit()
++	screen.get_settings_button(CardCatalogue.RUNS_WORDS[RuleBlock.RUNS_TIMES]).pressed.emit()
++	screen.get_settings_button("7").pressed.emit()
++	assert_eq(screen.get_heads()[0].text, "Block 1: repeat 7 times")
++	screen._unhandled_key_input(_key(KEY_Z, true))
++	assert_eq(screen.get_heads()[0].text, "Block 1: repeat 2 times", "Ctrl+Z undid the count")
++	assert_true(game_root._rule_panel.get_repeat_text().begins_with("Block 1: Repeat ×2"))
++
++
++# A new rule from the slot: When, then Do, in its block.
++func test_the_slot_starts_a_rule_when_then_do():
++	var game_root := _game_root()
++	var screen := _open(game_root)
++	var before: int = game_root._rule_book.size()
++	screen.get_slots()[0].tapped.emit()
++	assert_eq(game_root._rule_book.size(), before, "a tap makes no rule")
++	var piece := screen.get_pieces()[0]
++	piece.tapped.emit()
++	screen.get_pieces()[0].tapped.emit()
++	assert_eq(game_root._rule_book.size(), before + 1)
++	assert_eq(screen.get_rule_cards()[before].get_selected_half(), RuleCard.HALF_DO, "Do is next")
++	for shown in screen.get_pieces():
++		assert_eq(shown.kind, RulePiece.KIND_ACTION)
++
++
++# U4: targets of at least 44 by 44, cards at least 76 high.
++func test_targets_are_big_enough():
++	var game_root := _game_root()
++	var screen := _open(game_root)
++	await wait_process_frames(2)
++	for control in screen.get_numbers() + screen.get_toggles() + screen.get_heads():
++		assert_gte(control.size.y, 44.0)
++		assert_gte(control.size.x, 44.0)
++	for card in screen.get_rule_cards():
++		assert_gte(card.size.y, RuleCard.HEIGHT)
++	assert_gte(screen.get_new_block_button().size.y, 44.0)
++	screen.get_heads()[0].pressed.emit()
++	screen.get_settings_button(CardCatalogue.RUNS_WORDS[RuleBlock.RUNS_TIMES]).pressed.emit()
++	await wait_process_frames(2)
++	for count in range(RuleBlock.REPEAT_MIN, RuleBlock.REPEAT_MAX + 1):
++		var button := screen.get_settings_button(str(count))
++		assert_gte(button.size.x, 44.0, str(count))
++
++
++# U6: two blocks, seven plain rules: both heads, all seven and block 1's slot show.
++func test_seven_rules_in_two_blocks_show_without_scrolling():
++	var game_root := _game_root()
++	var book: RuleBook = game_root._rule_book
++	book.restore(RuleBook.new())
++	for count in 4:
++		book.add(Rule.new(Rule.CONDITION_DEAD_END, Rule.ACTION_TURN_BACK))
++	var second := book.add_block()
++	for count in 3:
++		book.add_to_block(second, Rule.new(Rule.CONDITION_ONE_WAY_ON, Rule.ACTION_TAKE_THAT_WAY))
++	var screen := _open(game_root)
++	await wait_process_frames(3)
++	var visible_area := screen._program_scroll.get_global_rect()
++	for control in screen.get_heads() + screen.get_rule_cards():
++		assert_lte(control.get_global_rect().end.y, visible_area.end.y + 0.5, control.name)
++	assert_lte(screen.get_slots()[0].get_global_rect().end.y, visible_area.end.y + 0.5, "slot 1")
++	# With five of them joined, their cards are taller: at least six rules still show.
++	for index in [1, 2, 3, 5, 6]:
++		book.get_rules()[index].otherwise = true
++	screen._refresh()
++	await wait_process_frames(3)
++	for card in screen.get_rule_cards().slice(0, 6):
++		assert_lte(card.get_global_rect().end.y, visible_area.end.y + 0.5, "joined %d" % card.index)
++
++
++# U12: the owner's "new" badge shows the first time its cards are offered, then goes.
++func test_a_new_card_is_badged_until_its_half_is_offered():
++	var game_root := _game_root()
++	var screen := _open(game_root)
++	var seen := []
++	screen.cards_seen.connect(func(keys: Array[String]): seen.append_array(keys))
++	screen.set_new_cards([Rule.CONDITION_BEEN_HERE] as Array[String])
++	screen.get_rule_cards()[0].half_tapped.emit(0, RuleCard.HALF_DO)
++	assert_false(screen.is_badged(Rule.CONDITION_BEEN_HERE), "not among the Do cards")
++	screen.get_rule_cards()[0].half_tapped.emit(0, RuleCard.HALF_WHEN)
++	assert_true(screen.is_badged(Rule.CONDITION_BEEN_HERE))
++	assert_eq(seen, [Rule.CONDITION_BEEN_HERE], "and now counts as seen")
++	screen.get_rule_cards()[1].half_tapped.emit(1, RuleCard.HALF_DO)
++	screen.get_rule_cards()[1].half_tapped.emit(1, RuleCard.HALF_WHEN)
++	assert_false(screen.is_badged(Rule.CONDITION_BEEN_HERE), "gone the next time")
++
++
++# U23: save as new, change, load back by name; the name shows on top.
++func test_a_saved_program_loads_back_by_name():
++	var game_root := _game_root(PROGRAMS)
++	var screen := _open(game_root)
++	screen.open_programs()
++	screen.get_settings_button("Save as new").pressed.emit()
++	assert_eq(screen.get_name_field().text, "Program 1", "the default name")
++	screen.get_name_field().text = "Fox"
++	screen._finish_naming()
++	assert_eq(screen.get_name_text(), "Fox")
++	var saved: RuleBook = game_root._rule_book.copy()
++	screen.get_toggles()[0].pressed.emit()
++	assert_eq(screen.get_name_text(), "Fox · changed")
++	screen.open_programs()
++	screen.get_settings_button("Load Fox").pressed.emit()
++	assert_true(game_root._rule_book.same_as(saved), "the saved program came back")
++	assert_eq(screen.get_name_text(), "Fox")
++	screen.undo()
++	assert_eq(screen.get_name_text(), "Fox · changed", "undo brings back the changed one")
++
++
++func test_a_taken_name_is_refused_and_esc_cancels_typing():
++	var game_root := _game_root(PROGRAMS)
++	var screen := _open(game_root)
++	screen.open_programs()
++	screen.get_settings_button("Save as new").pressed.emit()
++	screen._finish_naming()
++	screen.get_settings_button("Save as new").pressed.emit()
++	screen.get_name_field().text = "program 1"
++	screen._finish_naming()
++	assert_not_null(screen.get_name_field(), "still typing")
++	assert_true(screen.get_choices_text().contains(ProgramLibrary.NAME_TAKEN % "program 1"))
++	game_root._unhandled_key_input(_key(KEY_ESCAPE))
++	assert_null(screen.get_name_field(), "Esc cancelled the name")
++	assert_true(screen.is_programs_open(), "and kept the list open")
++	game_root._unhandled_key_input(_key(KEY_ESCAPE))
++	assert_false(screen.is_programs_open(), "the next Esc closes it")
++
++
++# U25 (`ADR-0045`): the panel names the program as the editor does, and "Switch" loads a
++# saved program that undo can take back.
++func test_the_panel_names_the_program_and_switches_it():
++	var game_root := _game_root(PROGRAMS)
++	var panel: RulePanel = game_root._rule_panel
++	assert_eq(panel.get_program_name(), "Program: not saved")
++	assert_true(panel._switch_button.disabled, "nothing saved yet")
++	var screen := _open(game_root)
++	screen.open_programs()
++	screen.get_settings_button("Save as new").pressed.emit()
++	screen.get_name_field().text = "Fox"
++	screen._finish_naming()
++	var fox: RuleBook = game_root._rule_book.copy()
++	assert_eq(panel.get_program_name(), "Program: Fox", "the panel follows a save")
++	screen.get_toggles()[0].pressed.emit()
++	assert_eq(panel.get_program_name(), "Program: Fox · changed", "and an edit")
++	screen.open_programs()
++	screen.get_settings_button("Save as new").pressed.emit()
++	screen.get_name_field().text = "Owl"
++	screen._finish_naming()
++	screen.done_pressed.emit()
++	assert_false(panel._switch_button.disabled)
++	assert_eq(panel._saved_programs.size(), 2)
++	panel.open_switch_list()
++	assert_eq(panel.get_switch_list().item_count, 2, "Fox and Owl")
++	panel.get_switch_list().id_pressed.emit(0)
++	assert_true(game_root._rule_book.same_as(fox), "Fox is loaded")
++	assert_eq(panel.get_program_name(), "Program: Fox")
++	assert_eq(panel.get_note(), game_root.SWITCHED_NOTE)
++	# Key 1 is an edit like any other (design review 2026-12-20, finding 2).
++	game_root._unhandled_key_input(_key(KEY_1))
++	assert_eq(panel.get_program_name(), "Program: Fox · changed")
++	game_root._rule_panel.set_editing(true)
++	screen._undo_button.pressed.emit()
++	assert_eq(panel.get_program_name(), "Program: Fox", "the first undo takes back key 1")
++	screen._undo_button.pressed.emit()
++	assert_eq(panel.get_program_name(), "Program: Owl", "the second takes back the switch")
++
++
++func test_a_switch_is_refused_while_a_go_plays():
++	var game_root := _game_root(PROGRAMS)
++	var library: ProgramLibrary = game_root._program_library
++	var other := RuleBook.new()
++	other.add(Rule.new(Rule.CONDITION_DEAD_END, Rule.ACTION_TURN_BACK))
++	var id := library.save_new("Owl", other)
++	game_root._refresh_program_row()
++	game_root._rule_panel.set_locked(true)
++	game_root._rule_panel.program_chosen.emit(id)
++	assert_false(game_root._rule_book.same_as(library.load_program(id)), "not loaded")
++	game_root._rule_panel.set_locked(false)
++
++
++# U24 (`ADR-0045`): the Test tab runs the program on its own copy of the maze; the maze's
++# hero, chalk and attempt are unchanged after it.
++func test_the_test_tab_runs_on_its_own_copy():
++	var game_root := _game_root()
++	game_root.rule_seconds_per_step = 0.0
++	# A program that moves from any start: one way on, or a crossroads.
++	var book: RuleBook = game_root._rule_book
++	book.restore(RuleBook.new())
++	book.add(Rule.new(Rule.CONDITION_AT_CROSSROADS, Rule.ACTION_PICK_A_WAY))
++	book.add(Rule.new(Rule.CONDITION_ONE_WAY_ON, Rule.ACTION_TAKE_THAT_WAY))
++	var before: GridPos = game_root._manual_play.get_current_position()
++	var events_before: int = game_root._manual_play.get_events().size()
++	var screen := _open(game_root)
++	screen.open_test()
++	assert_true(screen.is_test_shown())
++	var test := screen.get_test()
++	assert_true(test.get_world() == game_root._world, "the maze she came from")
++	var start := test.get_hero_position()
++	test.go()
++	await wait_process_frames(2)
++	assert_false(test.is_running())
++	assert_ne(
++		test.get_hero_position().x * 100 + test.get_hero_position().y,
++		start.x * 100 + start.y,
++		"the test hero moved"
++	)
++	var checks := [screen.get_rule_cards()[0].get_check(), screen.get_rule_cards()[1].get_check()]
++	assert_true(checks.has(RuleCard.CHECK_YES), "a card shows its yes")
++	var after: GridPos = game_root._manual_play.get_current_position()
++	assert_eq([after.x, after.y], [before.x, before.y], "the maze's hero did not move")
++	assert_eq(game_root._manual_play.get_events().size(), events_before, "nor did its run")
++	test.restart()
++	assert_eq([test.get_hero_position().x, test.get_hero_position().y], [start.x, start.y])
++	# The real maze's next Go matches a twin game that never tested: the dice, crumbs and
++	# chalk of the real play were not touched (finding 12).
++	var twin := _game_root()
++	twin._rule_book.restore(book)
++	screen.done_pressed.emit()
++	var runs := []
++	for root in [game_root, twin]:
++		var play: ManualPlay = root._manual_play
++		play.take_new_events()
++		play.run_rules()
++		while play.has_passes_left():
++			play.run_next_pass()
++		var lines := []
++		for event in play.take_new_events():
++			lines.append(event.kind + JSON.stringify(event.get_fields(), "", true))
++		runs.append(lines)
++	assert_gt(runs[0].size(), 0)
++	assert_eq(runs[0], runs[1], "the same next Go as an untested twin")
++	# After an edit lets go, the right side comes back to the Test tab.
++	screen.get_rule_cards()[0].half_tapped.emit(0, RuleCard.HALF_WHEN)
++	assert_false(screen.is_test_shown())
++	screen.get_rule_cards()[0].half_tapped.emit(0, RuleCard.HALF_WHEN)
++	assert_true(screen.is_test_shown(), "back to the tab last shown")
++
++
++func test_a_test_go_locks_editing_and_esc_stops_it_first():
++	var game_root := _game_root()
++	game_root.rule_seconds_per_step = 0.05
++	game_root._rule_book.set_until_stuck(true)
++	game_root._rule_panel.toggle_rule(1)
++	var screen := _open(game_root)
++	screen.open_test()
++	var test := screen.get_test()
++	test.go()
++	assert_true(test.is_running())
++	assert_false(game_root._program_editor.toggle(0), "editing is locked")
++	screen.get_rule_cards()[0].half_tapped.emit(0, RuleCard.HALF_WHEN)
++	assert_true(screen.is_test_shown(), "a tap cannot hide the running test")
++	game_root._unhandled_key_input(_key(KEY_ESCAPE))
++	assert_eq(test.get_note(), TestMaze.STOPPED_NOTE)
++	assert_true(screen.visible, "Esc stopped the test, not the screen")
++	assert_true(screen._done_button.disabled, "Done waits for the test")
++	var real: GridPos = game_root._manual_play.get_current_position()
++	var real_events: int = game_root._manual_play.get_events().size()
++	game_root._on_restart_requested()
++	game_root._on_move_attempted(Vector2i.RIGHT)
++	assert_eq(game_root._manual_play.get_events().size(), real_events, "R and arrows wait")
++	var still: GridPos = game_root._manual_play.get_current_position()
++	assert_eq([still.x, still.y], [real.x, real.y])
++	while test.is_running():
++		await wait_process_frames(1)
++	assert_true(game_root._program_editor.toggle(0), "unlocked after it")
+diff --git a/game/tests/integration/test_editor_screen.gd.uid b/game/tests/integration/test_editor_screen.gd.uid
+new file mode 100644
+index 0000000..9981ac8
+--- /dev/null
++++ b/game/tests/integration/test_editor_screen.gd.uid
+@@ -0,0 +1 @@
++uid://difoqt3lynnyv
+diff --git a/game/tests/integration/test_game_root_scene.gd b/game/tests/integration/test_game_root_scene.gd
+index 3a71c11..3b9ef11 100644
+--- a/game/tests/integration/test_game_root_scene.gd
++++ b/game/tests/integration/test_game_root_scene.gd
+@@ -347,12 +347,13 @@ func test_the_undo_limit_comes_from_the_program_config():
+ 	config.undo_limit = 3
+ 	game_root.program_config = config
+ 	add_child_autofree(game_root)
+-	var panel: RulePanel = game_root._rule_panel
++	# The editor screen's undo (`ADR-0044`) keeps as many edits as the config says.
++	var editor: ProgramEditor = game_root._program_editor
+ 	for count in [2, 3, 4, 5, 6]:
+-		panel.set_repeat(count)
++		editor.set_block_runs(0, RuleBlock.RUNS_TIMES, count)
+ 	for step in 3:
+-		panel.undo()
+-	assert_false(panel.can_undo(), "three edits kept, no more")
++		editor.undo()
++	assert_false(editor.can_undo(), "three edits kept, no more")
+ 
+ 
+ # Push review, 2026-12-19: the no-run hint follows the program: removing the unfinished
+@@ -580,9 +581,8 @@ func test_esc_ends_a_repeat_after_the_pass_playing_now():
+ # The program column is fixed; anything wider pushes Go and Done off the screen. A long
+ # Python header once did (2026-12-07), so the widest state, editing with a Repeat card,
+ # must still fit.
+-func test_the_rule_panel_fits_its_column_while_editing_a_repeat():
++func test_the_rule_panel_fits_its_column_with_a_repeat():
+ 	var game_root := _timed_game_root()
+-	game_root._rule_panel.set_editing(true)
+ 	game_root._rule_panel.set_repeat(RuleBook.REPEAT_MAX)
+ 	await wait_process_frames(2)
+ 	var panel: RulePanel = game_root._rule_panel
+@@ -641,70 +641,6 @@ func test_the_code_view_marks_and_scrolls_to_the_line_being_read():
+ 	assert_false(panel.get_python().contains(RulePanel.POINTER_NOTE), "gone when the Go ends")
+ 
+ 
+-# Block 4.1n (`ADR-0032`): Workshop widens the program and the maze makes room.
+-func test_workshop_widens_the_program_and_shrinks_the_maze():
+-	var game_root := _fitted_game_root()
+-	var panel: RulePanel = game_root._rule_panel
+-	await wait_process_frames(2)
+-	var column_tile: float = game_root._world_view.tile_size
+-	var column_width := panel.size.x
+-	panel.set_layout(RulePanel.LAYOUT_WORKSHOP)
+-	await wait_process_frames(2)
+-	assert_gt(panel.size.x, column_width + 100, "the program is wider")
+-	assert_lt(game_root._world_view.tile_size, column_tile, "the maze shrinks to fit")
+-	assert_eq(game_root._log_strip.offset_right, -game_root._side_width, "the strip follows")
+-	panel.set_layout(RulePanel.LAYOUT_COLUMN)
+-	await wait_process_frames(2)
+-	assert_eq(game_root._world_view.tile_size, column_tile, "back to the column")
+-
+-
+-# Push review, 2026-12-08: switching layout during a Go's playback must not jump the hero to
+-# the pass's end, which the core has already reached.
+-func test_switching_layout_during_a_go_keeps_the_hero_where_the_playback_shows_it():
+-	var game_root := _fitted_game_root()
+-	game_root.rule_seconds_per_step = 0.3
+-	await wait_process_frames(2)
+-	# Demo level: up then left reaches the corner (0, 0); rule 2 walks down to (0, 1).
+-	game_root._on_move_attempted(Vector2i.UP)
+-	game_root._on_move_attempted(Vector2i.LEFT)
+-	game_root._rule_panel.toggle_rule(1)
+-	game_root._on_go_requested()
+-	assert_true(game_root._is_playing_pass, "the playback runs")
+-	game_root._rule_panel.set_layout(RulePanel.LAYOUT_WORKSHOP)
+-	await wait_process_frames(2)
+-	var shown: GridPos = game_root._hero_view.get_grid_position()
+-	assert_eq(Vector2i(shown.x, shown.y), Vector2i(0, 0), "still in the corner, not at (0, 1)")
+-	game_root._rule_panel.set_layout(RulePanel.LAYOUT_COLUMN)
+-
+-
+-# The editor play check of 2026-12-08: in Column a two-line note pushed the third rule out
+-# of view while editing. In Workshop the card box sits beside the rules, its drawer open
+-# (`ADR-0041`), and all three fit.
+-func test_in_workshop_editing_three_rules_and_a_note_fit():
+-	var game_root := _timed_game_root()
+-	var panel: RulePanel = game_root._rule_panel
+-	var box := panel.get_card_box()
+-	panel.set_editing(true)
+-	panel.set_note("A note that runs over two lines, as the no-rules hint and the round limit do.")
+-	await wait_process_frames(3)
+-	# In Column the tabs stand above the rules, so the first rule starts below them.
+-	var column_top: float = panel._rows.get_global_rect().position.y
+-	var tabs_height: float = panel._top_tray.size.y
+-	assert_true(box.is_floating(), "in Column the drawer floats beside the panel")
+-	panel.set_layout(RulePanel.LAYOUT_WORKSHOP)
+-	await wait_process_frames(3)
+-	var workshop_top: float = panel._rows.get_global_rect().position.y
+-	assert_lt(workshop_top, column_top - tabs_height * 0.8, "the rules move up by the tabs")
+-	var visible_area := panel._scroll.get_global_rect()
+-	for row in panel._rows.get_children():
+-		assert_lte(row.get_global_rect().end.y, visible_area.end.y, "each rule shows")
+-	assert_true(box.get_parent() == panel._side_tray, "the card box is beside the rules")
+-	assert_false(box.is_floating(), "with its drawer in place")
+-	assert_true(box.is_drawer_open(), "and open")
+-	panel.set_layout(RulePanel.LAYOUT_COLUMN)
+-	assert_true(box.get_parent() == panel._top_tray, "and above them in Column")
+-
+-
+ # Block 4.23: the board shows a crumb on every tile the hero walked, and a restart leaves
+ # only the start's.
+ func test_the_board_shows_crumbs_where_the_hero_walked_and_a_restart_clears_them():
+@@ -724,75 +660,6 @@ func test_the_board_shows_crumbs_where_the_hero_walked_and_a_restart_clears_them
+ 	)
+ 
+ 
+-# U7 (`design/rule-editor.md`): in Workshop the card box, its open drawer and the rules
+-# fit the program's width, so nothing is cut off at the right edge (play check, 2026-12-19).
+-func test_in_workshop_editing_the_panel_fits_its_width_and_the_drawer_shows_cards():
+-	var game_root := _timed_game_root()
+-	var panel: RulePanel = game_root._rule_panel
+-	panel.set_layout(RulePanel.LAYOUT_WORKSHOP)
+-	panel.set_editing(true)
+-	await wait_process_frames(3)
+-	var width := panel.offset_right - panel.offset_left
+-	assert_lte(panel.get_combined_minimum_size().x, width, "the panel fits its width")
+-	assert_gt(panel.get_card_box().get_drawer().size.y, RuleCard.HEIGHT, "the drawer has room")
+-	assert_eq(panel.get_pieces().size(), Rule.CONDITIONS.size(), "and holds the When cards")
+-
+-
+-# U6 (`design/rule-editor.md`): in Column edit mode at least five rules show without
+-# scrolling, now that a rule is one card high and the tray is a row of tabs.
+-func test_in_column_edit_mode_five_rules_show_without_scrolling():
+-	var game_root := _timed_game_root()
+-	var panel: RulePanel = game_root._rule_panel
+-	panel.add_rule()
+-	panel.add_rule()
+-	panel.set_editing(true)
+-	await wait_process_frames(3)
+-	assert_eq(panel._rows.get_child_count(), 5)
+-	var visible_area := panel._scroll.get_global_rect()
+-	for row in panel._rows.get_children():
+-		assert_lte(row.get_global_rect().end.y, visible_area.end.y, "each of the five shows")
+-	assert_eq(panel._scroll.scroll_vertical, 0, "with no scrolling")
+-
+-
+-# The owner's play, 2026-12-08: the pieces must stay put while the rules scroll, or a piece
+-# cannot be dragged onto a rule further down. The drawer floats, so it never scrolls.
+-func test_while_editing_in_column_the_card_box_stays_above_the_scrolling_rules():
+-	var game_root := _timed_game_root()
+-	var panel: RulePanel = game_root._rule_panel
+-	var box := panel.get_card_box()
+-	for count in 6:
+-		panel.add_rule()
+-	panel.set_editing(true)
+-	box.open(Card.ROLE_WHEN)
+-	await wait_process_frames(3)
+-	assert_false(panel._scroll.is_ancestor_of(box), "the card box is outside the scroll")
+-	var tabs_top: float = box.get_global_rect().position.y
+-	var drawer_top: float = box.get_drawer().get_global_rect().position.y
+-	panel._scroll.scroll_vertical = 400
+-	await wait_process_frames(2)
+-	assert_gt(panel._scroll.scroll_vertical, 0, "the rules scrolled")
+-	assert_eq(box.get_global_rect().position.y, tabs_top, "the tabs did not move")
+-	assert_eq(box.get_drawer().get_global_rect().position.y, drawer_top, "nor did the drawer")
+-
+-
+-# The owner's play, 2026-12-08: the Code tab in edit mode showed no code. Each rule card
+-# now turns to its code side.
+-func test_the_code_tab_while_editing_turns_each_rule_card_to_its_code():
+-	var game_root := _timed_game_root()
+-	var panel: RulePanel = game_root._rule_panel
+-	panel.set_editing(true)
+-	panel.set_view("code")
+-	await wait_process_frames(1)
+-	var cards := _edit_cards(panel._rows)
+-	assert_eq(cards.size(), 3, "one card per starter rule")
+-	for card in cards:
+-		assert_true(card.is_flipped(), "the code side shows")
+-	panel.set_view(RuleCard.VIEW_PICTURES)
+-	await wait_process_frames(1)
+-	for card in _edit_cards(panel._rows):
+-		assert_false(card.is_flipped(), "pictures again")
+-
+-
+ ## Every `RuleCard` under `node`.
+ func _rule_cards(node: Node) -> Array:
+ 	var found := []
+@@ -1144,13 +1011,12 @@ func test_the_round_limit_note_survives_a_waiting_go():
+ 
+ # Push review, 2026-12-08: a Go started from the editor shows what the play view shows: a
+ # skipped card with the pointer on it, `# skipped` and the round in the preview.
+-func test_a_go_from_the_editor_shows_its_playback():
++func test_a_go_shows_skips_and_rounds_in_the_panel():
+ 	var game_root := _timed_game_root()
+ 	var panel: RulePanel = game_root._rule_panel
+ 	panel.toggle_rule(2)
+ 	panel.set_otherwise(2, true)
+ 	game_root._rule_book.set_until_stuck(true)
+-	panel.set_editing(true)
+ 	panel._go_button.pressed.emit()
+ 	var seen := false
+ 	while game_root._is_playing_pass and not seen:
+@@ -1159,11 +1025,8 @@ func test_a_go_from_the_editor_shows_its_playback():
+ 			await wait_process_frames(1)
+ 	assert_true(seen, "rule 3 was skipped: the walker held")
+ 	assert_eq(panel.get_pointer(), 3, "the pointer is on it")
+-	var card: EditRuleCard = null
+-	for node in panel.find_children("*", "", true, false):
+-		if node is EditRuleCard and node.index == 2:
+-			card = node
+-	assert_eq(card.get_check(), RuleCard.CHECK_SKIPPED, "its edit card shows it")
++	var cards := panel.find_children("*", "RuleCard", true, false)
++	assert_eq((cards[2] as RuleCard).get_check(), RuleCard.CHECK_SKIPPED, "its card shows it")
+ 	assert_true(panel.get_python().contains("hero.dead_end():  # skipped"), "so does the preview")
+ 	assert_true(panel.get_python().contains("while not hero.stuck():  # round "), "and the round")
+ 
+@@ -1590,7 +1453,7 @@ func test_the_program_is_kept_between_launches():
+ 	first.run_log_directory = ""
+ 	first.program_directory = folder
+ 	add_child_autofree(first)
+-	first._rule_panel.add_rule_with(RulePiece.KIND_CONDITION, Rule.CONDITION_AT_CROSSROADS)
++	first._rule_book.add(Rule.new(Rule.CONDITION_AT_CROSSROADS, Rule.EMPTY))
+ 	first._rule_panel.set_repeat(6)
+ 	var saved: RuleBook = first._rule_book.copy()
+ 	var second: Node2D = scene.instantiate()

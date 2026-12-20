@@ -1,0 +1,1440 @@
+diff --git a/game/src/views/ui/editor/editor_screen.gd b/game/src/views/ui/editor/editor_screen.gd
+new file mode 100644
+index 0000000..12e8804
+--- /dev/null
++++ b/game/src/views/ui/editor/editor_screen.gd
+@@ -0,0 +1,1004 @@
++extends Control
++class_name EditorScreen
++## The editor screen (`design/rule-editor.md`, The editor screen; `ADR-0043`, `ADR-0044`):
++## the program on the left, as blocks of rules, and on the right what fits the selection.
++## With nothing selected the right side shows the help line and the program as code. It
++## draws a `ProgramEditor` and passes taps and drops to it; it holds only what is about the
++## screen itself: the view, whether the saved programs are open, and a name being typed.
++
++signal done_pressed
++## A program was saved, renamed or removed: the panel's list and name follow (`ADR-0045`).
++signal programs_changed
++## Cards marked "new" were shown among the choices: the owner has now seen them (`ADR-0041`
++## section 5, U12).
++signal cards_seen(keys: Array[String])
++
++const TOP_BAR_HEIGHT := 64.0
++const MARGIN := 16.0
++## The program's share of the width; the choices take the rest.
++const PROGRAM_SHARE := 0.55
++const PAPER := Color(0.95, 0.93, 0.87)
++const SHADE := Color(0.88, 0.86, 0.8)
++const INK := Color(0.16, 0.16, 0.22)
++## Touch targets (`design/rule-editor.md`, U4).
++const TARGET := 44.0
++## Heads and gaps are as small as the targets allow, so two blocks of seven rules fit (U6).
++const HEAD_HEIGHT := 48.0
++const GAP := 4
++const BLOCK_GAP := 6
++const NUMBER_WIDTH := 44.0
++const COUNT_WIDTH := 52.0
++const TOGGLE_WIDTH := 64.0
++const PIECE_SIZE := Vector2(96, 76)
++const LOOKING_PIECE_SIZE := Vector2(168, 152)
++const FONT_SIZE := 18
++const SMALL_FONT_SIZE := 15
++
++const HELP := "Tap a rule's When or Do half to choose a card. Tap a rule's number for its settings, or a block's head for how it runs."
++const NOT_SAVED := ProgramLibrary.NOT_SAVED
++const PUT_IT_IN := "Put it in"
++const NEW_BLOCK := "+ new block"
++const CHOSEN := "chosen"
++const JOINED := "joined to the rule above"
++const NOT_JOINED := "not joined"
++const SAVED_NOTE := "Saved."
++const REMOVED_NOTE := "Removed. It is kept in the removed folder."
++const NO_LIBRARY_NOTE := "Programs cannot be saved here."
++## The views this screen offers: Code shows on the right instead (`ADR-0044`).
++const VIEWS := [
++	[RuleCard.VIEW_PICTURES, "Pictures"],
++	[RuleCard.VIEW_SYMBOLS, "Symbols"],
++	[RuleCard.VIEW_WORDS, "Words"]
++]
++## The right side's tabs with nothing selected (`ADR-0045`).
++const TAB_CODE := "code"
++const TAB_TEST := "test"
++## What a name being typed is for: a new saved program, or the id being renamed.
++const NAMING_NEW := "new"
++
++var _editor: ProgramEditor
++var _library: ProgramLibrary
++var _catalogue := CardCatalogue.new()
++var _view := RuleCard.VIEW_PICTURES
++var _programs_open := false
++## "" when no name is being typed, `NAMING_NEW`, or the id of the program being renamed.
++var _naming := ""
++var _programs_note := ""
++## The tab the right side shows with nothing selected; it is remembered across edits.
++var _right_tab := TAB_CODE
++var _test: TestMaze
++## What the last test Go showed on the cards and heads (`ADR-0045` point 2).
++var _checks := {}
++var _pointer := 0
++var _running_block := 0
++var _pass := 0
++var _passes := 0
++## The owner's "new" cards not yet shown, and those badged in the choices shown now, with
++## the role they were shown for.
++var _new_cards: Array[String] = []
++var _shown_new: Array[String] = []
++var _shown_role := ""
++
++var _name_label: Label
++var _done_button: Button
++var _test_button: Button
++var _note_label: Label
++var _undo_button: IconButton
++var _programs_button: Button
++var _view_buttons := {}
++var _program_scroll: ScrollContainer
++var _program_list: VBoxContainer
++var _choices: VBoxContainer
++var _name_field: LineEdit
++
++## The controls drawn now, for tests and the play check.
++var _rule_cards: Array[ScreenRuleCard] = []
++var _numbers: Array[Button] = []
++var _toggles: Array[Button] = []
++var _heads: Array[Button] = []
++var _slots: Array[NewRuleSlot] = []
++var _new_block_button: Button
++var _pieces: Array[RulePiece] = []
++var _put_in_button: Button
++var _settings_buttons := {}
++
++
++func _init() -> void:
++	set_anchors_preset(Control.PRESET_FULL_RECT)
++	mouse_filter = Control.MOUSE_FILTER_STOP
++	visible = false
++	var paper := ColorRect.new()
++	paper.color = PAPER
++	paper.set_anchors_preset(Control.PRESET_FULL_RECT)
++	paper.mouse_filter = Control.MOUSE_FILTER_IGNORE
++	add_child(paper)
++	add_child(_build_top_bar())
++	_note_label = _label("", SMALL_FONT_SIZE)
++	_note_label.position = Vector2(MARGIN, TOP_BAR_HEIGHT)
++	add_child(_note_label)
++	_program_scroll = ScrollContainer.new()
++	_program_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
++	_program_scroll.gui_input.connect(_on_program_backdrop_input)
++	add_child(_program_scroll)
++	_program_list = VBoxContainer.new()
++	_program_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
++	_program_list.add_theme_constant_override("separation", BLOCK_GAP)
++	_program_scroll.add_child(_program_list)
++	var choices_scroll := ScrollContainer.new()
++	choices_scroll.name = "Choices"
++	choices_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
++	add_child(choices_scroll)
++	_choices = VBoxContainer.new()
++	_choices.size_flags_horizontal = Control.SIZE_EXPAND_FILL
++	_choices.add_theme_constant_override("separation", 8)
++	choices_scroll.add_child(_choices)
++	_test = TestMaze.new()
++	_test.visible = false
++	_test.check_shown.connect(_on_test_check)
++	_test.block_started.connect(
++		func(number: int):
++			_running_block = number
++			_pass = 0
++			_passes = 0
++			_build_program()
++	)
++	_test.pass_started.connect(
++		func(number: int, of: int):
++			_running_block = maxi(_running_block, 1)
++			_pass = number
++			_passes = of
++			_build_program()
++	)
++	_test.running_changed.connect(_on_test_running)
++	add_child(_test)
++	resized.connect(_place_sides)
++
++
++## Gives the screen the program's editor and the saved programs (null: no saving here).
++func setup(editor: ProgramEditor, library: ProgramLibrary, view: String) -> void:
++	_editor = editor
++	_library = library
++	_view = view if _is_screen_view(view) else RuleCard.VIEW_PICTURES
++	_refresh()
++
++
++## Marks these cards "new" until the choices first show them (U12).
++func set_new_cards(keys: Array[String]) -> void:
++	_new_cards = keys.duplicate()
++
++
++## Whether card `key` carries the "new" badge among the choices shown now.
++func is_badged(key: String) -> bool:
++	return _shown_new.has(key)
++
++
++func open() -> void:
++	visible = true
++	_programs_open = false
++	_naming = ""
++	_editor.let_go()
++	_place_sides()
++	_refresh()
++
++
++func close() -> void:
++	visible = false
++	_naming = ""
++
++
++## Esc's jobs on this screen, one per press (`design/rule-editor.md`, Esc on the editor
++## screen): a name being typed, the explanation box, the saved programs, the selection.
++##
++## Returns:
++##     Whether Esc did something.
++func handle_escape() -> bool:
++	var did := true
++	if _test.is_running():
++		_test.stop()
++	elif _naming != "":
++		_naming = ""
++	elif _editor.get_looking_at() != "":
++		_editor.escape()
++	elif _programs_open:
++		_programs_open = false
++	else:
++		did = _editor.escape()
++	_refresh()
++	return did
++
++
++func undo() -> void:
++	_editor.undo()
++	_refresh()
++
++
++## Gives the Test tab the maze she came from (`ADR-0045`); called each time the screen
++## opens, so the test starts fresh on that maze. See `TestMaze.setup`.
++func setup_test(
++	world: GridWorld, seed: int, round_limit: int, step_seconds: Callable, new_maze: Callable
++) -> void:
++	_test.setup(world, seed, _editor.get_book(), round_limit, step_seconds, new_maze)
++
++
++## The top bar's "Test": lets go of the selection and shows the Test tab.
++func open_test() -> void:
++	if _test.is_running():
++		return
++	_programs_open = false
++	_naming = ""
++	_editor.let_go()
++	_right_tab = TAB_TEST
++	_refresh()
++
++
++func get_test() -> TestMaze:
++	return _test
++
++
++func is_test_shown() -> bool:
++	return _test.visible
++
++
++func _on_test_check(rule_number: int, check: String) -> void:
++	_checks[rule_number] = check
++	if check != RuleCard.CHECK_MISSED:
++		_pointer = rule_number
++	_build_program()
++
++
++## A test Go locks editing while it plays (`ADR-0045` point 2); its checks stay on the
++## cards until the next Go or edit.
++func _on_test_running(running: bool) -> void:
++	_editor.set_locked(running)
++	if running:
++		_checks.clear()
++	_pointer = 0
++	_running_block = 0
++	_pass = 0
++	_passes = 0
++	_refresh()
++
++
++func set_view(view: String) -> void:
++	if not _is_screen_view(view):
++		return
++	_view = view
++	_refresh()
++
++
++func get_view() -> String:
++	return _view
++
++
++func is_programs_open() -> bool:
++	return _programs_open
++
++
++func open_programs() -> void:
++	_editor.let_go()
++	_programs_open = true
++	_programs_note = ""
++	_refresh()
++
++
++func get_rule_cards() -> Array[ScreenRuleCard]:
++	return _rule_cards
++
++
++func get_numbers() -> Array[Button]:
++	return _numbers
++
++
++func get_toggles() -> Array[Button]:
++	return _toggles
++
++
++func get_heads() -> Array[Button]:
++	return _heads
++
++
++func get_slots() -> Array[NewRuleSlot]:
++	return _slots
++
++
++func get_new_block_button() -> Button:
++	return _new_block_button
++
++
++func get_pieces() -> Array[RulePiece]:
++	return _pieces
++
++
++func get_put_in_button() -> Button:
++	return _put_in_button
++
++
++## A button of the right side by its label, such as "Once", "4", "Load Fox"; null if none.
++func get_settings_button(label: String) -> Button:
++	return _settings_buttons.get(label)
++
++
++func get_name_text() -> String:
++	return _name_label.text
++
++
++func get_note() -> String:
++	return _note_label.text
++
++
++func get_name_field() -> LineEdit:
++	return _name_field if _naming != "" else null
++
++
++## The right side's text, for tests: the help line and code, or the explanation.
++func get_choices_text() -> String:
++	var parts: Array[String] = []
++	for child in _choices.find_children("*", "Label", true, false):
++		parts.append((child as Label).text)
++	return "\n".join(parts)
++
++
++func _unhandled_key_input(event: InputEvent) -> void:
++	if (
++		visible
++		and event is InputEventKey
++		and event.pressed
++		and not event.echo
++		and event.keycode == KEY_Z
++		and event.ctrl_pressed
++	):
++		undo()
++		get_viewport().set_input_as_handled()
++
++
++func _build_top_bar() -> HBoxContainer:
++	var bar := HBoxContainer.new()
++	bar.position = Vector2(MARGIN, 8)
++	bar.add_theme_constant_override("separation", 12)
++	_done_button = _button("Done", func(): done_pressed.emit())
++	var done := _done_button
++	done.custom_minimum_size = Vector2(96, TARGET)
++	bar.add_child(done)
++	_name_label = _label("", FONT_SIZE)
++	_name_label.custom_minimum_size = Vector2(260, TARGET)
++	_name_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
++	bar.add_child(_name_label)
++	_undo_button = IconButton.new(IconButton.ICON_UNDO)
++	_undo_button.pressed.connect(undo)
++	bar.add_child(_undo_button)
++	_programs_button = _button("Programs", open_programs)
++	_programs_button.custom_minimum_size = Vector2(120, TARGET)
++	bar.add_child(_programs_button)
++	_test_button = _button("Test", open_test)
++	_test_button.custom_minimum_size = Vector2(96, TARGET)
++	bar.add_child(_test_button)
++	for spec in VIEWS:
++		var key: String = spec[0]
++		var view_button := _button(spec[1], func(): set_view(key))
++		view_button.toggle_mode = true
++		view_button.custom_minimum_size = Vector2(96, TARGET)
++		_view_buttons[key] = view_button
++		bar.add_child(view_button)
++	return bar
++
++
++## Lays the two sides out under the top bar.
++func _place_sides() -> void:
++	var top := TOP_BAR_HEIGHT + 24.0
++	var split := floorf(size.x * PROGRAM_SHARE)
++	_program_scroll.position = Vector2(MARGIN, top)
++	_program_scroll.size = Vector2(split - MARGIN * 1.5, size.y - top - MARGIN)
++	var choices_scroll: ScrollContainer = get_node("Choices")
++	choices_scroll.position = Vector2(split + MARGIN * 0.5, top)
++	choices_scroll.size = Vector2(size.x - split - MARGIN * 1.5, size.y - top - MARGIN)
++	# The Test tab sits under the tab row, in the same place as the choices.
++	_test.position = choices_scroll.position + Vector2(0, TARGET + 8)
++	_test.size = choices_scroll.size - Vector2(0, TARGET + 8)
++
++
++func _refresh() -> void:
++	if _editor == null:
++		return
++	for key in _view_buttons:
++		_view_buttons[key].set_pressed_no_signal(key == _view)
++	# While a test plays nothing may take it away (design review 2026-12-20, finding 7).
++	var testing := _test.is_running()
++	_undo_button.disabled = not _editor.can_undo() or testing
++	_programs_button.visible = _library != null
++	_programs_button.disabled = testing
++	_done_button.disabled = testing
++	_test_button.disabled = testing
++	_name_label.text = _program_name()
++	_note_label.text = _editor.get_note()
++	_build_program()
++	_build_choices()
++
++
++func _program_name() -> String:
++	return NOT_SAVED if _library == null else _library.describe(_editor.get_book())
++
++
++# --- The program side -------------------------------------------------------------------
++
++
++func _build_program() -> void:
++	_clear(_program_list)
++	_rule_cards.clear()
++	_numbers.clear()
++	_toggles.clear()
++	_heads.clear()
++	_slots.clear()
++	var book := _editor.get_book()
++	var first := 0
++	var blocks := book.get_blocks()
++	for block_index in blocks.size():
++		_program_list.add_child(_block_frame(blocks[block_index], block_index, first))
++		first += blocks[block_index].rules.size()
++	_new_block_button = _button(NEW_BLOCK, func(): _act(_editor.add_block))
++	_new_block_button.custom_minimum_size = Vector2(0, TARGET)
++	_program_list.add_child(_new_block_button)
++
++
++func _block_frame(block: RuleBlock, block_index: int, first: int) -> PanelContainer:
++	var frame := PanelContainer.new()
++	var style := StyleBoxFlat.new()
++	style.bg_color = SHADE
++	style.set_border_width_all(2)
++	style.border_color = INK
++	style.set_corner_radius_all(10)
++	style.set_content_margin_all(BLOCK_GAP)
++	frame.add_theme_stylebox_override("panel", style)
++	var column := VBoxContainer.new()
++	column.add_theme_constant_override("separation", GAP)
++	frame.add_child(column)
++	var head := _button(
++		"Block %d: %s%s" % [block_index + 1, block.describe(), _head_note(block_index)],
++		func(): _select(ProgramEditor.SELECT_BLOCK, block_index)
++	)
++	head.custom_minimum_size = Vector2(0, HEAD_HEIGHT)
++	head.alignment = HORIZONTAL_ALIGNMENT_LEFT
++	_plain(head)
++	_frame_if(head, _editor.is_selected(ProgramEditor.SELECT_BLOCK, block_index))
++	_heads.append(head)
++	column.add_child(head)
++	for offset in block.rules.size():
++		column.add_child(_rule_row(block.rules[offset], first + offset))
++	var slot := NewRuleSlot.new()
++	slot.tapped.connect(func(): _select(ProgramEditor.SELECT_SLOT, block_index))
++	slot.piece_dropped.connect(
++		func(_kind: String, key: String): _act(func(): _editor.drop_on_slot(key, block_index))
++	)
++	_frame_if(slot, _editor.is_selected(ProgramEditor.SELECT_SLOT, block_index))
++	_slots.append(slot)
++	column.add_child(slot)
++	return frame
++
++
++## While a test Go plays: the running block's pass count, or "done" for one that has run.
++func _head_note(block_index: int) -> String:
++	if _running_block == block_index + 1 and _pass > 0:
++		return "   round %d" % _pass if _passes == 0 else "   left: %d" % (_passes - _pass)
++	if _running_block > block_index + 1:
++		return "   " + RulePanel.DONE_WORD
++	return ""
++
++
++func _rule_row(rule: Rule, index: int) -> HBoxContainer:
++	var row := HBoxContainer.new()
++	row.add_theme_constant_override("separation", 8)
++	var number := _button(str(index + 1), func(): _select(ProgramEditor.SELECT_RULE, index))
++	number.custom_minimum_size = Vector2(NUMBER_WIDTH, RuleCard.HEIGHT)
++	_plain(number)
++	_frame_if(number, _editor.is_selected(ProgramEditor.SELECT_RULE, index))
++	_numbers.append(number)
++	row.add_child(number)
++	var toggle := _on_off(rule.enabled, func(): _act(func(): _editor.toggle(index)))
++	toggle.custom_minimum_size = Vector2(TOGGLE_WIDTH, RuleCard.HEIGHT)
++	_toggles.append(toggle)
++	row.add_child(toggle)
++	var card := ScreenRuleCard.new(rule, index)
++	card.set_view(_view)
++	card.in_chain = _editor.get_book().continues_chain(index)
++	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
++	if rule.enabled and not rule.is_finished():
++		card.set_check(RuleCard.CHECK_UNFINISHED, false)
++	elif _checks.has(index + 1):
++		card.set_check(_checks[index + 1], _pointer == index + 1)
++	if _editor.is_selected(ProgramEditor.SELECT_WHEN, index):
++		card.set_selected_half(RuleCard.HALF_WHEN)
++	elif _editor.is_selected(ProgramEditor.SELECT_DO, index):
++		card.set_selected_half(RuleCard.HALF_DO)
++	card.half_tapped.connect(_on_half_tapped)
++	card.piece_dropped.connect(
++		func(at: int, _kind: String, key: String): _act(func(): _editor.drop_on_rule(key, at))
++	)
++	card.rule_dropped.connect(func(from: int, to: int): _act(func(): _editor.drag_rule(from, to)))
++	_rule_cards.append(card)
++	row.add_child(card)
++	return row
++
++
++func _on_half_tapped(index: int, half: String) -> void:
++	_select(
++		ProgramEditor.SELECT_WHEN if half == RuleCard.HALF_WHEN else ProgramEditor.SELECT_DO, index
++	)
++
++
++## A tap on empty space on the program side lets go (`ADR-0043` point 2).
++func _on_program_backdrop_input(event: InputEvent) -> void:
++	if (
++		event is InputEventMouseButton
++		and event.button_index == MOUSE_BUTTON_LEFT
++		and not event.pressed
++	):
++		_programs_open = false
++		_naming = ""
++		_editor.let_go()
++		_refresh()
++
++
++# --- The choices side -------------------------------------------------------------------
++
++
++func _build_choices() -> void:
++	_clear(_choices)
++	_pieces.clear()
++	_put_in_button = null
++	_settings_buttons.clear()
++	_name_field = null
++	_test.visible = false
++	if _programs_open:
++		_build_programs()
++		return
++	if _editor.choice_role() == "":
++		_shown_role = ""
++	match _editor.get_selection_kind():
++		ProgramEditor.SELECT_WHEN, ProgramEditor.SELECT_DO, ProgramEditor.SELECT_SLOT:
++			_build_cards()
++		ProgramEditor.SELECT_RULE:
++			_build_rule_settings(_editor.get_selection_index())
++		ProgramEditor.SELECT_BLOCK:
++			_build_block_settings(_editor.get_selection_index())
++		_:
++			_choices.add_child(_tab_row())
++			if _right_tab == TAB_TEST:
++				_test.visible = true
++				return
++			_choices.add_child(_label(HELP, SMALL_FONT_SIZE, true))
++			var code := _label(_editor.get_book().to_python(), SMALL_FONT_SIZE)
++			code.add_theme_font_override("font", _code_font())
++			_choices.add_child(code)
++
++
++## "Code | Test" over the right side with nothing selected; the chosen tab is filled.
++func _tab_row() -> HBoxContainer:
++	var row := HBoxContainer.new()
++	row.add_theme_constant_override("separation", 8)
++	for spec in [[TAB_CODE, "Code"], [TAB_TEST, "Test"]]:
++		var tab: String = spec[0]
++		var button := _button(spec[1], func(): _act(func(): _right_tab = tab))
++		_style(button, _right_tab == tab)
++		button.disabled = _test.is_running()
++		button.custom_minimum_size = Vector2(110, TARGET)
++		_settings_buttons["tab " + tab] = button
++		row.add_child(button)
++	return row
++
++
++func _build_cards() -> void:
++	var role := _editor.choice_role()
++	var looking := _editor.get_looking_at()
++	if role != _shown_role:
++		_shown_role = role
++		_shown_new.clear()
++		for card in _catalogue.for_role(role):
++			if _new_cards.has(card.key):
++				_shown_new.append(card.key)
++				_new_cards.erase(card.key)
++		if not _shown_new.is_empty():
++			cards_seen.emit(_shown_new.duplicate())
++	if looking != "":
++		_choices.add_child(_explanation(looking, role))
++	for section in _catalogue.sections_for(role):
++		_choices.add_child(_label(CardCatalogue.SECTION_WORDS[section], FONT_SIZE))
++		_choices.add_child(_label(CardCatalogue.SECTION_SENTENCES[section], SMALL_FONT_SIZE, true))
++		var flow := HFlowContainer.new()
++		flow.add_theme_constant_override("h_separation", 8)
++		flow.add_theme_constant_override("v_separation", 8)
++		for card in _catalogue.for_role(role):
++			if card.section == section:
++				flow.add_child(_piece(card, role, card.key == looking))
++		_choices.add_child(flow)
++
++
++func _piece(card: Card, role: String, looking: bool) -> RulePiece:
++	var kind := RulePiece.KIND_CONDITION if role == Card.ROLE_WHEN else RulePiece.KIND_ACTION
++	var piece := RulePiece.new(kind, card.key)
++	piece.set_view(_view)
++	piece.custom_minimum_size = PIECE_SIZE
++	# The card being looked at: the dashed outline, so it differs from the selection frame.
++	piece.hint_half = piece.half if looking else ""
++	piece.tapped.connect(func(): _act(func(): _editor.tap_card(card.key)))
++	if _shown_new.has(card.key):
++		piece.add_child(NewBadge.new())
++	_pieces.append(piece)
++	return piece
++
++
++## The explanation box: the card large, its words, its sentence, its code line, and "Put it
++## in" (`ADR-0044` point 1).
++func _explanation(key: String, role: String) -> PanelContainer:
++	var box := PanelContainer.new()
++	var style := StyleBoxFlat.new()
++	style.bg_color = PAPER
++	style.set_border_width_all(2)
++	style.border_color = INK
++	style.set_corner_radius_all(10)
++	style.set_content_margin_all(12)
++	box.add_theme_stylebox_override("panel", style)
++	var row := HBoxContainer.new()
++	row.add_theme_constant_override("separation", 16)
++	box.add_child(row)
++	var kind := RulePiece.KIND_CONDITION if role == Card.ROLE_WHEN else RulePiece.KIND_ACTION
++	var large := RulePiece.new(kind, key)
++	large.set_view(RuleCard.VIEW_PICTURES)
++	large.custom_minimum_size = LOOKING_PIECE_SIZE
++	large.mouse_filter = Control.MOUSE_FILTER_IGNORE
++	row.add_child(large)
++	var words := VBoxContainer.new()
++	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
++	words.add_child(_label(_catalogue.words(key), FONT_SIZE + 4))
++	words.add_child(_label(_catalogue.sentence(key), SMALL_FONT_SIZE + 1, true))
++	var code := _label("hero.%s()" % key, SMALL_FONT_SIZE - 2)
++	code.add_theme_font_override("font", _code_font())
++	words.add_child(code)
++	_put_in_button = _button(PUT_IT_IN, func(): _act(_editor.put_in))
++	_put_in_button.custom_minimum_size = Vector2(160, TARGET)
++	words.add_child(_put_in_button)
++	row.add_child(words)
++	return box
++
++
++func _build_rule_settings(index: int) -> void:
++	var book := _editor.get_book()
++	if index < 0 or index >= book.size():
++		return
++	var rule := book.get_rules()[index]
++	_choices.add_child(_label("Rule %d" % (index + 1), FONT_SIZE + 4))
++	var toggle := _on_off(rule.enabled, func(): _act(func(): _editor.toggle(index)))
++	toggle.custom_minimum_size = Vector2(TOGGLE_WIDTH, TARGET)
++	_settings_buttons["on/off"] = toggle
++	_choices.add_child(toggle)
++	_choices.add_child(_label(CardCatalogue.ON_OFF_SENTENCE, SMALL_FONT_SIZE, true))
++	_choices.add_child(_label("Otherwise", FONT_SIZE))
++	var row := HBoxContainer.new()
++	for spec in [[true, JOINED], [false, NOT_JOINED]]:
++		var on: bool = spec[0]
++		var choice := _choice(
++			spec[1], rule.otherwise == on, func(): _act(func(): _editor.set_otherwise(index, on))
++		)
++		row.add_child(choice)
++	_choices.add_child(row)
++	var first_in_block := index == book.first_index_of_block(book.block_of(index))
++	_choices.add_child(
++		_label(
++			(
++				ProgramEditor.FIRST_IN_BLOCK_NOTE
++				if first_in_block
++				else _catalogue.sentence(CardCatalogue.STRUCTURE_OTHERWISE)
++			),
++			SMALL_FONT_SIZE,
++			true
++		)
++	)
++	_choices.add_child(_label("Move", FONT_SIZE))
++	var moves := HBoxContainer.new()
++	moves.add_child(
++		_icon(IconButton.ICON_UP, "up", func(): _act(func(): _editor.move_rule(index, -1)))
++	)
++	moves.add_child(
++		_icon(IconButton.ICON_DOWN, "down", func(): _act(func(): _editor.move_rule(index, 1)))
++	)
++	_choices.add_child(moves)
++	if book.block_count() > 1:
++		_choices.add_child(_label("Move to block", FONT_SIZE))
++		var blocks := book.get_blocks()
++		for block_index in blocks.size():
++			if block_index == book.block_of(index):
++				continue
++			var label := "Block %d: %s" % [block_index + 1, blocks[block_index].describe()]
++			var target := block_index
++			_choices.add_child(
++				_settings(label, func(): _act(func(): _editor.move_rule_to_block(index, target)))
++			)
++	_choices.add_child(
++		_icon(IconButton.ICON_BIN, "remove", func(): _act(func(): _editor.remove_rule(index)))
++	)
++
++
++func _build_block_settings(block_index: int) -> void:
++	var book := _editor.get_book()
++	if block_index < 0 or block_index >= book.block_count():
++		return
++	var block := book.get_blocks()[block_index]
++	_choices.add_child(_label("Block %d" % (block_index + 1), FONT_SIZE + 4))
++	_choices.add_child(_label("How it runs", FONT_SIZE))
++	for how in RuleBlock.RUNS:
++		var chosen := block.runs == how
++		var words: String = CardCatalogue.RUNS_WORDS[how]
++		var choice := _choice(
++			words, chosen, func(): _act(func(): _editor.set_block_runs(block_index, how))
++		)
++		choice.custom_minimum_size = Vector2(260, TARGET)
++		_settings_buttons[words] = choice
++		_choices.add_child(choice)
++		_choices.add_child(_label(CardCatalogue.RUNS_SENTENCES[how], SMALL_FONT_SIZE, true))
++	if block.runs == RuleBlock.RUNS_TIMES:
++		# The chosen count is filled and named in words above the grid; "(chosen)" on a
++		# number widened its column (play check, 2026-12-19).
++		_choices.add_child(_label("How many times: %d" % block.count, FONT_SIZE))
++		var grid := GridContainer.new()
++		grid.columns = 7
++		for count in range(RuleBlock.REPEAT_MIN, RuleBlock.REPEAT_MAX + 1):
++			var times := count
++			var number := _button(
++				str(count),
++				func():
++					_act(func(): _editor.set_block_runs(block_index, RuleBlock.RUNS_TIMES, times))
++			)
++			_style(number, block.count == count)
++			number.custom_minimum_size = Vector2(COUNT_WIDTH, TARGET)
++			_settings_buttons[str(count)] = number
++			grid.add_child(number)
++		_choices.add_child(grid)
++	_choices.add_child(_label("Move", FONT_SIZE))
++	var moves := HBoxContainer.new()
++	moves.add_child(
++		_icon(IconButton.ICON_UP, "up", func(): _act(func(): _editor.move_block(block_index, -1)))
++	)
++	moves.add_child(
++		_icon(
++			IconButton.ICON_DOWN, "down", func(): _act(func(): _editor.move_block(block_index, 1))
++		)
++	)
++	_choices.add_child(moves)
++	_choices.add_child(
++		_icon(
++			IconButton.ICON_BIN, "remove", func(): _act(func(): _editor.remove_block(block_index))
++		)
++	)
++
++
++# --- Saved programs ---------------------------------------------------------------------
++
++
++func _build_programs() -> void:
++	_choices.add_child(_settings("Back", func(): _close_programs()))
++	_choices.add_child(_label("Programs", FONT_SIZE + 4))
++	if _library == null:
++		_choices.add_child(_label(NO_LIBRARY_NOTE, SMALL_FONT_SIZE, true))
++		return
++	var book := _editor.get_book()
++	if _naming == NAMING_NEW:
++		_choices.add_child(_naming_row(_library.default_name()))
++	else:
++		_choices.add_child(_settings("Save as new", func(): _start_naming(NAMING_NEW)))
++	if _library.name_of(book.saved_id) != "" and _library.has_changed(book):
++		_choices.add_child(_settings("Save", _save_over))
++	if _programs_note != "":
++		_choices.add_child(_label(_programs_note, SMALL_FONT_SIZE, true))
++	for entry in _library.list():
++		var id: String = entry[0]
++		var name: String = entry[1]
++		if _naming == id:
++			_choices.add_child(_naming_row(name))
++			continue
++		var row := HBoxContainer.new()
++		row.add_theme_constant_override("separation", 8)
++		var label := _label(name, FONT_SIZE)
++		label.custom_minimum_size = Vector2(220, TARGET)
++		label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
++		row.add_child(label)
++		row.add_child(_settings("Load " + name, func(): _load(id), "Load"))
++		row.add_child(_settings("Rename " + name, func(): _start_naming(id), "Rename"))
++		row.add_child(_icon(IconButton.ICON_BIN, "remove " + name, func(): _remove(id)))
++		_choices.add_child(row)
++
++
++func _naming_row(start: String) -> HBoxContainer:
++	var row := HBoxContainer.new()
++	row.add_theme_constant_override("separation", 8)
++	_name_field = LineEdit.new()
++	_name_field.text = start
++	_name_field.max_length = ProgramFile.NAME_MAX + 10
++	_name_field.custom_minimum_size = Vector2(260, TARGET)
++	_name_field.text_submitted.connect(func(_text: String): _finish_naming())
++	row.add_child(_name_field)
++	row.add_child(_settings("Save name", _finish_naming, "Save"))
++	row.add_child(_settings("Cancel", func(): _act(func(): _naming = "")))
++	_name_field.call_deferred("grab_focus")
++	_name_field.call_deferred("select_all")
++	return row
++
++
++func _start_naming(what: String) -> void:
++	_naming = what
++	_programs_note = ""
++	_refresh()
++
++
++## Saves the name being typed: a new program, or a rename. A refused name keeps the field
++## open with the reason.
++func _finish_naming() -> void:
++	if _name_field == null:
++		return
++	var typed := _name_field.text
++	if _naming == NAMING_NEW:
++		var problem := _library.name_problem(typed)
++		if problem == "":
++			var id := _library.save_new(typed, _editor.get_book().copy())
++			if id != "":
++				_editor.mark_saved(id)
++				_programs_note = SAVED_NOTE
++				_naming = ""
++		else:
++			_programs_note = problem
++	else:
++		var problem := _library.rename(_naming, typed)
++		_programs_note = problem
++		if problem == "":
++			_naming = ""
++	programs_changed.emit()
++	_refresh()
++
++
++func _save_over() -> void:
++	_programs_note = SAVED_NOTE if _library.save_over(_editor.get_book()) else NOT_SAVED
++	programs_changed.emit()
++	_refresh()
++
++
++func _load(id: String) -> void:
++	var loaded := _library.load_program(id)
++	if loaded != null:
++		_editor.load_program(loaded)
++	_programs_note = _editor.get_note()
++	_refresh()
++
++
++func _remove(id: String) -> void:
++	if _library.remove(id):
++		_programs_note = REMOVED_NOTE
++		if _editor.get_book().saved_id == id:
++			_editor.mark_saved("")
++	programs_changed.emit()
++	_refresh()
++
++
++func _close_programs() -> void:
++	_programs_open = false
++	_naming = ""
++	_refresh()
++
++
++# --- Helpers ----------------------------------------------------------------------------
++
++
++## Runs an action of the editor, then draws the screen again.
++func _act(action: Callable) -> void:
++	action.call()
++	_refresh()
++
++
++func _select(kind: String, index: int) -> void:
++	# A test Go plays on the right; selecting would hide it (`ADR-0045`).
++	if _test.is_running():
++		return
++	_programs_open = false
++	_naming = ""
++	_editor.select(kind, index)
++	_refresh()
++
++
++func _button(text: String, on_press: Callable) -> Button:
++	var button := Button.new()
++	button.text = text
++	button.focus_mode = Control.FOCUS_NONE
++	button.add_theme_font_size_override("font_size", FONT_SIZE)
++	button.pressed.connect(on_press)
++	return button
++
++
++## A right-side button, kept by `key` (its text unless named) for tests.
++func _settings(text: String, on_press: Callable, shown: String = "") -> Button:
++	var button := _button(text if shown == "" else shown, on_press)
++	button.custom_minimum_size = Vector2(0, TARGET)
++	_settings_buttons[text] = button
++	return button
++
++
++func _icon(icon: String, key: String, on_press: Callable) -> IconButton:
++	var button := IconButton.new(icon)
++	button.set_word_shown(true)
++	button.pressed.connect(on_press)
++	_settings_buttons[key] = button
++	return button
++
++
++## A choice that reads "chosen" when it is: filled when chosen, an outline when not, so
++## the two differ in greyscale (U5).
++func _choice(text: String, chosen: bool, on_press: Callable) -> Button:
++	var button := _button("%s  (%s)" % [text, CHOSEN] if chosen else text, on_press)
++	_style(button, chosen)
++	return button
++
++
++## The on/off toggle in words (`ADR-0043` point 4): "on" filled, "off" an outline.
++func _on_off(on: bool, on_press: Callable) -> Button:
++	var button := _button("on" if on else "off", on_press)
++	_style(button, on)
++	return button
++
++
++func _style(button: Button, filled: bool) -> void:
++	var style := StyleBoxFlat.new()
++	style.bg_color = INK if filled else PAPER
++	style.set_border_width_all(2)
++	style.border_color = INK
++	style.set_corner_radius_all(18)
++	style.set_content_margin_all(6)
++	for state in ["normal", "hover", "pressed", "focus"]:
++		button.add_theme_stylebox_override(state, style)
++	var text := PAPER if filled else INK
++	for state in ["font_color", "font_hover_color", "font_pressed_color"]:
++		button.add_theme_color_override(state, text)
++
++
++## A light button with an ink outline: heads and rule numbers, so the selection's heavy
++## frame and corner tab stand out on them (play check, 2026-12-19).
++func _plain(button: Button) -> void:
++	var style := StyleBoxFlat.new()
++	style.bg_color = PAPER
++	style.set_border_width_all(2)
++	style.border_color = INK
++	style.set_corner_radius_all(6)
++	style.set_content_margin_all(8)
++	for state in ["normal", "hover", "pressed", "focus"]:
++		button.add_theme_stylebox_override(state, style)
++	for state in ["font_color", "font_hover_color", "font_pressed_color"]:
++		button.add_theme_color_override(state, INK)
++
++
++func _frame_if(control: Control, selected: bool) -> void:
++	if selected:
++		control.add_child(SelectionFrame.new())
++
++
++func _label(text: String, font_size: int, wrap: bool = false) -> Label:
++	var label := Label.new()
++	label.text = text
++	label.add_theme_font_size_override("font_size", font_size)
++	label.add_theme_color_override("font_color", INK)
++	if wrap:
++		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
++		label.custom_minimum_size.x = 200
++	return label
++
++
++func _code_font() -> Font:
++	var font := SystemFont.new()
++	font.font_names = PackedStringArray(["monospace"])
++	return font
++
++
++func _clear(container: Container) -> void:
++	for child in container.get_children():
++		container.remove_child(child)
++		child.queue_free()
++
++
++func _is_screen_view(view: String) -> bool:
++	for spec in VIEWS:
++		if spec[0] == view:
++			return true
++	return false
+diff --git a/game/src/views/ui/editor/editor_screen.gd.uid b/game/src/views/ui/editor/editor_screen.gd.uid
+new file mode 100644
+index 0000000..2f9458a
+--- /dev/null
++++ b/game/src/views/ui/editor/editor_screen.gd.uid
+@@ -0,0 +1 @@
++uid://dr1ukuyg3wjy6
+diff --git a/game/src/views/ui/editor/screen_rule_card.gd b/game/src/views/ui/editor/screen_rule_card.gd
+new file mode 100644
+index 0000000..36e7a06
+--- /dev/null
++++ b/game/src/views/ui/editor/screen_rule_card.gd
+@@ -0,0 +1,67 @@
++extends EditRuleCard
++class_name ScreenRuleCard
++## A rule on the editor screen (`ADR-0043` point 2): a tap on its When half or its Do half
++## selects that half. Drops work as on any edit card (`ADR-0023`): the whole card is the
++## target and the dropped card's role picks the half.
++
++signal half_tapped(index: int, half: String)
++
++## Where the halves split, as `RuleCard._draw` draws them.
++const WHEN_SHARE := 0.56
++const DO_START := 0.58
++
++var _frame: SelectionFrame
++## The half framed as the selection: "when", "do" or "".
++var _selected_half := ""
++
++
++func _init(card_rule: Rule = null, rule_index: int = 0) -> void:
++	super(card_rule, rule_index)
++	_frame = SelectionFrame.new()
++	_frame.visible = false
++	add_child(_frame)
++
++
++## Frames `chosen_half` ("when" or "do") as the selection, or nothing with "".
++func set_selected_half(chosen_half: String) -> void:
++	_selected_half = chosen_half
++	_frame.visible = chosen_half != ""
++	_frame.set_area(half_rect(chosen_half))
++
++
++func get_selected_half() -> String:
++	return _selected_half
++
++
++## The rect of `which` half at the card's present size.
++func half_rect(which: String) -> Rect2:
++	var full := size if size.x > 0.0 else custom_minimum_size
++	if which == HALF_WHEN:
++		return Rect2(0, 0, full.x * WHEN_SHARE, full.y)
++	return Rect2(full.x * DO_START, 0, full.x * (1.0 - DO_START), full.y)
++
++
++## The half under `position` in the card.
++func half_at(position: Vector2) -> String:
++	var full := size if size.x > 0.0 else custom_minimum_size
++	return HALF_WHEN if position.x < full.x * (WHEN_SHARE + DO_START) * 0.5 else HALF_DO
++
++
++## A tap reports which half it fell on; a drag is never a tap (`RuleCard._gui_input`).
++func _gui_input(event: InputEvent) -> void:
++	if not (event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT):
++		return
++	if event.pressed:
++		_dragged = false
++		accept_event()
++		return
++	if _dragged:
++		return
++	accept_event()
++	half_tapped.emit(index, half_at(event.position))
++
++
++## GDScript calls the parents' `_notification` too, so drags still count there.
++func _notification(what: int) -> void:
++	if what == NOTIFICATION_RESIZED and _frame != null and _selected_half != "":
++		_frame.set_area(half_rect(_selected_half))
+diff --git a/game/src/views/ui/editor/screen_rule_card.gd.uid b/game/src/views/ui/editor/screen_rule_card.gd.uid
+new file mode 100644
+index 0000000..9381aa5
+--- /dev/null
++++ b/game/src/views/ui/editor/screen_rule_card.gd.uid
+@@ -0,0 +1 @@
++uid://cf2r04fga52bc
+diff --git a/game/src/views/ui/editor/selection_frame.gd b/game/src/views/ui/editor/selection_frame.gd
+new file mode 100644
+index 0000000..816ac10
+--- /dev/null
++++ b/game/src/views/ui/editor/selection_frame.gd
+@@ -0,0 +1,35 @@
++extends Control
++class_name SelectionFrame
++## The heavy frame of the one selected thing on the editor screen (`design/rule-editor.md`,
++## One selection at a time): a 4-pixel border with a filled tab in its top-left corner.
++## Nothing else on the screen has it, so the selection reads in greyscale (U5, U19). It
++## covers its parent, or the part of it set by `set_area`, and never takes a click.
++
++const BORDER := 4.0
++const TAB := 14.0
++const INK := Color(0.16, 0.16, 0.22)
++
++## The part of the parent to frame; an empty rect frames the whole parent.
++var _area := Rect2()
++
++
++func _init() -> void:
++	mouse_filter = Control.MOUSE_FILTER_IGNORE
++	set_anchors_preset(Control.PRESET_FULL_RECT)
++
++
++## Frames only `area` of the parent, such as one half of a rule card.
++func set_area(area: Rect2) -> void:
++	_area = area
++	queue_redraw()
++
++
++func _draw() -> void:
++	var rect := _area if _area.has_area() else Rect2(Vector2.ZERO, size)
++	var frame := StyleBoxFlat.new()
++	frame.draw_center = false
++	frame.set_corner_radius_all(10)
++	frame.set_border_width_all(int(BORDER))
++	frame.border_color = INK
++	draw_style_box(frame, rect.grow(-1))
++	draw_rect(Rect2(rect.position, Vector2(TAB, TAB)), INK)
+diff --git a/game/src/views/ui/editor/selection_frame.gd.uid b/game/src/views/ui/editor/selection_frame.gd.uid
+new file mode 100644
+index 0000000..5b3bf7c
+--- /dev/null
++++ b/game/src/views/ui/editor/selection_frame.gd.uid
+@@ -0,0 +1 @@
++uid://dwyxbq212fewa
+diff --git a/game/src/views/ui/editor/test_maze.gd b/game/src/views/ui/editor/test_maze.gd
+new file mode 100644
+index 0000000..be6845e
+--- /dev/null
++++ b/game/src/views/ui/editor/test_maze.gd
+@@ -0,0 +1,282 @@
++extends VBoxContainer
++class_name TestMaze
++## The editor screen's Test tab (`design/rule-editor.md`, The Test tab; `ADR-0045`): the maze
++## the owner came from, on a play of its own, so the maze's attempt, hero, chalk and dice are
++## left as they were. Go runs the current program block by block, pass by pass, at the game's
++## speed; the screen shows each check on its cards through the signals below.
++
++## A rule was checked, skipped or marked too late: its number from 1, and the card's check.
++signal check_shown(rule_number: int, check: String)
++## Block `number` (from 1) of a program of two or more blocks starts.
++signal block_started(number: int)
++## A pass of a looping block starts: pass `number` of `of` (0 for until stuck).
++signal pass_started(number: int, of: int)
++## A test Go starts (true) or has finished (false): the screen locks editing meanwhile.
++signal running_changed(running: bool)
++
++const GO_TEXT := "Go"
++const RESTART_TEXT := "Restart"
++const NEW_MAZE_TEXT := "New maze"
++const EXIT_NOTE := "The test hero reached the exit."
++const NOTHING_NOTE := "Nothing changed."
++const STOPPED_NOTE := "Stopped after this pass."
++const BUTTON_HEIGHT := 44.0
++## The board's margin inside the tab, in pixels.
++const BOARD_MARGIN := 8.0
++
++var _play: ManualPlay
++var _world: GridWorld
++var _book: RuleBook
++var _round_limit := 0
++var _seed := 0
++## Seconds per playback step: the game's speed, read at each step.
++var _step_seconds: Callable = func() -> float: return 0.0
++## Builds a fresh random maze of the same size: returns {"world": GridWorld, "seed": int},
++## or an empty Dictionary when the level is hand-made.
++var _new_maze: Callable
++var _running := false
++var _stop_asked := false
++## Bumped on every restart, so a playback still waiting stops.
++var _generation := 0
++var _chalk: Array[Vector2i] = []
++
++var _go_button: Button
++var _restart_button: Button
++var _new_maze_button: Button
++var _note: Label
++var _board: SubViewportContainer
++var _viewport: SubViewport
++var _world_view: WorldView
++var _hero_view: HeroView
++
++
++func _init() -> void:
++	add_theme_constant_override("separation", 8)
++	var row := HBoxContainer.new()
++	row.add_theme_constant_override("separation", 8)
++	_go_button = _button(GO_TEXT, go)
++	_restart_button = _button(RESTART_TEXT, restart)
++	_new_maze_button = _button(NEW_MAZE_TEXT, new_maze)
++	for button in [_go_button, _restart_button, _new_maze_button]:
++		row.add_child(button)
++	add_child(row)
++	_note = Label.new()
++	_note.add_theme_font_size_override("font_size", 15)
++	_note.add_theme_color_override("font_color", EditorScreen.INK)
++	add_child(_note)
++	_board = SubViewportContainer.new()
++	_board.stretch = true
++	_board.size_flags_vertical = Control.SIZE_EXPAND_FILL
++	_board.size_flags_horizontal = Control.SIZE_EXPAND_FILL
++	_board.mouse_filter = Control.MOUSE_FILTER_IGNORE
++	_viewport = SubViewport.new()
++	_viewport.transparent_bg = true
++	_board.add_child(_viewport)
++	add_child(_board)
++	_world_view = WorldView.new()
++	_hero_view = HeroView.new()
++	_world_view.add_child(_hero_view)
++	_world_view.watch_hero(_hero_view)
++	_viewport.add_child(_world_view)
++	_board.resized.connect(_fit)
++
++
++## Gives the test its maze and program.
++##
++## Args:
++##     world: The maze she came from; never changed by the test.
++##     seed: That maze's seed, which starts the test's dice.
++##     book: The program, shared with the editor.
++##     round_limit: The most rounds a "repeat until stuck" block runs.
++##     step_seconds: Seconds per playback step, the game's speed.
++##     new_maze: Builds a fresh maze of the same size (see `_new_maze`).
++func setup(
++	world: GridWorld,
++	seed: int,
++	book: RuleBook,
++	round_limit: int,
++	step_seconds: Callable,
++	new_maze: Callable
++) -> void:
++	_book = book
++	_round_limit = round_limit
++	_step_seconds = step_seconds
++	_new_maze = new_maze
++	_use(world, seed)
++	_new_maze_button.disabled = not _new_maze.is_valid()
++
++
++## Uses `world` from its start: a new play, the board drawn again, the note cleared.
++func _use(world: GridWorld, seed: int) -> void:
++	_generation += 1
++	_world = world
++	_seed = seed
++	_play = ManualPlay.new(world, MovementService.new())
++	_play.set_random_seed(seed)
++	_play.set_round_limit(_round_limit)
++	_play.set_rules(_book)
++	_world_view.set_world(world)
++	_world_view.reveal_all()
++	_chalk.clear()
++	_world_view.set_chalk(_chalk)
++	_set_running(false)
++	_note.text = ""
++	_sync_hero()
++	_fit()
++
++
++func is_running() -> bool:
++	return _running
++
++
++func get_note() -> String:
++	return _note.text
++
++
++func get_hero_position() -> GridPos:
++	return _play.get_current_position()
++
++
++func get_world() -> GridWorld:
++	return _world
++
++
++## Runs the program once from where the test hero stands, and plays it back.
++func go() -> void:
++	if _running or _play == null or _play.is_at_goal():
++		return
++	_note.text = ""
++	_stop_asked = false
++	_set_running(true)
++	_play.take_new_events()
++	_play.run_rules()
++	_play_back(_generation)
++
++
++## Esc during a test Go: it ends after the pass playing now (`ADR-0021`).
++func stop() -> bool:
++	if not _running:
++		return false
++	_stop_asked = true
++	_play.stop_repeat()
++	_note.text = STOPPED_NOTE
++	return true
++
++
++## The test hero back on the start; chalk and crumbs gone.
++func restart() -> void:
++	if _play == null:
++		return
++	_use(_world, _seed)
++
++
++## A fresh random maze of the same size, for the test only.
++func new_maze() -> void:
++	if not _new_maze.is_valid():
++		return
++	var made: Dictionary = _new_maze.call()
++	if made.is_empty():
++		return
++	_use(made["world"], made["seed"])
++
++
++func _play_back(generation: int) -> void:
++	var changes := 0
++	while true:
++		for event in _play.take_new_events():
++			if generation != _generation:
++				return
++			changes += _show(event)
++			var seconds: float = _step_seconds.call()
++			if seconds > 0.0 and is_inside_tree():
++				await get_tree().create_timer(seconds).timeout
++				if generation != _generation:
++					return
++		if _stop_asked or not _play.has_passes_left():
++			break
++		_play.run_next_pass()
++	_sync_hero()
++	if _play.is_at_goal():
++		_note.text = EXIT_NOTE
++	elif changes == 0:
++		_note.text = NOTHING_NOTE
++	_set_running(false)
++
++
++## Shows one event on the board or the cards; returns 1 when it changed something.
++func _show(event: RunEvent) -> int:
++	var fields := event.get_fields()
++	match event.kind:
++		RunEvent.KIND_RULE_CHECKED:
++			check_shown.emit(
++				fields["rule"], RuleCard.CHECK_YES if fields["held"] else RuleCard.CHECK_NO
++			)
++		RunEvent.KIND_RULE_SKIPPED:
++			check_shown.emit(fields["rule"], RuleCard.CHECK_SKIPPED)
++		RunEvent.KIND_RULE_MISSED:
++			check_shown.emit(fields["rule"], RuleCard.CHECK_MISSED)
++		RunEvent.KIND_BLOCK_STARTED:
++			block_started.emit(fields["block"])
++		RunEvent.KIND_PASS_STARTED:
++			pass_started.emit(fields["pass"], fields["of"])
++		RunEvent.KIND_CHALK_MARKED:
++			_chalk.append(Vector2i(fields["tile"]["x"], fields["tile"]["y"]))
++			_world_view.set_chalk(_chalk)
++			return 1
++		RunEvent.KIND_TURNED:
++			_hero_view.set_facing(RunEvent.direction_vector(fields["facing"]))
++			return 1
++		RunEvent.KIND_MOVE:
++			var direction := RunEvent.direction_vector(fields["direction"])
++			_hero_view.set_facing(direction)
++			if fields["outcome"] == "moved":
++				var to: Dictionary = fields["position_after"]
++				var seconds: float = _step_seconds.call()
++				_hero_view.move_along(
++					[GridPos.new(to["x"], to["y"])] as Array[GridPos], seconds * 0.6
++				)
++				return 1
++			_hero_view.play_bonk(direction)
++	return 0
++
++
++func _sync_hero() -> void:
++	if _play == null:
++		return
++	_hero_view.set_grid_position(_play.get_current_position())
++	_hero_view.set_facing(_play.get_facing())
++
++
++## Fits the maze to the tab: the largest whole tile size, from the top.
++func _fit() -> void:
++	if _world == null or _board.size.x <= 0.0:
++		return
++	var room := _board.size - Vector2(BOARD_MARGIN, BOARD_MARGIN) * 2.0
++	var tile := floorf(minf(room.x / _world.width, room.y / _world.height))
++	tile = maxf(tile, 4.0)
++	_world_view.position = Vector2(BOARD_MARGIN, BOARD_MARGIN)
++	_world_view.tile_size = tile
++	_hero_view.tile_size = tile
++	_hero_view.chance_view.tile_size = tile
++	_world_view.queue_redraw()
++	_sync_hero()
++
++
++func _set_running(running: bool) -> void:
++	if _running == running:
++		return
++	_running = running
++	_restart_button.disabled = false
++	_new_maze_button.disabled = running or not _new_maze.is_valid()
++	_go_button.disabled = running
++	running_changed.emit(running)
++
++
++func _button(text: String, on_press: Callable) -> Button:
++	var button := Button.new()
++	button.text = text
++	button.focus_mode = Control.FOCUS_NONE
++	button.custom_minimum_size = Vector2(110, BUTTON_HEIGHT)
++	button.add_theme_font_size_override("font_size", EditorScreen.FONT_SIZE)
++	button.pressed.connect(on_press)
++	return button
+diff --git a/game/src/views/ui/editor/test_maze.gd.uid b/game/src/views/ui/editor/test_maze.gd.uid
+new file mode 100644
+index 0000000..f31bec5
+--- /dev/null
++++ b/game/src/views/ui/editor/test_maze.gd.uid
+@@ -0,0 +1 @@
++uid://ckjshe0s1yltt

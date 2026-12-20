@@ -6,7 +6,7 @@ var _book: RuleBook
 var _editor: ProgramEditor
 
 
-func before_each():
+func before_each() -> void:
 	_book = RuleBook.new()
 	_book.add(Rule.new(Rule.CONDITION_DEAD_END, Rule.ACTION_TURN_BACK))
 	_book.add(Rule.new(Rule.CONDITION_ONE_WAY_ON, Rule.ACTION_TAKE_THAT_WAY))
@@ -21,7 +21,7 @@ func _keys(cards: Array[Card]) -> Array:
 
 
 # U18: a selected half shows only the cards that fit it.
-func test_a_selected_half_offers_only_its_cards():
+func test_a_selected_half_offers_only_its_cards() -> void:
 	assert_eq(_editor.choices(), [], "nothing selected, no cards")
 	_editor.select(ProgramEditor.SELECT_WHEN, 0)
 	for card in _editor.choices():
@@ -37,7 +37,7 @@ func test_a_selected_half_offers_only_its_cards():
 
 
 # U19: at most one thing is selected; tapping it again or Esc lets it go.
-func test_one_selection_and_three_ways_to_let_it_go():
+func test_one_selection_and_three_ways_to_let_it_go() -> void:
 	_editor.select(ProgramEditor.SELECT_WHEN, 0)
 	_editor.select(ProgramEditor.SELECT_RULE, 1)
 	assert_true(_editor.is_selected(ProgramEditor.SELECT_RULE, 1))
@@ -54,7 +54,7 @@ func test_one_selection_and_three_ways_to_let_it_go():
 
 
 # U20: the first tap shows a card and places nothing; the second puts it in.
-func test_tap_shows_then_tap_again_puts():
+func test_tap_shows_then_tap_again_puts() -> void:
 	_editor.select(ProgramEditor.SELECT_WHEN, 0)
 	assert_false(_editor.tap_card(Rule.CONDITION_BEEN_HERE))
 	assert_eq(_editor.get_looking_at(), Rule.CONDITION_BEEN_HERE)
@@ -69,7 +69,7 @@ func test_tap_shows_then_tap_again_puts():
 	assert_eq(_editor.get_looking_at(), "")
 
 
-func test_put_it_in_and_esc_close_the_box_first():
+func test_put_it_in_and_esc_close_the_box_first() -> void:
 	_editor.select(ProgramEditor.SELECT_DO, 1)
 	_editor.tap_card(Rule.ACTION_STEP)
 	assert_true(_editor.escape())
@@ -81,7 +81,7 @@ func test_put_it_in_and_esc_close_the_box_first():
 
 
 # The slot: a tap makes no rule; a card put there starts one, and its Do half is next.
-func test_a_new_rule_is_when_then_do():
+func test_a_new_rule_is_when_then_do() -> void:
 	_editor.select(ProgramEditor.SELECT_SLOT, 0)
 	assert_eq(_book.size(), 2, "a tap on the slot makes no rule")
 	_editor.tap_card(Rule.CONDITION_WALL_LEFT)
@@ -98,7 +98,7 @@ func test_a_new_rule_is_when_then_do():
 
 # Design review finding 6: a drop on the whole rule, the role picks the half; a Do card
 # dropped on a slot starts a rule too.
-func test_drops_skip_the_box_and_the_role_picks_the_half():
+func test_drops_skip_the_box_and_the_role_picks_the_half() -> void:
 	assert_true(_editor.drop_on_rule(Rule.ACTION_STEP, 0))
 	assert_eq(_book.get_rules()[0].action, Rule.ACTION_STEP)
 	assert_eq(_book.get_rules()[0].condition, Rule.CONDITION_DEAD_END)
@@ -109,14 +109,14 @@ func test_drops_skip_the_box_and_the_role_picks_the_half():
 	assert_false(_editor.drop_on_rule(CardCatalogue.STRUCTURE_REPEAT, 0), "no structure cards")
 
 
-func test_otherwise_never_joins_the_first_rule_of_a_block():
+func test_otherwise_never_joins_the_first_rule_of_a_block() -> void:
 	assert_false(_editor.set_otherwise(0, true))
 	assert_eq(_editor.get_note(), ProgramEditor.FIRST_IN_BLOCK_NOTE)
 	assert_true(_editor.set_otherwise(1, true))
 	assert_true(_book.continues_chain(1))
 
 
-func test_the_selection_follows_a_moved_rule():
+func test_the_selection_follows_a_moved_rule() -> void:
 	_editor.select(ProgramEditor.SELECT_RULE, 0)
 	assert_true(_editor.move_rule(0, 1))
 	assert_true(_editor.is_selected(ProgramEditor.SELECT_RULE, 1))
@@ -126,7 +126,7 @@ func test_the_selection_follows_a_moved_rule():
 
 
 # U22: every block edit is undone by undo; removing a block says what went.
-func test_block_edits_and_their_undo():
+func test_block_edits_and_their_undo() -> void:
 	assert_true(_editor.add_block())
 	assert_true(_editor.is_selected(ProgramEditor.SELECT_BLOCK, 1), "its head is selected")
 	assert_true(_editor.set_block_runs(1, RuleBlock.RUNS_TIMES))
@@ -149,7 +149,7 @@ func test_block_edits_and_their_undo():
 
 
 # Design review finding 3: undoing a load puts back where the program came from.
-func test_a_load_is_undone_with_its_saved_id():
+func test_a_load_is_undone_with_its_saved_id() -> void:
 	_book.saved_id = "fox"
 	var owl := RuleBook.new()
 	owl.saved_id = "owl"
@@ -161,7 +161,7 @@ func test_a_load_is_undone_with_its_saved_id():
 	assert_eq(_book.size(), 2)
 
 
-func test_nothing_changes_while_a_go_plays_and_a_no_change_is_not_an_edit():
+func test_nothing_changes_while_a_go_plays_and_a_no_change_is_not_an_edit() -> void:
 	var changes := []
 	_editor.program_changed.connect(func(): changes.append(true))
 	_editor.set_locked(true)
@@ -175,7 +175,7 @@ func test_nothing_changes_while_a_go_plays_and_a_no_change_is_not_an_edit():
 
 
 # The design: every card has a sentence, every section and way to run one too.
-func test_every_card_section_and_way_to_run_is_explained():
+func test_every_card_section_and_way_to_run_is_explained() -> void:
 	var catalogue := CardCatalogue.new()
 	for card in catalogue.all():
 		assert_ne(catalogue.sentence(card.key), "", card.key)
@@ -183,3 +183,41 @@ func test_every_card_section_and_way_to_run_is_explained():
 	for how in RuleBlock.RUNS:
 		assert_true(CardCatalogue.RUNS_WORDS.has(how), how)
 		assert_true(CardCatalogue.RUNS_SENTENCES.has(how), how)
+
+
+# Push review, 2026-12-20: a move of another rule never redirects the edit in progress.
+func test_moving_another_rule_keeps_the_selected_rule() -> void:
+	var first := _book.get_rules()[0]
+	_editor.select(ProgramEditor.SELECT_DO, 0)
+	_editor.tap_card(Rule.ACTION_STEP)
+	assert_true(_editor.drag_rule(1, 0))
+	assert_true(_editor.is_selected(ProgramEditor.SELECT_DO, 1), "the frame moved with its rule")
+	assert_true(_editor.put_in())
+	assert_eq(first.action, Rule.ACTION_STEP, "the rule she chose got the card")
+	assert_eq(_book.get_rules()[0].action, Rule.ACTION_TAKE_THAT_WAY, "the other did not")
+
+
+# Push review, 2026-12-20: each undo gives back the whole program as it was before that
+# edit, rule order, blocks and their moves included.
+func test_each_undo_gives_back_the_whole_program() -> void:
+	var edits: Array[Callable] = [
+		func(): _editor.toggle(0),
+		func(): _editor.set_otherwise(1, true),
+		func(): _editor.add_block(),
+		func(): _editor.set_block_runs(1, RuleBlock.RUNS_TIMES, 6),
+		func(): _editor.move_rule(1, 1),
+		func(): _editor.move_block(1, -1),
+		func(): _editor.drag_rule(1, 0),
+		func(): _editor.remove_rule(0),
+		func(): _editor.remove_block(0),
+		func(): _editor.drop_on_slot(Rule.CONDITION_BEEN_HERE, 0),
+	]
+	var before: Array[RuleBook] = []
+	for edit in edits:
+		before.append(_book.copy())
+		edit.call()
+		assert_false(_book.same_as(before[-1]), "edit %d changed the program" % before.size())
+	for index in range(edits.size() - 1, -1, -1):
+		assert_true(_editor.undo())
+		assert_true(_book.same_as(before[index]), "undo %d gives back the program" % index)
+	assert_false(_editor.undo(), "nothing more")

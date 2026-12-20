@@ -37,7 +37,7 @@ func _kinds(events: Array[RunEvent]) -> Array:
 	return kinds
 
 
-func test_rules_are_numbered_across_blocks():
+func test_rules_are_numbered_across_blocks() -> void:
 	var book := _two_blocks()
 	assert_eq(book.size(), 3)
 	assert_eq(book.block_of(0), 0)
@@ -46,7 +46,7 @@ func test_rules_are_numbered_across_blocks():
 	assert_eq(book.first_index_of_block(1), 2)
 
 
-func test_moving_a_rule_up_or_down_crosses_a_block_edge():
+func test_moving_a_rule_up_or_down_crosses_a_block_edge() -> void:
 	var book := _two_blocks()
 	book.move(2, -1)
 	assert_eq(book.get_blocks()[0].rules.size(), 3, "rule 3 now ends block 1")
@@ -61,7 +61,7 @@ func test_moving_a_rule_up_or_down_crosses_a_block_edge():
 	)
 
 
-func test_a_dragged_rule_lands_in_the_block_of_the_rule_it_is_dropped_on():
+func test_a_dragged_rule_lands_in_the_block_of_the_rule_it_is_dropped_on() -> void:
 	var book := _two_blocks()
 	book.move_to(0, 2)
 	assert_eq(book.block_of(2), 1)
@@ -73,7 +73,7 @@ func test_a_dragged_rule_lands_in_the_block_of_the_rule_it_is_dropped_on():
 	assert_eq(book.get_blocks()[1].rules[-1].condition, Rule.CONDITION_DEAD_END, "to the end")
 
 
-func test_removing_a_block_takes_its_rules_but_never_the_last_block():
+func test_removing_a_block_takes_its_rules_but_never_the_last_block() -> void:
 	var book := _two_blocks()
 	book.set_block_runs(0, RuleBlock.RUNS_TIMES, 4)
 	book.remove_block(1)
@@ -85,7 +85,7 @@ func test_removing_a_block_takes_its_rules_but_never_the_last_block():
 	assert_eq(book.get_blocks()[0].runs, RuleBlock.RUNS_ONCE, "and runs once")
 
 
-func test_a_block_runs_in_one_of_three_ways_with_a_count_in_range():
+func test_a_block_runs_in_one_of_three_ways_with_a_count_in_range() -> void:
 	var block := RuleBlock.new()
 	block.set_runs(RuleBlock.RUNS_TIMES, 99)
 	assert_eq(block.count, RuleBlock.REPEAT_MAX)
@@ -97,7 +97,7 @@ func test_a_block_runs_in_one_of_three_ways_with_a_count_in_range():
 	assert_eq(block.runs, RuleBlock.RUNS_ONCE, "a count of 0 takes the repeat away")
 
 
-func test_an_otherwise_chain_never_crosses_a_block_edge():
+func test_an_otherwise_chain_never_crosses_a_block_edge() -> void:
 	var book := _two_blocks()
 	book.get_rules()[2].otherwise = true
 	assert_false(book.continues_chain(2), "block 2's first rule has nothing above it to join")
@@ -105,7 +105,7 @@ func test_an_otherwise_chain_never_crosses_a_block_edge():
 	assert_true(book.continues_chain(2), "in block 1 it joins rule 2")
 
 
-func test_undo_copies_keep_blocks_and_the_saved_id():
+func test_undo_copies_keep_blocks_and_the_saved_id() -> void:
 	var book := _two_blocks()
 	book.saved_id = "abc"
 	var copy := book.copy()
@@ -117,7 +117,7 @@ func test_undo_copies_keep_blocks_and_the_saved_id():
 	assert_false(copy.same_as(book), "where it came from counts too")
 
 
-func test_one_block_reads_as_before_and_two_blocks_get_comments():
+func test_one_block_reads_as_before_and_two_blocks_get_comments() -> void:
 	var book := RuleBook.new()
 	book.add(_walker())
 	book.set_block_runs(0, RuleBlock.RUNS_TIMES, 3)
@@ -153,7 +153,7 @@ func test_one_block_reads_as_before_and_two_blocks_get_comments():
 	)
 
 
-func test_a_go_runs_the_blocks_in_order_and_marks_each_start():
+func test_a_go_runs_the_blocks_in_order_and_marks_each_start() -> void:
 	var play := ManualPlay.new(_corridor(), MovementService.new())
 	play.set_round_limit(30)
 	var book := RuleBook.new()
@@ -183,7 +183,7 @@ func test_a_go_runs_the_blocks_in_order_and_marks_each_start():
 	assert_eq(checks, [1, 2, 2], "rule numbers run across blocks")
 
 
-func test_a_program_of_one_block_keeps_todays_events():
+func test_a_program_of_one_block_keeps_todays_events() -> void:
 	var play := ManualPlay.new(_corridor(), MovementService.new())
 	var book := RuleBook.new()
 	book.add(_walker())
@@ -194,7 +194,7 @@ func test_a_program_of_one_block_keeps_todays_events():
 	assert_eq(_kinds(play.take_new_events()), ["rule_checked", "move"], "no block or pass events")
 
 
-func test_esc_ends_the_whole_go_and_stuck_starts_fresh_in_each_block():
+func test_esc_ends_the_whole_go_and_stuck_starts_fresh_in_each_block() -> void:
 	var play := ManualPlay.new(_corridor(), MovementService.new())
 	play.set_round_limit(30)
 	var book := RuleBook.new()
@@ -215,7 +215,7 @@ func test_esc_ends_the_whole_go_and_stuck_starts_fresh_in_each_block():
 
 
 # The design: the running block's head counts its passes; a block that has run says "done".
-func test_the_panel_heads_count_and_say_done():
+func test_the_panel_heads_count_and_say_done() -> void:
 	var book := RuleBook.new()
 	book.add(_walker())
 	var second := book.add_block()
@@ -229,3 +229,15 @@ func test_the_panel_heads_count_and_say_done():
 	assert_eq(panel._heads[0].text, "Block 1: once   done")
 	assert_eq(panel.get_switch(0).text, "1 on", "on and off in words")
 	panel.free()
+
+
+# Push review, 2026-12-20: a block added after a finished Go is not "left" to run.
+func test_a_finished_go_has_nothing_left_after_a_new_block() -> void:
+	var play := ManualPlay.new(_corridor(), MovementService.new())
+	var book := RuleBook.new()
+	book.add(_walker())
+	play.set_rules(book)
+	play.run_rules()
+	assert_false(play.has_passes_left())
+	book.add_block()
+	assert_false(play.has_passes_left(), "the Go is over")

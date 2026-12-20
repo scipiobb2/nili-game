@@ -44,6 +44,7 @@ const NOT_JOINED := "not joined"
 const SAVED_NOTE := "Saved."
 const REMOVED_NOTE := "Removed. It is kept in the removed folder."
 const NO_LIBRARY_NOTE := "Programs cannot be saved here."
+const SAVE_FAILED_NOTE := "The program could not be saved. Try again or another name."
 ## The views this screen offers: Code shows on the right instead (`ADR-0044`).
 const VIEWS := [
 	[RuleCard.VIEW_PICTURES, "Pictures"],
@@ -64,6 +65,8 @@ var _programs_open := false
 ## "" when no name is being typed, `NAMING_NEW`, or the id of the program being renamed.
 var _naming := ""
 var _programs_note := ""
+## A name typed into a save that failed, shown again in the field; "" for the default.
+var _typed := ""
 ## The tab the right side shows with nothing selected; it is remembered across edits.
 var _right_tab := TAB_CODE
 var _test: TestMaze
@@ -150,6 +153,11 @@ func _init() -> void:
 			_build_program()
 	)
 	_test.running_changed.connect(_on_test_running)
+	_test.reset_done.connect(
+		func():
+			_clear_test_results()
+			_build_program()
+	)
 	add_child(_test)
 	resized.connect(_place_sides)
 
@@ -158,6 +166,8 @@ func _init() -> void:
 func setup(editor: ProgramEditor, library: ProgramLibrary, view: String) -> void:
 	_editor = editor
 	_library = library
+	if not _editor.program_changed.is_connected(_clear_test_results):
+		_editor.program_changed.connect(_clear_test_results)
 	_view = view if _is_screen_view(view) else RuleCard.VIEW_PICTURES
 	_refresh()
 
@@ -218,6 +228,7 @@ func setup_test(
 	world: GridWorld, seed: int, round_limit: int, step_seconds: Callable, new_maze: Callable
 ) -> void:
 	_test.setup(world, seed, _editor.get_book(), round_limit, step_seconds, new_maze)
+	_clear_test_results()
 
 
 ## The top bar's "Test": lets go of the selection and shows the Test tab.
@@ -237,6 +248,15 @@ func get_test() -> TestMaze:
 
 func is_test_shown() -> bool:
 	return _test.visible
+
+
+## The last test's checks no longer describe the program after a change (push review
+## 2026-12-20): an edit, a load, an undo, a restart or a new test maze clears them.
+func _clear_test_results() -> void:
+	_checks.clear()
+	_pointer = 0
+	if _editor != null and visible:
+		_build_program()
 
 
 func _on_test_check(rule_number: int, check: String) -> void:
@@ -464,6 +484,7 @@ func _block_frame(block: RuleBlock, block_index: int, first: int) -> PanelContai
 	for offset in block.rules.size():
 		column.add_child(_rule_row(block.rules[offset], first + offset))
 	var slot := NewRuleSlot.new()
+	slot.ink = INK
 	slot.tapped.connect(func(): _select(ProgramEditor.SELECT_SLOT, block_index))
 	slot.piece_dropped.connect(
 		func(_kind: String, key: String): _act(func(): _editor.drop_on_slot(key, block_index))
@@ -780,7 +801,7 @@ func _build_programs() -> void:
 		return
 	var book := _editor.get_book()
 	if _naming == NAMING_NEW:
-		_choices.add_child(_naming_row(_library.default_name()))
+		_choices.add_child(_naming_row(_typed if _typed != "" else _library.default_name()))
 	else:
 		_choices.add_child(_settings("Save as new", func(): _start_naming(NAMING_NEW)))
 	if _library.name_of(book.saved_id) != "" and _library.has_changed(book):
@@ -823,6 +844,7 @@ func _naming_row(start: String) -> HBoxContainer:
 
 func _start_naming(what: String) -> void:
 	_naming = what
+	_typed = ""
 	_programs_note = ""
 	_refresh()
 
@@ -841,6 +863,10 @@ func _finish_naming() -> void:
 				_editor.mark_saved(id)
 				_programs_note = SAVED_NOTE
 				_naming = ""
+			else:
+				# The disk refused it: say so, and keep what she typed (push review).
+				_programs_note = SAVE_FAILED_NOTE
+				_typed = typed
 		else:
 			_programs_note = problem
 	else:

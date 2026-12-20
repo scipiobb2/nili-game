@@ -8,7 +8,7 @@ const PROGRAMS := "user://test_editor_programs"
 const SCREEN := Vector2(1600, 900)
 
 
-func before_each():
+func before_each() -> void:
 	for folder in [ProgramLibrary.SAVED_FOLDER, ProgramLibrary.REMOVED_FOLDER, ""]:
 		var absolute := ProjectSettings.globalize_path(PROGRAMS.path_join(folder))
 		if DirAccess.dir_exists_absolute(absolute):
@@ -44,7 +44,7 @@ func _key(keycode: Key, ctrl := false) -> InputEventKey:
 	return event
 
 
-func test_edit_rules_opens_the_screen_and_done_closes_it():
+func test_edit_rules_opens_the_screen_and_done_closes_it() -> void:
 	var game_root := _game_root()
 	var screen := _open(game_root)
 	assert_true(screen.visible)
@@ -60,7 +60,7 @@ func test_edit_rules_opens_the_screen_and_done_closes_it():
 
 
 # U18 and U20: a tapped half shows only its cards; a tap shows, a second puts in.
-func test_tap_a_half_then_a_card_twice():
+func test_tap_a_half_then_a_card_twice() -> void:
 	var game_root := _game_root()
 	game_root._rule_panel.toggle_rule(0)
 	var screen := _open(game_root)
@@ -86,7 +86,7 @@ func test_tap_a_half_then_a_card_twice():
 
 
 # U19 and Esc's order on the screen: the box, then the selection.
-func test_esc_closes_the_box_then_lets_go():
+func test_esc_closes_the_box_then_lets_go() -> void:
 	var game_root := _game_root()
 	var screen := _open(game_root)
 	screen.get_rule_cards()[1].half_tapped.emit(1, RuleCard.HALF_WHEN)
@@ -102,7 +102,7 @@ func test_esc_closes_the_box_then_lets_go():
 
 
 # U21 and U22: on/off in words; a block's head says how it runs; block edits undo.
-func test_blocks_and_on_off_in_words():
+func test_blocks_and_on_off_in_words() -> void:
 	var game_root := _game_root()
 	var screen := _open(game_root)
 	assert_eq(screen.get_toggles()[0].text, "off", "the starter rules start off")
@@ -123,7 +123,7 @@ func test_blocks_and_on_off_in_words():
 
 
 # A new rule from the slot: When, then Do, in its block.
-func test_the_slot_starts_a_rule_when_then_do():
+func test_the_slot_starts_a_rule_when_then_do() -> void:
 	var game_root := _game_root()
 	var screen := _open(game_root)
 	var before: int = game_root._rule_book.size()
@@ -139,8 +139,8 @@ func test_the_slot_starts_a_rule_when_then_do():
 
 
 # U4: targets of at least 44 by 44, cards at least 76 high.
-func test_targets_are_big_enough():
-	var game_root := _game_root()
+func test_targets_are_big_enough() -> void:
+	var game_root := _game_root(PROGRAMS)
 	var screen := _open(game_root)
 	await wait_process_frames(2)
 	for control in screen.get_numbers() + screen.get_toggles() + screen.get_heads():
@@ -155,10 +155,22 @@ func test_targets_are_big_enough():
 	for count in range(RuleBlock.REPEAT_MIN, RuleBlock.REPEAT_MAX + 1):
 		var button := screen.get_settings_button(str(count))
 		assert_gte(button.size.x, 44.0, str(count))
+		assert_gte(button.size.y, 44.0, str(count))
+	# The slot, the explanation's button and the saved programs' controls too (push review).
+	for slot in screen.get_slots():
+		assert_gte(slot.size.y, 44.0, "the slot")
+	screen.get_rule_cards()[0].half_tapped.emit(0, RuleCard.HALF_DO)
+	screen.get_pieces()[0].tapped.emit()
+	await wait_process_frames(2)
+	assert_gte(screen.get_put_in_button().size.y, 44.0, "Put it in")
+	screen.open_programs()
+	await wait_process_frames(2)
+	for label in ["Back", "Save as new"]:
+		assert_gte(screen.get_settings_button(label).size.y, 44.0, label)
 
 
 # U6: two blocks, seven plain rules: both heads, all seven and block 1's slot show.
-func test_seven_rules_in_two_blocks_show_without_scrolling():
+func test_seven_rules_in_two_blocks_show_without_scrolling() -> void:
 	var game_root := _game_root()
 	var book: RuleBook = game_root._rule_book
 	book.restore(RuleBook.new())
@@ -183,7 +195,7 @@ func test_seven_rules_in_two_blocks_show_without_scrolling():
 
 
 # U12: the owner's "new" badge shows the first time its cards are offered, then goes.
-func test_a_new_card_is_badged_until_its_half_is_offered():
+func test_a_new_card_is_badged_until_its_half_is_offered() -> void:
 	var game_root := _game_root()
 	var screen := _open(game_root)
 	var seen := []
@@ -200,7 +212,7 @@ func test_a_new_card_is_badged_until_its_half_is_offered():
 
 
 # U23: save as new, change, load back by name; the name shows on top.
-func test_a_saved_program_loads_back_by_name():
+func test_a_saved_program_loads_back_by_name() -> void:
 	var game_root := _game_root(PROGRAMS)
 	var screen := _open(game_root)
 	screen.open_programs()
@@ -220,7 +232,7 @@ func test_a_saved_program_loads_back_by_name():
 	assert_eq(screen.get_name_text(), "Fox · changed", "undo brings back the changed one")
 
 
-func test_a_taken_name_is_refused_and_esc_cancels_typing():
+func test_a_taken_name_is_refused_and_esc_cancels_typing() -> void:
 	var game_root := _game_root(PROGRAMS)
 	var screen := _open(game_root)
 	screen.open_programs()
@@ -240,7 +252,7 @@ func test_a_taken_name_is_refused_and_esc_cancels_typing():
 
 # U25 (`ADR-0045`): the panel names the program as the editor does, and "Switch" loads a
 # saved program that undo can take back.
-func test_the_panel_names_the_program_and_switches_it():
+func test_the_panel_names_the_program_and_switches_it() -> void:
 	var game_root := _game_root(PROGRAMS)
 	var panel: RulePanel = game_root._rule_panel
 	assert_eq(panel.get_program_name(), "Program: not saved")
@@ -277,7 +289,7 @@ func test_the_panel_names_the_program_and_switches_it():
 	assert_eq(panel.get_program_name(), "Program: Owl", "the second takes back the switch")
 
 
-func test_a_switch_is_refused_while_a_go_plays():
+func test_a_switch_is_refused_while_a_go_plays() -> void:
 	var game_root := _game_root(PROGRAMS)
 	var library: ProgramLibrary = game_root._program_library
 	var other := RuleBook.new()
@@ -290,18 +302,47 @@ func test_a_switch_is_refused_while_a_go_plays():
 	game_root._rule_panel.set_locked(false)
 
 
-# U24 (`ADR-0045`): the Test tab runs the program on its own copy of the maze; the maze's
-# hero, chalk and attempt are unchanged after it.
-func test_the_test_tab_runs_on_its_own_copy():
-	var game_root := _game_root()
-	game_root.rule_seconds_per_step = 0.0
-	# A program that moves from any start: one way on, or a crossroads.
+## A program that moves from any start and keeps rolling the dice: until stuck, pick a way at
+## a crossroads, take the one way on.
+func _rolling_walker(game_root: Node2D) -> RuleBook:
 	var book: RuleBook = game_root._rule_book
 	book.restore(RuleBook.new())
+	book.set_block_runs(0, RuleBlock.RUNS_UNTIL_STUCK)
 	book.add(Rule.new(Rule.CONDITION_AT_CROSSROADS, Rule.ACTION_PICK_A_WAY))
 	book.add(Rule.new(Rule.CONDITION_ONE_WAY_ON, Rule.ACTION_TAKE_THAT_WAY))
-	var before: GridPos = game_root._manual_play.get_current_position()
-	var events_before: int = game_root._manual_play.get_events().size()
+	return book
+
+
+## The real play's state, to compare before and after a test.
+func _real_state(game_root: Node2D) -> String:
+	var play: ManualPlay = game_root._manual_play
+	var at := play.get_current_position()
+	return JSON.stringify(
+		[
+			at.x,
+			at.y,
+			play.get_facing(),
+			play.get_chalk(),
+			play.get_crumbs(),
+			play.get_events().size()
+		]
+	)
+
+
+# U24 (`ADR-0045`): the Test tab runs the program on its own copy of the maze. The maze's
+# hero, facing, chalk, crumbs, events and dice are as they were: its next Go matches a twin
+# game that never tested. Seed 1 rolls 0, then 1, so one stolen roll would show (push review
+# 2026-12-20).
+func test_the_test_tab_runs_on_its_own_copy() -> void:
+	var roots: Array[Node2D] = [_game_root(), _game_root()]
+	for root in roots:
+		root.rule_seconds_per_step = 0.0
+		_rolling_walker(root)
+		root._maze_seed = 1
+		root._manual_play.set_random_seed(1)
+		root._on_move_attempted(Vector2i.UP)
+	var game_root := roots[0]
+	var state_before := _real_state(game_root)
 	var screen := _open(game_root)
 	screen.open_test()
 	assert_true(screen.is_test_shown())
@@ -311,25 +352,25 @@ func test_the_test_tab_runs_on_its_own_copy():
 	test.go()
 	await wait_process_frames(2)
 	assert_false(test.is_running())
-	assert_ne(
-		test.get_hero_position().x * 100 + test.get_hero_position().y,
-		start.x * 100 + start.y,
-		"the test hero moved"
-	)
-	var checks := [screen.get_rule_cards()[0].get_check(), screen.get_rule_cards()[1].get_check()]
+	var moved := test.get_hero_position()
+	assert_ne([moved.x, moved.y], [start.x, start.y], "the test hero moved")
+	var checks := []
+	for card in screen.get_rule_cards():
+		checks.append(card.get_check())
 	assert_true(checks.has(RuleCard.CHECK_YES), "a card shows its yes")
-	var after: GridPos = game_root._manual_play.get_current_position()
-	assert_eq([after.x, after.y], [before.x, before.y], "the maze's hero did not move")
-	assert_eq(game_root._manual_play.get_events().size(), events_before, "nor did its run")
-	test.restart()
-	assert_eq([test.get_hero_position().x, test.get_hero_position().y], [start.x, start.y])
-	# The real maze's next Go matches a twin game that never tested: the dice, crumbs and
-	# chalk of the real play were not touched (finding 12).
-	var twin := _game_root()
-	twin._rule_book.restore(book)
+	assert_eq(_real_state(game_root), state_before, "the maze's play is as it was")
+	# After an edit lets go, the right side comes back to the Test tab, the test hero where it was.
+	screen.get_rule_cards()[1].half_tapped.emit(1, RuleCard.HALF_DO)
+	assert_false(screen.is_test_shown())
+	screen.get_pieces()[2].tapped.emit()
+	screen.get_pieces()[2].tapped.emit()
+	assert_true(screen.is_test_shown(), "back to the tab last shown")
+	var still := test.get_hero_position()
+	assert_eq([still.x, still.y], [moved.x, moved.y], "the test kept its hero")
+	game_root._program_editor.undo()
 	screen.done_pressed.emit()
 	var runs := []
-	for root in [game_root, twin]:
+	for root in roots:
 		var play: ManualPlay = root._manual_play
 		play.take_new_events()
 		play.run_rules()
@@ -339,20 +380,46 @@ func test_the_test_tab_runs_on_its_own_copy():
 		for event in play.take_new_events():
 			lines.append(event.kind + JSON.stringify(event.get_fields(), "", true))
 		runs.append(lines)
-	assert_gt(runs[0].size(), 0)
+	assert_gt(
+		runs[0].filter(func(line: String) -> bool: return line.begins_with("way_picked")).size(),
+		1,
+		"several rolls"
+	)
 	assert_eq(runs[0], runs[1], "the same next Go as an untested twin")
-	# After an edit lets go, the right side comes back to the Test tab.
-	screen.get_rule_cards()[0].half_tapped.emit(0, RuleCard.HALF_WHEN)
-	assert_false(screen.is_test_shown())
-	screen.get_rule_cards()[0].half_tapped.emit(0, RuleCard.HALF_WHEN)
-	assert_true(screen.is_test_shown(), "back to the tab last shown")
 
 
-func test_a_test_go_locks_editing_and_esc_stops_it_first():
+# The push review of 2026-12-20: the last test's yes and no go with an edit, a restart and a
+# new test, so no card shows a result it did not earn.
+func test_test_results_go_with_a_change() -> void:
+	var game_root := _game_root()
+	game_root.rule_seconds_per_step = 0.0
+	_rolling_walker(game_root)
+	var screen := _open(game_root)
+	screen.open_test()
+	screen.get_test().go()
+	await wait_process_frames(2)
+	var shown := func() -> Array:
+		var checks := []
+		for card in screen.get_rule_cards():
+			checks.append(card.get_check())
+		return checks
+	assert_ne(shown.call(), [RuleCard.CHECK_NONE, RuleCard.CHECK_NONE], "results shown")
+	game_root._program_editor.remove_rule(0)
+	assert_eq(shown.call(), [RuleCard.CHECK_NONE], "an edit clears them")
+	game_root._program_editor.undo()
+	screen.get_test().go()
+	await wait_process_frames(2)
+	screen.get_test().restart()
+	assert_eq(shown.call(), [RuleCard.CHECK_NONE, RuleCard.CHECK_NONE], "a restart clears them")
+
+
+# Esc during a test Go: the Go ends after the pass playing now, exactly one pass for a
+# Repeat ×20 that would otherwise run twenty; editing waits meanwhile; R and the arrows
+# never reach the maze while the editor is open.
+func test_a_test_go_locks_editing_and_esc_stops_it_first() -> void:
 	var game_root := _game_root()
 	game_root.rule_seconds_per_step = 0.05
-	game_root._rule_book.set_until_stuck(true)
-	game_root._rule_panel.toggle_rule(1)
+	game_root._rule_book.set_repeat(20)
 	var screen := _open(game_root)
 	screen.open_test()
 	var test := screen.get_test()
@@ -365,13 +432,51 @@ func test_a_test_go_locks_editing_and_esc_stops_it_first():
 	assert_eq(test.get_note(), TestMaze.STOPPED_NOTE)
 	assert_true(screen.visible, "Esc stopped the test, not the screen")
 	assert_true(screen._done_button.disabled, "Done waits for the test")
-	var real: GridPos = game_root._manual_play.get_current_position()
-	var real_events: int = game_root._manual_play.get_events().size()
+	var real_state := _real_state(game_root)
 	game_root._on_restart_requested()
 	game_root._on_move_attempted(Vector2i.RIGHT)
-	assert_eq(game_root._manual_play.get_events().size(), real_events, "R and arrows wait")
-	var still: GridPos = game_root._manual_play.get_current_position()
-	assert_eq([still.x, still.y], [real.x, real.y])
+	assert_eq(_real_state(game_root), real_state, "R and arrows wait")
 	while test.is_running():
 		await wait_process_frames(1)
+	var passes := test._play.get_events().filter(
+		func(event: RunEvent) -> bool: return event.kind == RunEvent.KIND_PASS_STARTED
+	)
+	assert_eq(passes.size(), 1, "one pass of twenty")
 	assert_true(game_root._program_editor.toggle(0), "unlocked after it")
+
+
+# The push review of 2026-12-20: a finished Go is not running, so a block added after it is
+# not "left", and Esc reaches the editor instead of the maze.
+func test_after_a_finished_go_esc_reaches_the_editor() -> void:
+	var game_root := _game_root()
+	game_root.rule_seconds_per_step = 0.0
+	game_root._on_go_requested()
+	await wait_process_frames(2)
+	var screen := _open(game_root)
+	screen.get_new_block_button().pressed.emit()
+	assert_false(game_root._manual_play.has_passes_left())
+	assert_true(game_root._program_editor.get_selection_kind() == ProgramEditor.SELECT_BLOCK)
+	game_root._unhandled_key_input(_key(KEY_ESCAPE))
+	assert_eq(
+		game_root._program_editor.get_selection_kind(), ProgramEditor.SELECT_NONE, "Esc let go"
+	)
+
+
+func test_a_failed_save_says_so_and_keeps_the_name() -> void:
+	var game_root := _game_root(PROGRAMS)
+	var screen := _open(game_root)
+	screen.open_programs()
+	screen.get_settings_button("Save as new").pressed.emit()
+	screen.get_name_field().text = "Fox"
+	# A file where the saved folder should be makes every save fail.
+	var saved := ProjectSettings.globalize_path(PROGRAMS.path_join(ProgramLibrary.SAVED_FOLDER))
+	DirAccess.remove_absolute(saved)
+	var blocker := FileAccess.open(
+		PROGRAMS.path_join(ProgramLibrary.SAVED_FOLDER), FileAccess.WRITE
+	)
+	blocker.close()
+	screen._finish_naming()
+	assert_push_error("cannot write")
+	assert_true(screen.get_choices_text().contains(EditorScreen.SAVE_FAILED_NOTE))
+	assert_eq(screen.get_name_field().text, "Fox", "what she typed stays")
+	DirAccess.remove_absolute(saved)

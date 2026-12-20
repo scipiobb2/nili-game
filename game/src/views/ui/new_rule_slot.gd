@@ -20,6 +20,9 @@ var hinted := false:
 		hinted = value
 		queue_redraw()
 var _dragged := false
+## The outline's and words' colour: paper on a dark panel, ink on the editor's light blocks
+## (push review 2026-12-20: paper on light was 1.18:1).
+var ink := RuleCard.PAPER
 
 
 func _init() -> void:
@@ -68,9 +71,7 @@ func _draw() -> void:
 		Vector2(rect.position.x, rect.end.y)
 	]
 	for i in 4:
-		draw_dashed_line(
-			corners[i], corners[(i + 1) % 4], RuleCard.PAPER, 4.0 if hinted else 2.0, 8.0
-		)
+		draw_dashed_line(corners[i], corners[(i + 1) % 4], ink, 4.0 if hinted else 2.0, 8.0)
 	var font := ThemeDB.fallback_font
 	var width := font.get_string_size(TEXT, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
 	draw_string(
@@ -80,5 +81,5 @@ func _draw() -> void:
 		HORIZONTAL_ALIGNMENT_LEFT,
 		-1,
 		18,
-		RuleCard.PAPER
+		ink
 	)

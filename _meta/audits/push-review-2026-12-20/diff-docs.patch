@@ -1,0 +1,866 @@
+diff --git a/_meta/decisions/ADR-0016-three-program-layouts.md b/_meta/decisions/ADR-0016-three-program-layouts.md
+index 6dbcb79..20ecb6e 100644
+--- a/_meta/decisions/ADR-0016-three-program-layouts.md
++++ b/_meta/decisions/ADR-0016-three-program-layouts.md
+@@ -5,6 +5,10 @@ status: accepted
+ date_added: 2026-12-04
+ ---
+ 
++> **Superseded in part 2026-12-20 (`ADR-0045`):** the Workshop layout goes and the player no
++> longer switches layouts; Column is the one layout. Mini stays a later block (4.5), to be
++> decided then; the pointer and the rest stand.
++
+ # ADR-0016: The program has three layouts the player switches between
+ 
+ **Decision.** The program (the rule cards, ADR-0012) can be shown at three sizes. The
+diff --git a/_meta/decisions/ADR-0021-go-queue-and-first-repeat-card.md b/_meta/decisions/ADR-0021-go-queue-and-first-repeat-card.md
+index 99d0c9f..7fd15a3 100644
+--- a/_meta/decisions/ADR-0021-go-queue-and-first-repeat-card.md
++++ b/_meta/decisions/ADR-0021-go-queue-and-first-repeat-card.md
+@@ -5,6 +5,10 @@ status: accepted
+ date_added: 2026-12-07
+ ---
+ 
++> **Amended 2026-12-19 (`ADR-0043`, `ADR-0044`, block 4.21d):** the program is a list of
++> blocks, and Repeat ×N is how one block runs, not a card round the whole program. The
++> count, the queue of Gos and Esc stay as written here.
++
+ # ADR-0021: The Go queue stays a control; her first loop is a Repeat card around the rules
+ 
+ **Decision.**
+diff --git a/_meta/decisions/ADR-0024-repeat-until-stuck.md b/_meta/decisions/ADR-0024-repeat-until-stuck.md
+index c8a4018..03ca3da 100644
+--- a/_meta/decisions/ADR-0024-repeat-until-stuck.md
++++ b/_meta/decisions/ADR-0024-repeat-until-stuck.md
+@@ -7,6 +7,12 @@ date_added: 2026-12-07
+ 
+ > **Amended 2026-12-19 (the owner, block 4.28):** the round limit rises from 30 to 500. It
+ > stays only as a safety net against a program that never ends; Esc still stops a loop.
++>
++> **Amended 2026-12-19 (`ADR-0043`, `ADR-0044`, block 4.21d):** "repeat until stuck" is how
++> one block runs, not a loop round the whole program. `hero.stuck()` and the round limit
++> count per block; Esc and the goal end the whole Go; at the limit the block ends and the
++> next block runs (`ADR-0044` point 14). "One loop card at a time" under Consequences now
++> means one way to run per block.
+ 
+ # ADR-0024: "Repeat until stuck" reads `while not hero.stuck():`; a hidden round limit stops endless loops
+ 
+diff --git a/_meta/decisions/ADR-0032-workshop-first-version-and-code-pointer.md b/_meta/decisions/ADR-0032-workshop-first-version-and-code-pointer.md
+index 86e75d2..d3c920b 100644
+--- a/_meta/decisions/ADR-0032-workshop-first-version-and-code-pointer.md
++++ b/_meta/decisions/ADR-0032-workshop-first-version-and-code-pointer.md
+@@ -5,6 +5,9 @@ status: accepted, taken on recommendation (owner to review)
+ date_added: 2026-12-08
+ ---
+ 
++> **Superseded in part 2026-12-20 (`ADR-0045`):** the Workshop layout and the layout switch go;
++> the column is the one layout. The Code view's pointer stays.
++
+ # ADR-0032: Workshop layout, first version, and the Code view's pointer
+ 
+ **Decision.** For block 4.1n:
+diff --git a/_meta/decisions/ADR-0041-rule-editor-at-scale.md b/_meta/decisions/ADR-0041-rule-editor-at-scale.md
+index a25c9cf..ee72773 100644
+--- a/_meta/decisions/ADR-0041-rule-editor-at-scale.md
++++ b/_meta/decisions/ADR-0041-rule-editor-at-scale.md
+@@ -5,6 +5,12 @@ status: accepted, taken on recommendation (owner to review)
+ date_added: 2026-12-19
+ ---
+ 
++> **Superseded in part 2026-12-19 (`ADR-0043`, `ADR-0044`):** where the drawer opens,
++> tap-a-card-first and the loop as a bracket round the whole list (points 2 to 4) give way
++> to the editor screen (`design/rule-editor.md`, The editor screen). Point 1's Repeat & join
++> tab goes too (`ADR-0044` point 9): the choices show the When or the Do cards for the
++> selected half. The card list, the "?" half, undo and the UX checklist stay.
++
+ # ADR-0041: The rule editor at scale
+ 
+ **Decision.** For block 4.21. The design is `design/rule-editor.md`; this record holds the
+diff --git a/_meta/decisions/ADR-0044-editor-screen-details.md b/_meta/decisions/ADR-0044-editor-screen-details.md
+new file mode 100644
+index 0000000..fe43e76
+--- /dev/null
++++ b/_meta/decisions/ADR-0044-editor-screen-details.md
+@@ -0,0 +1,81 @@
++---
++title: ADR-0044 The editor screen in detail: tap shows then puts, typed program names, blocks run in order
++type: decision
++status: accepted; points 1 and 2 by the owner, the rest taken on recommendation (owner to review)
++date_added: 2026-12-19
++---
++
++# ADR-0044: The editor screen in detail
++
++**Decision.** For block 4.21d. The design is `design/rule-editor.md`, The editor screen;
++`ADR-0043` is the owner's decision it details. This record holds the forks.
++
++Asked of the owner, 2026-12-19:
++
++1. **A tap on a card shows it; a second tap puts it in.** The first tap opens its
++   explanation (picture, words, a sentence, its code line) with "Put it in". Dragging places
++   at once. Weighed: one tap places and the explanation shows afterwards (fast, but she may
++   never read it); one tap places and a "?" corner explains (fast, a small extra target).
++2. **A saved program's name is typed, with a default.** "Save as new" fills in "Program N";
++   names stay on the device and are never sent (`ADR-0003`). Weighed: a picture and a
++   number with no typing (no keyboard, harder to tell apart); six fixed slots (simplest, no
++   names, may run out; block 4.30 redesigns saved programs anyway).
++
++Taken on recommendation (owner to review):
++
++3. **Rules are numbered across the whole program,** not per block, so keys 1 to 9, the run
++   events and the Code view's notes keep one number per rule. Weighed: numbers per block,
++   which need a block number in every event.
++4. **A program of one block reads in code exactly as today;** block comments appear from two
++   blocks on. Her first rungs and the stored cases keep their text. Weighed: block comments
++   always, which shows structure she has not met.
++5. **`hero.stuck()` belongs to its block,** and in the Python libraries it starts counting
++   again once it says yes. Weighed: a reset line in her code, which is not real Python for a
++   reader.
++6. **Reaching the goal or Esc ends the whole Go;** later blocks do not run. Weighed: Esc
++   ending only the running block, which makes Esc mean two things.
++7. **Removing a block takes its rules,** with a note that undo brings them back; the last
++   block is emptied, never removed. Weighed: rules moving into the block above (surprising,
++   and it can join chains she did not build); refusing to remove a block with rules (an
++   extra step for each rule).
++8. **After a card goes in, the empty other half is selected next,** so a new rule is When,
++   then Do. A tap on "+ new rule" makes no rule until a card goes in.
++9. **The "Repeat & join" drawer goes:** how a block runs is set on its head, "otherwise" on a
++   selected rule. The loop pictures stay on the block heads.
++10. **With no loop card allowed, the program shows one block without a head** and no
++    "+ new block", so her first rung looks like a plain list.
++11. **A removed saved program moves to `user://programs/removed/`,** never deleted.
++12. **Telemetry adds an optional `blocks` field and the `loop` value `blocks`;** no event is
++    renamed and no value reused (`design/telemetry.md`, Changing the schema).
++13. **The test maze (4.21f) sits under a "Test maze" tab** on the right when nothing is
++    selected, beside "Code". It has a play of its own, so the maze's attempt is left as it
++    was; its runs give no honey, are no telemetry attempt, and log under `editor_test`.
++
++After the design review of 2026-12-19 (`_meta/audits/design-batch-review-2026-12-19-d/`):
++
++14. **At the round limit the block ends and the next block runs.** Weighed: the limit ends
++    the whole Go, as the reviewer proposed and `ADR-0024` said for one loop. Not taken: in
++    Python a `while` loop whose `hero.stuck()` says yes ends and the next block runs, so
++    ending the Go needs hidden state in the hero library that her code does not show. The
++    limit is a safety net; it still ends a program that never gets stuck, block by block.
++15. **The current program keeps the id of the saved program it came from,** not its name,
++    and undo carries the id with the program. Weighed: finding the file by name, which can
++    write over another program after a rename and an undo.
++16. **Blocks keep their edges on every maze.** Only a single block that runs once loses its
++    head where no loop card is allowed. Weighed: one headless block whenever loops are
++    locked, which can join rules across old block edges.
++
++**Why.** The owner's play of 2026-12-19 (`ADR-0043`): not knowing what to press, how to
++select and how to let go; not understanding "Memory"; tick boxes read as a selection;
++repeats only round everything. Each point above answers one of these with the smallest
++change that keeps the program valid Python.
++
++**Supersedes in part.** `ADR-0021` and `ADR-0024`, where they put the loop round the whole
++program: a loop is now how one block runs. Their counts, the round limit, Esc and the queue
++of Gos stay. `ADR-0041` points 2 to 4 were superseded by `ADR-0043`.
++
++**Reversible?** Points 1 to 16 are view or file-format choices and reversible; the program's
++file moves to version 2, which reads version 1, so going back needs a reader for version 2.
++
++**Source.** The owner's answers of 2026-12-19 to two questions in block 4.21d; the rest is
++this block's recommendation.
+diff --git a/_meta/decisions/ADR-0045-one-layout-test-tab-program-on-the-panel.md b/_meta/decisions/ADR-0045-one-layout-test-tab-program-on-the-panel.md
+new file mode 100644
+index 0000000..799393a
+--- /dev/null
++++ b/_meta/decisions/ADR-0045-one-layout-test-tab-program-on-the-panel.md
+@@ -0,0 +1,57 @@
++---
++title: ADR-0045 One layout, a Test tab on the editor screen, and the program's name and switch on the panel
++type: decision
++status: accepted (the owner, 2026-12-20: "Go", to the three recommendations); details taken on recommendation (owner to review)
++date_added: 2026-12-20
++---
++
++# ADR-0045: One layout, a Test tab, the program on the panel
++
++**Decision.** After the owner tried the editor screen (blocks 4.21d and 4.21e):
++
++1. **One layout: Column.** The "Layout: Column | Workshop" row goes. Workshop existed to give
++   editing room beside the maze (`ADR-0032`); the editor screen has that job now
++   (`ADR-0043`). The Mini layout of `ADR-0016` stays a later block (4.5).
++2. **A "Test" tab on the editor screen** (block 4.21f, replacing its first design). It shows
++   the maze the owner came from, played as a separate copy: the real attempt, the hero, the
++   chalk and the dice are left as they were. Go, "Restart" and "New maze" (a fresh random
++   maze of the same size, for the test only). The cards on the left show yes, no and the
++   pointer while it runs. A "Test" button in the top bar lets go of the selection and opens
++   the tab; after an edit the right side comes back to the tab last shown. Mazes made for one
++   card or block come later, with the teaching ladder (4.1x) and programs at scale (4.30), as
++   another choice in the same tab.
++3. **The program on the panel.** A row under the panel's header: "Program: Fox · changed"
++   (or "not saved"), the same words as the editor's top bar, and a "Switch" button that lists
++   the saved programs. A switch loads the program through the editor's undo, so it can be
++   taken back; nothing is asked when the current program has unsaved changes. Editing stays
++   on the editor screen.
++
++Taken on recommendation (owner to review): the Test tab's maze is the one the owner came
++from, not a fixed test maze, played as a fresh attempt from its start; "New maze" keeps the
++size and difficulty and is greyed where the lab's is; a test run is recorded nowhere (no
++telemetry, no run log); one test Go at a time, with no queue; a test win shows "The test hero
++reached the exit." and no honey; the switch list shows the programs by name; keys 1 to 9 and
++the panel's switches use the editor's undo, which lasts the session.
++
++After the design review of 2026-12-20 (`_meta/audits/design-batch-review-2026-12-20/`): the
++maze's keys wait while the editor is open; "Done", "Programs" and the tabs wait while a test
++plays; "changed" stands apart from a long name.
++
++**Why.** The owner, 2026-12-20: "do we need the workshop and column layouts anymore?";
++"after I create a program ... I do want to be able to test it"; "where do I see the name of
++the program I'm using right now?"; "switch between programs quickly, probably also without
++going into edit rules".
++
++**Alternatives weighed.**
++- Keep Workshop: a wider Code view during a Go, for one more control and a smaller maze.
++- "Try it": back to the real maze with a Go, then "Back to editor". Simplest, full size; the
++  rules are out of sight while it runs.
++- A maze always visible in a corner of the editor: always there; squeezes the choices.
++- A fixed test maze or one per card family now: before the teaching ladder says which.
++- Ask "Save changes first?" on a switch: safer, one more step every time.
++
++**Supersedes in part.** `ADR-0032` (the Workshop layout; its Code view pointer stays) and
++the test-maze paragraph of `ADR-0044` point 13 and `design/rule-editor.md`.
++
++**Reversible?** Yes; view code and one panel row. An unsaved program replaced by a switch
++comes back only through undo, within its 20 edits.
+diff --git a/_meta/plans/bootstrap.md b/_meta/plans/bootstrap.md
+index 0c90880..deba352 100644
+--- a/_meta/plans/bootstrap.md
++++ b/_meta/plans/bootstrap.md
+@@ -11,7 +11,7 @@ date_added: 2026-12-02
+ 
+ | | |
+ |---|---|
+-| Phase | 0–3 done (3.4 parked, `ADR-0009`). Phase 4: experiments E1–E3 and rule cards built on 2026-12-03; execution model designed 2026-12-04 (`ADR-0013` to `ADR-0018`); 4.1k and 4.1l built 2026-12-04; outer-loop `/design` closed 2026-12-07 (`ADR-0021`, `ADR-0022`, review dispositioned); 4.1r, 4.1s, 4.1t, 4.1h and 4.1u built 2026-12-07; pushed up to `26a9ed9` 2026-12-08; 4.1v and 4.1w built 2026-12-07; Phase 6 done 2026-12-08; 4.1m, 4.1n, 4.1o, 4.1p, 4.1q, 4.6 and 4.7 built 2026-12-08; pushed up to `1b208d7` 2026-12-09; 4.8, 4.9 and 4.10 (the maze's difficulty, looks and lamp), 4.13 and 4.14 (the maze lab's buttons, new maze and sizes) built 2026-12-19; 4.15 (a look-back "missed" mark) put on the backlog; 4.18 and 4.19 (view angles, 3D peek) built and 4.16 (the capabilities catalogue) done 2026-12-19; the owner chose the capabilities roadmap (`ADR-0040`); 4.21 to 4.25 (the editor at scale and four capabilities) built 2026-12-19 (`ADR-0041`, `ADR-0042`). The owner played the editor and asked for its own screen with repeat blocks (`ADR-0043`). Next: 4.21d, the editor screen's design, then 4.21e and 4.21f; 4.20 and 4.26 wait on the lamp decision. Still waiting on the owner's play: 4.1u to 4.1w, the "too late" mark and the maze lab (4.12) |
++| Phase | 0–3 done (3.4 parked, `ADR-0009`). Phase 4: experiments E1–E3 and rule cards built on 2026-12-03; execution model designed 2026-12-04 (`ADR-0013` to `ADR-0018`); 4.1k and 4.1l built 2026-12-04; outer-loop `/design` closed 2026-12-07 (`ADR-0021`, `ADR-0022`, review dispositioned); 4.1r, 4.1s, 4.1t, 4.1h and 4.1u built 2026-12-07; pushed up to `26a9ed9` 2026-12-08; 4.1v and 4.1w built 2026-12-07; Phase 6 done 2026-12-08; 4.1m, 4.1n, 4.1o, 4.1p, 4.1q, 4.6 and 4.7 built 2026-12-08; pushed up to `1b208d7` 2026-12-09; 4.8, 4.9 and 4.10 (the maze's difficulty, looks and lamp), 4.13 and 4.14 (the maze lab's buttons, new maze and sizes) built 2026-12-19; 4.15 (a look-back "missed" mark) put on the backlog; 4.18 and 4.19 (view angles, 3D peek) built and 4.16 (the capabilities catalogue) done 2026-12-19; the owner chose the capabilities roadmap (`ADR-0040`); 4.21 to 4.25 (the editor at scale and four capabilities) built 2026-12-19 (`ADR-0041`, `ADR-0042`). The owner played the editor and asked for its own screen with repeat blocks (`ADR-0043`). 4.21d (the editor screen's design) and 4.21e (its build) done 2026-12-19 (`ADR-0044`). 4.21f (the Test tab) and 4.21g (one layout, the program on the panel) done 2026-12-20 (`ADR-0045`). Next: the owner's play of the screen and the editor play check's new steps; 4.20 and 4.26 wait on the lamp decision. Still waiting on the owner's play: 4.1u to 4.1w, the "too late" mark and the maze lab (4.12) |
+ | Working mode | Plan-wide `auto-start` since 2026-12-02 and backlog mode since 2026-12-08, both the owner's; what each allows and where each still stops is `vector-protocol.md`, Two shortcuts. Decisions taken on recommendation are listed below |
+ | Where to work | `~/claude_projects/Nili game/`. Open sessions here and run `/start` |
+ | Old folder | `~/PycharmProjects/nili-game` is the pre-scaffold clone. Not used any more; the owner may delete it once this folder is confirmed |
+@@ -391,7 +391,7 @@ in brackets.
+   progress save's version 2 (honey kept, every existing card counted as seen). Moved to
+   4.21c: the rest. Values in rules, run events and telemetry come with the first card
+   that takes a value, since nothing would use them before. Done 2026-12-19, 289 tests.
+-- [ ] 4.21d `/design` the editor screen (`ADR-0043`, the owner's play of 4.21a and 4.21b,
++- [x] 4.21d `/design` the editor screen (`ADR-0043`, the owner's play of 4.21a and 4.21b,
+   2026-12-19): next, before any other block. One screen without the maze, program left
+   and choices right; tap a rule's half to see only what fits there; one selection at a
+   time and how to let it go; an explanation for each card (what "Memory" means); on/off
+@@ -404,9 +404,35 @@ in brackets.
+   loaded on the editor screen. The current program is already kept between launches
+   (`ProgramStore`, `user://programs/current.json`, version 1); repeat blocks need its
+   version 2, reading version 1.
+-- [ ] 4.21e `/build` the editor screen and repeat blocks, from 4.21d.
+-- [ ] 4.21f `/build` a small test maze on the editor screen, with "new maze", to watch the
+-  rules run (`ADR-0043` point 6).
++  Done 2026-12-19 (`ADR-0044`): `design/rule-editor.md`, The editor screen, with checks
++  U18 to U23; `design/curriculum.md`, Blocks one after another; `design/telemetry.md`
++  gains `blocks` and `block_started`. The owner chose "tap shows, tap again puts" and
++  typed names with a default; the rest taken on recommendation. Codex design review
++  (`_meta/audits/design-batch-review-2026-12-19-d/`): 12 findings, 11 fixed, 1 in part.
++- [x] 4.21e `/build` the editor screen and repeat blocks, from 4.21d
++  (`design/rule-editor.md`, The editor screen; `ADR-0044`). In order: blocks in the core,
++  the code and both hero libraries, with the stored cases the design names; the program
++  file's version 2 with `saved_id`, and saved programs; telemetry's `blocks`; then the
++  screen (selection, explanations, on/off in words, block heads, Programs), its vocabulary
++  rows in `design/visual-language.md`, and checks U1 to U23 with the editor play check.
++  Done 2026-12-19: `RuleBlock` and blocks in `RuleBook` and `ManualPlay`; `stuck()` per
++  `while` in both libraries; five stored cases; `ProgramFile` version 2 with `saved_id`,
++  `SafeFile`, `ProgramLibrary`; telemetry's `blocks`; `ProgramEditor` (the screen's logic)
++  and `EditorScreen`; the column play-only, blocks in brackets, switches in words; the old
++  in-column editor and its six unused classes removed, its UI tests retired. 348 tests;
++  editor, random and rules play checks rerun, five screen faults found and fixed
++  (`game/tests/visual/records/2026-12-19-editor-screen.md`). Not reached: the owner's play
++  of the screen (U17); a bin to drag rules onto (a tap path exists).
++- [x] 4.21f `/build` the Test tab on the editor screen (`ADR-0045` point 2, replacing the
++  small test maze of `ADR-0043` point 6): the maze she came from on a play of its own, Go,
++  "Restart", "New maze"; U24.
++  Done 2026-12-20 with 4.21g (`TestMaze`; the maze's keys wait while editing; keys 1-9 and
++  switches through the editor's undo; Codex design review, 11 of 12 fixed, 1 in part). 350
++  tests. The editor play check's new Test and panel steps are written but not yet run: the
++  window was not in front (the owner checks at the end).
++- [x] 4.21g `/build` one layout and the program on the panel (`ADR-0045` points 1 and 3):
++  the Workshop layout and its switch go; "Program: <name>" under the panel's header and a
++  "Switch" list of saved programs; U25.
+ - [ ] 4.21c `/build` her mode and locked cards (`design/rule-editor.md`, section 5): the
+   maze's list of cards in `LevelData`; the lab's "Cards: all | this maze's" switch, kept on
+   the device; locked cards in a kept program ("locked", a locked loop's code as a
+@@ -657,6 +683,13 @@ weighed; the owner reviews them together and may reverse any.
+ - Block 4.21b split, 2026-12-19: the count chip, the owner's "new" badges and the save's
+   version 2 built now; her mode, the maze's card list and locked cards moved to 4.21c,
+   after the teaching ladder; values in rules come with the first card that takes one.
++- `ADR-0045` details: the Test tab's maze is the one she came from; "New maze" keeps the
++  size; test runs are no telemetry attempt; a switch asks nothing (block 4.21f, 4.21g).
++- `ADR-0044` points 3 to 13: the editor screen's details: rules numbered across blocks,
++  one-block code unchanged, `stuck()` per block, the goal and Esc end the whole Go, a
++  removed block takes its rules, When then Do, no Repeat & join drawer, no block head
++  without loop cards, removed programs kept, telemetry's `blocks`, the test maze's tab
++  (block 4.21d).
+ 
+ ## Exit criteria
+ 
+diff --git a/_meta/session-state.md b/_meta/session-state.md
+index 7930c3f..20de29d 100644
+--- a/_meta/session-state.md
++++ b/_meta/session-state.md
+@@ -17,9 +17,8 @@ Resume pointer. When it disagrees with the disk, the disk is right.
+ - The owner played the editor and found it hard to use: the redesign is decided in
+   `ADR-0043` (its own screen, slot first, explanations, on/off in words, repeat blocks
+   one after another). The chalk order stays a puzzle (the owner's answer).
+-- Tests: `./game/run_tests.sh` (335, plus the hero library's Python check over 28 stored
+-  runs). Play checks: `play-check-editor.md`, `play-check-rules.md`,
+-  `play-check-random.md`, `play-check-maze.md`; records dated 2026-12-19.
++- Tests: `./game/run_tests.sh` (335, plus the Python check over 28 stored runs). Play
++  checks in `game/tests/visual/`, records dated 2026-12-19.
+ - Pushed to origin on 2026-12-19 after two Codex push reviews
+   (`_meta/audits/push-review-2026-12-19-b/` and `-c/`, 33 findings, all fixed).
+ 
+@@ -37,6 +36,5 @@ Resume pointer. When it disagrees with the disk, the disk is right.
+ editor screen from `ADR-0043`, including where named programs are saved and loaded;
+ Codex design review; then build 4.21e (screen and repeat blocks; `ProgramStore` version
+ 2) and 4.21f (test maze); a Codex push review before each push. Later: 4.30 (programs at
+-scale: save, load, analyse), 4.20 and 4.26 after the lamp decision. Two notes from the
+-owner for session 8, in the plan: show the previous run's id (4.29 follow-up), and the
+-"go back once from a tile I have been on" question for the memory design (4.20).
++scale), 4.20 and 4.26 after the lamp decision. The owner's last notes are in the plan:
++the previous run's id (4.29) and "go back once from a visited tile" (4.20).
+diff --git a/design/capabilities.md b/design/capabilities.md
+index 461f64c..b354085 100644
+--- a/design/capabilities.md
++++ b/design/capabilities.md
+@@ -41,7 +41,7 @@ structures, and exploring in the dark, get their own `/design` (block 4.20).
+ Three conditions, **W1** one way on, **W2** dead end, **W3** leads nowhere; three actions,
+ **D1** take it, **D2** turn back, **D3** chalk it; and the structures **S1** plain `if`s in
+ order, **S2** otherwise (`elif`), **S3** Repeat ×N, **S4** repeat until stuck (`while`,
+-with a round limit of 30, `ADR-0024`). The rules sense only the four tiles next to the
++with a round limit, `ADR-0024`; 500 since block 4.28, per block since `ADR-0044`). The rules sense only the four tiles next to the
+ hero and the tile it came from (`ADR-0011`, `ADR-0030`) and never name a compass
+ direction. The hero has a facing in the core (`ManualPlay.get_facing`, `ADR-0010`), which
+ no rule reads; moves are absolute, with no turn-and-forward (`ADR-0010`).
+@@ -52,7 +52,8 @@ Two facts the catalogue builds on:
+   act on the exit tile itself.
+ - **"Repeat until stuck" stops when a pass moves nothing and marks nothing**
+   (`ManualPlay`: moves plus marks). Any action that changes something else (a turn, a
+-  wait, an erased mark, an item) needs that rule widened first: entry **X1**.
++  wait, an erased mark, an item) needs that rule widened first: entry **X1**. *(Widened
++  for turns by block 4.25, `ADR-0042`: a turn is progress, a bump is not.)*
+ 
+ ## Solving methods and what they need
+ 
+diff --git a/design/curriculum.md b/design/curriculum.md
+index dbedf1e..8d28eb6 100644
+--- a/design/curriculum.md
++++ b/design/curriculum.md
+@@ -67,3 +67,31 @@ After Repeat ×N come "repeat until nothing changes" (`while`), "otherwise" (`el
+ "end turn" (with the first function). They are built in that order, but where she meets
+ each one is planned once all of them can be played (`ADR-0022`). Each gets its full entry
+ here when that planning is done.
++
++## Blocks one after another (built first, placed later)
++
++Decided by the owner on 2026-12-19 (`ADR-0043`) and designed in block 4.21d
++(`design/rule-editor.md`, The editor screen; `ADR-0044`). A hypothesis until she plays it
++(core-rule 11). Where it sits among the next rungs is set with them (`ADR-0022`). Here
++"block" means a repeat block of the program, not a card.
++
++- **The concept it teaches:** a program runs in parts, one after another, and each part
++  says how often it runs: once, N times, or until nothing changes. In Python, statements in
++  sequence, each plain, a `for` or a `while`.
++- **The concept it assumes:** Repeat ×N and "repeat until stuck" round the whole program,
++  and that a pass that changes nothing means stuck.
++- **How she meets it:** a maze where two jobs get in each other's way when they run in one
++  loop. A small case, checked in both hero libraries by the design review of 2026-12-19
++  (`_meta/audits/design-batch-review-2026-12-19-d/`), with the facing and turn cards: the
++  maze `.##` over `S.G` (S the start, G the exit, # a wall). Block 1, until stuck: wall on
++  my left, turn right. Block 2, until stuck: wall on my right, step. The hero reaches the
++  exit. The same two rules in one "until stuck" block stall in the middle. The head of each
++  block shows "round 3", then "done". The level she plays is designed with the next rungs;
++  this one proves the mechanic, not the fun.
++- **Cards allowed:** the rungs above, plus "+ new block" and the three ways a block runs.
++  No block inside a block (`ADR-0043`).
++- **Failure:** the hero stops after the first block, or the second block starts too early.
++  Both show on the board and on the block heads. Never an error message.
++- **What to watch in a playtest:** does she split the program herself, or only when shown?
++  Does she read "done" on a head as "the next block now"? Does she choose how a block runs
++  before or after filling it?
+diff --git a/design/rule-editor.md b/design/rule-editor.md
+index f5dcc95..40edf7b 100644
+--- a/design/rule-editor.md
++++ b/design/rule-editor.md
+@@ -1,13 +1,21 @@
+ ---
+ title: The rule editor at scale, how she finds, places and changes many cards
+ type: design
+-status: draft (block 4.21, 2026-12-19), revised after the design-batch review the same day; taken on recommendation in backlog mode (ADR-0041); every claim about what she finds easy is a hypothesis until play (core-rule 11)
++status: draft (block 4.21, 2026-12-19), revised after the design-batch review the same day; taken on recommendation in backlog mode (ADR-0041); the editor screen and repeat blocks added by block 4.21d (ADR-0043, ADR-0044), which supersede the parts marked so; every claim about what she finds easy is a hypothesis until play (core-rule 11)
+ date_added: 2026-12-19
+ source: the owner's notes of 2026-12-19 (ADR-0040, block 4.21); the editor play check run 2026-12-19 (shots 01, 06, 08c); design/capabilities.md; one research pass the same day, sources cited inline; Codex review in _meta/audits/design-batch-review-2026-12-19-c/
+ ---
+ 
+ # The rule editor at scale
+ 
++> **Partly superseded, 2026-12-19 (block 4.21d, `ADR-0043`, `ADR-0044`).** Editing moves to
++> its own screen, and the program becomes a list of repeat blocks. The live design for
++> where cards are chosen, how a selection works, loops and "otherwise" is
++> [The editor screen](#the-editor-screen-block-421d) below. Sections 1 to 3 keep what
++> still holds (the card families, which rules run, "not finished", undo, drag); each part
++> they no longer own is marked. Sections 4 to 6 and the UX checklist stay, amended where
++> marked.
++
+ Today the editor holds 6 cards. The catalogue (`design/capabilities.md`) lists about 70.
+ This file says how the editor grows to that size, and ends in the UX checklist every
+ capability block uses (`ADR-0040`, a UX review after each step). The decisions are in
+@@ -95,7 +103,9 @@ of cards.
+ - **No search box.** Searching means reading. If one section grows past 12 cards, this
+   is revisited.
+ 
+-**Where the drawer opens.**
++**Where the drawer opens.** *(Superseded by the editor screen: the choices sit on its right
++side, and only for the selected half. The tabs, sections and stable order below still
++give the order of cards there.)*
+ 
+ - **Column:** the drawer opens beside the column, over the right part of the maze, three
+   cards wide. The maze stays visible on the left; the rules stay where they are. It stays
+@@ -104,7 +114,8 @@ of cards.
+ - **Workshop:** the drawer sits beside the rules, where the tray sits today (`ADR-0032`),
+   with the tabs at its top. It is always open.
+ 
+-**Esc does one job at a time, in this order.** While a Go plays or Gos wait, Esc stops
++**Esc does one job at a time, in this order.** *(On the editor screen, its own order
++applies: The editor screen, Esc.)* While a Go plays or Gos wait, Esc stops
+ them as today (`ADR-0021`) and leaves the drawer as it is. When nothing plays, Esc closes
+ an open picker (section 4), else puts back a chosen card, else closes the drawer in
+ Column. In Workshop the drawer stays open, so there Esc then does nothing.
+@@ -151,7 +162,8 @@ another card, which is chosen instead.
+   unfinished rule shows "not finished" on its card at all times. The Code view shows it
+   as a comment: `# rule 3: not finished`. This replaces "+ Add rule", which added a
+   walker rule she did not ask for.
+-- **Choose a rule to change it:** tapping a rule (with no card chosen) selects it; tapping
++- *(Superseded: the editor screen's selection replaces the table's loop and Otherwise rows
++  and this bar.)* **Choose a rule to change it:** tapping a rule (with no card chosen) selects it; tapping
+   it again lets it go. Only the selected rule shows a bar of icon buttons: move up, move
+   down, "unjoin" (when it is an "otherwise"), and the bin. Words view adds their words
+   under them. Every other rule is one card high, so five or more fit in Column.
+@@ -165,6 +177,10 @@ another card, which is chosen instead.
+ 
+ ### 3. Repeat and join cards
+ 
++*(Superseded by the editor screen: a loop is how a block runs, set on the block's head, and
++"otherwise" is set on a selected rule. The Repeat & join drawer goes. The loop pictures
++stay as the pictures on a block's head.)*
++
+ The loop and "otherwise" become cards from the Repeat & join drawer.
+ 
+ - **A loop is a bracket.** A C-shaped frame: a head with the loop's picture and its value,
+@@ -264,6 +280,283 @@ of stored cases, not every program; so each new card adds a case to it that uses
+ card, with each end of its value's range, and the set keeps a case with an unfinished
+ rule.
+ 
++## The editor screen (block 4.21d)
++
++Decided in `ADR-0043` (the owner) and detailed in `ADR-0044` (two forks answered by the
++owner, the rest taken on recommendation). Every claim about what she finds easy is a
++hypothesis until play (core-rule 11).
++
++### What it teaches
++
++- **The concept:** a program has parts that run one after another, and each part says how
++  often it runs: once, a number of times, or until nothing changes. In Python, statements
++  in sequence, each a plain block, a `for` or a `while`.
++- **What it assumes:** rules as `if`s run top to bottom (`design/curriculum.md`, first
++  rung), and one loop round the whole list (Repeat ×N, then "until stuck").
++- **How she meets it:** a maze where one loop of all her rules fails because two jobs get
++  in each other's way, and two blocks in a row solve it (`design/curriculum.md`, Blocks one
++  after another).
++
++### The screen
++
++"Edit rules" opens it; "Done" goes back to the maze. The maze itself is not shown (`ADR-0043`);
++the Test tab shows a copy of it (`ADR-0045`). While the screen is open the maze waits: its
++arrows, R, the lab's keys and Space do nothing there. At 1600x900:
++
++| Part | Where | What it holds |
++|---|---|---|
++| Top bar | Full width, 64 high | "Done"; the program's name, with "changed" when it differs from the saved copy, or "not saved"; undo; "Programs"; "Test" |
++| The program | Left, about 55% of the width, scrolling on its own | The blocks, top to bottom, then the "+ new block" slot |
++| The choices | Right, the rest, scrolling on its own | What fits the selection (below); with nothing selected, the tabs "Code" (the help line and the program as code) and "Test", showing the one last chosen (`ADR-0045`) |
++
++The view row (Pictures, Symbols, Words) applies to the cards on both sides. Code is not a
++view here: the code shows on the right when nothing is selected, and in each card's
++explanation.
++
++**A block** is a frame round its rules: a head, then its rules, one card high each, then a
++dashed "+ new rule" slot inside the frame. The head says, in words with its picture:
++"once", "repeat 4 times" or "repeat until stuck". During a Go the running block's head shows
++"left: 2" or "round 3"; a block that has run shows "done".
++
++**A rule** is one row: its number, the on/off toggle, the When half, the Do half. A rule
++joined by "otherwise" shows the joined tab to the rule above, as today. Rules are numbered
++from 1 down the whole program, across blocks, so keys 1 to 9 and the run events keep one
++number per rule.
++
++**The on/off toggle** reads "on" or "off". "On" is a filled pill, "off" an outline, so the
++two differ in greyscale and never by colour alone (`ADR-0043` point 4: tick boxes were read
++as a selection).
++
++### One selection at a time
++
++At most one thing is selected, and often none: a rule's When half, a rule's Do half, a whole
++rule, a block's head, or a "+ new rule" slot. It gets a heavy frame, 4 pixels, with a corner tab;
++nothing else on the screen has that frame. What she taps selects:
++
++| Tap | Selects | The right side shows |
++|---|---|---|
++| A rule's When half | That half | The When cards, by section |
++| A rule's Do half | That half | The Do cards, by section |
++| A rule's number | The whole rule | The rule's settings (below) |
++| A block's head | The block | How it runs (below) |
++| A "+ new rule" slot | The slot | The When cards: a rule starts with its When |
++| "+ new block" | Nothing: it adds an empty block that runs once at the end, and selects its head | How it runs |
++| "Programs" | Nothing: it lets go of the selection | The saved programs, with "Back" at the top, until "Back", Esc or a tap on the program side closes them |
++
++**Letting go:** tap the selected thing again, tap empty space on the program side, or press
++Esc. A tap on another thing selects it instead. With nothing selected, the right side shows
++the tab last chosen, Code or Test (The Test tab, below). While a test Go plays, taps on the
++program side select nothing.
++
++**Only what fits.** A half shows only the cards that can go in it; the other kinds are not on
++screen. The sections are the drawers' sections (section 1), in their order, each under its
++name and a one-line sentence that says what its cards are about ("Memory: cards about where
++the hero has been"). A section with no allowed card is hidden.
++
++### Tap shows, tap again puts (the owner, `ADR-0044`)
++
++- **The first tap on a card shows it.** An explanation box opens at the top of the choices:
++  the card's picture, large; its words; one sentence of what it does; its code line, small;
++  and a "Put it in" button at least 44 high. The card gets a "looking" outline, dashed, so it
++  differs from the selection frame.
++- **The second tap puts it in:** on the same card, or on "Put it in". Tapping another card
++  shows that one instead. Esc closes the box first (Esc, below).
++- **After a card goes in:** if the rule's other half is empty, that half is selected next, so
++  a new rule is When, then Do. Otherwise the selection is let go.
++- **Into the "+ new rule" slot:** the card starts a rule at the end of that block, switched
++  on, its Do half empty ("?") and selected next. A tap on the slot alone makes no rule, so a
++  stray tap leaves nothing behind.
++- **Dragging still works and skips the box** (`ADR-0023`): the whole rule is the target,
++  wherever the card lands on it, and the card's role picks the half, which is outlined while
++  she drags over the rule. Dropped on a "+ new rule" slot, a When card or a Do card starts a
++  rule there, its other half "?" and selected next. A tap on the slot shows the When cards
++  first, since a rule reads When, then Do.
++- **The sentences** come from `design/capabilities.md` ("In her words") and are kept in the
++  card list in code (`CardCatalogue`), one per card, with one per section, per way a block
++  runs, for on/off and for "otherwise". A test checks that every card has one.
++
++### A rule's settings
++
++With a whole rule selected, the right side shows, each in words with a sentence:
++
++- **On or off**, the same toggle as on the rule.
++- **Otherwise:** "joined to the rule above" or "not joined". The first rule of a block cannot
++  be joined; it says "The first rule of a block has nothing above it to join." A rule that
++  becomes first in its block by a move keeps its switch, but nothing joins until a rule that
++  runs is above it again in the same block (as today, `ADR-0025`).
++- **Move:** up and down arrows. They cross block edges: moving the first rule of block 2 up
++  puts it at the end of block 1. "Move to block" lists the blocks by number and how each
++  runs.
++- **Remove:** the bin.
++
++### A block's settings
++
++With a block's head selected, the right side shows:
++
++- **How it runs:** three large buttons, each a picture and words: "Once", "Repeat N times",
++  "Repeat until stuck", each with its sentence. The chosen one is filled and marked "chosen".
++- **The count**, only for "Repeat N times": the number grid of section 4, 2 to 20, starting
++  at 2.
++- **Move** the block up or down, with its rules.
++- **Remove:** the bin takes the block and its rules. The note says "Block 2 and its 3 rules
++  are gone. Undo brings them back." The last block cannot be removed: its bin empties it
++  instead, and it runs once.
++
++Moving a rule out leaves an empty block where it was; an empty block stays until removed.
++
++### How Go runs the blocks
++
++- **One Go runs the blocks in order, top to bottom.** "Once" runs its rules one pass;
++  "Repeat N times", N passes; "Repeat until stuck", passes until one changes nothing (a move,
++  a chalk mark or a turn, `ADR-0042`), at most the round limit (`config/program.tres`, 500),
++  counted per block.
++- **At the round limit the block ends and the next block runs,** as a `while` loop ends in
++  Python when `hero.stuck()` says yes at the limit. The note of `ADR-0024` shows; when the Go
++  ends, the waiting Gos are dropped and a held Space stops, as today. Ending the whole Go
++  instead would need hidden state in the hero library that her code does not show
++  (`ADR-0044`). A stored case has a block that hits the limit and a next block that moves.
++- **`hero.stuck()` belongs to its block:** false before the block's first pass, then whether
++  the last pass of this block changed nothing. A block that runs after another starts
++  fresh.
++- **Reaching the goal ends the Go;** later blocks do not run.
++- **Esc** stops the Go after the pass playing now; later blocks do not run. The queue of Gos
++  stays a control (`ADR-0021`): each waiting Go runs the whole program, and a Go that changed
++  nothing drops the waiting ones.
++- **A block whose rules cannot run** still counts: "once" does nothing, an "until stuck" block
++  is stuck after its first pass, a ×N block runs N empty passes. Each pass plays back as a
++  step of its own and Esc can stop between them, as today (`ADR-0021`).
++- **Each block's start is an event** (`block_started`: its number from 1, how it runs, its
++  count), before its first `pass_started`, in a program of two or more blocks; a program of
++  one block keeps today's events. Passes count from 1 inside their block.
++- **"Otherwise" chains stay inside a block** (`ADR-0043` point 5): a rule joins only a rule
++  that runs above it in the same block.
++
++### What the code shows
++
++A program of one block reads exactly as today, so her first rungs do not change and the
++stored cases keep their text. With two or more blocks, each block opens with a comment, and
++only loops indent:
++
++```python
++# Go runs these blocks in order, top to bottom.
++# block 1: repeat until stuck
++while not hero.stuck():
++    if hero.wall_left():
++        hero.turn_right()
++# block 2: repeat until stuck
++while not hero.stuck():
++    if hero.wall_right():
++        hero.step()
++```
++
++An empty block is `# block 2: empty` when it runs once, and `pass` inside its loop line
++otherwise. Both hero libraries let `hero.stuck()` start counting again once it has said yes,
++so a second `while` loop starts fresh, as in the game. The stored cases gain the program
++above on its maze (`design/curriculum.md`, Blocks one after another), the same two rules in
++one block, a block after the goal, an empty block, and a block at the round limit.
++
++### Where she meets blocks
++
++A program of a single block that runs once, on a maze whose card list has no loop card,
++shows that block without a head and no "+ new block": it looks like a plain list of rules
++(her first rung). In every other case the blocks keep their heads and their edges, so a
++kept program never changes which rules chain (`ADR-0025`). The head offers only the ways to
++run that the maze allows, and "+ new block" shows when it allows any loop card. Locks apply
++per block: a block whose loop card the maze does not allow runs once, with section 5's
++note and comment on that block. In owner mode (section 5) every maze allows them all.
++
++### Saved programs (the owner, `ADR-0044`)
++
++- **The current program** is kept as today, saved on every change
++  (`user://programs/current.json`), with the id of the saved program it came from, or none.
++  Its name is always read from that saved file, so a rename shows at once. If that file is
++  gone, the current program is "not saved" and keeps no id. Undo brings back the id with the
++  program, so undoing a load puts back where the program came from.
++- **"Programs"** shows the saved programs, sorted by name, each with "Load", "Rename" and the
++  bin. At the top: "Save as new", and "Save" when the current program came from a saved one
++  and has changed. "Save" writes to the file of that id, never to one found by name.
++- **"Save as new"** opens a name field filled with "Program N", the first number not in use.
++  She can keep it or type over it. A name is 1 to 30 characters after trimming spaces; a
++  name already used is refused with "There is already a program called Fox." Rename follows
++  the same rules.
++- **"Load"** replaces the current program, and undo brings the old one back. Loading never
++  changes a saved file.
++- **The bin** moves the file to `user://programs/removed/`, where the owner can get it back
++  by hand; the list says "Removed. It is kept in the removed folder."
++- **Files:** `user://programs/saved/<id>.json`, one per program, the id random. Names are free
++  text, so they stay on the device: telemetry and run logs never record them (`ADR-0003`).
++- **Version 2** of the file: `version`, `name` (may be empty), `saved_id` (the saved
++  program's id, in its own file and in the current file it came from; else empty), and
++  `blocks`, each with `runs`
++  (`once`, `times` or `until_stuck`), `count` (2 to 20 for `times`, else 0) and `rules` (as in
++  version 1). Version 1 reads as one block. Every rule the file had stays where it was. Only
++  version 2 is written. A test pins the fields, as today.
++
++### Esc on the editor screen
++
++One job per press, in this order: stop a test Go that plays (block 4.21f); cancel a name
++being typed, which keeps the old name; close the explanation box; close the saved programs;
++let go of the selection; else nothing. Esc never leaves the screen: "Done" does. A test
++checks each state.
++
++### Undo
++
++Every program edit is undoable, as today, up to 20: a card in or out, on/off, otherwise,
++moves, a block added, removed, moved or changed, and a load. Saving, renaming and removing a
++saved program are not program edits and are not undone.
++
++### Telemetry
++
++`rules_changed` gains a `blocks` field and is sent on every change to what runs, block
++edits, a load and an undo included. The fields are defined in `design/telemetry.md`, the one
++home for them. `block_started` is a run event, kept in the run logs and not sent.
++
++### The Test tab (block 4.21f, `ADR-0045`)
++
++*(Replaces the first design of the test maze, 2026-12-19: a small plain maze of its own.)*
++
++- **Where.** With nothing selected, the right side has two tabs, "Code" and "Test". A "Test"
++  button in the top bar lets go of the selection and opens the tab. The right side remembers
++  the tab: after an edit lets go of the selection, it comes back to the tab last shown, so
++  she can edit on the left and test on the right in turn.
++- **Which maze.** The maze she came from, the same level, seed, size and difficulty, drawn to
++  fit the tab, from the top, in the maze's own look. "New maze" builds a fresh random maze of
++  the same size and difficulty for the test only, from a seed of its own; it is greyed where
++  the maze lab's "New maze" is (a hand-made level, or one that fixes its seed). "Restart"
++  puts the test hero back on the start.
++- **A play of its own.** The test has its own hero, chalk, crumbs and dice, a fresh attempt
++  from the maze's start with the maze's seed, wherever the real hero stands. It lasts while
++  the screen is open, across edits and tab changes; "Restart" resets all of it; "Done"
++  drops it. The maze's attempt, hero, chalk and dice are left as they were, and "Done" goes
++  back to them unchanged.
++- **Go.** "Go" runs the current program once, as Go does on the maze: block by block, pass
++  by pass, at the game's speed. The cards on the left show the pointer and yes, no, skipped
++  or too late; the block heads count their passes. One Go at a time: the test keeps no queue
++  of Gos (`ADR-0021`'s queue is a control of the maze). While it plays, editing, undo,
++  "Done", "Programs", "Test", the tabs and "New maze" wait; Esc stops it after the pass
++  playing now. A Go that changed nothing says "Nothing changed."
++- **The exit.** The note says "The test hero reached the exit." No honey, no bear, no map.
++- **Records.** A test run is recorded nowhere: no telemetry event and no run log
++  (`design/telemetry.md`, Test runs). Edits made on the screen are recorded as edits are.
++- **Later.** Mazes made for one card or block (a corridor of turns for the facing cards)
++  come with the teaching ladder (4.1x) and programs at scale (4.30), as another choice here.
++
++### The program beside the maze (`ADR-0045`)
++
++- **One layout.** The column beside the maze; the Workshop layout and its switch go.
++- **The program's name.** A row under the panel's header reads "Program: Fox", "Program: Fox
++  · changed" or "Program: not saved", the same words as the editor's top bar, kept in step
++  after every edit, save, rename, load and switch.
++- **Switch.** A "Switch" button on that row lists the saved programs by name; choosing one
++  loads it as "Load" does on the editor screen, through its undo, with nothing asked. The
++  note says "Switched. To go back, open Edit rules and press undo." Undo lives in memory: it
++  covers this session's last 20 edits, and a switch's unsaved program is gone once the game
++  closes. Keys 1 to 9 and the switches beside the rules go through the same undo. Esc closes
++  the list. With no saved programs the button is greyed, and reads "Switch (none saved)".
++- **A long name.** The name is shortened with "…"; "changed" stands apart and always shows.
++- **Editing stays on the editor screen.** The panel shows the program, switches rules on and
++  off (keys 1 to 9 too), switches programs, and runs Go.
++
+ ## UX checklist
+ 
+ Every capability block closes with these checks on its screens (`ADR-0040`). Each says how
+@@ -274,23 +567,31 @@ checks prove what the screen shows and does; whether she understands it is for p
+ 
+ | # | Check | How | Heuristic, source |
+ |---|---|---|---|
+-| U1 | Every new card is reached by its tab, then the card, scrolling the drawer if needed | auto | 6 Recognition |
+-| U2 | The card sits in the drawer and section of its role and family (section 1), and older cards kept their relative order | auto | 4 Consistency |
++| U1 | Every new card is reached by selecting a half of its role, then the card, scrolling the choices if needed (superseded 2026-12-19: by its tab) | auto | 6 Recognition |
++| U2 | The card sits in the section of its role and family (section 1) among the choices, and older cards kept their relative order | auto | 4 Consistency |
+ | U3 | Every edit the block adds can be made by tap alone; dragging is never the only way | auto | 7 Flexibility; Inkpen 2001; `ADR-0023` |
+ | U4 | Every target is at least 44 by 44; cards at least 76 high | auto | WCAG 2.5.5; NN/g 2 cm |
+ | U5 | The screen reads in greyscale: role by shape, state by a word or a mark, never colour alone; controls at 3:1 contrast | look | WCAG 1.4.1, 1.4.11; `visual-language.md` principle 4 |
+-| U6 | In Column edit mode at least five rules show without scrolling | auto | 8 Minimalist design |
++| U6 | On the editor screen, a program of two blocks with seven rules, none joined, shows both heads, all seven rules and block 1's "+ new rule" slot without scrolling; with five of them joined, at least six rules show (superseded 2026-12-19: five rules in Column edit mode) | auto | 8 Minimalist design |
+ | U7 | Nothing is cut off at the column's right edge in any view | auto (the width test of 2026-12-07) | 8 |
+-| U8 | The card shows in all four views and the drawer; the hero library check has a case that uses it, at each end of its value's range | auto | 4 Consistency; `ADR-0031` |
++| U8 | The card shows in the four play views (Pictures, Symbols, Words, Code), among the choices and in its explanation, with its sentence; the hero library check has a case that uses it, at each end of its value's range | auto | 4 Consistency; `ADR-0031` |
+ | U9 | A value is set without typing; the picker shows only allowed values; the card starts with one, except a Compare card's sensor slot, which starts empty and keeps the rule from running | auto | 5 Error prevention; ScratchJr |
+ | U10 | Undo takes back each edit the block adds | auto | 3 User control |
+ | U11 | During a Go, a rule's card shows "yes", "no", "skipped" or "too late"; an unfinished or locked rule shows "not finished" or "locked" and is never checked; a switched-off rule shows "off"; a loop head shows "left: N" or "round N" | look | 1 Visibility of status |
+-| U12 | A new card carries the "new" badge until first placed (hers) or seen (the owner's) | auto | 1 Visibility |
++| U12 | A new card carries the "new" badge until first placed (hers) or, for the owner's, until a half of its role is selected and its card shows among the choices | auto | 1 Visibility |
+ | U13 | The words on screen are the Word column of the vocabulary in `design/visual-language.md`, the authority for display words; `capabilities.md`'s "In her words" says what a card means | auto | 2 Match the real world |
+ | U14 | A wrong program shows on the board (a bump, a card that says "no"), never as an error message | look | 9 Recover from errors; `design/curriculum.md` |
+ | U15 | The help line names what to do next, tap first | look | 10 Help |
+ | U16 | Esc stops a playing Go before it closes anything | auto | 3 User control; `ADR-0021` |
+ | U17 | The owner played it, or the block says the owner's play is still to come | record | core-rule 11 |
++| U18 | A selected half shows only the cards that fit it, by section, each section with its sentence | auto | 8 Minimalist design; `ADR-0043` |
++| U19 | At most one thing is selected, with the heavy frame; tapping it again, tapping empty space and Esc each let it go | auto | 3 User control; `ADR-0043` |
++| U20 | A tap on a card shows its explanation and places nothing; a second tap or "Put it in" places it; dragging places at once | auto | 5 Error prevention; `ADR-0044` |
++| U21 | On and off read as words, and differ in greyscale | auto and look | 2 Match the real world; `ADR-0043` |
++| U22 | Each block's head says in words how it runs; every block edit is undone by undo | auto | 1 Visibility; 3 User control |
++| U23 | A saved program loads back the same, by name; a version-1 file reads as one block | auto | 3 User control |
++| U24 | The Test tab runs the program on its own copy of the maze: the maze's hero, chalk and attempt are unchanged after it | auto | 3 User control; `ADR-0045` |
++| U25 | The panel names the program as the editor does, and "Switch" loads a saved program that undo can take back | auto | 1 Visibility; 3 User control; `ADR-0045` |
+ 
+ A failed check is fixed in the block, or recorded in the block's play-check record with a
+ reason and a follow-up block.
+@@ -306,6 +607,12 @@ None of these is settled until she plays (core-rule 11):
+ - Does the "?" half tell her what is missing? Does "locked" make sense to her?
+ - Does she read the loop bracket as "these cards, again"?
+ - Does she understand each card's words without help?
++- On the editor screen (block 4.21d): does she know what she has selected, and let it go
++  when she means to? Does she read the explanation, or tap twice without looking? Does the
++  second tap annoy her, or the owner?
++- Does she read blocks as "first this, then that"? Does she choose how a block runs before
++  or after filling it?
++- Does she save and load programs, and find hers again by name?
+ 
+ ## Build
+ 
+@@ -316,3 +623,10 @@ Two blocks, before the first capability (`_meta/plans/bootstrap.md`):
+   the code. Sections 1, 2, 3 and 6; the Repeat count keeps "−" and "+".
+ - **4.21b** Values on cards (the Repeat count first), the maze's list of cards, locked
+   cards, the two "new" lists and the save version. Sections 4 and 5.
++
++After the owner's play, two more (block 4.21d):
++
++- **4.21e** The editor screen and repeat blocks: the screen, selection, explanations,
++  on/off in words, blocks in the core, the code, both hero libraries, the stored cases,
++  `ProgramStore` version 2 and saved programs, telemetry's `blocks`. Checks U1 to U23.
++- **4.21f** The test maze on the editor screen.
+diff --git a/design/telemetry.md b/design/telemetry.md
+index 51e79f4..b925a77 100644
+--- a/design/telemetry.md
++++ b/design/telemetry.md
+@@ -89,7 +89,7 @@ Optional, for debugging: `build_sha` (short commit), `content_version` (level pa
+ |---|---|---|
+ | `manual_move` | Every arrow-key move attempt | `level_id`, `attempt_id`, `sequence_index`, `direction`: `up`, `down`, `left`, `right`; `outcome`: `moved`, `blocked`; `position_before` and `position_after` as `{x, y}`; `blocked_reason`: `wall`, `bounds`, `rule`, `unknown` |
+ 
+-| `auto_move` | Every move a rule makes during a Go (`ADR-0013`), with no key press | The same fields as `manual_move` |
++| `auto_move` | Every move a rule makes during a Go (`ADR-0013`), with no key press; never a move of the editor's Test tab (Test runs, below) | The same fields as `manual_move` |
+ 
+ Since block 4.1k the core's stream also holds `rule_checked` events (one per rule checked
+ during a Go, `ADR-0015`), and a rule's `move` and `chalk_marked` events carry the rule's
+@@ -97,7 +97,7 @@ number in `rule`. `auto_move` is still sent as above; what is not sent is the
+ `rule_checked` events and the `rule` field: no question in "What it must answer" needs
+ them yet. Adding them is a change to this list. The same holds for `pass_started` (one per
+ pass of a loop run, `ADR-0021`, `ADR-0024`) `loop_limit_reached` (a "repeat until
+-stuck" run stopped at the round limit, `ADR-0024`) and `rule_skipped` (a rule in an
++stuck" run stopped at the round limit, `ADR-0024`), `block_started` (a block of the program begins, `ADR-0044`) and `rule_skipped` (a rule in an
+ "otherwise" chain not checked, `ADR-0025`).
+ 
+ Both positions are sent so a run can be rebuilt even when an event is lost.
+@@ -132,7 +132,7 @@ it must answer" when its feature is built. Recorder: `record_mode_enter`,
+ 
+ | Event | When | Fields |
+ |---|---|---|
+-| `rules_changed` | The player switches, edits, adds, removes or reorders a rule, or changes a loop card or an "otherwise" switch | `rules`: the rules that run, in order (switched on and finished; a rule with an empty half is left out, `ADR-0041`), as `condition->action` names from the fixed lists; `otherwise`: for each of them, whether it continues a chain (`ADR-0025`); `loop`: `none`, `repeat` or `until_stuck`; `repeat_count`: N for Repeat ×N, else 0 (push review, 2026-12-08) |
++| `rules_changed` | The player switches, edits, adds, removes or reorders a rule, or changes a loop card or an "otherwise" switch; from block 4.21e, any change to what runs, block edits, loading a saved program and undo included (`ADR-0044`) | `rules`: the rules that run, in order (switched on and finished; a rule with an empty half is left out, `ADR-0041`), as `condition->action` names from the fixed lists; `otherwise`: for each of them, whether it continues a chain (`ADR-0025`); `loop`: `none`, `repeat` or `until_stuck`; `repeat_count`: N for Repeat ×N, else 0 (push review, 2026-12-08). From block 4.21e (`ADR-0044`), `blocks`, on every event from that build and absent only in older records: one entry per block of the program, its `runs` (`once`, `times`, `until_stuck`), `count` (N or 0) and `rules` (how many of the rules that run are in it), all describing what runs once locks apply; with two or more blocks `loop` is `blocks` and `repeat_count` 0, with one both keep their meaning. A record over the sink's size limit is still dropped, never the program |
+ | `log_cell_opened` | The player taps a cell in the log strip to see its details (`ADR-0027`, block 4.1p) | `kind`: `move`, `bump`, `chalk`, `goal`, `go`, `turn_left` or `turn_right` (block 4.25); `cause`: `key`, `rule` or `none`. Nothing else: no rule content, no position |
+ 
+ ### Errors
+@@ -156,6 +156,13 @@ it must answer" when its feature is built. Recorder: `record_mode_enter`,
+ - Never reuse an enum value with a different meaning.
+ - A breaking change bumps `schema_version`, and both versions are read during the move.
+ 
++## Test runs (`ADR-0045`)
++
++The editor screen's Test tab runs the program on a play of its own. Nothing of it is
++recorded: no `level_start`, move, `level_win` or `level_fail`, and no run log. It never
++starts, ends or changes the maze's attempt. Edits made on the screen still send
++`rules_changed`.
++
+ ## Run logs (block 4.29)
+ 
+ Apart from telemetry, the game keeps one local file per run, `user://runs/run-<id>.jsonl`,
+diff --git a/design/visual-language.md b/design/visual-language.md
+index 8d14375..7a067bd 100644
+--- a/design/visual-language.md
++++ b/design/visual-language.md
+@@ -86,7 +86,14 @@ first draft's shorter words were never built.
+ | Repeat until stuck | The same bracket; on its head the circle of arrow and "stuck?" | Bracket | "until stuck" | `while not hero.stuck():` |
+ | Otherwise | A tag joined by two short lines to the card above | Tag (joining) | "otherwise" | `elif` |
+ | An unfinished half | A dashed outline with "?" | The half's own shape | "not finished" | `# rule N: not finished` |
+-| The card box's tabs | Three buttons over the drawer: When, Do, Repeat & join | Button | "When", "Do", "Repeat & join" | — |
++| The card box's tabs (superseded by block 4.21e, `ADR-0044`: a selected half offers its cards) | Three buttons over the drawer: When, Do, Repeat & join | Button | "When", "Do", "Repeat & join" | — |
++| A block (block 4.21e, `ADR-0044`) | A frame round its rules, its head on top saying how it runs | Bracket (holding) | "once", "repeat 4 times", "repeat until stuck" | `# block 2: …`, then nothing, `for`, or `while` |
++| On and off (`ADR-0043`) | A pill: filled for on, an outline for off | Pill (switch) | "on", "off" | (a switched-off rule is left out) |
++| The selection | A 4-pixel frame with a filled tab in its top-left corner | Frame | — | — |
++| A card being looked at | A dashed outline; the explanation box above the cards | The card's own shape | "Put it in" | the card's code line |
++| A chosen way to run or count | Filled, with "(chosen)" | Pill | "chosen" | — |
++| New block | A full-width button under the last block | Button | "+ new block" | — |
++| Saved programs | A list: name, "Load", "Rename", bin | Button | "Programs", "Save as new", "Save" | — |
+ | Edit buttons | Up and down arrows, a bin, a broken link (unjoin), a curved arrow (undo) | Icon | "up", "down", "bin", "unjoin", "undo" | — |
+ | The bear's map | A rolled paper map | Item | "map" | (the route) |
+ | Cut a detour | Scissors over a loop of path | Tool | "cut" | (an edit) |

@@ -1,0 +1,732 @@
+diff --git a/game/src/views/ui/card_box.gd b/game/src/views/ui/card_box.gd
+deleted file mode 100644
+index a8717f6..0000000
+--- a/game/src/views/ui/card_box.gd
++++ /dev/null
+@@ -1,270 +0,0 @@
+-extends VBoxContainer
+-class_name CardBox
+-## The card box of the rule editor (`ADR-0041`, `design/rule-editor.md` section 1): a row
+-## of three tabs, When, Do and Repeat & join, each opening a drawer of its cards in
+-## sections. In Column the drawer floats beside the panel over the maze and stays open
+-## until closed; in Workshop it sits beside the rules and is always open. Cards are
+-## dragged out, or tapped and then placed: the panel decides where.
+-
+-## A card was tapped: its role (`Card.ROLE_*`) and key.
+-signal card_tapped(role: String, key: String)
+-## The drawer opened or closed; `role` is "" when closed.
+-signal drawer_changed(role: String)
+-## A drawer opened with cards marked "new" in it: they count as seen.
+-signal cards_seen(keys: Array[String])
+-
+-## Narrow enough that the tabs and the drawer fit beside the rules in Workshop; a long
+-## word wraps to a second line.
+-const TAB_SIZE := Vector2(76, 52)
+-const DRAWER_WIDTH := 300.0
+-## The drawer's frame and margins round its list, top and bottom together.
+-const DRAWER_PADDING := 24.0
+-const SECTION_FONT_SIZE := 15
+-const TAB_FONT_SIZE := 15
+-
+-var _catalogue := CardCatalogue.new()
+-var _tabs := {}
+-## The drawer: a panel of sections; floats in Column (`top_level`), sits in place in
+-## Workshop.
+-var _drawer: PanelContainer
+-var _drawer_list: VBoxContainer
+-var _open_role := ""
+-var _floating := true
+-var _view := RuleCard.VIEW_PICTURES
+-## The pieces now in the drawer, by key.
+-var _pieces := {}
+-var _held_key := ""
+-## Cards marked "new" (`ADR-0041` section 5). A tab keeps its badge until its drawer opens;
+-## the cards keep theirs while that drawer stays open, so they can be found in it.
+-var _new_cards: Array[String] = []
+-var _shown_new: Array[String] = []
+-var _tab_badges := {}
+-## The row of tabs; the undo button sits at its end.
+-var tab_row: HBoxContainer
+-
+-
+-func _init() -> void:
+-	tab_row = HBoxContainer.new()
+-	tab_row.add_theme_constant_override("separation", 4)
+-	var group := ButtonGroup.new()
+-	group.allow_unpress = true
+-	for role in Card.ROLES:
+-		var tab := Button.new()
+-		tab.text = CardCatalogue.ROLE_WORDS[role]
+-		tab.toggle_mode = true
+-		tab.button_group = group
+-		tab.focus_mode = Control.FOCUS_NONE
+-		tab.custom_minimum_size = TAB_SIZE
+-		tab.add_theme_font_size_override("font_size", TAB_FONT_SIZE)
+-		tab.autowrap_mode = TextServer.AUTOWRAP_WORD
+-		tab.pressed.connect(_on_tab_pressed.bind(role))
+-		tab_row.add_child(tab)
+-		_tabs[role] = tab
+-		var badge := NewBadge.new()
+-		badge.visible = false
+-		tab.add_child(badge)
+-		_tab_badges[role] = badge
+-	add_child(tab_row)
+-	_drawer = PanelContainer.new()
+-	var style := StyleBoxFlat.new()
+-	style.bg_color = Color(0.22, 0.22, 0.26)
+-	style.set_border_width_all(3)
+-	style.border_color = RuleCard.PAPER
+-	style.set_content_margin_all(8)
+-	_drawer.add_theme_stylebox_override("panel", style)
+-	var scroll := ScrollContainer.new()
+-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+-	_drawer_list = VBoxContainer.new()
+-	_drawer_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+-	scroll.add_child(_drawer_list)
+-	_drawer.add_child(scroll)
+-	_drawer.visible = false
+-	_drawer.top_level = true
+-	add_child(_drawer)
+-
+-
+-## In Column the drawer floats beside the panel (`floating`); in Workshop it sits in this
+-## box under the tabs and is always open.
+-func set_floating(floating: bool) -> void:
+-	_floating = floating
+-	_drawer.top_level = floating
+-	# In place, the box and its drawer take the height beside the rules.
+-	var vertical := Control.SIZE_EXPAND_FILL if not floating else Control.SIZE_SHRINK_BEGIN
+-	_drawer.size_flags_vertical = vertical
+-	size_flags_vertical = vertical
+-	if not floating and _open_role == "":
+-		open(Card.ROLE_WHEN)
+-	_place_drawer()
+-
+-
+-func is_floating() -> bool:
+-	return _floating
+-
+-
+-## Opens the drawer of `role`, or closes it with "".
+-func open(role: String) -> void:
+-	if role == "" and not _floating:
+-		return
+-	_open_role = role
+-	for key in _tabs:
+-		_tabs[key].set_pressed_no_signal(key == role)
+-	_shown_new = _new_in(role)
+-	if not _shown_new.is_empty():
+-		for key in _shown_new:
+-			_new_cards.erase(key)
+-		_refresh_tab_badges()
+-		cards_seen.emit(_shown_new.duplicate())
+-	_fill()
+-	_drawer.visible = role != ""
+-	_place_drawer()
+-	# The new cards have their sizes only after a frame.
+-	_place_drawer.call_deferred()
+-	drawer_changed.emit(role)
+-
+-
+-func close() -> void:
+-	open("")
+-
+-
+-func get_open_role() -> String:
+-	return _open_role
+-
+-
+-func is_drawer_open() -> bool:
+-	return _drawer.visible
+-
+-
+-func get_drawer() -> Control:
+-	return _drawer
+-
+-
+-func get_tab(role: String) -> Button:
+-	return _tabs[role]
+-
+-
+-func set_view(view: String) -> void:
+-	_view = view
+-	for piece in _pieces.values():
+-		piece.set_view(view)
+-
+-
+-## Marks the tapped card with the heavy frame and fades the others; "" clears it.
+-func set_held(key: String) -> void:
+-	_held_key = key
+-	for piece_key in _pieces:
+-		var piece: Control = _pieces[piece_key]
+-		var chosen: bool = piece_key == key
+-		piece.set_pointed(chosen)
+-		piece.modulate.a = 1.0 if key == "" or chosen else 0.35
+-
+-
+-## The pieces in the open drawer, in order.
+-func get_pieces() -> Array[Control]:
+-	var pieces: Array[Control] = []
+-	for piece in _pieces.values():
+-		pieces.append(piece)
+-	return pieces
+-
+-
+-func get_piece(key: String) -> Control:
+-	return _pieces.get(key)
+-
+-
+-## Marks `keys` "new"; the open drawer's cards keep the marks they show.
+-func set_new_cards(keys: Array[String]) -> void:
+-	_new_cards = keys.duplicate()
+-	_refresh_tab_badges()
+-
+-
+-## Whether `key`'s card shows the "new" badge in the open drawer.
+-func shows_new(key: String) -> bool:
+-	return _pieces.has(key) and _shown_new.has(key)
+-
+-
+-## Whether `role`'s tab shows the "new" badge.
+-func tab_shows_new(role: String) -> bool:
+-	return _tab_badges[role].visible
+-
+-
+-func _new_in(role: String) -> Array[String]:
+-	var keys: Array[String] = []
+-	if role == "":
+-		return keys
+-	for card in _catalogue.for_role(role):
+-		if _new_cards.has(card.key):
+-			keys.append(card.key)
+-	return keys
+-
+-
+-func _refresh_tab_badges() -> void:
+-	for role in _tab_badges:
+-		_tab_badges[role].visible = not _new_in(role).is_empty()
+-
+-
+-func _on_tab_pressed(role: String) -> void:
+-	open("" if _open_role == role and _floating else role)
+-
+-
+-## Rebuilds the open drawer: a heading per section, then its cards in a wrapping row.
+-func _fill() -> void:
+-	for child in _drawer_list.get_children():
+-		_drawer_list.remove_child(child)
+-		child.queue_free()
+-	_pieces.clear()
+-	if _open_role == "":
+-		return
+-	for section in _catalogue.sections_for(_open_role):
+-		var heading := Label.new()
+-		heading.text = CardCatalogue.SECTION_WORDS[section]
+-		heading.add_theme_font_size_override("font_size", SECTION_FONT_SIZE)
+-		_drawer_list.add_child(heading)
+-		var row := HFlowContainer.new()
+-		row.add_theme_constant_override("h_separation", 8)
+-		row.add_theme_constant_override("v_separation", 8)
+-		for card in _catalogue.for_role(_open_role):
+-			if card.section != section:
+-				continue
+-			var piece := _make_piece(card)
+-			if _shown_new.has(card.key):
+-				piece.add_child(NewBadge.new())
+-			row.add_child(piece)
+-			_pieces[card.key] = piece
+-		_drawer_list.add_child(row)
+-	set_view(_view)
+-	set_held(_held_key)
+-
+-
+-func _make_piece(card: Card) -> Control:
+-	var piece: Control
+-	match card.role:
+-		Card.ROLE_WHEN:
+-			piece = RulePiece.new(RulePiece.KIND_CONDITION, card.key)
+-		Card.ROLE_DO:
+-			piece = RulePiece.new(RulePiece.KIND_ACTION, card.key)
+-		_:
+-			piece = StructurePiece.new(card.key)
+-	piece.tapped.connect(func(): card_tapped.emit(card.role, card.key))
+-	return piece
+-
+-
+-## Floating, the drawer stands to the left of the panel, top to bottom of it.
+-func _place_drawer() -> void:
+-	if not _floating or not is_inside_tree():
+-		return
+-	var panel := get_parent_control()
+-	while panel != null and not panel is PanelContainer:
+-		panel = panel.get_parent_control()
+-	if panel == null:
+-		return
+-	var rect := panel.get_global_rect()
+-	_drawer.global_position = Vector2(rect.position.x - DRAWER_WIDTH - 8, rect.position.y)
+-	# As tall as its cards, never taller than the panel: it covers no more of the maze than
+-	# it needs, and scrolls when the cards do not fit.
+-	var content := _drawer_list.get_combined_minimum_size().y + DRAWER_PADDING
+-	_drawer.size = Vector2(DRAWER_WIDTH, minf(content, rect.size.y))
+-
+-
+-func _notification(what: int) -> void:
+-	if what == NOTIFICATION_RESIZED or what == NOTIFICATION_ENTER_TREE:
+-		_place_drawer.call_deferred()
+diff --git a/game/src/views/ui/card_box.gd.uid b/game/src/views/ui/card_box.gd.uid
+deleted file mode 100644
+index c5c98e1..0000000
+--- a/game/src/views/ui/card_box.gd.uid
++++ /dev/null
+@@ -1 +0,0 @@
+-uid://b3x7torovn64a
+diff --git a/game/src/views/ui/loop_head.gd b/game/src/views/ui/loop_head.gd
+deleted file mode 100644
+index ad099fd..0000000
+--- a/game/src/views/ui/loop_head.gd
++++ /dev/null
+@@ -1,64 +0,0 @@
+-extends HBoxContainer
+-class_name LoopHead
+-## The head of the loop bracket (`ADR-0041`): the loop's words and count, and while editing
+-## "−", "+" and a bin. Dragged, it carries the loop to the bin; a loop card dropped on it
+-## swaps the loop.
+-
+-signal structure_dropped(key: String)
+-## A click that was not the start of a drag: a chosen loop card can be put here.
+-signal tapped
+-
+-var label: Label
+-## True while editing: only then can the head be dragged.
+-var editing := false
+-var _dragged := false
+-
+-
+-func _init() -> void:
+-	label = Label.new()
+-	label.add_theme_font_size_override("font_size", 20)
+-	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+-	# A long count note ("Repeat ×20   left: 19") must never widen the column.
+-	label.clip_text = true
+-	label.custom_minimum_size = Vector2(60, 0)
+-	label.mouse_filter = Control.MOUSE_FILTER_PASS
+-	add_child(label)
+-	mouse_filter = Control.MOUSE_FILTER_STOP
+-
+-
+-func _get_drag_data(_at_position: Vector2) -> Variant:
+-	if not editing:
+-		return null
+-	var preview := Label.new()
+-	preview.text = label.text
+-	preview.add_theme_font_size_override("font_size", 20)
+-	set_drag_preview(preview)
+-	return {"loop": true}
+-
+-
+-func _can_drop_data(_at_position: Vector2, data: Variant) -> bool:
+-	return (
+-		editing
+-		and data is Dictionary
+-		and data.has("structure")
+-		and NewRuleSlot.LOOPS.has(data["structure"])
+-	)
+-
+-
+-func _drop_data(_at_position: Vector2, data: Variant) -> void:
+-	structure_dropped.emit(data["structure"])
+-
+-
+-func _gui_input(event: InputEvent) -> void:
+-	if not (event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT):
+-		return
+-	if event.pressed:
+-		_dragged = false
+-		return
+-	if not _dragged:
+-		tapped.emit()
+-
+-
+-func _notification(what: int) -> void:
+-	if what == NOTIFICATION_DRAG_BEGIN:
+-		_dragged = true
+diff --git a/game/src/views/ui/loop_head.gd.uid b/game/src/views/ui/loop_head.gd.uid
+deleted file mode 100644
+index 282a674..0000000
+--- a/game/src/views/ui/loop_head.gd.uid
++++ /dev/null
+@@ -1 +0,0 @@
+-uid://dn425g7fw8kvw
+diff --git a/game/src/views/ui/number_picker.gd b/game/src/views/ui/number_picker.gd
+deleted file mode 100644
+index 209b176..0000000
+--- a/game/src/views/ui/number_picker.gd
++++ /dev/null
+@@ -1,65 +0,0 @@
+-extends PanelContainer
+-class_name NumberPicker
+-## The picker a value chip opens (`ADR-0041`): one big button per allowed number in a grid,
+-## the chosen one pressed. It floats under its chip, over whatever is there, and closes on
+-## a pick, on a second tap of the chip, or on Esc when no Go plays.
+-
+-signal picked(value: int)
+-
+-const COLUMNS := 5
+-const BUTTON_SIDE := 48.0
+-const FONT_SIZE := 18
+-
+-var _grid: GridContainer
+-var _buttons := {}
+-
+-
+-func _init() -> void:
+-	top_level = true
+-	visible = false
+-	var style := StyleBoxFlat.new()
+-	style.bg_color = Color(0.22, 0.22, 0.26)
+-	style.set_border_width_all(3)
+-	style.border_color = RuleCard.PAPER
+-	style.set_content_margin_all(6)
+-	add_theme_stylebox_override("panel", style)
+-	_grid = GridContainer.new()
+-	_grid.columns = COLUMNS
+-	add_child(_grid)
+-
+-
+-## Fills the grid with `values`, marks `current`, and shows it under `below`.
+-func show_values(values: Array[int], current: int, below: Rect2) -> void:
+-	for child in _grid.get_children():
+-		_grid.remove_child(child)
+-		child.queue_free()
+-	_buttons.clear()
+-	for value in values:
+-		var button := Button.new()
+-		button.text = str(value)
+-		button.toggle_mode = true
+-		button.button_pressed = value == current
+-		button.focus_mode = Control.FOCUS_NONE
+-		button.custom_minimum_size = Vector2(BUTTON_SIDE, BUTTON_SIDE)
+-		button.add_theme_font_size_override("font_size", FONT_SIZE)
+-		button.pressed.connect(func(): picked.emit(value))
+-		_grid.add_child(button)
+-		_buttons[value] = button
+-	reset_size()
+-	var width := get_combined_minimum_size().x
+-	# Under the chip, right edges aligned, so it never runs off the right of the screen.
+-	global_position = Vector2(below.end.x - width, below.end.y + 4)
+-	visible = true
+-
+-
+-## The button for `value`, or null.
+-func get_button(value: int) -> Button:
+-	return _buttons.get(value)
+-
+-
+-## The numbers it offers, in order.
+-func get_values() -> Array[int]:
+-	var values: Array[int] = []
+-	for value in _buttons:
+-		values.append(value)
+-	return values
+diff --git a/game/src/views/ui/number_picker.gd.uid b/game/src/views/ui/number_picker.gd.uid
+deleted file mode 100644
+index fc19f73..0000000
+--- a/game/src/views/ui/number_picker.gd.uid
++++ /dev/null
+@@ -1 +0,0 @@
+-uid://bp5qd0e2ro7db
+diff --git a/game/src/views/ui/rule_bin.gd b/game/src/views/ui/rule_bin.gd
+deleted file mode 100644
+index b7ea864..0000000
+--- a/game/src/views/ui/rule_bin.gd
++++ /dev/null
+@@ -1,59 +0,0 @@
+-extends Control
+-class_name RuleBin
+-## The bin at the bottom of the rules (`ADR-0041`). It shows only while a rule or the loop's
+-## head is dragged; dropped here, that rule or loop is taken away. Cards from the drawer
+-## are not taken: dropped anywhere they cannot go, they go back to the drawer.
+-
+-signal rule_dropped(index: int)
+-signal loop_dropped
+-
+-const WORD := "bin"
+-const HEIGHT := 56.0
+-
+-
+-func _init() -> void:
+-	custom_minimum_size = Vector2(0, HEIGHT)
+-	mouse_filter = Control.MOUSE_FILTER_STOP
+-	visible = false
+-
+-
+-## Whether a drag carrying `data` may be dropped here.
+-func accepts(data: Variant) -> bool:
+-	return data is Dictionary and (data.has("rule_index") or data.has("loop"))
+-
+-
+-func _can_drop_data(_at_position: Vector2, data: Variant) -> bool:
+-	return accepts(data)
+-
+-
+-func _drop_data(_at_position: Vector2, data: Variant) -> void:
+-	if data.has("rule_index"):
+-		rule_dropped.emit(data["rule_index"])
+-	else:
+-		loop_dropped.emit()
+-
+-
+-func _notification(what: int) -> void:
+-	if what == NOTIFICATION_DRAG_BEGIN and is_inside_tree():
+-		visible = accepts(get_viewport().gui_get_drag_data())
+-	elif what == NOTIFICATION_DRAG_END:
+-		visible = false
+-
+-
+-func _draw() -> void:
+-	var rect := Rect2(Vector2.ZERO, size).grow(-2)
+-	var box := StyleBoxFlat.new()
+-	box.bg_color = RuleCard.PAPER
+-	box.set_corner_radius_all(10)
+-	box.set_border_width_all(3)
+-	box.border_color = RuleCard.INK
+-	draw_style_box(box, rect)
+-	var c := Vector2(size.x * 0.5 - 30, size.y * 0.5)
+-	var r := 14.0
+-	var ink := RuleCard.INK
+-	draw_rect(Rect2(c + Vector2(-r * 0.7, -r * 0.5), Vector2(r * 1.4, r * 1.5)), ink, false, 3.0)
+-	draw_line(c + Vector2(-r, -r * 0.7), c + Vector2(r, -r * 0.7), ink, 3.0)
+-	draw_line(c + Vector2(-r * 0.3, -r), c + Vector2(r * 0.3, -r), ink, 3.0)
+-	draw_string(
+-		ThemeDB.fallback_font, c + Vector2(r + 10, 7), WORD, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, ink
+-	)
+diff --git a/game/src/views/ui/rule_bin.gd.uid b/game/src/views/ui/rule_bin.gd.uid
+deleted file mode 100644
+index 1cfd1da..0000000
+--- a/game/src/views/ui/rule_bin.gd.uid
++++ /dev/null
+@@ -1 +0,0 @@
+-uid://cbgye6mqkx5hq
+diff --git a/game/src/views/ui/structure_piece.gd b/game/src/views/ui/structure_piece.gd
+deleted file mode 100644
+index 881f2ae..0000000
+--- a/game/src/views/ui/structure_piece.gd
++++ /dev/null
+@@ -1,134 +0,0 @@
+-extends Control
+-class_name StructurePiece
+-## A card of the Repeat & join drawer (`ADR-0041`): a loop (Repeat ×N, Repeat until stuck)
+-## drawn as a C-shaped bracket, or "otherwise" drawn as the tag a chained card carries. She
+-## drags it onto the program, or taps it and then a rule.
+-
+-signal tapped
+-
+-## Which structure: `CardCatalogue.STRUCTURE_REPEAT`, `STRUCTURE_UNTIL_STUCK` or
+-## `STRUCTURE_OTHERWISE`.
+-var key: String
+-var view := RuleCard.VIEW_PICTURES
+-var _is_pointed := false
+-var _dragged := false
+-var _catalogue := CardCatalogue.new()
+-
+-
+-func _init(structure_key: String = CardCatalogue.STRUCTURE_REPEAT) -> void:
+-	assert(
+-		_catalogue.card(structure_key).role == Card.ROLE_STRUCTURE,
+-		"%s is not a Repeat & join card" % structure_key
+-	)
+-	key = structure_key
+-	custom_minimum_size = Vector2(96, 76)
+-	mouse_filter = Control.MOUSE_FILTER_STOP
+-
+-
+-func set_view(new_view: String) -> void:
+-	view = new_view
+-	queue_redraw()
+-
+-
+-func set_pointed(pointed: bool) -> void:
+-	_is_pointed = pointed
+-	queue_redraw()
+-
+-
+-## What a drop target receives.
+-func drag_data() -> Dictionary:
+-	return {"structure": key}
+-
+-
+-func _get_drag_data(_at_position: Vector2) -> Variant:
+-	if is_inside_tree():
+-		var preview := StructurePiece.new(key)
+-		preview.set_view(view)
+-		preview.size = custom_minimum_size
+-		set_drag_preview(preview)
+-	return drag_data()
+-
+-
+-func _gui_input(event: InputEvent) -> void:
+-	if not (event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT):
+-		return
+-	if event.pressed:
+-		_dragged = false
+-		accept_event()
+-		return
+-	if not _dragged:
+-		accept_event()
+-		tapped.emit()
+-
+-
+-func _notification(what: int) -> void:
+-	if what == NOTIFICATION_DRAG_BEGIN:
+-		_dragged = true
+-
+-
+-func _draw() -> void:
+-	var rect := Rect2(Vector2.ZERO, size)
+-	var box := StyleBoxFlat.new()
+-	box.bg_color = RuleCard.PAPER
+-	box.set_corner_radius_all(8)
+-	box.set_border_width_all(2)
+-	box.border_color = RuleCard.INK
+-	draw_style_box(box, rect)
+-	var ink := RuleCard.INK
+-	if key == CardCatalogue.STRUCTURE_OTHERWISE:
+-		var tag := Rect2(rect.position + Vector2(8, size.y * 0.5 - 12), Vector2(size.x - 16, 24))
+-		var tag_box := StyleBoxFlat.new()
+-		tag_box.bg_color = RuleCard.PAPER
+-		tag_box.set_corner_radius_all(4)
+-		tag_box.set_border_width_all(2)
+-		tag_box.border_color = ink
+-		draw_style_box(tag_box, tag)
+-		_text("elif" if view == RuleCard.VIEW_CODE else _catalogue.words(key), tag, 14)
+-		# A joint to the card above: two short lines up from the tag.
+-		for dx in [0.3, 0.7]:
+-			draw_line(Vector2(size.x * dx, tag.position.y), Vector2(size.x * dx, 6), ink, 2.0)
+-	else:
+-		# The C-shaped bracket: a head, a bar down the left, a foot.
+-		var head := Rect2(Vector2(10, 8), Vector2(size.x - 20, 22))
+-		draw_rect(head, ink, false, 2.0)
+-		draw_line(Vector2(10, 30), Vector2(10, size.y - 10), ink, 4.0)
+-		draw_line(Vector2(10, size.y - 10), Vector2(size.x * 0.6, size.y - 10), ink, 4.0)
+-		_loop_arrow(Vector2(size.x * 0.55, size.y * 0.62), 12.0, ink)
+-		var label := "×N" if key == CardCatalogue.STRUCTURE_REPEAT else "stuck?"
+-		if view == RuleCard.VIEW_WORDS:
+-			label = _catalogue.words(key)
+-		elif view == RuleCard.VIEW_CODE:
+-			label = "for" if key == CardCatalogue.STRUCTURE_REPEAT else "while"
+-		_text(label, head, 14)
+-	if _is_pointed:
+-		var frame := StyleBoxFlat.new()
+-		frame.draw_center = false
+-		frame.set_corner_radius_all(10)
+-		frame.set_border_width_all(4)
+-		frame.border_color = ink
+-		draw_style_box(frame, rect.grow(-1))
+-
+-
+-## A circle of arrow: the loop's sign, the same on the card and the bracket's head.
+-func _loop_arrow(centre: Vector2, radius: float, color: Color) -> void:
+-	draw_arc(centre, radius, -PI * 0.2, PI * 1.5, 16, color, 3.0)
+-	var tip := centre + Vector2(cos(-PI * 0.2), sin(-PI * 0.2)) * radius
+-	draw_line(tip, tip + Vector2(-7, -3), color, 3.0)
+-	draw_line(tip, tip + Vector2(1, 7), color, 3.0)
+-
+-
+-func _text(text: String, rect: Rect2, font_size: int) -> void:
+-	var font := ThemeDB.fallback_font
+-	var width := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+-	draw_string(
+-		font,
+-		Vector2(
+-			rect.position.x + maxf((rect.size.x - width) * 0.5, 2.0),
+-			rect.get_center().y + font_size * 0.35
+-		),
+-		text,
+-		HORIZONTAL_ALIGNMENT_LEFT,
+-		rect.size.x,
+-		font_size,
+-		RuleCard.INK
+-	)
+diff --git a/game/src/views/ui/structure_piece.gd.uid b/game/src/views/ui/structure_piece.gd.uid
+deleted file mode 100644
+index d52f8a6..0000000
+--- a/game/src/views/ui/structure_piece.gd.uid
++++ /dev/null
+@@ -1 +0,0 @@
+-uid://wuygfe126dho
+diff --git a/game/src/views/ui/value_chip.gd b/game/src/views/ui/value_chip.gd
+deleted file mode 100644
+index 39963be..0000000
+--- a/game/src/views/ui/value_chip.gd
++++ /dev/null
+@@ -1,62 +0,0 @@
+-extends Button
+-class_name ValueChip
+-## A value on a card (`ADR-0041`, `design/rule-editor.md` section 4): a rounded tab showing
+-## the value, such as "×4" on the loop's head. Tapping it opens a picker of the allowed
+-## values next to it (`NumberPicker`); there is no typing. At least 44 by 44 (U4).
+-
+-## A value was picked.
+-signal value_picked(value: int)
+-
+-const FONT_SIZE := 20
+-
+-var _values: Array[int] = []
+-var _value := 0
+-var _prefix := ""
+-var _picker: NumberPicker
+-
+-
+-func _init(prefix: String = "") -> void:
+-	_prefix = prefix
+-	focus_mode = Control.FOCUS_NONE
+-	custom_minimum_size = Vector2(IconButton.MIN_SIDE + 12, IconButton.MIN_SIDE)
+-	add_theme_font_size_override("font_size", FONT_SIZE)
+-	_picker = NumberPicker.new()
+-	_picker.picked.connect(_on_picked)
+-	add_child(_picker)
+-	pressed.connect(toggle_picker)
+-
+-
+-## The values the picker offers, in order, and the one shown now.
+-func set_values(values: Array[int], value: int) -> void:
+-	assert(values.has(value), "The chip's value %d is not among its values" % value)
+-	_values = values
+-	_value = value
+-	text = "%s%d" % [_prefix, value]
+-
+-
+-func get_value() -> int:
+-	return _value
+-
+-
+-func toggle_picker() -> void:
+-	if _picker.visible:
+-		close_picker()
+-	else:
+-		_picker.show_values(_values, _value, get_global_rect())
+-
+-
+-func close_picker() -> void:
+-	_picker.visible = false
+-
+-
+-func is_picker_open() -> bool:
+-	return _picker.visible
+-
+-
+-func get_picker() -> NumberPicker:
+-	return _picker
+-
+-
+-func _on_picked(value: int) -> void:
+-	close_picker()
+-	value_picked.emit(value)
+diff --git a/game/src/views/ui/value_chip.gd.uid b/game/src/views/ui/value_chip.gd.uid
+deleted file mode 100644
+index c5f2ea8..0000000
+--- a/game/src/views/ui/value_chip.gd.uid
++++ /dev/null
+@@ -1 +0,0 @@
+-uid://b7yk1pdmghhry

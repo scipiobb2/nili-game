@@ -60,7 +60,7 @@ used here, since its count depends on frame timing; an automated test covers its
 | `01c-test-done` | The test hero one tile on from the start; Go light again; "Done", "Programs" and the tabs light again; rule 2 still shows "yes" |
 | `02-do-half-selected` | Rule 2's Do half carries the heavy frame with the filled corner tab; nothing else does. Right: only Do cards, under "Move", "Marks", "Chance", each heading with its sentence; the chalk card carries the "new" badge |
 | `03-explanation` | A box at the top of the right side: the turn-back card large, "turn back", its sentence, `hero.turn_back()`, and "Put it in"; the turn-back card among the choices has a dashed outline; rule 2 still shows its old Do half |
-| `04-rule-dragged` | The "been here" rule is now rule 1; the others moved down one; rule 2's Do half is the U-turn |
+| `04-rule-dragged` | The "been here" rule is now rule 1 with the U-turn; the others moved down one: rule 2 is leads nowhere with chalk, rule 3 one way on with the U-turn |
 | `05-rule-settings` | Rule 1's number has the heavy frame. Right: "Rule 1", the on/off pill and its sentence, "Otherwise" with "not joined (chosen)" filled and the first-rule sentence, up and down arrows with words, the bin with "remove" |
 | `06-new-rule-do-next` | A fourth rule in block 1: the leads-nowhere picture, its Do half a dashed "?" with "not finished", and the heavy frame on that Do half; right: the Do cards |
 | `07-block-count` | Block 1's head, a light outlined button, carries the heavy frame and corner tab and reads "Block 1: repeat 4 times". Right: "Once", "Repeat N times (chosen)" filled, "Repeat until stuck", each with its sentence; "How many times: 4" over a grid 2 to 20 of equal pills, seven a row, 4 filled; "Move" with up and down. Nothing from the maze screen (strip, hint, lab button) shows through |
@@ -75,7 +75,7 @@ used here, since its count depends on frame timing; an automated test covers its
 | `10-queue-esc` | The large line is gone; the note reads "Stopped: 4 waiting Go presses dropped."; the hint under the maze names "Esc: stop Gos" and still ends with "R: restart" |
 | `11-map-list-stepped` | "Clean your map" with lines 1 and 2 selected; the help names Down, Up and Shift; the selected stretch is marked on the maze |
 | `12-win-screen` | Stars and counts; buttons read "Play again (R)" and "Next maze (Enter)"; neither shows a focus frame |
-| every shot | The speed row is at the top of the right column; every state reads without colour |
+| every shot | Every state reads without colour. On the maze shots (00, 08, 08b, 08d, 08f to 12) the speed row is at the top of the right column; the editor screen covers it |
 
 ## Records
 

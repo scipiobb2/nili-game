@@ -323,6 +323,11 @@ func test_a_rule_name_off_the_fixed_lists_drops_the_event():
 	book.get_rules()[0].action = "sample text"
 	sink.record_rules(book)
 	assert_eq(_read(sink).size(), 1, "only the session start; the rules event was dropped")
+	# Push review, 2026-12-20: a block's mode is checked the same way.
+	book.get_rules()[0].action = Rule.ACTION_TURN_BACK
+	book.get_blocks()[0].runs = "sample text"
+	sink.record_rules(book)
+	assert_eq(_read(sink).size(), 1, "a block mode off the list drops it too")
 
 
 # Block 4.1p (`ADR-0027`): opening a log cell records what kind of cell and what kind of

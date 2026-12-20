@@ -1,0 +1,1235 @@
+diff --git a/game/hero_library/hero_body.py b/game/hero_library/hero_body.py
+index 81116c3..4223e6e 100644
+--- a/game/hero_library/hero_body.py
++++ b/game/hero_library/hero_body.py
+@@ -195,11 +195,16 @@ class HeroBody:
+         """Whether the last round changed nothing, asked before each round of a loop.
+ 
+         The game also stops the loop after `round_limit` rounds, so this says stuck then
+-        too. Each call that answers no starts a new round.
++        too. Each call that answers no starts a new round. A yes ends the loop, so the
++        count starts again: a second `while` loop in the same Go starts fresh, as each
++        block does in the game (`ADR-0044`).
+         """
+-        if self._rounds > 0 and self._changes == self._changes_at_round_start:
+-            return True
+-        if self._rounds >= self.round_limit or self.at_goal():
++        if (
++            (self._rounds > 0 and self._changes == self._changes_at_round_start)
++            or self._rounds >= self.round_limit
++            or self.at_goal()
++        ):
++            self.new_go()
+             return True
+         self._rounds += 1
+         self._changes_at_round_start = self._changes
+diff --git a/game/src/entities/card_catalogue.gd b/game/src/entities/card_catalogue.gd
+index 06d603e..b50b825 100644
+--- a/game/src/entities/card_catalogue.gd
++++ b/game/src/entities/card_catalogue.gd
+@@ -35,6 +35,55 @@ const ROLE_WORDS := {
+ 	Card.ROLE_STRUCTURE: "Repeat & join",
+ }
+ 
++## One sentence per card: what it does, shown before it is placed (`ADR-0043` point 3,
++## `ADR-0044` point 1). Plain words; the card's own words say the rest.
++const SENTENCES := {
++	Rule.CONDITION_ONE_WAY_ON: "Only one way goes on from here, not counting the way back.",
++	Rule.CONDITION_DEAD_END: "No way goes on from here: only the way back.",
++	Rule.CONDITION_LEADS_NOWHERE: "At most one way out of this tile is open and not chalked.",
++	Rule.CONDITION_AT_CROSSROADS: "Two or more ways go on from here.",
++	Rule.CONDITION_EXIT_NEXT_TO_ME: "The exit is on a tile right next to me.",
++	Rule.CONDITION_WALL_AHEAD: "A wall, the edge or chalk is in front of me.",
++	Rule.CONDITION_WALL_LEFT: "A wall, the edge or chalk is on my left.",
++	Rule.CONDITION_WALL_RIGHT: "A wall, the edge or chalk is on my right.",
++	Rule.CONDITION_BEEN_HERE: "I have stood on this tile before.",
++	Rule.ACTION_TAKE_THAT_WAY: "Walk the one way on.",
++	Rule.ACTION_TURN_BACK: "Walk back the way I came.",
++	Rule.ACTION_STEP: "One step the way I face. A wall there makes a bump.",
++	Rule.ACTION_TURN_LEFT: "Turn a quarter to the left, without moving.",
++	Rule.ACTION_TURN_RIGHT: "Turn a quarter to the right, without moving.",
++	Rule.ACTION_STEP_TO_EXIT: "Step onto the exit next to me.",
++	Rule.ACTION_CHALK_HERE: "Mark this tile with chalk. Chalk counts as a wall.",
++	Rule.ACTION_PICK_A_WAY: "Walk one of the ways on. With two or more, the dice choose.",
++	STRUCTURE_REPEAT: "Run this block's rules a number of times.",
++	STRUCTURE_UNTIL_STUCK: "Run this block's rules again and again, until a round changes nothing.",
++	STRUCTURE_OTHERWISE: "Check this rule only if the rule above it said no.",
++}
++## One sentence per section, under its heading: the owner did not know what "Memory" meant.
++const SECTION_SENTENCES := {
++	SECTION_AROUND_ME: "What the tiles next to me are like.",
++	SECTION_FACING: "What is in front of me, and on my left and right.",
++	SECTION_MEMORY: "Where I have been before.",
++	SECTION_MOVE: "Ways to walk and turn.",
++	SECTION_MARKS: "Chalk I leave behind.",
++	SECTION_CHANCE: "Let the dice choose.",
++	SECTION_LOOPS: "Run rules more than once.",
++	SECTION_JOINS: "Join a rule to the one above.",
++}
++## How a block runs, in words and a sentence (`ADR-0044`), by `RuleBlock.RUNS`.
++const RUNS_WORDS := {
++	RuleBlock.RUNS_ONCE: "Once",
++	RuleBlock.RUNS_TIMES: "Repeat N times",
++	RuleBlock.RUNS_UNTIL_STUCK: "Repeat until stuck",
++}
++const RUNS_SENTENCES := {
++	RuleBlock.RUNS_ONCE: "Run this block's rules one time, top to bottom.",
++	RuleBlock.RUNS_TIMES: "Run this block's rules a number of times.",
++	RuleBlock.RUNS_UNTIL_STUCK:
++	"Run this block's rules again and again, until a round changes nothing.",
++}
++const ON_OFF_SENTENCE := "On: Go checks this rule. Off: Go skips it."
++
+ ## Every card as [key, role, section, words], in drawer order.
+ const CARDS := [
+ 	[Rule.CONDITION_ONE_WAY_ON, Card.ROLE_WHEN, SECTION_AROUND_ME, "one way on"],
+@@ -94,12 +143,23 @@ func sections_for(role: String) -> Array[String]:
+ 	return sections
+ 
+ 
++## Whether a card called `key` exists.
++func has(key: String) -> bool:
++	return _by_key.has(key)
++
++
+ ## The card called `key`. Asking for a card that does not exist is a programmer error.
+ func card(key: String) -> Card:
+ 	assert(_by_key.has(key), "No card %s" % key)
+ 	return _by_key[key]
+ 
+ 
++## The sentence that explains card `key`.
++func sentence(key: String) -> String:
++	assert(SENTENCES.has(key), "Card %s has no sentence" % key)
++	return SENTENCES[key]
++
++
+ ## Her words for card `key`; "?" for an empty half (`Rule.EMPTY`).
+ func words(key: String) -> String:
+ 	if key == Rule.EMPTY:
+diff --git a/game/src/entities/rule_block.gd b/game/src/entities/rule_block.gd
+new file mode 100644
+index 0000000..8b19044
+--- /dev/null
++++ b/game/src/entities/rule_block.gd
+@@ -0,0 +1,98 @@
++extends RefCounted
++class_name RuleBlock
++## One block of the player's program (`ADR-0043`): rules in order, run once, N times, or
++## again and again until a pass changes nothing. A Go runs the blocks top to bottom
++## (`ADR-0044`). The block owns its rules; `RuleBook` numbers them across all blocks.
++
++const RUNS_ONCE := "once"
++## Repeat N times (`ADR-0021`), N from `REPEAT_MIN` to `REPEAT_MAX`.
++const RUNS_TIMES := "times"
++## Repeat until stuck (`ADR-0024`), at most the round limit (`config/program.tres`).
++const RUNS_UNTIL_STUCK := "until_stuck"
++const RUNS: Array[String] = [RUNS_ONCE, RUNS_TIMES, RUNS_UNTIL_STUCK]
++
++## The smallest and largest count "Repeat N times" offers (`ADR-0021`).
++const REPEAT_MIN := 2
++const REPEAT_MAX := 20
++
++## How the block runs: one of `RUNS`.
++var runs := RUNS_ONCE
++## N for `RUNS_TIMES`, else 0.
++var count := 0
++var rules: Array[Rule] = []
++
++
++## Sets how the block runs. A count outside the range is clamped; a count of 0 or less
++## with `RUNS_TIMES` makes the block run once, as taking the Repeat card away did.
++##
++## Args:
++##     how: One of `RUNS`.
++##     times: N for `RUNS_TIMES`; ignored otherwise.
++func set_runs(how: String, times: int = 0) -> void:
++	assert(RUNS.has(how), "Unknown way to run %s" % how)
++	if how == RUNS_TIMES and times <= 0:
++		how = RUNS_ONCE
++	runs = how
++	count = clampi(times, REPEAT_MIN, REPEAT_MAX) if how == RUNS_TIMES else 0
++
++
++func is_loop() -> bool:
++	return runs != RUNS_ONCE
++
++
++## How many passes the block may run: 1, N, or the round limit for "until stuck".
++func most_passes(round_limit: int) -> int:
++	match runs:
++		RUNS_TIMES:
++			return count
++		RUNS_UNTIL_STUCK:
++			return round_limit
++	return 1
++
++
++## The loop's line of Python, or "" for a block that runs once.
++func python_head() -> String:
++	match runs:
++		RUNS_TIMES:
++			return "for _ in range(%d):" % count
++		RUNS_UNTIL_STUCK:
++			return "while not hero.stuck():"
++	return ""
++
++
++## How the block runs in words, as its head and its code comment say it: "once",
++## "repeat 4 times", "repeat until stuck".
++func describe() -> String:
++	match runs:
++		RUNS_TIMES:
++			return "repeat %d times" % count
++		RUNS_UNTIL_STUCK:
++			return "repeat until stuck"
++	return "once"
++
++
++## A copy that shares no rule with this block, for undo.
++func duplicate_block() -> RuleBlock:
++	var copy := RuleBlock.new()
++	copy.runs = runs
++	copy.count = count
++	for rule in rules:
++		copy.rules.append(rule.duplicate_rule())
++	return copy
++
++
++## Whether `other` runs the same way with the same rules, switches and chains.
++func same_as(other: RuleBlock) -> bool:
++	if runs != other.runs or count != other.count or rules.size() != other.rules.size():
++		return false
++	for index in rules.size():
++		var mine := rules[index]
++		var theirs := other.rules[index]
++		if (
++			mine.condition != theirs.condition
++			or mine.action != theirs.action
++			or mine.enabled != theirs.enabled
++			or mine.otherwise != theirs.otherwise
++		):
++			return false
++	return true
+diff --git a/game/src/entities/rule_block.gd.uid b/game/src/entities/rule_block.gd.uid
+new file mode 100644
+index 0000000..930b748
+--- /dev/null
++++ b/game/src/entities/rule_block.gd.uid
+@@ -0,0 +1 @@
++uid://842i0nc45htb
+diff --git a/game/src/entities/rule_book.gd b/game/src/entities/rule_book.gd
+index ba326d4..cc55f38 100644
+--- a/game/src/entities/rule_book.gd
++++ b/game/src/entities/rule_book.gd
+@@ -1,27 +1,33 @@
+ extends RefCounted
+ class_name RuleBook
+-## The hero's rules in order: the player's program (experiments E2 and E3). Edited in the
+-## rule panel; run once per Go by `ManualPlay`, top to bottom, each as a plain `if`.
++## The hero's program (experiments E2 and E3): blocks of rules, one after another
++## (`ADR-0043`). Each block runs once, N times, or until stuck (`RuleBlock`). Rules are
++## numbered from 1 down the whole program, across blocks, so keys 1 to 9, the run events and
++## the Code view keep one number per rule (`ADR-0044`). Index arguments count from 0 the
++## same way. There is always at least one block.
+ 
+-## The first line of the program as Python.
++## The first line of a one-block program as Python.
+ const PYTHON_HEADER := "# Go runs these once, top to bottom."
+ const PYTHON_REPEAT_HEADER := "# Go runs this loop once."
++## The first line of a program of two or more blocks, and each block's comment.
++const PYTHON_BLOCKS_HEADER := "# Go runs these blocks in order, top to bottom."
++const BLOCK_NOTE := "# block %d: %s"
++const EMPTY_BLOCK_WORD := "empty"
+ ## A switched-on rule with an empty half, in the program's code (`ADR-0041`).
+ const UNFINISHED_NOTE := "# rule %d: not finished"
+ ## The program's code when nothing can run: every switch off, or none finished.
+ const NO_RULES_ON_NOTE := "# (no rules on: the hero waits for you)"
+ const NO_RULE_CAN_RUN_NOTE := "# (no rule can run yet: the hero waits for you)"
++const INDENT := "    "
+ 
+-## The smallest and largest count the Repeat card offers (`ADR-0021`).
+-const REPEAT_MIN := 2
+-const REPEAT_MAX := 20
++## The smallest and largest count "Repeat N times" offers (`ADR-0021`).
++const REPEAT_MIN := RuleBlock.REPEAT_MIN
++const REPEAT_MAX := RuleBlock.REPEAT_MAX
+ 
+-var _rules: Array[Rule] = []
+-## The Repeat ×N card around the whole program: N, or 0 when the program has no Repeat.
+-var _repeat := 0
+-## The "repeat until stuck" card around the whole program (`ADR-0024`). One loop card at a
+-## time: setting either takes the other away.
+-var _until_stuck := false
++var _blocks: Array[RuleBlock] = [RuleBlock.new()]
++## The id of the saved program this one came from, or "" (`ADR-0044` point 15). It travels
++## with the program through undo, so undoing a load puts back where the program came from.
++var saved_id := ""
+ 
+ 
+ ## The three rules of experiment E3: chalk it, take it, turn back. Run as plain `if`s this
+@@ -30,24 +36,55 @@ var _until_stuck := false
+ ## hand (E1).
+ static func starter() -> RuleBook:
+ 	var book := RuleBook.new()
+-	book._rules = [
+-		Rule.new(Rule.CONDITION_LEADS_NOWHERE, Rule.ACTION_CHALK_HERE, false),
+-		Rule.new(Rule.CONDITION_ONE_WAY_ON, Rule.ACTION_TAKE_THAT_WAY, false),
+-		Rule.new(Rule.CONDITION_DEAD_END, Rule.ACTION_TURN_BACK, false),
+-	]
++	book.add(Rule.new(Rule.CONDITION_LEADS_NOWHERE, Rule.ACTION_CHALK_HERE, false))
++	book.add(Rule.new(Rule.CONDITION_ONE_WAY_ON, Rule.ACTION_TAKE_THAT_WAY, false))
++	book.add(Rule.new(Rule.CONDITION_DEAD_END, Rule.ACTION_TURN_BACK, false))
+ 	return book
+ 
+ 
+-## The rules in order. The list is a copy; the rules themselves are shared, so the panel
+-## can switch them.
++## The rules in order, across every block. The list is a copy; the rules themselves are
++## shared, so the panel can switch them.
+ func get_rules() -> Array[Rule]:
+-	return _rules.duplicate()
++	var rules: Array[Rule] = []
++	for block in _blocks:
++		rules.append_array(block.rules)
++	return rules
++
++
++## The blocks in order. The list is a copy; the blocks are shared, so read them, and change
++## them only through this book.
++func get_blocks() -> Array[RuleBlock]:
++	return _blocks.duplicate()
++
++
++func block_count() -> int:
++	return _blocks.size()
++
++
++## The block (from 0) that holds rule `index`, or -1 when there is no such rule.
++func block_of(index: int) -> int:
++	var first := 0
++	for block_index in _blocks.size():
++		var size := _blocks[block_index].rules.size()
++		if index >= first and index < first + size:
++			return block_index
++		first += size
++	return -1
++
++
++## The index of block `block_index`'s first rule in the whole program; for an empty block,
++## where its first rule would go.
++func first_index_of_block(block_index: int) -> int:
++	var first := 0
++	for earlier in mini(block_index, _blocks.size()):
++		first += _blocks[earlier].rules.size()
++	return first
+ 
+ 
+ ## The rules a Go runs: switched on and finished (`ADR-0041`).
+ func get_enabled_rules() -> Array[Rule]:
+ 	var enabled: Array[Rule] = []
+-	for rule in _rules:
++	for rule in get_rules():
+ 		if rule.runs():
+ 			enabled.append(rule)
+ 	return enabled
+@@ -59,7 +96,7 @@ func has_enabled_rules() -> bool:
+ 
+ ## Whether any rule's switch is on, whether or not it can run.
+ func has_switched_on_rules() -> bool:
+-	for rule in _rules:
++	for rule in get_rules():
+ 		if rule.enabled:
+ 			return true
+ 	return false
+@@ -68,85 +105,162 @@ func has_switched_on_rules() -> bool:
+ ## The number (from 1) of the first switched-on rule that cannot run because a half is
+ ## empty, or 0 for none (`ADR-0041`).
+ func first_unfinished() -> int:
+-	for index in _rules.size():
+-		if _rules[index].enabled and not _rules[index].is_finished():
++	var rules := get_rules()
++	for index in rules.size():
++		if rules[index].enabled and not rules[index].is_finished():
+ 			return index + 1
+ 	return 0
+ 
+ 
++## Adds `rule` at the end of the last block.
+ func add(rule: Rule) -> void:
+-	_rules.append(rule)
++	_blocks[-1].rules.append(rule)
++
++
++## Adds `rule` at the end of block `block_index`.
++func add_to_block(block_index: int, rule: Rule) -> void:
++	if block_index < 0 or block_index >= _blocks.size():
++		return
++	_blocks[block_index].rules.append(rule)
+ 
+ 
+ func remove_at(index: int) -> void:
+-	_rules.remove_at(index)
++	var place := _place_of(index)
++	if place.x < 0:
++		return
++	_blocks[place.x].rules.remove_at(place.y)
+ 
+ 
+-## Moves a rule up (-1) or down (+1); nothing happens past either end.
++## Moves a rule up (-1) or down (+1). At a block's edge it crosses into the next block
++## instead (`ADR-0044`): the first rule of block 2 moved up ends block 1. Nothing happens
++## past either end of the program.
+ func move(index: int, step: int) -> void:
+-	var target := index + step
+-	if index < 0 or index >= _rules.size() or target < 0 or target >= _rules.size():
++	var place := _place_of(index)
++	if place.x < 0 or absi(step) != 1:
++		return
++	var rules := _blocks[place.x].rules
++	var target := place.y + step
++	if target >= 0 and target < rules.size():
++		var rule := rules[place.y]
++		rules[place.y] = rules[target]
++		rules[target] = rule
+ 		return
+-	var rule := _rules[index]
+-	_rules[index] = _rules[target]
+-	_rules[target] = rule
++	var next_block := place.x + step
++	if next_block < 0 or next_block >= _blocks.size():
++		return
++	var moving := rules[place.y]
++	rules.remove_at(place.y)
++	if step < 0:
++		_blocks[next_block].rules.append(moving)
++	else:
++		_blocks[next_block].rules.insert(0, moving)
+ 
+ 
+ ## Moves the rule at `from_index` so it ends at `to_index`, the others closing up behind
+-## it (a rule dragged onto another, `ADR-0023`). Out-of-range indexes change nothing.
++## it (a rule dragged onto another, `ADR-0023`). It lands in the block of the rule it was
++## dropped on. Out-of-range indexes change nothing.
+ func move_to(from_index: int, to_index: int) -> void:
+-	if from_index < 0 or from_index >= _rules.size() or to_index < 0 or to_index >= _rules.size():
++	var from_place := _place_of(from_index)
++	var to_place := _place_of(to_index)
++	if from_place.x < 0 or to_place.x < 0 or from_index == to_index:
++		return
++	var moving := _blocks[from_place.x].rules[from_place.y]
++	var target := _blocks[to_place.x].rules[to_place.y]
++	_blocks[from_place.x].rules.remove_at(from_place.y)
++	var landing := _blocks[to_place.x].rules
++	var at := landing.find(target)
++	landing.insert(at + 1 if from_index < to_index else at, moving)
++
++
++## Moves rule `index` to the end of block `block_index` ("Move to block", `ADR-0044`).
++func move_to_block(index: int, block_index: int) -> void:
++	var place := _place_of(index)
++	if place.x < 0 or block_index < 0 or block_index >= _blocks.size():
++		return
++	var moving := _blocks[place.x].rules[place.y]
++	_blocks[place.x].rules.remove_at(place.y)
++	_blocks[block_index].rules.append(moving)
++
++
++## Adds an empty block at the end that runs once, and returns its index.
++func add_block() -> int:
++	_blocks.append(RuleBlock.new())
++	return _blocks.size() - 1
++
++
++## Removes block `block_index` with its rules (`ADR-0044`). The last block left is emptied
++## and runs once instead, so the program always has a block.
++func remove_block(block_index: int) -> void:
++	if block_index < 0 or block_index >= _blocks.size():
+ 		return
+-	var rule := _rules[from_index]
+-	_rules.remove_at(from_index)
+-	_rules.insert(to_index, rule)
++	if _blocks.size() == 1:
++		_blocks[0] = RuleBlock.new()
++		return
++	_blocks.remove_at(block_index)
++
+ 
++## Moves block `block_index` up (-1) or down (+1) with its rules.
++func move_block(block_index: int, step: int) -> void:
++	var target := block_index + step
++	if block_index < 0 or block_index >= _blocks.size() or target < 0 or target >= _blocks.size():
++		return
++	var block := _blocks[block_index]
++	_blocks[block_index] = _blocks[target]
++	_blocks[target] = block
++
++
++## Sets how block `block_index` runs (`RuleBlock.set_runs`).
++func set_block_runs(block_index: int, how: String, times: int = 0) -> void:
++	if block_index < 0 or block_index >= _blocks.size():
++		return
++	_blocks[block_index].set_runs(how, times)
+ 
+-## Puts the Repeat card around the program with count `count`, clamped to the card's range;
+-## 0 takes the card away.
++
++## Puts the Repeat card round the first block with count `count`, clamped to the card's
++## range; 0 takes the card away. Kept for the column's loop bracket, which edits a program
++## of one block (`ADR-0021`).
+ func set_repeat(count: int) -> void:
+-	_repeat = 0 if count <= 0 else clampi(count, REPEAT_MIN, REPEAT_MAX)
+-	if _repeat > 0:
+-		_until_stuck = false
++	_blocks[0].set_runs(RuleBlock.RUNS_TIMES, count)
+ 
+ 
+-## Puts the "repeat until stuck" card round the program, or takes it away.
++## Puts "repeat until stuck" round the first block, or takes it away.
+ func set_until_stuck(on: bool) -> void:
+-	_until_stuck = on
+ 	if on:
+-		_repeat = 0
++		_blocks[0].set_runs(RuleBlock.RUNS_UNTIL_STUCK)
++	elif _blocks[0].runs == RuleBlock.RUNS_UNTIL_STUCK:
++		_blocks[0].set_runs(RuleBlock.RUNS_ONCE)
+ 
+ 
++## Whether the first block repeats until stuck.
+ func is_until_stuck() -> bool:
+-	return _until_stuck
++	return _blocks[0].runs == RuleBlock.RUNS_UNTIL_STUCK
+ 
+ 
+-## The Repeat card's N, or 0 when there is none.
++## The first block's N, or 0 when it does not repeat N times.
+ func get_repeat() -> int:
+-	return _repeat
+-
+-
+-## How many passes one Go runs: N with a Repeat card, else 1.
+-func passes_per_go() -> int:
+-	return maxi(_repeat, 1)
++	return _blocks[0].count
+ 
+ 
+ ## Whether rule `index` joins the chain of the rules above it (`ADR-0025`): its
+-## "otherwise" switch is on and a switched-on rule comes before it. The first switched-on
+-## rule always starts a chain, so the program never begins with `elif`.
++## "otherwise" switch is on and a rule that runs comes before it in the same block
++## (`ADR-0043`). The first rule that runs in a block always starts a chain, so no block
++## begins with `elif`.
+ func continues_chain(index: int) -> bool:
+-	if index <= 0 or index >= _rules.size():
++	var place := _place_of(index)
++	if place.x < 0:
+ 		return false
+-	if not _rules[index].otherwise or not _rules[index].runs():
++	var rules := _blocks[place.x].rules
++	if not rules[place.y].otherwise or not rules[place.y].runs():
+ 		return false
+-	for earlier in index:
+-		if _rules[earlier].runs():
++	for earlier in place.y:
++		if rules[earlier].runs():
+ 			return true
+ 	return false
+ 
+ 
++## How many rules the whole program has.
+ func size() -> int:
+-	return _rules.size()
++	return get_rules().size()
+ 
+ 
+ ## A copy that shares nothing with this book, for the editor's undo (`ADR-0041`).
+@@ -159,64 +273,93 @@ func copy() -> RuleBook:
+ ## Makes this book the same as `other`, in place: the game, the panel and the hero all hold
+ ## this one book, so undo must change it rather than replace it.
+ func restore(other: RuleBook) -> void:
+-	_rules.clear()
+-	for rule in other._rules:
+-		_rules.append(rule.duplicate_rule())
+-	_repeat = other._repeat
+-	_until_stuck = other._until_stuck
++	_blocks.clear()
++	for block in other._blocks:
++		_blocks.append(block.duplicate_block())
++	saved_id = other.saved_id
+ 
+ 
+-## Whether this book holds the same program as `other`: rules, switches, chains and loop.
++## Whether this book holds the same program as `other`: blocks, rules, switches, chains,
++## and where it came from.
+ func same_as(other: RuleBook) -> bool:
+-	if _rules.size() != other._rules.size():
+-		return false
+-	if _repeat != other._repeat or _until_stuck != other._until_stuck:
++	if _blocks.size() != other._blocks.size() or saved_id != other.saved_id:
+ 		return false
+-	for index in _rules.size():
+-		var mine := _rules[index]
+-		var theirs := other._rules[index]
+-		if (
+-			mine.condition != theirs.condition
+-			or mine.action != theirs.action
+-			or mine.enabled != theirs.enabled
+-			or mine.otherwise != theirs.otherwise
+-		):
++	for index in _blocks.size():
++		if not _blocks[index].same_as(other._blocks[index]):
+ 			return false
+ 	return true
+ 
+ 
+-## The switched-on rules as Python, the way Go runs them. A switched-on rule with an empty
+-## half is a comment, `# rule 3: not finished` (`ADR-0041`).
++## The program as Python, the way Go runs it. A switched-on rule with an empty half is a
++## comment, `# rule 3: not finished` (`ADR-0041`). A program of one block reads as it did
++## before blocks; two or more blocks each open with a comment (`ADR-0044`).
+ ##
+ ## Args:
+ ##     notes: Optional comments to end a rule's `if` line with, by rule number from 1,
+ ##         such as {3: "no"} for "# no" (the pointer of `ADR-0015`).
+-##     loop_note: An optional comment for the Repeat card's `for` line, such as "left: 2".
++##     loop_notes: Optional comments for a loop's line, by block number from 1, such as
++##         {1: "left: 2"}.
+ ## Returns:
+-##     The program, one rule per two lines, under a header comment.
+-func to_python(notes: Dictionary = {}, loop_note: String = "") -> String:
+-	var looped := _repeat > 0 or _until_stuck
+-	var lines: Array[String] = [PYTHON_REPEAT_HEADER if looped else PYTHON_HEADER]
++##     The program under a header comment.
++func to_python(notes: Dictionary = {}, loop_notes: Dictionary = {}) -> String:
++	var lines: Array[String] = []
++	if _blocks.size() == 1:
++		lines.append(PYTHON_REPEAT_HEADER if _blocks[0].is_loop() else PYTHON_HEADER)
++	else:
++		lines.append(PYTHON_BLOCKS_HEADER)
+ 	if not has_enabled_rules():
+ 		# Switches on but nothing finished is not "no rules on" (push review, 2026-12-19).
+ 		lines.append(NO_RULE_CAN_RUN_NOTE if has_switched_on_rules() else NO_RULES_ON_NOTE)
++	var first := 0
++	for block_index in _blocks.size():
++		lines.append_array(_block_python(block_index, first, notes, loop_notes))
++		first += _blocks[block_index].rules.size()
++	return "\n".join(lines)
++
++
++## One block's lines: its comment (two or more blocks only), its loop line, its rules.
++func _block_python(
++	block_index: int, first: int, notes: Dictionary, loop_notes: Dictionary
++) -> Array[String]:
++	var block := _blocks[block_index]
++	var lines: Array[String] = []
++	var number := block_index + 1
++	if _blocks.size() > 1:
++		var word := EMPTY_BLOCK_WORD if block.rules.is_empty() else block.describe()
++		lines.append(BLOCK_NOTE % [number, word])
+ 	var indent := ""
+-	if looped:
+-		var head := "for _ in range(%d):" % _repeat if _repeat > 0 else "while not hero.stuck():"
+-		lines.append(head + ("" if loop_note == "" else "  # " + loop_note))
+-		indent = "    "
+-	for index in _rules.size():
+-		var rule := _rules[index]
++	if block.is_loop():
++		var note: String = loop_notes.get(number, "")
++		lines.append(block.python_head() + ("" if note == "" else "  # " + note))
++		indent = INDENT
++	var runs_any := false
++	for offset in block.rules.size():
++		var rule := block.rules[offset]
++		var index := first + offset
+ 		if not rule.enabled:
+ 			continue
+ 		if not rule.is_finished():
+ 			lines.append(indent + UNFINISHED_NOTE % (index + 1))
+ 			continue
++		runs_any = true
+ 		var parts := rule.to_python(continues_chain(index)).split("\n")
+ 		if notes.has(index + 1):
+ 			parts[0] = "%s  # %s" % [parts[0], notes[index + 1]]
+ 		for part in parts:
+ 			lines.append(indent + part)
+-	if looped and not has_enabled_rules():
++	if block.is_loop() and not runs_any:
+ 		lines.append(indent + "pass")
+-	return "\n".join(lines)
++	return lines
++
++
++## Where rule `index` sits: (block, position in the block), or (-1, -1) for no such rule.
++func _place_of(index: int) -> Vector2i:
++	if index < 0:
++		return Vector2i(-1, -1)
++	var first := 0
++	for block_index in _blocks.size():
++		var size := _blocks[block_index].rules.size()
++		if index < first + size:
++			return Vector2i(block_index, index - first)
++		first += size
++	return Vector2i(-1, -1)
+diff --git a/game/src/entities/run_event.gd b/game/src/entities/run_event.gd
+index 50cb909..5bc2f15 100644
+--- a/game/src/entities/run_event.gd
++++ b/game/src/entities/run_event.gd
+@@ -22,6 +22,9 @@ const KIND_RULE_MISSED := "rule_missed"
+ ## A pass of a Repeat ×N run begins (`ADR-0021`): pass `pass` of `of`. Stays in the core's
+ ## stream, like `rule_checked`.
+ const KIND_PASS_STARTED := "pass_started"
++## A block of a program of two or more blocks begins (`ADR-0044`): its number from 1, how it
++## runs (`RuleBlock.RUNS`) and its count. Stays in the core's stream and the run logs.
++const KIND_BLOCK_STARTED := "block_started"
+ ## A "repeat until stuck" run hit the round limit while still changing things (`ADR-0024`).
+ const KIND_LOOP_LIMIT_REACHED := "loop_limit_reached"
+ ## "Pick a way" rolled the dice among two or more ways on (block 4.22).
+@@ -167,6 +170,12 @@ static func loop_limit_reached(rounds: int) -> RunEvent:
+ 	return RunEvent.new(KIND_LOOP_LIMIT_REACHED, {"rounds": rounds})
+ 
+ 
++## Block `block_number` (from 1) begins: it runs `runs` (`RuleBlock.RUNS`), `count` times
++## for "times", else with count 0 (`ADR-0044`).
++static func block_started(block_number: int, runs: String, count: int) -> RunEvent:
++	return RunEvent.new(KIND_BLOCK_STARTED, {"block": block_number, "runs": runs, "count": count})
++
++
+ ## Pass `pass_number` of a loop run begins: of Repeat ×`of` (`ADR-0021`), or of a "repeat
+ ## until stuck" run when `of` is 0 (`ADR-0024`).
+ static func pass_started(pass_number: int, of: int) -> RunEvent:
+diff --git a/game/src/logic/manual_play.gd b/game/src/logic/manual_play.gd
+index 81a064d..bc84142 100644
+--- a/game/src/logic/manual_play.gd
++++ b/game/src/logic/manual_play.gd
+@@ -29,16 +29,22 @@ var _runner := RuleRunner.new()
+ var _chalk := Chalk.new()
+ ## The breadcrumbs of this run: a visit count per tile, the start counted (block 4.23).
+ var _crumbs := Crumbs.new()
+-## A loop run in progress: the last pass run, and the most it may run: N for Repeat ×N
+-## (`ADR-0021`), the round limit for "repeat until stuck" (`ADR-0024`). 0 of 0 for none.
++## A Go in progress (`ADR-0044`): it runs the program's blocks top to bottom, one pass at
++## a time. `_block` is the block running now (from 0), -1 before the first.
++var _go_running := false
++var _block := -1
++## Whether Esc ended the Go after the pass playing now (`ADR-0021`).
++var _stopped := false
++## The running block's last pass, and the most it may run: 1 for "once", N for Repeat ×N
++## (`ADR-0021`), the round limit for "repeat until stuck" (`ADR-0024`).
+ var _pass := 0
+ var _passes := 0
+-## Whether the run in progress repeats until stuck, and whether its last pass changed
+-## anything (a move or a chalk mark): `hero.stuck()` is its opposite.
++## Whether the running block repeats until stuck, and whether its last pass changed
++## anything (a move, a chalk mark or a turn): `hero.stuck()` is its opposite.
+ var _until_stuck := false
+ var _last_changed := false
+-## Whether a pass has run since the last Go began or the last restart: `is_stuck()` is
+-## false before any pass, with or without a loop card.
++## Whether the running block has run a pass: `is_stuck()` is false before its first pass,
++## so each block starts fresh (`ADR-0044`).
+ var _ran_pass := false
+ ## The most rounds a "repeat until stuck" run may take (`config/program.tres`).
+ var _round_limit := 0
+@@ -86,12 +92,13 @@ func set_round_limit(rounds: int) -> void:
+ 	_round_limit = rounds
+ 
+ 
+-## Go: runs the hero's rules once, from where it stands. Every switched-on rule is checked
+-## in order where the previous one left the hero; each whose condition holds acts. The pass
+-## ends early only when the hero reaches the goal. A rule in an "otherwise" chain is skipped
+-## once an earlier rule in its chain held (`ADR-0025`). With a Repeat ×N card this is pass 1 of
+-## N; `run_next_pass` runs the others, one per call, so the views can play each back and
+-## Esc can stop between them (`ADR-0021`).
++## Go: starts a run of the hero's program from where it stands, and runs its first pass.
++## In a pass every switched-on rule of the running block is checked in order where the
++## previous one left the hero; each whose condition holds acts. The pass ends early only
++## when the hero reaches the goal. A rule in an "otherwise" chain is skipped once an earlier
++## rule in its chain held (`ADR-0025`). The blocks run top to bottom, each once, N times or
++## until stuck (`ADR-0044`); `run_next_pass` runs the other passes, one per call, so the
++## views can play each back and Esc can stop between them (`ADR-0021`).
+ ##
+ ## Returns:
+ ##     How many moves the rules made.
+@@ -99,51 +106,74 @@ func run_rules() -> int:
+ 	_end_loop()
+ 	if _rules == null or is_at_goal():
+ 		return 0
+-	if _rules.get_repeat() > 0:
+-		_passes = _rules.get_repeat()
+-		return run_next_pass()
+-	if _rules.is_until_stuck():
+-		assert(_round_limit > 0, "A repeat-until-stuck run needs a round limit")
+-		_until_stuck = true
+-		_passes = _round_limit
+-		return run_next_pass()
+-	return _run_pass()
+-
+-
+-## Whether a loop run has passes left. Reaching the goal ends it; a "repeat until stuck"
+-## run also ends after a pass that changed nothing.
++	_go_running = true
++	return run_next_pass()
++
++
++## Whether the Go has passes left: in the running block, or a block after it. Reaching the
++## goal or Esc ends the Go; a "repeat until stuck" block also ends after a pass that changed
++## nothing.
+ func has_passes_left() -> bool:
+-	if _rules == null or _pass >= _passes or is_at_goal():
++	if _rules == null or not _go_running or _stopped or is_at_goal():
++		return false
++	return _block_has_passes_left() or _block + 1 < _rules.block_count()
++
++
++func _block_has_passes_left() -> bool:
++	if _block < 0 or _pass >= _passes:
+ 		return false
+-	return _pass == 0 or not _until_stuck or _last_changed
++	return not _until_stuck or _last_changed
+ 
+ 
+-## `hero.stuck()`: the last pass changed nothing (`ADR-0024`).
++## `hero.stuck()`: the running block's last pass changed nothing (`ADR-0024`).
+ func is_stuck() -> bool:
+ 	return _ran_pass and not _last_changed
+ 
+ 
+-## Runs the next pass of a Repeat run and records where it starts.
++## Runs the next pass of the Go, starting the next block when the running one is done.
++## A block of a program with two or more blocks starts with a `block_started` event; a pass
++## of a loop with `pass_started`.
+ ##
+ ## Returns:
+ ##     How many moves the rules made; 0 when no pass is left.
+ func run_next_pass() -> int:
+ 	if not has_passes_left():
+ 		return 0
++	if not _block_has_passes_left():
++		_start_block(_block + 1)
++	var block := _rules.get_blocks()[_block]
+ 	_pass += 1
+-	_events.append(RunEvent.pass_started(_pass, 0 if _until_stuck else _passes))
+-	var moves := _run_pass()
++	if block.is_loop():
++		_events.append(RunEvent.pass_started(_pass, 0 if _until_stuck else _passes))
++	var moves := _run_pass(block)
+ 	if _until_stuck and _pass == _passes and _last_changed and not is_at_goal():
+ 		_events.append(RunEvent.loop_limit_reached(_pass))
+ 	return moves
+ 
+ 
+-## Ends a Repeat run after the pass already run (Esc, `ADR-0021`).
++## Makes block `block_index` the running one, its passes counted from zero.
++func _start_block(block_index: int) -> void:
++	var block := _rules.get_blocks()[block_index]
++	_block = block_index
++	_pass = 0
++	_until_stuck = block.runs == RuleBlock.RUNS_UNTIL_STUCK
++	assert(not _until_stuck or _round_limit > 0, "A repeat-until-stuck block needs a round limit")
++	_passes = block.most_passes(_round_limit)
++	_last_changed = false
++	_ran_pass = false
++	if _rules.block_count() > 1:
++		_events.append(RunEvent.block_started(block_index + 1, block.runs, block.count))
++
++
++## Ends the Go after the pass already run (Esc, `ADR-0021`): later blocks do not run.
+ func stop_repeat() -> void:
+-	_passes = _pass
++	_stopped = true
+ 
+ 
+ func _end_loop() -> void:
++	_go_running = false
++	_block = -1
++	_stopped = false
+ 	_pass = 0
+ 	_passes = 0
+ 	_until_stuck = false
+@@ -151,7 +181,7 @@ func _end_loop() -> void:
+ 	_ran_pass = false
+ 
+ 
+-func _run_pass() -> int:
++func _run_pass(block: RuleBlock) -> int:
+ 	var moves := 0
+ 	# What counts as progress (X1, `ADR-0042`): a move that happened, a chalk mark, a turn.
+ 	# A bump changes nothing.
+@@ -163,7 +193,8 @@ func _run_pass() -> int:
+ 	# Rules that said no this pass, and those already marked missed (`ADR-0035`).
+ 	var said_no: Array[int] = []
+ 	var missed: Array[int] = []
+-	for index in rules.size():
++	var first := _rules.first_index_of_block(_block)
++	for index in range(first, first + block.rules.size()):
+ 		var rule := rules[index]
+ 		if not rule.runs():
+ 			continue
+diff --git a/game/src/logic/program_editor.gd b/game/src/logic/program_editor.gd
+new file mode 100644
+index 0000000..197c812
+--- /dev/null
++++ b/game/src/logic/program_editor.gd
+@@ -0,0 +1,355 @@
++extends RefCounted
++class_name ProgramEditor
++## What the editor screen does to the program (`design/rule-editor.md`, The editor screen;
++## `ADR-0043`, `ADR-0044`), apart from how it is drawn: what is selected, which card is being
++## looked at, and every edit, each undoable. The screen only draws this state and passes on
++## taps and drops, so tests check the behaviour without a window.
++##
++## At most one thing is selected: a rule's When half, its Do half, a whole rule, a block's
++## head, or a block's "+ new rule" slot. A tap on a card first shows it; a second tap puts
++## it in. A drop puts it in at once.
++
++## Emitted after every edit that changed the program, undo and a load included.
++signal program_changed
++
++const SELECT_NONE := "none"
++const SELECT_WHEN := "when"
++const SELECT_DO := "do"
++const SELECT_RULE := "rule"
++const SELECT_BLOCK := "block"
++const SELECT_SLOT := "slot"
++
++## Notes the screen shows after an edit.
++const BLOCK_REMOVED_NOTE := "Block %d and its %d rules are gone. Undo brings them back."
++const BLOCK_EMPTIED_NOTE := "The last block is emptied instead of removed. Undo brings it back."
++const FIRST_IN_BLOCK_NOTE := "The first rule of a block has nothing above it to join."
++const LOADED_NOTE := "Loaded. Undo brings back the program you had."
++
++var _book: RuleBook
++var _history: EditHistory
++var _catalogue: CardCatalogue
++## The selection: its kind, and the rule index (When, Do, rule) or block index (block,
++## slot) it is on; -1 with nothing selected.
++var _kind := SELECT_NONE
++var _index := -1
++## The card shown in the explanation box, or "" when the box is closed.
++var _looking_at := ""
++var _note := ""
++## True while a Go plays back: every edit is refused (`RulePanel.set_locked`).
++var _locked := false
++
++
++func _init(book: RuleBook, history: EditHistory, catalogue: CardCatalogue) -> void:
++	_book = book
++	_history = history
++	_catalogue = catalogue
++
++
++func get_book() -> RuleBook:
++	return _book
++
++
++func get_selection_kind() -> String:
++	return _kind
++
++
++func get_selection_index() -> int:
++	return _index
++
++
++func is_selected(kind: String, index: int) -> bool:
++	return _kind == kind and _index == index
++
++
++func get_looking_at() -> String:
++	return _looking_at
++
++
++## The last note for the screen, such as what removing a block did; "" for none.
++func get_note() -> String:
++	return _note
++
++
++func set_locked(locked: bool) -> void:
++	_locked = locked
++
++
++func is_locked() -> bool:
++	return _locked
++
++
++## The role of the cards the choices show: When for a When half or a slot, Do for a Do
++## half, "" for anything else (`ADR-0044`: only what fits).
++func choice_role() -> String:
++	match _kind:
++		SELECT_WHEN, SELECT_SLOT:
++			return Card.ROLE_WHEN
++		SELECT_DO:
++			return Card.ROLE_DO
++	return ""
++
++
++## The cards that fit the selection, in drawer order.
++func choices() -> Array[Card]:
++	var role := choice_role()
++	if role == "":
++		return []
++	return _catalogue.for_role(role)
++
++
++## Selects `kind` at `index`; selecting what is already selected lets it go. Any selection
++## closes the explanation box.
++func select(kind: String, index: int) -> void:
++	_note = ""
++	_looking_at = ""
++	if kind == SELECT_NONE or is_selected(kind, index):
++		_kind = SELECT_NONE
++		_index = -1
++		return
++	_kind = kind
++	_index = index
++
++
++func let_go() -> void:
++	select(SELECT_NONE, -1)
++
++
++## Esc's editor jobs, one per press: close the explanation box, else let go of the
++## selection (`design/rule-editor.md`, Esc on the editor screen).
++##
++## Returns:
++##     Whether Esc did something here.
++func escape() -> bool:
++	if _looking_at != "":
++		_looking_at = ""
++		return true
++	if _kind != SELECT_NONE:
++		let_go()
++		return true
++	return false
++
++
++## A tap on card `key` among the choices: the first shows it, a second on the same card
++## puts it in (`ADR-0044` point 1).
++##
++## Returns:
++##     Whether the card went in.
++func tap_card(key: String) -> bool:
++	if _looking_at == key:
++		return put_in()
++	if not _catalogue.has(key) or not _fits(key):
++		return false
++	_looking_at = key
++	return false
++
++
++## Puts the card being looked at into the selection ("Put it in").
++func put_in() -> bool:
++	if _looking_at == "":
++		return false
++	var key := _looking_at
++	_looking_at = ""
++	if _kind == SELECT_SLOT:
++		return drop_on_slot(key, _index)
++	return _place(key, _index)
++
++
++## A card dropped on rule `index`: the card's role picks the half (`ADR-0023`).
++func drop_on_rule(key: String, index: int) -> bool:
++	_looking_at = ""
++	return _place(key, index)
++
++
++## A card dropped on block `block_index`'s "+ new rule" slot: it starts a rule there,
++## switched on, the other half "?" and selected next.
++func drop_on_slot(key: String, block_index: int) -> bool:
++	_looking_at = ""
++	if not _catalogue.has(key):
++		return false
++	var card := _catalogue.card(key)
++	if card.role == Card.ROLE_STRUCTURE or block_index < 0 or block_index >= _book.block_count():
++		return false
++	var rule := (
++		Rule.new(key, Rule.EMPTY) if card.role == Card.ROLE_WHEN else Rule.new(Rule.EMPTY, key)
++	)
++	var changed := _edit(func(): _book.add_to_block(block_index, rule))
++	if changed:
++		var index := _index_of(rule)
++		select(SELECT_DO if card.role == Card.ROLE_WHEN else SELECT_WHEN, index)
++	return changed
++
++
++## Switches rule `index` on or off.
++func toggle(index: int) -> bool:
++	if index < 0 or index >= _book.size():
++		return false
++	var rule := _book.get_rules()[index]
++	return _edit(func(): rule.enabled = not rule.enabled)
++
++
++## Joins rule `index` to the rule above it ("otherwise"), or unjoins it. The first rule
++## of a block cannot be joined: the note says why.
++func set_otherwise(index: int, on: bool) -> bool:
++	if index < 0 or index >= _book.size():
++		return false
++	if on and index == _book.first_index_of_block(_book.block_of(index)):
++		_note = FIRST_IN_BLOCK_NOTE
++		return false
++	var rule := _book.get_rules()[index]
++	return _edit(func(): rule.otherwise = on)
++
++
++## Moves rule `index` up (-1) or down (+1), across block edges; the selection follows it.
++func move_rule(index: int, step: int) -> bool:
++	return _moving(index, func(): _book.move(index, step))
++
++
++## Moves rule `from_index` to end at `to_index` (a rule dragged onto another).
++func drag_rule(from_index: int, to_index: int) -> bool:
++	return _moving(from_index, func(): _book.move_to(from_index, to_index))
++
++
++## Moves rule `index` to the end of block `block_index`.
++func move_rule_to_block(index: int, block_index: int) -> bool:
++	return _moving(index, func(): _book.move_to_block(index, block_index))
++
++
++func remove_rule(index: int) -> bool:
++	if index < 0 or index >= _book.size():
++		return false
++	var changed := _edit(func(): _book.remove_at(index))
++	if changed:
++		let_go()
++	return changed
++
++
++## Adds an empty block at the end that runs once, and selects its head.
++func add_block() -> bool:
++	var changed := _edit(func(): _book.add_block())
++	if changed:
++		select(SELECT_BLOCK, _book.block_count() - 1)
++	return changed
++
++
++## Removes block `block_index` with its rules; the last block is emptied instead. The note
++## says what went, and that undo brings it back (`ADR-0044` point 7).
++func remove_block(block_index: int) -> bool:
++	if block_index < 0 or block_index >= _book.block_count():
++		return false
++	var only := _book.block_count() == 1
++	var rules := _book.get_blocks()[block_index].rules.size()
++	var changed := _edit(func(): _book.remove_block(block_index))
++	if changed:
++		let_go()
++		_note = BLOCK_EMPTIED_NOTE if only else BLOCK_REMOVED_NOTE % [block_index + 1, rules]
++	return changed
++
++
++## Moves block `block_index` up (-1) or down (+1); the selection follows it.
++func move_block(block_index: int, step: int) -> bool:
++	var target := block_index + step
++	var changed := _edit(func(): _book.move_block(block_index, step))
++	if changed and is_selected(SELECT_BLOCK, block_index):
++		_index = target
++	return changed
++
++
++## Sets how block `block_index` runs; "Repeat N times" starts at 2 (section 4).
++func set_block_runs(block_index: int, how: String, times: int = RuleBlock.REPEAT_MIN) -> bool:
++	if block_index < 0 or block_index >= _book.block_count():
++		return false
++	return _edit(func(): _book.set_block_runs(block_index, how, times))
++
++
++## Replaces the program with `loaded` (a saved program); undo brings the old one back.
++func load_program(loaded: RuleBook) -> bool:
++	var changed := _edit(func(): _book.restore(loaded))
++	if changed:
++		let_go()
++		_note = LOADED_NOTE
++	return changed
++
++
++## Records that the program now comes from saved program `id` ("" for none, after its file
++## was removed). Not a program edit, so not undone; announced, so the current file keeps it.
++func mark_saved(id: String) -> void:
++	_book.saved_id = id
++	program_changed.emit()
++
++
++## Takes back the last edit. Nothing happens during a Go or with nothing to undo.
++func undo() -> bool:
++	if _locked or not _history.can_undo():
++		return false
++	_book.restore(_history.undo())
++	let_go()
++	program_changed.emit()
++	return true
++
++
++func can_undo() -> bool:
++	return _history.can_undo()
++
++
++## Puts card `key` into rule `index`'s half of its role. After it goes in, the rule's
++## other half is selected when it is empty, else the selection is let go.
++func _place(key: String, index: int) -> bool:
++	if index < 0 or index >= _book.size() or not _catalogue.has(key):
++		return false
++	var card := _catalogue.card(key)
++	if card.role == Card.ROLE_STRUCTURE:
++		return false
++	var rule := _book.get_rules()[index]
++	var changed := _edit(
++		func():
++			if card.role == Card.ROLE_WHEN:
++				rule.condition = key
++			else:
++				rule.action = key
++	)
++	if rule.condition == Rule.EMPTY:
++		select(SELECT_WHEN, index)
++	elif rule.action == Rule.EMPTY:
++		select(SELECT_DO, index)
++	else:
++		_kind = SELECT_NONE
++		_index = -1
++	return changed
++
++
++## Whether card `key` fits the selection now.
++func _fits(key: String) -> bool:
++	var role := choice_role()
++	return role != "" and _catalogue.card(key).role == role
++
++
++## A move of rule `index`; the selection follows the rule when it was selected.
++func _moving(index: int, change: Callable) -> bool:
++	if index < 0 or index >= _book.size():
++		return false
++	var rule := _book.get_rules()[index]
++	var kind := _kind
++	var followed := _index == index and kind in [SELECT_RULE, SELECT_WHEN, SELECT_DO]
++	var changed := _edit(change)
++	if changed and followed:
++		_index = _index_of(rule)
++	return changed
++
++
++func _index_of(rule: Rule) -> int:
++	return _book.get_rules().find(rule)
++
++
++## Every edit comes through here: refused during a Go, kept for undo when it changed
++## something, announced when it did.
++func _edit(change: Callable) -> bool:
++	if _locked:
++		return false
++	_note = ""
++	var before := _book.copy()
++	change.call()
++	if before.same_as(_book):
++		return false
++	_history.remember(before)
++	program_changed.emit()
++	return true
+diff --git a/game/src/logic/program_editor.gd.uid b/game/src/logic/program_editor.gd.uid
+new file mode 100644
+index 0000000..0ce2614
+--- /dev/null
++++ b/game/src/logic/program_editor.gd.uid
+@@ -0,0 +1 @@
++uid://bgnxbuhs3xlvf
