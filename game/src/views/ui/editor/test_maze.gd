@@ -22,6 +22,7 @@ const STOP_TEXT := "Stop"
 const COPY_TEXT := "Copy"
 const RUN_TEXT := "Test run: %s"
 const NO_LOG_TEXT := "Test run: no log"
+const NOT_STARTED_TEXT := "Test run: starts with Go or Step"
 const PAUSED_NOTE := "Paused after this round. Step for the next, Go to play on, Stop to end."
 const RESTART_TEXT := "Restart"
 const NEW_MAZE_TEXT := "New maze"
@@ -65,6 +66,7 @@ var _changes := 0
 ## The test's own run log (block 4.29): never sent; a header names the maze it ran on.
 var _run_log: RunLog
 var _run_id := ""
+var _log_started := false
 var _header := {}
 var _restart_button: Button
 var _new_maze_button: Button
@@ -188,7 +190,7 @@ func _use(world: GridWorld, seed: int, header: Dictionary = {}) -> void:
 	_world_view.set_chalk(_chalk)
 	_set_running(false)
 	_note.text = ""
-	_start_log()
+	_begin_run()
 	_sync_hero()
 	_fit()
 	reset_done.emit()
@@ -196,8 +198,19 @@ func _use(world: GridWorld, seed: int, header: Dictionary = {}) -> void:
 
 ## A new run in the test's log, named by its own id: the header says it is a test, on which
 ## maze; the run's first events follow.
-func _start_log() -> void:
+## A new run: no log yet; its first Go or Step starts one (push review, 2026-12-20: opening
+## the editor must write nothing).
+func _begin_run() -> void:
 	_run_id = ""
+	_log_started = false
+	_run_label.text = NOT_STARTED_TEXT if _run_log != null else NO_LOG_TEXT
+	_copy_button.disabled = true
+
+
+## The run's log, named by its own id: the header says it is a test and on which maze; the
+## run's first events (its start or restart) follow.
+func _start_log() -> void:
+	_log_started = true
 	if _run_log != null:
 		var header := _header.duplicate()
 		header["context"] = LOG_CONTEXT
@@ -266,8 +279,10 @@ func _start_or_resume(one_round: bool) -> void:
 	_stop_asked = false
 	_changes = 0
 	_set_running(true)
+	if not _log_started:
+		_start_log()
 	_log(_play.take_new_events())
-	if _run_log != null:
+	if _run_log != null and _run_id != "":
 		_run_log.record_program(_book)
 	_play.run_rules()
 	_play_back(_generation)
@@ -297,7 +312,17 @@ func is_paused() -> bool:
 func restart() -> void:
 	if _play == null:
 		return
-	_use(_world, _seed, _header)
+	_generation += 1
+	_play.reset()
+	_chalk.clear()
+	_world_view.set_chalk(_chalk)
+	_world_view.clear_crumbs()
+	_world_view.clear_way_back()
+	_set_running(false)
+	_note.text = ""
+	_begin_run()
+	_sync_hero()
+	reset_done.emit()
 
 
 ## A fresh random maze of the same size, for the test only.

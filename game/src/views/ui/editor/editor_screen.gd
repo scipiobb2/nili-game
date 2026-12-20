@@ -47,6 +47,7 @@ const NO_LIBRARY_NOTE := "Programs cannot be saved here."
 const SAVE_TEXT := "Save"
 const SAVED_TEXT := "Saved"
 const RENAMED_NOTE := "Renamed."
+const NAME_CANCELLED_NOTE := "Another program was loaded, so the name was not changed."
 const SAVE_FAILED_NOTE := "The program could not be saved. Try again or another name."
 ## The views this screen offers: Code shows on the right instead (`ADR-0044`).
 const VIEWS := [
@@ -91,6 +92,8 @@ var _name_button: Button
 var _top_field: LineEdit
 var _save_button: Button
 var _top_naming := false
+## The saved id of the program the name field was opened for ("" for an unsaved one).
+var _top_naming_id := ""
 ## A note from the top bar ("Saved.", or why a name was refused); "" for none.
 var _top_note := ""
 var _done_button: Button
@@ -203,6 +206,7 @@ func open() -> void:
 
 func close() -> void:
 	visible = false
+	_top_naming = false
 	_naming = ""
 
 
@@ -285,6 +289,9 @@ func is_test_shown() -> bool:
 func _clear_test_results() -> void:
 	_checks.clear()
 	_pointer = 0
+	if _top_naming and _editor.get_book().saved_id != _top_naming_id:
+		_top_naming = false
+		_top_note = NAME_CANCELLED_NOTE
 	if _editor != null and visible:
 		_build_program()
 
@@ -891,6 +898,7 @@ func _refresh_top_naming(testing: bool) -> void:
 	_name_button.visible = not _top_naming
 	_top_field.visible = _top_naming
 	_name_button.disabled = _library == null or testing
+	_top_field.editable = not testing
 	var book := _editor.get_book()
 	var saved := _library != null and _library.name_of(book.saved_id) != ""
 	var up_to_date := saved and not _library.has_changed(book)
@@ -906,6 +914,7 @@ func start_top_naming() -> void:
 	var name := _library.name_of(_editor.get_book().saved_id)
 	_top_field.text = name if name != "" else _library.default_name()
 	_top_naming = true
+	_top_naming_id = _editor.get_book().saved_id
 	_top_note = ""
 	_refresh()
 	_top_field.call_deferred("grab_focus")
@@ -932,11 +941,17 @@ func save_from_top() -> void:
 ## Saves the name typed in the top bar: a rename, or a new saved program. A refused name
 ## keeps the field open, with the reason under the top bar.
 func finish_top_naming() -> void:
-	if not _top_naming:
+	if not _top_naming or _test.is_running():
 		return
 	var typed := _top_field.text
 	var book := _editor.get_book()
 	var id := book.saved_id
+	if id != _top_naming_id:
+		# Another program came in while she typed (push review, 2026-12-20).
+		_top_naming = false
+		_top_note = NAME_CANCELLED_NOTE
+		_refresh()
+		return
 	var problem := ""
 	if _library.name_of(id) != "":
 		problem = _library.rename(id, typed)

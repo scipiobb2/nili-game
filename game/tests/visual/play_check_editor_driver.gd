@@ -178,7 +178,12 @@ func _run() -> void:
 	_game._on_restart_requested()
 	await _settle(0.1)
 	await _key(KEY_SPACE)
-	await _settle(2.2)
+	# Wait for block 2's second round, not a fixed time: a block's start is a playback step
+	# of its own since the push review of 2026-12-20. At most 6 seconds.
+	var waited := 0.0
+	while not panel.get_repeat_text().ends_with("round 2") and waited < 6.0:
+		await _settle(0.05)
+		waited += 0.05
 	print("BLOCK 2 RUNNING '%s'" % panel.get_repeat_text())
 	await _shot("08d-two-blocks-running")
 	await _settle(6.0)

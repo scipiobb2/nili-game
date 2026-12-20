@@ -1,0 +1,131 @@
+diff --git a/_meta/decisions/ADR-0045-one-layout-test-tab-program-on-the-panel.md b/_meta/decisions/ADR-0045-one-layout-test-tab-program-on-the-panel.md
+index 799393a..dbd0d62 100644
+--- a/_meta/decisions/ADR-0045-one-layout-test-tab-program-on-the-panel.md
++++ b/_meta/decisions/ADR-0045-one-layout-test-tab-program-on-the-panel.md
+@@ -37,6 +37,25 @@ After the design review of 2026-12-20 (`_meta/audits/design-batch-review-2026-12
+ maze's keys wait while the editor is open; "Done", "Programs" and the tabs wait while a test
+ plays; "changed" stands apart from a long name.
+ 
++The owner's own additions after trying it, 2026-12-20:
++- **Name and save from the top bar,** next to "Done": a tap on the name types it (a rename,
++  or a save of an unsaved program), and "Save" saves changes at once. "Programs" stays for
++  the others. ("I need the ability to save and edit the name ... on the top where next to
++  the button done.")
++- **Speed in the Test tab:** "Slower -", "Speed Nx", "+ Faster" and the - and + keys, the
++  game's one speed. ("It doesn't make sense to test on initial speed all the time.")
++- **Stop and Step in the Test tab:** "Stop" beside Go; "Step" runs one round and pauses.
++  ("I should also have a stop ... a way to run like only one step of a loop".) Taken on
++  recommendation (owner to review): a step is one round, a pass of the running block, not
++  one rule check, since the core runs a pass at a time; a paused Go still holds editing.
++- **The test run's id:** a run log of its own with "Test run: <id>" and "Copy" ("see the
++  name of the log of the maze, so I can refer it to the agent"). This reverses the detail
++  above that a test run is recorded nowhere: still no telemetry, but a local log, never
++  sent, its header marked `editor_test` with the maze it ran on, as the design review of
++  2026-12-20 asked for any test log (finding 9).
++- **More complex work stays on the main screen** (the owner's view, agreed): the Test tab is
++  for quick checks; long runs, the log strip, the bear and the maze lab are the maze's.
++
+ **Why.** The owner, 2026-12-20: "do we need the workshop and column layouts anymore?";
+ "after I create a program ... I do want to be able to test it"; "where do I see the name of
+ the program I'm using right now?"; "switch between programs quickly, probably also without
+diff --git a/_meta/plans/bootstrap.md b/_meta/plans/bootstrap.md
+index deba352..c97fa9c 100644
+--- a/_meta/plans/bootstrap.md
++++ b/_meta/plans/bootstrap.md
+@@ -430,6 +430,10 @@ in brackets.
+   switches through the editor's undo; Codex design review, 11 of 12 fixed, 1 in part). 350
+   tests. The editor play check's new Test and panel steps are written but not yet run: the
+   window was not in front (the owner checks at the end).
++  Then, the owner's additions (`ADR-0045`): name and "Save" in the editor's top bar; speed
++  in the Test tab, the game's one speed. 359 tests; both seen to fail on planted breaks.
++  Then Step (one round, pause), Stop, and the test run's own log and id with Copy. 361
++  tests.
+ - [x] 4.21g `/build` one layout and the program on the panel (`ADR-0045` points 1 and 3):
+   the Workshop layout and its switch go; "Program: <name>" under the panel's header and a
+   "Switch" list of saved programs; U25.
+diff --git a/design/rule-editor.md b/design/rule-editor.md
+index 40edf7b..a8ced05 100644
+--- a/design/rule-editor.md
++++ b/design/rule-editor.md
+@@ -305,7 +305,7 @@ arrows, R, the lab's keys and Space do nothing there. At 1600x900:
+ 
+ | Part | Where | What it holds |
+ |---|---|---|
+-| Top bar | Full width, 64 high | "Done"; the program's name, with "changed" when it differs from the saved copy, or "not saved"; undo; "Programs"; "Test" |
++| Top bar | Full width, 64 high | "Done"; the program's name, a button: a tap turns it into a field to type the name (Saved programs, below); "Save"; undo; "Programs"; "Test" |
+ | The program | Left, about 55% of the width, scrolling on its own | The blocks, top to bottom, then the "+ new block" slot |
+ | The choices | Right, the rest, scrolling on its own | What fits the selection (below); with nothing selected, the tabs "Code" (the help line and the program as code) and "Test", showing the one last chosen (`ADR-0045`) |
+ 
+@@ -472,6 +472,13 @@ note and comment on that block. In owner mode (section 5) every maze allows them
+   Its name is always read from that saved file, so a rename shows at once. If that file is
+   gone, the current program is "not saved" and keeps no id. Undo brings back the id with the
+   program, so undoing a load puts back where the program came from.
++- **Name and save from the top bar** (the owner, 2026-12-20). Beside "Done", the name reads
++  "Fox", "Fox · changed" or "not saved". A tap on it opens a field holding the name, or
++  "Program N" for an unsaved program; Enter or "Save" keeps it: a saved program is renamed,
++  an unsaved one is saved under that name. "Save" beside it saves a saved program's changes
++  at once, asks an unsaved one for its name first, and reads "Saved", greyed, when there is
++  nothing to save. A refused name keeps the field open with the reason under the top bar;
++  Esc cancels. "Programs" stays for loading, renaming and removing the others.
+ - **"Programs"** shows the saved programs, sorted by name, each with "Load", "Rename" and the
+   bin. At the top: "Save as new", and "Save" when the current program came from a saved one
+   and has changed. "Save" writes to the file of that id, never to one found by name.
+@@ -495,7 +502,7 @@ note and comment on that block. In owner mode (section 5) every maze allows them
+ ### Esc on the editor screen
+ 
+ One job per press, in this order: stop a test Go that plays (block 4.21f); cancel a name
+-being typed, which keeps the old name; close the explanation box; close the saved programs;
++being typed in the top bar or the saved programs, which keeps the old name; close the explanation box; close the saved programs;
+ let go of the selection; else nothing. Esc never leaves the screen: "Done" does. A test
+ checks each state.
+ 
+@@ -529,6 +536,9 @@ home for them. `block_started` is a run event, kept in the run logs and not sent
+   the screen is open, across edits and tab changes; "Restart" resets all of it; "Done"
+   drops it. The maze's attempt, hero, chalk and dice are left as they were, and "Done" goes
+   back to them unchanged.
++- **Speed.** "Slower -", the speed in words and "+ Faster" under the buttons; the - and +
++  keys too. It is the game's one speed: the maze plays at the speed last set in the test, and
++  a test Go takes a new speed at its next step (the owner, 2026-12-20).
+ - **Go.** "Go" runs the current program once, as Go does on the maze: block by block, pass
+   by pass, at the game's speed. The cards on the left show the pointer and yes, no, skipped
+   or too late; the block heads count their passes. One Go at a time: the test keeps no queue
+@@ -536,8 +546,17 @@ home for them. `block_started` is a run event, kept in the run logs and not sent
+   "Done", "Programs", "Test", the tabs and "New maze" wait; Esc stops it after the pass
+   playing now. A Go that changed nothing says "Nothing changed."
+ - **The exit.** The note says "The test hero reached the exit." No honey, no bear, no map.
+-- **Records.** A test run is recorded nowhere: no telemetry event and no run log
+-  (`design/telemetry.md`, Test runs). Edits made on the screen are recorded as edits are.
++- **Step and Stop** (the owner, 2026-12-20). "Step" runs one round, one pass of the running
++  block, and pauses with "Paused after this round. Step for the next, Go to play on, Stop
++  to end."; the cards keep their yes and no. "Go" plays on to the end. "Stop" ends a paused
++  Go at once and a playing one after the round playing now, as Esc does. A paused Go is
++  still a Go: editing waits until it ends.
++- **Records.** A test run is no telemetry event (`design/telemetry.md`, Test runs). It has a
++  run log of its own (block 4.29), in the same folder as the maze's, never sent: its header
++  says `"context": "editor_test"` and names the maze it ran on (level, seed, size,
++  difficulty, settings version), so it can be replayed. The tab shows "Test run: <id>" and
++  "Copy"; Restart and New maze start a new run. (Changed 2026-12-20 at the owner's request:
++  the first version kept no log.) Edits made on the screen are recorded as edits are.
+ - **Later.** Mazes made for one card or block (a corridor of turns for the facing cards)
+   come with the teaching ladder (4.1x) and programs at scale (4.30), as another choice here.
+ 
+diff --git a/design/telemetry.md b/design/telemetry.md
+index b925a77..72a4890 100644
+--- a/design/telemetry.md
++++ b/design/telemetry.md
+@@ -158,10 +158,11 @@ it must answer" when its feature is built. Recorder: `record_mode_enter`,
+ 
+ ## Test runs (`ADR-0045`)
+ 
+-The editor screen's Test tab runs the program on a play of its own. Nothing of it is
+-recorded: no `level_start`, move, `level_win` or `level_fail`, and no run log. It never
+-starts, ends or changes the maze's attempt. Edits made on the screen still send
+-`rules_changed`.
++The editor screen's Test tab runs the program on a play of its own. No telemetry event
++records it: no `level_start`, move, `level_win` or `level_fail`. It never starts, ends or
++changes the maze's attempt. Edits made on the screen still send `rules_changed`. Since
++2026-12-20 a test run has a run log of its own (Run logs, below), its header marked
++`"context": "editor_test"`, naming the maze it ran on.
+ 
+ ## Run logs (block 4.29)
+ 

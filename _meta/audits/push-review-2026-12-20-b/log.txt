@@ -1,0 +1,136 @@
+commit ddccfc2801c91cbea6fca2f0035834c572007c44
+Author: boris <scipiobb2@gmail.com>
+Date:   Sun Dec 20 11:12:03 2026 -0500
+
+    Step, Stop and a run id in the Test tab
+    
+    The owner's additions (ADR-0045):
+    - "Stop" beside Go: a paused Go ends at once, a playing one after the
+      round playing now, as Esc does.
+    - "Step" runs one round (a pass of the running block) and pauses; Step
+      again runs the next, Go plays on. Editing waits while a Go is paused.
+    - The test run gets a run log of its own, never sent, its header marked
+      editor_test with the maze it ran on, and "Test run: <id>" with "Copy".
+      This reverses "test runs are recorded nowhere"; still no telemetry.
+    
+    Two scene tests; Step was seen to fail on a planted break. 361 tests.
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+ ...045-one-layout-test-tab-program-on-the-panel.md |  11 ++
+ _meta/plans/bootstrap.md                           |   2 +
+ design/rule-editor.md                              |  13 +-
+ design/telemetry.md                                |   9 +-
+ game/src/views/game_root.gd                        |  27 +++-
+ game/src/views/ui/editor/editor_screen.gd          |  16 ++-
+ game/src/views/ui/editor/test_maze.gd              | 154 ++++++++++++++++++---
+ game/tests/integration/test_editor_screen.gd       |  81 +++++++++++
+ game/tests/visual/game-screen-map.md               |   2 +-
+ game/tests/visual/play-check-editor.md             |   2 +-
+ 10 files changed, 287 insertions(+), 30 deletions(-)
+
+commit 55fe8d3f3c0edb2a080e9fb6a51a91b91d18017c
+Author: boris <scipiobb2@gmail.com>
+Date:   Sun Dec 20 11:05:05 2026 -0500
+
+    Name and save from the editor's top bar; speed in the Test tab
+    
+    The owner's additions after trying the editor (ADR-0045):
+    - Beside "Done" the program's name is a button: a tap opens a field to
+      type it; Enter renames a saved program or saves an unsaved one under
+      that name. "Save" beside it saves changes at once, asks an unsaved
+      program for its name, and reads "Saved", greyed, with nothing to save.
+      A taken name keeps the field open with the reason; Esc cancels.
+    - The Test tab has "Slower -", the speed and "+ Faster", and the - and +
+      keys work on the editor screen: the game's one speed.
+    
+    Two scene tests, each seen to fail on a planted break. 359 tests.
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+ ...045-one-layout-test-tab-program-on-the-panel.md |   8 ++
+ _meta/plans/bootstrap.md                           |   2 +
+ design/rule-editor.md                              |  14 +-
+ game/src/views/game_root.gd                        |  16 ++-
+ game/src/views/ui/editor/editor_screen.gd          | 141 +++++++++++++++++++--
+ game/src/views/ui/editor/test_maze.gd              |  40 +++++-
+ game/tests/integration/test_editor_screen.gd       |  59 +++++++++
+ game/tests/visual/game-screen-map.md               |   2 +-
+ game/tests/visual/play-check-editor.md             |   4 +-
+ 9 files changed, 268 insertions(+), 18 deletions(-)
+
+commit f186a1d0a27ac1b028382e9d375678adf8994cf1
+Author: boris <scipiobb2@gmail.com>
+Date:   Sun Dec 20 10:10:54 2026 -0500
+
+    Fix the push review's findings (blocks 4.21d to 4.21g)
+    
+    Codex reviewed the ten unpushed commits in two runs: 24 findings, all
+    fixed but one accepted in part.
+    
+    - A finished Go no longer counts as running, so Esc reaches the editor.
+    - The selection follows its own rule through any move.
+    - A save stops when a newer unreadable file cannot be set aside.
+    - A block mode off the fixed list never reaches telemetry.
+    - Test results clear on any change; a block's start is a playback step;
+      a failed "Save as new" says so and keeps the name; the slot is drawn
+      in ink on the editor screen (it was 1.18:1).
+    - Stronger tests: the real play compared with an untested twin under a
+      seed that would show a stolen roll; Esc ends Repeat x20 after one pass;
+      every undo compared whole; target sizes on both sides.
+    - Procedure, screen map and the 2026-12-19 record corrected.
+    
+    357 tests; three fixes seen to fail on planted breaks.
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+ _meta/audits/push-review-2026-12-20/brief-code.txt |    19 +
+ .../audits/push-review-2026-12-20/brief-tests.txt  |    19 +
+ .../audits/push-review-2026-12-20/console-code.log |     4 +
+ .../push-review-2026-12-20/console-tests.log       |     4 +
+ .../push-review-2026-12-20/diff-core-data.patch    |   661 ++
+ .../push-review-2026-12-20/diff-core-logic.patch   |  1235 ++
+ .../audits/push-review-2026-12-20/diff-docs.patch  |   866 ++
+ .../push-review-2026-12-20/diff-tests-scene.patch  |   608 +
+ .../push-review-2026-12-20/diff-tests-unit.patch   |  1545 +++
+ .../push-review-2026-12-20/diff-tests-visual.patch |   685 ++
+ .../push-review-2026-12-20/diff-views-a.patch      |  1385 +++
+ .../push-review-2026-12-20/diff-views-editor.patch |  1440 +++
+ .../diff-views-removed.patch                       |   732 ++
+ _meta/audits/push-review-2026-12-20/log.txt        |   336 +
+ _meta/audits/push-review-2026-12-20/review.md      |    53 +
+ .../push-review-2026-12-20/root-request.jsonl      |     4 +
+ .../push-review-2026-12-20/run-code/reads.jsonl    |     6 +
+ .../push-review-2026-12-20/run-code/request.txt    |    23 +
+ .../push-review-2026-12-20/run-code/result.md      |   124 +
+ .../push-review-2026-12-20/run-code/run.json       |    97 +
+ .../push-review-2026-12-20/run-code/snapshots.json |    37 +
+ .../push-review-2026-12-20/run-code/stderr.txt     | 11702 +++++++++++++++++++
+ .../push-review-2026-12-20/run-code/stdout.txt     |   124 +
+ .../push-review-2026-12-20/run-tests/reads.jsonl   |     5 +
+ .../push-review-2026-12-20/run-tests/request.txt   |    23 +
+ .../push-review-2026-12-20/run-tests/result.md     |    40 +
+ .../push-review-2026-12-20/run-tests/run.json      |    91 +
+ .../run-tests/snapshots.json                       |    32 +
+ .../push-review-2026-12-20/run-tests/stderr.txt    |  8960 ++++++++++++++
+ .../push-review-2026-12-20/run-tests/stdout.txt    |    40 +
+ game/src/data/program_file.gd                      |     2 +-
+ game/src/data/program_store.gd                     |    12 +-
+ game/src/data/telemetry_sink.gd                    |     6 +-
+ game/src/logic/manual_play.gd                      |     3 +
+ game/src/logic/program_editor.gd                   |    12 +-
+ game/src/views/game_root.gd                        |     3 +-
+ game/src/views/ui/editor/editor_screen.gd          |    28 +-
+ game/src/views/ui/editor/test_maze.gd              |     3 +
+ game/src/views/ui/new_rule_slot.gd                 |     9 +-
+ game/tests/integration/test_editor_screen.gd       |   209 +-
+ game/tests/integration/test_game_root_scene.gd     |     7 +-
+ game/tests/unit/test_program_editor.gd             |    64 +-
+ game/tests/unit/test_program_library.gd            |    18 +-
+ game/tests/unit/test_program_store.gd              |    23 +-
+ game/tests/unit/test_rule_blocks.gd                |    36 +-
+ game/tests/unit/test_telemetry_sink.gd             |     5 +
+ game/tests/visual/game-screen-map.md               |     4 +-
+ game/tests/visual/play-check-editor.md             |     4 +-
+ .../visual/records/2026-12-19-editor-screen.md     |     7 +
+ 49 files changed, 31245 insertions(+), 110 deletions(-)

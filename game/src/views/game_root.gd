@@ -21,6 +21,8 @@ const SEED_KEEP := 1
 const SEED_NEW_LAB := 2
 ## After a switch from the panel: undo lives on the editor screen, for this session only
 ## (design review 2026-12-20, finding 10).
+## Where the Test tab's run logs go, inside the run log folder.
+const TEST_RUNS_FOLDER := "editor_test"
 const SWITCHED_NOTE := "Switched. To go back, open Edit rules and press undo."
 const NO_RULES_NOTE := "No rule is switched on. Press 1-9 or Edit rules to switch one on."
 ## Some rules are switched on but none can run: the first one is unfinished (`ADR-0041`).
@@ -973,8 +975,12 @@ func _test_log() -> RunLog:
 	if run_log_directory == "":
 		return null
 	if _test_run_log == null:
+		# A folder of its own, so neither writer's pruning removes the other's active file
+		# (push review, 2026-12-20).
 		_test_run_log = RunLog.new(
-			run_log_directory, program_config.run_logs_kept, program_config.run_log_max_lines
+			run_log_directory.path_join(TEST_RUNS_FOLDER),
+			program_config.run_logs_kept,
+			program_config.run_log_max_lines
 		)
 	return _test_run_log
 

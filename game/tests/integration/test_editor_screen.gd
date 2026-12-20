@@ -329,90 +329,6 @@ func _real_state(game_root: Node2D) -> String:
 	)
 
 
-# U24 (`ADR-0045`): the Test tab runs the program on its own copy of the maze. The maze's
-# hero, facing, chalk, crumbs, events and dice are as they were: its next Go matches a twin
-# game that never tested. Seed 1 rolls 0, then 1, so one stolen roll would show (push review
-# 2026-12-20).
-func test_the_test_tab_runs_on_its_own_copy() -> void:
-	var roots: Array[Node2D] = [_game_root(), _game_root()]
-	for root in roots:
-		root.rule_seconds_per_step = 0.0
-		_rolling_walker(root)
-		root._maze_seed = 1
-		root._manual_play.set_random_seed(1)
-		root._on_move_attempted(Vector2i.UP)
-	var game_root := roots[0]
-	var state_before := _real_state(game_root)
-	var screen := _open(game_root)
-	screen.open_test()
-	assert_true(screen.is_test_shown())
-	var test := screen.get_test()
-	assert_true(test.get_world() == game_root._world, "the maze she came from")
-	var start := test.get_hero_position()
-	test.go()
-	await wait_process_frames(2)
-	assert_false(test.is_running())
-	var moved := test.get_hero_position()
-	assert_ne([moved.x, moved.y], [start.x, start.y], "the test hero moved")
-	var checks := []
-	for card in screen.get_rule_cards():
-		checks.append(card.get_check())
-	assert_true(checks.has(RuleCard.CHECK_YES), "a card shows its yes")
-	assert_eq(_real_state(game_root), state_before, "the maze's play is as it was")
-	# After an edit lets go, the right side comes back to the Test tab, the test hero where it was.
-	screen.get_rule_cards()[1].half_tapped.emit(1, RuleCard.HALF_DO)
-	assert_false(screen.is_test_shown())
-	screen.get_pieces()[2].tapped.emit()
-	screen.get_pieces()[2].tapped.emit()
-	assert_true(screen.is_test_shown(), "back to the tab last shown")
-	var still := test.get_hero_position()
-	assert_eq([still.x, still.y], [moved.x, moved.y], "the test kept its hero")
-	game_root._program_editor.undo()
-	screen.done_pressed.emit()
-	var runs := []
-	for root in roots:
-		var play: ManualPlay = root._manual_play
-		play.take_new_events()
-		play.run_rules()
-		while play.has_passes_left():
-			play.run_next_pass()
-		var lines := []
-		for event in play.take_new_events():
-			lines.append(event.kind + JSON.stringify(event.get_fields(), "", true))
-		runs.append(lines)
-	assert_gt(
-		runs[0].filter(func(line: String) -> bool: return line.begins_with("way_picked")).size(),
-		1,
-		"several rolls"
-	)
-	assert_eq(runs[0], runs[1], "the same next Go as an untested twin")
-
-
-# The push review of 2026-12-20: the last test's yes and no go with an edit, a restart and a
-# new test, so no card shows a result it did not earn.
-func test_test_results_go_with_a_change() -> void:
-	var game_root := _game_root()
-	game_root.rule_seconds_per_step = 0.0
-	_rolling_walker(game_root)
-	var screen := _open(game_root)
-	screen.open_test()
-	screen.get_test().go()
-	await wait_process_frames(2)
-	var shown := func() -> Array:
-		var checks := []
-		for card in screen.get_rule_cards():
-			checks.append(card.get_check())
-		return checks
-	assert_ne(shown.call(), [RuleCard.CHECK_NONE, RuleCard.CHECK_NONE], "results shown")
-	game_root._program_editor.remove_rule(0)
-	assert_eq(shown.call(), [RuleCard.CHECK_NONE], "an edit clears them")
-	game_root._program_editor.undo()
-	screen.get_test().go()
-	await wait_process_frames(2)
-	screen.get_test().restart()
-	assert_eq(shown.call(), [RuleCard.CHECK_NONE, RuleCard.CHECK_NONE], "a restart clears them")
-
-
 # Esc during a test Go: the Go ends after the pass playing now, exactly one pass for a
 # Repeat ×20 that would otherwise run twenty; editing waits meanwhile; R and the arrows
 # never reach the maze while the editor is open.
@@ -541,56 +457,182 @@ func test_the_test_tab_sets_the_speed() -> void:
 	assert_eq(test.get_speed_text(), game_root._speed_label.text)
 
 
+## The pass starts of the test's current run, from its last start or restart.
 func _passes_run(test: TestMaze) -> int:
-	return (
-		test
-		. _play
-		. get_events()
-		. filter(func(event: RunEvent) -> bool: return event.kind == RunEvent.KIND_PASS_STARTED)
-		. size()
+	var count := 0
+	for event in test._play.get_events():
+		if event.kind == RunEvent.KIND_RUN_STARTED:
+			count = 0
+		elif event.kind == RunEvent.KIND_PASS_STARTED:
+			count += 1
+	return count
+
+
+## The cards' checks on the editor screen, in order.
+func _shown(screen: EditorScreen) -> Array[String]:
+	var checks: Array[String] = []
+	for card in screen.get_rule_cards():
+		checks.append(card.get_check())
+	return checks
+
+
+## The lines of every telemetry file in `directory` that tell of play: starts, moves, ends.
+func _play_telemetry(directory: String) -> Array[String]:
+	var lines: Array[String] = []
+	var absolute := ProjectSettings.globalize_path(directory)
+	if not DirAccess.dir_exists_absolute(absolute):
+		return lines
+	for file in DirAccess.get_files_at(absolute):
+		for line in FileAccess.get_file_as_string(directory.path_join(file)).split("\n"):
+			for name in ["level_start", "manual_move", "auto_move", "level_win", "level_fail"]:
+				if line.contains('"event_name":"%s"' % name):
+					lines.append(line)
+	return lines
+
+
+# U24 (`ADR-0045`): the Test tab runs the program on its own copy of the maze. The maze's
+# hero, facing, chalk, crumbs, events, dice and telemetry are as they were: its next Go
+# matches a twin that never tested. Seed 1 rolls 0, then 1, so one stolen roll would show;
+# the real maze starts with chalk, so clearing it would show (push reviews, 2026-12-20).
+func test_the_test_tab_runs_on_its_own_copy() -> void:
+	var telemetry := "user://test_editor_telemetry"
+	var absolute := ProjectSettings.globalize_path(telemetry)
+	if DirAccess.dir_exists_absolute(absolute):
+		for file in DirAccess.get_files_at(absolute):
+			DirAccess.remove_absolute(absolute.path_join(file))
+	var roots: Array[Node2D] = [_game_root(), _game_root()]
+	for root in roots:
+		root.rule_seconds_per_step = 0.0
+		root._maze_seed = 1
+		root._manual_play.set_random_seed(1)
+		# Chalk on the start (a crossroads), made by a real Go, then the rolling walker.
+		var book: RuleBook = root._rule_book
+		book.restore(RuleBook.new())
+		book.add(Rule.new(Rule.CONDITION_AT_CROSSROADS, Rule.ACTION_CHALK_HERE))
+		root._manual_play.run_rules()
+		_rolling_walker(root)
+	var game_root := roots[0]
+	assert_eq(game_root._manual_play.get_chalk().size(), 1, "the real maze has chalk")
+	game_root._telemetry = TelemetrySink.new(
+		telemetry, "demo", SteadyClock.new(), UuidSource.new(), "0.1.0", "desktop"
 	)
+	var telemetry_before := _play_telemetry(telemetry)
+	var state_before := _real_state(game_root)
+	var screen := _open(game_root)
+	screen.open_test()
+	assert_true(screen.is_test_shown())
+	var test := screen.get_test()
+	assert_true(test.get_world() == game_root._world, "the maze she came from")
+	var start := test.get_hero_position()
+	test.go()
+	await wait_process_frames(2)
+	assert_false(test.is_running())
+	var moved := test.get_hero_position()
+	assert_ne([moved.x, moved.y], [start.x, start.y], "the test hero moved")
+	assert_true(_shown(screen).has(RuleCard.CHECK_YES), "a card shows its yes")
+	assert_eq(_real_state(game_root), state_before, "the maze's play is as it was")
+	assert_eq(_play_telemetry(telemetry), telemetry_before, "no play telemetry from the test")
+	# After an edit lets go, the right side comes back to the Test tab, its hero where it was.
+	screen.get_rule_cards()[1].half_tapped.emit(1, RuleCard.HALF_DO)
+	assert_false(screen.is_test_shown())
+	screen.get_pieces()[2].tapped.emit()
+	screen.get_pieces()[2].tapped.emit()
+	assert_true(screen.is_test_shown(), "back to the tab last shown")
+	var still := test.get_hero_position()
+	assert_eq([still.x, still.y], [moved.x, moved.y], "the test kept its hero")
+	game_root._program_editor.undo()
+	screen.done_pressed.emit()
+	var runs := []
+	for root in roots:
+		var play: ManualPlay = root._manual_play
+		play.take_new_events()
+		play.run_rules()
+		while play.has_passes_left():
+			play.run_next_pass()
+		var lines := []
+		for event in play.take_new_events():
+			lines.append(event.kind + JSON.stringify(event.get_fields(), "", true))
+		runs.append(lines)
+	var rolls: Array = runs[0].filter(
+		func(line: String) -> bool: return line.begins_with("way_picked")
+	)
+	assert_gt(rolls.size(), 1, "several rolls")
+	assert_eq(runs[0], runs[1], "the same next Go as an untested twin")
 
 
-# The owner, 2026-12-20: Step runs one round and pauses; Step again runs the next; Go plays
-# on to the end; editing waits while the Go is paused; Stop ends a paused Go at once.
-func test_step_runs_one_round_at_a_time() -> void:
+# The last test's yes and no go with an edit and a restart, so no card shows a result it did
+# not earn. The walker stops on a junction, before the exit, so results stand before each.
+func test_test_results_go_with_a_change() -> void:
 	var game_root := _game_root()
 	game_root.rule_seconds_per_step = 0.0
-	game_root._rule_book.set_repeat(5)
+	var book: RuleBook = game_root._rule_book
+	book.restore(RuleBook.new())
+	book.add(Rule.new(Rule.CONDITION_AT_CROSSROADS, Rule.ACTION_PICK_A_WAY))
+	book.add(Rule.new(Rule.CONDITION_ONE_WAY_ON, Rule.ACTION_TAKE_THAT_WAY))
+	var none: Array[String] = [RuleCard.CHECK_NONE, RuleCard.CHECK_NONE]
 	var screen := _open(game_root)
 	screen.open_test()
 	var test := screen.get_test()
-	test.step()
-	await wait_process_frames(2)
-	assert_true(test.is_paused())
-	assert_eq(_passes_run(test), 1, "one round")
-	assert_eq(test.get_note(), TestMaze.PAUSED_NOTE)
-	assert_false(game_root._program_editor.toggle(0), "editing waits while paused")
-	test.step()
-	await wait_process_frames(2)
-	assert_eq(_passes_run(test), 2, "the next round")
 	test.go()
 	await wait_process_frames(2)
-	assert_false(test.is_running(), "Go played on to the end")
-	assert_eq(_passes_run(test), 5)
-	test.restart()
-	test.step()
+	assert_false(test.get_note() == TestMaze.EXIT_NOTE, "it stops before the exit")
+	assert_ne(_shown(screen), none, "results shown")
+	game_root._program_editor.toggle(1)
+	assert_eq(_shown(screen), none, "an edit clears them")
+	game_root._program_editor.undo()
+	test.go()
 	await wait_process_frames(2)
-	assert_true(test._stop_button.pressed.get_connections().size() > 0)
+	assert_ne(_shown(screen), none, "results shown again")
+	test.restart()
+	assert_eq(_shown(screen), none, "a restart clears them")
+
+
+# The owner, 2026-12-20: the Step button runs one round and pauses, with the walker moving
+# and its card checked each round; Go plays on; Stop ends a paused Go at once; editing waits.
+func test_step_runs_one_round_at_a_time() -> void:
+	var game_root := _game_root()
+	game_root.rule_seconds_per_step = 0.0
+	_rolling_walker(game_root)
+	game_root._rule_book.set_block_runs(0, RuleBlock.RUNS_TIMES, 6)
+	var screen := _open(game_root)
+	screen.open_test()
+	var test := screen.get_test()
+	var at := test.get_hero_position()
+	for round in [1, 2]:
+		test._step_button.pressed.emit()
+		await wait_process_frames(2)
+		assert_true(test.is_paused(), "paused after round %d" % round)
+		assert_eq(_passes_run(test), round)
+		var now := test.get_hero_position()
+		assert_ne([now.x, now.y], [at.x, at.y], "the hero moved in round %d" % round)
+		at = now
+		assert_true(_shown(screen).has(RuleCard.CHECK_YES), "a card said yes")
+	assert_eq(test.get_note(), TestMaze.PAUSED_NOTE)
+	assert_false(game_root._program_editor.toggle(0), "editing waits while paused")
+	test._go_button.pressed.emit()
+	await wait_process_frames(2)
+	assert_false(test.is_running(), "Go played on to the end")
+	assert_eq(_passes_run(test), 6)
+	test._restart_button.pressed.emit()
+	test._step_button.pressed.emit()
+	await wait_process_frames(2)
 	test._stop_button.pressed.emit()
 	assert_false(test.is_running(), "Stop ends a paused Go at once")
 	assert_eq(_passes_run(test), 1)
 	assert_true(game_root._program_editor.toggle(0), "editing again")
 
 
-# The owner, 2026-12-20: the test's run has an id to point at, and a log of its own that
-# says it is a test and names the maze it ran on.
+# The owner, 2026-12-20: the test's run has an id and a log of its own, in a folder of its
+# own; it starts with the first Go, says it is a test, names the maze, holds the program as
+# the Code view prints it and every event; the maze's log is untouched; a restart is a new
+# run that says "restart".
 func test_the_test_run_has_its_own_log_and_id() -> void:
 	var logs := "user://test_editor_runs"
-	var absolute := ProjectSettings.globalize_path(logs)
-	if DirAccess.dir_exists_absolute(absolute):
-		for file in DirAccess.get_files_at(absolute):
-			DirAccess.remove_absolute(absolute.path_join(file))
+	for folder in ["", "editor_test"]:
+		var absolute := ProjectSettings.globalize_path(logs.path_join(folder))
+		if DirAccess.dir_exists_absolute(absolute):
+			for file in DirAccess.get_files_at(absolute):
+				DirAccess.remove_absolute(absolute.path_join(file))
 	var scene: PackedScene = load("res://src/views/game_root.tscn")
 	var game_root: Node2D = scene.instantiate()
 	game_root.level_data = load("res://src/data/levels/demo_level.tres")
@@ -601,22 +643,68 @@ func test_the_test_run_has_its_own_log_and_id() -> void:
 	game_root.rule_seconds_per_step = 0.0
 	add_child_autofree(game_root)
 	_rolling_walker(game_root)
-	var maze_id: String = game_root._run_log.get_run_id()
+	var maze_path: String = game_root._run_log.get_path()
+	var maze_before := FileAccess.get_file_as_string(maze_path)
 	var screen := _open(game_root)
 	screen.open_test()
 	var test := screen.get_test()
-	var id := test.get_run_id()
-	assert_ne(id, "")
-	assert_ne(id, maze_id, "its own run")
-	assert_eq(test._run_label.text, TestMaze.RUN_TEXT % id)
+	assert_eq(test.get_run_id(), "", "opening writes nothing")
+	assert_eq(test._run_label.text, TestMaze.NOT_STARTED_TEXT)
 	test.go()
 	await wait_process_frames(2)
-	var lines := FileAccess.get_file_as_string(test._run_log.get_path()).strip_edges().split("\n")
+	var id := test.get_run_id()
+	assert_ne(id, "")
+	assert_eq(test._run_label.text, TestMaze.RUN_TEXT % id)
+	var path := test._run_log.get_path()
+	assert_true(path.contains("/editor_test/"), "in a folder of its own")
+	var lines := FileAccess.get_file_as_string(path).strip_edges().split("\n")
 	var header: Dictionary = JSON.parse_string(lines[0])
 	assert_eq(header["context"], TestMaze.LOG_CONTEXT)
 	assert_eq(header["level_id"], game_root._level_id(), "the maze it ran on")
 	assert_eq(header["run_id"], id)
-	assert_true(lines.size() > 3, "the program and the moves follow")
-	assert_eq(game_root._run_log.get_run_id(), maze_id, "the maze's own log is untouched")
+	# The run's start, the program as the Code view prints it, then every other event.
+	var events := test._play.get_events()
+	var expected := [events[0].to_json()]
+	expected.append(
+		JSON.stringify({"kind": "program", "code": game_root._rule_book.to_python()}, "", true)
+	)
+	for event in events.slice(1):
+		expected.append(event.to_json())
+	assert_eq(Array(lines.slice(1)), expected, "the program, then every event of the run")
+	assert_eq(FileAccess.get_file_as_string(maze_path), maze_before, "the maze's log is untouched")
 	test.restart()
+	test.go()
+	await wait_process_frames(2)
 	assert_ne(test.get_run_id(), id, "a restart is a new run")
+	var restart_lines := FileAccess.get_file_as_string(test._run_log.get_path()).split("\n")
+	assert_true(restart_lines[1].contains('"entry":"restart"'), "and says restart")
+
+
+# Push review, 2026-12-20: the name field belongs to the program it was opened for; a load
+# meanwhile cancels it, and a test Go holds it.
+func test_the_name_field_keeps_to_its_program() -> void:
+	var game_root := _game_root(PROGRAMS)
+	var library: ProgramLibrary = game_root._program_library
+	var fox := RuleBook.new()
+	fox.add(Rule.new(Rule.CONDITION_DEAD_END, Rule.ACTION_TURN_BACK))
+	var fox_id := library.save_new("Fox", fox)
+	var owl_id := library.save_new("Owl", RuleBook.new())
+	var screen := _open(game_root)
+	game_root._program_editor.load_program(library.load_program(fox_id))
+	screen.start_top_naming()
+	screen.get_top_field().text = "Bee"
+	game_root._program_editor.load_program(library.load_program(owl_id))
+	assert_false(screen.is_top_naming(), "the load cancelled the field")
+	screen.finish_top_naming()
+	assert_eq(library.name_of(owl_id), "Owl", "Owl kept its name")
+	assert_eq(library.name_of(fox_id), "Fox")
+	game_root.rule_seconds_per_step = 0.05
+	game_root._rule_book.set_repeat(5)
+	screen.start_top_naming()
+	screen.open_test()
+	screen.get_test().step()
+	screen.get_top_field().text = "Bee"
+	screen.finish_top_naming()
+	assert_eq(library.name_of(owl_id), "Owl", "Enter waits for the test")
+	assert_false(screen.get_top_field().editable)
+	screen.get_test().stop()

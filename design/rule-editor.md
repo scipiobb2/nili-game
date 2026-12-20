@@ -552,7 +552,8 @@ home for them. `block_started` is a run event, kept in the run logs and not sent
   Go at once and a playing one after the round playing now, as Esc does. A paused Go is
   still a Go: editing waits until it ends.
 - **Records.** A test run is no telemetry event (`design/telemetry.md`, Test runs). It has a
-  run log of its own (block 4.29), in the same folder as the maze's, never sent: its header
+  run log of its own (block 4.29), in `runs/editor_test/` beside the maze's, never sent,
+  started by the run's first Go or Step: its header
   says `"context": "editor_test"` and names the maze it ran on (level, seed, size,
   difficulty, settings version), so it can be replayed. The tab shows "Test run: <id>" and
   "Copy"; Restart and New maze start a new run. (Changed 2026-12-20 at the owner's request:

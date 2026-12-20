@@ -221,3 +221,18 @@ func test_each_undo_gives_back_the_whole_program() -> void:
 		assert_true(_editor.undo())
 		assert_true(_book.same_as(before[index]), "undo %d gives back the program" % index)
 	assert_false(_editor.undo(), "nothing more")
+
+
+# Push review, 2026-12-20: two identical rules swapped change nothing in value, yet the
+# selection still follows its own rule object.
+func test_swapping_identical_rules_keeps_the_selected_rule() -> void:
+	_book.restore(RuleBook.new())
+	_book.add(Rule.new(Rule.CONDITION_DEAD_END, Rule.ACTION_TURN_BACK))
+	_book.add(Rule.new(Rule.CONDITION_DEAD_END, Rule.ACTION_TURN_BACK))
+	var first := _book.get_rules()[0]
+	_editor.select(ProgramEditor.SELECT_DO, 0)
+	_editor.drag_rule(1, 0)
+	assert_true(_editor.is_selected(ProgramEditor.SELECT_DO, 1), "the frame went with its rule")
+	_editor.tap_card(Rule.ACTION_STEP)
+	_editor.put_in()
+	assert_eq(first.action, Rule.ACTION_STEP, "the chosen rule got the card")

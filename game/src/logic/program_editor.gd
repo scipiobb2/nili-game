@@ -333,7 +333,8 @@ func _moving(index: int, change: Callable) -> bool:
 	if _kind in [SELECT_RULE, SELECT_WHEN, SELECT_DO] and _index >= 0 and _index < _book.size():
 		selected = _book.get_rules()[_index]
 	var changed := _edit(change)
-	if changed and selected != null:
+	# Even when nothing changed in value (two identical rules swapped), the objects moved.
+	if selected != null:
 		_index = _index_of(selected)
 	return changed
 
