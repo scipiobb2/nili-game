@@ -27,12 +27,14 @@ Resume pointer. When it disagrees with the disk, the disk is right.
   decisions, with a recommendation). Play the maze lab's lamp first (4.12).
 - Review the "Taken on recommendation" list: `ADR-0041`, `ADR-0042`, the 4.21b split,
   the details of 4.23 and 4.24.
-- Play the new editor and cards; play the maze lab (4.12), the loop prototypes (4.1u to
+- Play the new cards; play the maze lab (4.12), the loop prototypes (4.1u to
   4.1w) and the "too late" mark. Art and sound sources (4.4). Her first playtest (4.1b)
   waits until the game is more mature.
 
 ## Recommended next
 
-The owner's play and the lamp decision, then 4.20. Without them, unblocked builds are few:
-4.5 (Mini layout) or 4.15 (the look-back "missed" mark); 4.21c waits for the teaching
-ladder (4.1x), and 4.27 for 4.26.
+**Block 4.21d, at once:** the owner played the new editor at the end of session 7 and
+found it hard to use; the redesign is decided (`ADR-0043`: its own screen, slot first,
+explanations, on/off in words, repeat blocks one after another). The owner said to keep
+going on it in session 8 without asking again: `/design` 4.21d, Codex review, then build
+4.21e (screen and blocks) and 4.21f (test maze). 4.20 and 4.26 wait on the lamp decision.
