@@ -38,3 +38,5 @@ found it hard to use; the redesign is decided (`ADR-0043`: its own screen, slot 
 explanations, on/off in words, repeat blocks one after another). The owner said to keep
 going on it in session 8 without asking again: `/design` 4.21d, Codex review, then build
 4.21e (screen and blocks) and 4.21f (test maze). 4.20 and 4.26 wait on the lamp decision.
+Also from the owner's last play, in the plan: the round limit (4.28), a reference for one
+run (4.29), and the open question "Why didn't my chalk rules fire?", which bears on 4.21d.

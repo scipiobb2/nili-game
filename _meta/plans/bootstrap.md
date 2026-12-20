@@ -452,6 +452,20 @@ in brackets.
   ahead (L3 to L9, with 4.20), memory (K, with 4.20), structures (S), the dice unlock
   (R3), execution (X2, X3), then world elements (E). Order to be set at the
   end of 4.26.
+- [ ] 4.28 The round limit (the owner's play, 2026-12-19: "I'm not sure it's relevant
+  anymore"). "Repeat until stuck" stops after 30 rounds (`config/program.tres`,
+  `ADR-0024`), which random walks and memory programs outgrow. Recommendation: keep a
+  limit only as a safety net against a program that never ends, raise it far (for
+  example 500), and keep Esc to stop; the stored Python case "until stuck on a ring stops
+  at the round limit" moves with it. To settle with the owner at the start of the block.
+- [ ] 4.29 A reference for one run (the owner, 2026-12-19: "how do I reference ... my
+  specific run?"). Today the device keeps telemetry in
+  `~/.local/share/godot/app_userdata/Nili game/telemetry/session-<id>.jsonl`: each
+  attempt's id, the maze's seed, size and difficulty, the rules, and every move, but not
+  the rule checks, and nothing on screen names the file. Recommendation: the maze lab
+  shows the run's short id and a "copy" button, and the game writes each attempt's full
+  core events (checks, picks, turns) to `user://runs/<attempt id>.jsonl`, so a run can be
+  quoted and replayed. Telemetry stays as it is (`ADR-0003`).
 - [ ] 4.17 Mazes of other shapes: hex cells, rings, floors joined by ladders (the owner,
   2026-12-19: "it's still a grid"). On the backlog. The rules already work on any shape;
   the work is a cells-and-links world model (generator, movement, path finding, analyzer,
@@ -557,6 +571,18 @@ both once there is evidence:
   for the capability levels and keep the full map for the first rungs, since solving by
   eye is the fun `ADR-0011` was chosen for. Not taken on recommendation: it changes what
   the game is, and the owner tied it to their own play.
+- **Why didn't my chalk rules fire?** (the owner's play, 2026-12-19, rules: leads
+  nowhere: chalk; dead end: chalk; one way on: take it; dead end: turn back; crossroads:
+  pick a way; until stuck.) The hero reaches a dead end by rule 3; in the same pass rule
+  4 turns it back at once; rules 1 and 2 were checked before it got there, so no pass
+  ever starts on the dead end and nothing is chalked. That is `ADR-0014`'s plain `if`s:
+  the order is the puzzle (`design/curriculum.md`), and the "too late" mark only shows
+  while the pass plays. The owner: "if I can't figure it out ... people will not be able
+  to figure it out." Options for the next session: (a) keep the model and make the
+  reason visible after the pass (a lasting "too late" on the card, a step-through); (b)
+  one move per pass: the first rule that moves ends the pass, so the next pass starts on
+  the dead end (reopens `ADR-0013`, `ADR-0014`); (c) teach it through the order. To
+  present with a recommendation; it changes what every program means.
 - A standing push permission after each finished block with green tests: a change to
   core-rule 7, offered to the owner on 2026-12-03, unanswered.
 - From the requirements (`design/requirements.md`):
