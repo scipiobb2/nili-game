@@ -430,6 +430,8 @@ in brackets.
   switches through the editor's undo; Codex design review, 11 of 12 fixed, 1 in part). 350
   tests. The editor play check's new Test and panel steps are written but not yet run: the
   window was not in front (the owner checks at the end).
+  Then, the owner's additions (`ADR-0045`): name and "Save" in the editor's top bar; speed
+  in the Test tab, the game's one speed. 359 tests; both seen to fail on planted breaks.
 - [x] 4.21g `/build` one layout and the program on the panel (`ADR-0045` points 1 and 3):
   the Workshop layout and its switch go; "Program: <name>" under the panel's header and a
   "Switch" list of saved programs; U25.

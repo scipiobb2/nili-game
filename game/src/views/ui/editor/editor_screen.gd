@@ -44,6 +44,9 @@ const NOT_JOINED := "not joined"
 const SAVED_NOTE := "Saved."
 const REMOVED_NOTE := "Removed. It is kept in the removed folder."
 const NO_LIBRARY_NOTE := "Programs cannot be saved here."
+const SAVE_TEXT := "Save"
+const SAVED_TEXT := "Saved"
+const RENAMED_NOTE := "Renamed."
 const SAVE_FAILED_NOTE := "The program could not be saved. Try again or another name."
 ## The views this screen offers: Code shows on the right instead (`ADR-0044`).
 const VIEWS := [
@@ -82,7 +85,14 @@ var _new_cards: Array[String] = []
 var _shown_new: Array[String] = []
 var _shown_role := ""
 
-var _name_label: Label
+## The program's name in the top bar: a button that turns into a field to type the name,
+## and "Save" beside it (the owner, 2026-12-20).
+var _name_button: Button
+var _top_field: LineEdit
+var _save_button: Button
+var _top_naming := false
+## A note from the top bar ("Saved.", or why a name was refused); "" for none.
+var _top_note := ""
 var _done_button: Button
 var _test_button: Button
 var _note_label: Label
@@ -205,6 +215,9 @@ func handle_escape() -> bool:
 	var did := true
 	if _test.is_running():
 		_test.stop()
+	elif _top_naming:
+		_top_naming = false
+		_top_note = ""
 	elif _naming != "":
 		_naming = ""
 	elif _editor.get_looking_at() != "":
@@ -225,9 +238,14 @@ func undo() -> void:
 ## Gives the Test tab the maze she came from (`ADR-0045`); called each time the screen
 ## opens, so the test starts fresh on that maze. See `TestMaze.setup`.
 func setup_test(
-	world: GridWorld, seed: int, round_limit: int, step_seconds: Callable, new_maze: Callable
+	world: GridWorld,
+	seed: int,
+	round_limit: int,
+	step_seconds: Callable,
+	new_maze: Callable,
+	change_speed: Callable = Callable()
 ) -> void:
-	_test.setup(world, seed, _editor.get_book(), round_limit, step_seconds, new_maze)
+	_test.setup(world, seed, _editor.get_book(), round_limit, step_seconds, new_maze, change_speed)
 	_clear_test_results()
 
 
@@ -339,7 +357,7 @@ func get_settings_button(label: String) -> Button:
 
 
 func get_name_text() -> String:
-	return _name_label.text
+	return _name_button.text
 
 
 func get_note() -> String:
@@ -379,10 +397,22 @@ func _build_top_bar() -> HBoxContainer:
 	var done := _done_button
 	done.custom_minimum_size = Vector2(96, TARGET)
 	bar.add_child(done)
-	_name_label = _label("", FONT_SIZE)
-	_name_label.custom_minimum_size = Vector2(260, TARGET)
-	_name_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	bar.add_child(_name_label)
+	_name_button = _button("", start_top_naming)
+	_name_button.custom_minimum_size = Vector2(260, TARGET)
+	_name_button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_name_button.clip_text = true
+	_name_button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_plain(_name_button)
+	bar.add_child(_name_button)
+	_top_field = LineEdit.new()
+	_top_field.custom_minimum_size = Vector2(260, TARGET)
+	_top_field.max_length = ProgramFile.NAME_MAX + 10
+	_top_field.visible = false
+	_top_field.text_submitted.connect(func(_text: String): finish_top_naming())
+	bar.add_child(_top_field)
+	_save_button = _button(SAVE_TEXT, save_from_top)
+	_save_button.custom_minimum_size = Vector2(96, TARGET)
+	bar.add_child(_save_button)
 	_undo_button = IconButton.new(IconButton.ICON_UNDO)
 	_undo_button.pressed.connect(undo)
 	bar.add_child(_undo_button)
@@ -428,8 +458,9 @@ func _refresh() -> void:
 	_programs_button.disabled = testing
 	_done_button.disabled = testing
 	_test_button.disabled = testing
-	_name_label.text = _program_name()
-	_note_label.text = _editor.get_note()
+	_name_button.text = _program_name()
+	_note_label.text = _top_note if _top_note != "" else _editor.get_note()
+	_refresh_top_naming(testing)
 	_build_program()
 	_build_choices()
 
@@ -842,6 +873,95 @@ func _naming_row(start: String) -> HBoxContainer:
 	return row
 
 
+## The top bar's name and "Save" as the program stands: "Save" is greyed when there is
+## nothing to save ("Saved"), with no programs folder, or while a test plays.
+func _refresh_top_naming(testing: bool) -> void:
+	_name_button.visible = not _top_naming
+	_top_field.visible = _top_naming
+	_name_button.disabled = _library == null or testing
+	var book := _editor.get_book()
+	var saved := _library != null and _library.name_of(book.saved_id) != ""
+	var up_to_date := saved and not _library.has_changed(book)
+	_save_button.text = SAVED_TEXT if up_to_date and not _top_naming else SAVE_TEXT
+	_save_button.disabled = _library == null or testing or (up_to_date and not _top_naming)
+
+
+## A tap on the name in the top bar: type a name. A saved program's name is renamed; an
+## unsaved program is saved under the name typed (the owner, 2026-12-20).
+func start_top_naming() -> void:
+	if _library == null or _test.is_running():
+		return
+	var name := _library.name_of(_editor.get_book().saved_id)
+	_top_field.text = name if name != "" else _library.default_name()
+	_top_naming = true
+	_top_note = ""
+	_refresh()
+	_top_field.call_deferred("grab_focus")
+	_top_field.call_deferred("select_all")
+
+
+## "Save" in the top bar: saves a saved program's changes at once; asks an unsaved one for
+## its name first; with the name field open, saves the name.
+func save_from_top() -> void:
+	if _library == null or _test.is_running():
+		return
+	if _top_naming:
+		finish_top_naming()
+		return
+	var book := _editor.get_book()
+	if _library.name_of(book.saved_id) == "":
+		start_top_naming()
+		return
+	_top_note = SAVED_NOTE if _library.save_over(book) else SAVE_FAILED_NOTE
+	programs_changed.emit()
+	_refresh()
+
+
+## Saves the name typed in the top bar: a rename, or a new saved program. A refused name
+## keeps the field open, with the reason under the top bar.
+func finish_top_naming() -> void:
+	if not _top_naming:
+		return
+	var typed := _top_field.text
+	var book := _editor.get_book()
+	var id := book.saved_id
+	var problem := ""
+	if _library.name_of(id) != "":
+		problem = _library.rename(id, typed)
+		_top_note = RENAMED_NOTE
+	else:
+		problem = _library.name_problem(typed)
+		if problem == "":
+			var new_id := _library.save_new(typed, book.copy())
+			if new_id == "":
+				problem = SAVE_FAILED_NOTE
+			else:
+				_editor.mark_saved(new_id)
+				_top_note = SAVED_NOTE
+	if problem != "":
+		_top_note = problem
+	else:
+		_top_naming = false
+		programs_changed.emit()
+	_refresh()
+
+
+func is_top_naming() -> bool:
+	return _top_naming
+
+
+func get_top_field() -> LineEdit:
+	return _top_field
+
+
+func get_save_button() -> Button:
+	return _save_button
+
+
+func get_name_button() -> Button:
+	return _name_button
+
+
 func _start_naming(what: String) -> void:
 	_naming = what
 	_typed = ""
@@ -912,6 +1032,7 @@ func _close_programs() -> void:
 
 ## Runs an action of the editor, then draws the screen again.
 func _act(action: Callable) -> void:
+	_top_note = ""
 	action.call()
 	_refresh()
 

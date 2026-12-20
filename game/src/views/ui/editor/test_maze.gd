@@ -19,6 +19,8 @@ signal reset_done
 const GO_TEXT := "Go"
 const RESTART_TEXT := "Restart"
 const NEW_MAZE_TEXT := "New maze"
+const SLOWER_TEXT := "Slower -"
+const FASTER_TEXT := "+ Faster"
 const EXIT_NOTE := "The test hero reached the exit."
 const NOTHING_NOTE := "Nothing changed."
 const STOPPED_NOTE := "Stopped after this pass."
@@ -45,6 +47,12 @@ var _chalk: Array[Vector2i] = []
 var _go_button: Button
 var _restart_button: Button
 var _new_maze_button: Button
+var _slower_button: Button
+var _faster_button: Button
+var _speed_label: Label
+## Changes the game's speed by a step (-1 slower, +1 faster) and returns its words, such as
+## "Speed 2x"; one speed for the maze and the test.
+var _change_speed: Callable
 var _note: Label
 var _board: SubViewportContainer
 var _viewport: SubViewport
@@ -62,6 +70,20 @@ func _init() -> void:
 	for button in [_go_button, _restart_button, _new_maze_button]:
 		row.add_child(button)
 	add_child(row)
+	# The game's speed, here too (the owner, 2026-12-20: testing at one speed makes no sense).
+	var speed_row := HBoxContainer.new()
+	speed_row.add_theme_constant_override("separation", 8)
+	_slower_button = _button(SLOWER_TEXT, func(): _step_speed(-1))
+	_speed_label = Label.new()
+	_speed_label.add_theme_font_size_override("font_size", EditorScreen.FONT_SIZE)
+	_speed_label.add_theme_color_override("font_color", EditorScreen.INK)
+	_speed_label.custom_minimum_size = Vector2(120, BUTTON_HEIGHT)
+	_speed_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_speed_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_faster_button = _button(FASTER_TEXT, func(): _step_speed(1))
+	for control in [_slower_button, _speed_label, _faster_button]:
+		speed_row.add_child(control)
+	add_child(speed_row)
 	_note = Label.new()
 	_note.add_theme_font_size_override("font_size", 15)
 	_note.add_theme_color_override("font_color", EditorScreen.INK)
@@ -98,14 +120,19 @@ func setup(
 	book: RuleBook,
 	round_limit: int,
 	step_seconds: Callable,
-	new_maze: Callable
+	new_maze: Callable,
+	change_speed: Callable = Callable()
 ) -> void:
+	_change_speed = change_speed
 	_book = book
 	_round_limit = round_limit
 	_step_seconds = step_seconds
 	_new_maze = new_maze
 	_use(world, seed)
 	_new_maze_button.disabled = not _new_maze.is_valid()
+	_slower_button.visible = _change_speed.is_valid()
+	_faster_button.visible = _change_speed.is_valid()
+	_speed_label.text = _change_speed.call(0) if _change_speed.is_valid() else ""
 
 
 ## Uses `world` from its start: a new play, the board drawn again, the note cleared.
@@ -126,6 +153,17 @@ func _use(world: GridWorld, seed: int) -> void:
 	_sync_hero()
 	_fit()
 	reset_done.emit()
+
+
+## A step slower (-1) or faster (+1); a test Go already playing takes the new speed at its
+## next step.
+func _step_speed(step: int) -> void:
+	if _change_speed.is_valid():
+		_speed_label.text = _change_speed.call(step)
+
+
+func get_speed_text() -> String:
+	return _speed_label.text
 
 
 func is_running() -> bool:

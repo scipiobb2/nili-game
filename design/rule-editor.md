@@ -305,7 +305,7 @@ arrows, R, the lab's keys and Space do nothing there. At 1600x900:
 
 | Part | Where | What it holds |
 |---|---|---|
-| Top bar | Full width, 64 high | "Done"; the program's name, with "changed" when it differs from the saved copy, or "not saved"; undo; "Programs"; "Test" |
+| Top bar | Full width, 64 high | "Done"; the program's name, a button: a tap turns it into a field to type the name (Saved programs, below); "Save"; undo; "Programs"; "Test" |
 | The program | Left, about 55% of the width, scrolling on its own | The blocks, top to bottom, then the "+ new block" slot |
 | The choices | Right, the rest, scrolling on its own | What fits the selection (below); with nothing selected, the tabs "Code" (the help line and the program as code) and "Test", showing the one last chosen (`ADR-0045`) |
 
@@ -472,6 +472,13 @@ note and comment on that block. In owner mode (section 5) every maze allows them
   Its name is always read from that saved file, so a rename shows at once. If that file is
   gone, the current program is "not saved" and keeps no id. Undo brings back the id with the
   program, so undoing a load puts back where the program came from.
+- **Name and save from the top bar** (the owner, 2026-12-20). Beside "Done", the name reads
+  "Fox", "Fox · changed" or "not saved". A tap on it opens a field holding the name, or
+  "Program N" for an unsaved program; Enter or "Save" keeps it: a saved program is renamed,
+  an unsaved one is saved under that name. "Save" beside it saves a saved program's changes
+  at once, asks an unsaved one for its name first, and reads "Saved", greyed, when there is
+  nothing to save. A refused name keeps the field open with the reason under the top bar;
+  Esc cancels. "Programs" stays for loading, renaming and removing the others.
 - **"Programs"** shows the saved programs, sorted by name, each with "Load", "Rename" and the
   bin. At the top: "Save as new", and "Save" when the current program came from a saved one
   and has changed. "Save" writes to the file of that id, never to one found by name.
@@ -495,7 +502,7 @@ note and comment on that block. In owner mode (section 5) every maze allows them
 ### Esc on the editor screen
 
 One job per press, in this order: stop a test Go that plays (block 4.21f); cancel a name
-being typed, which keeps the old name; close the explanation box; close the saved programs;
+being typed in the top bar or the saved programs, which keeps the old name; close the explanation box; close the saved programs;
 let go of the selection; else nothing. Esc never leaves the screen: "Done" does. A test
 checks each state.
 
@@ -529,6 +536,9 @@ home for them. `block_started` is a run event, kept in the run logs and not sent
   the screen is open, across edits and tab changes; "Restart" resets all of it; "Done"
   drops it. The maze's attempt, hero, chalk and dice are left as they were, and "Done" goes
   back to them unchanged.
+- **Speed.** "Slower -", the speed in words and "+ Faster" under the buttons; the - and +
+  keys too. It is the game's one speed: the maze plays at the speed last set in the test, and
+  a test Go takes a new speed at its next step (the owner, 2026-12-20).
 - **Go.** "Go" runs the current program once, as Go does on the maze: block by block, pass
   by pass, at the game's speed. The cards on the left show the pointer and yes, no, skipped
   or too late; the block heads count their passes. One Go at a time: the test keeps no queue

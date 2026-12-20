@@ -37,6 +37,14 @@ After the design review of 2026-12-20 (`_meta/audits/design-batch-review-2026-12
 maze's keys wait while the editor is open; "Done", "Programs" and the tabs wait while a test
 plays; "changed" stands apart from a long name.
 
+The owner's own additions after trying it, 2026-12-20:
+- **Name and save from the top bar,** next to "Done": a tap on the name types it (a rename,
+  or a save of an unsaved program), and "Save" saves changes at once. "Programs" stays for
+  the others. ("I need the ability to save and edit the name ... on the top where next to
+  the button done.")
+- **Speed in the Test tab:** "Slower -", "Speed Nx", "+ Faster" and the - and + keys, the
+  game's one speed. ("It doesn't make sense to test on initial speed all the time.")
+
 **Why.** The owner, 2026-12-20: "do we need the workshop and column layouts anymore?";
 "after I create a program ... I do want to be able to test it"; "where do I see the name of
 the program I'm using right now?"; "switch between programs quickly, probably also without

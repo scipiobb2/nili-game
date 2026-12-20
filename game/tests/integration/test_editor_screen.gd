@@ -480,3 +480,62 @@ func test_a_failed_save_says_so_and_keeps_the_name() -> void:
 	assert_true(screen.get_choices_text().contains(EditorScreen.SAVE_FAILED_NOTE))
 	assert_eq(screen.get_name_field().text, "Fox", "what she typed stays")
 	DirAccess.remove_absolute(saved)
+
+
+# The owner, 2026-12-20: name and save from the top bar, next to "Done". An unsaved program
+# is saved under the name typed; a saved one is renamed; "Save" saves changes at once and
+# reads "Saved" when there is nothing to save; a taken name is refused; Esc cancels.
+func test_name_and_save_from_the_top_bar() -> void:
+	var game_root := _game_root(PROGRAMS)
+	var screen := _open(game_root)
+	var library: ProgramLibrary = game_root._program_library
+	assert_eq(screen.get_save_button().text, EditorScreen.SAVE_TEXT)
+	screen.get_save_button().pressed.emit()
+	assert_true(screen.is_top_naming(), "Save on an unsaved program asks for its name")
+	assert_eq(screen.get_top_field().text, "Program 1", "the default name")
+	screen.get_top_field().text = "Fox"
+	screen.get_top_field().text_submitted.emit("Fox")
+	assert_false(screen.is_top_naming())
+	assert_eq(screen.get_name_text(), "Fox")
+	assert_eq(library.list().size(), 1)
+	assert_eq(game_root._rule_panel.get_program_name(), "Program: Fox", "the panel follows")
+	assert_eq(screen.get_save_button().text, EditorScreen.SAVED_TEXT)
+	assert_true(screen.get_save_button().disabled, "nothing to save")
+	screen.get_toggles()[0].pressed.emit()
+	assert_eq(screen.get_name_text(), "Fox · changed")
+	assert_false(screen.get_save_button().disabled)
+	screen.get_save_button().pressed.emit()
+	assert_eq(screen.get_name_text(), "Fox", "saved at once")
+	assert_true(library.load_program(game_root._rule_book.saved_id).same_as(game_root._rule_book))
+	screen.get_name_button().pressed.emit()
+	assert_eq(screen.get_top_field().text, "Fox", "a saved program's name to change")
+	screen.get_top_field().text = "Owl"
+	screen.finish_top_naming()
+	assert_eq(screen.get_name_text(), "Owl")
+	assert_eq(library.list().size(), 1, "renamed, not copied")
+	library.save_new("Bee", RuleBook.new())
+	screen.get_name_button().pressed.emit()
+	screen.get_top_field().text = "bee"
+	screen.finish_top_naming()
+	assert_true(screen.is_top_naming(), "a taken name keeps the field open")
+	assert_eq(screen.get_note(), ProgramLibrary.NAME_TAKEN % "bee")
+	game_root._unhandled_key_input(_key(KEY_ESCAPE))
+	assert_false(screen.is_top_naming(), "Esc cancels")
+	assert_eq(screen.get_name_text(), "Owl")
+
+
+# The owner, 2026-12-20: the Test tab sets the speed too; it is the game's one speed, and
+# - and + work on the editor screen.
+func test_the_test_tab_sets_the_speed() -> void:
+	var game_root := _game_root()
+	var screen := _open(game_root)
+	screen.open_test()
+	var test := screen.get_test()
+	var start: int = game_root._speed_index
+	assert_eq(test.get_speed_text(), game_root._speed_label.text)
+	test._faster_button.pressed.emit()
+	assert_eq(game_root._speed_index, start + 1, "faster")
+	assert_eq(test.get_speed_text(), game_root._speed_label.text, "the same words")
+	game_root._unhandled_key_input(_key(KEY_MINUS))
+	assert_eq(game_root._speed_index, start, "the - key, on the editor screen")
+	assert_eq(test.get_speed_text(), game_root._speed_label.text)

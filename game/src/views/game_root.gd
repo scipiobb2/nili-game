@@ -776,6 +776,13 @@ func _build_speed_control() -> void:
 	_change_speed(0)
 
 
+## A speed step for the editor's Test tab (`TestMaze`): changes the one game speed and
+## returns its words.
+func _speed_step(step: int) -> String:
+	_change_speed(step)
+	return _speed_label.text
+
+
 func _change_speed(step: int) -> void:
 	var speeds := _controls.bear_speeds
 	_speed_index = clampi(_speed_index + step, 0, speeds.size() - 1)
@@ -810,7 +817,11 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			_editor_screen.handle_escape()
 		return
 	elif _rule_panel.is_editing():
-		# Nothing else reaches the maze, its lab or the speed while editing (finding 1).
+		# Only the speed reaches past the editor, for its Test tab (the owner, 2026-12-20);
+		# nothing reaches the maze or its lab (design review finding 1).
+		if event.keycode in [KEY_MINUS, KEY_KP_SUBTRACT, KEY_EQUAL, KEY_PLUS, KEY_KP_ADD]:
+			var step := -1 if event.keycode in [KEY_MINUS, KEY_KP_SUBTRACT] else 1
+			_editor_screen.get_test()._step_speed(step)
 		return
 	elif event.keycode == KEY_SPACE:
 		_on_go_requested()
@@ -980,7 +991,8 @@ func _on_edit_mode_changed(editing: bool) -> void:
 			_maze_seed,
 			program_config.round_limit,
 			_step_seconds,
-			_new_test_maze if can_make else Callable()
+			_new_test_maze if can_make else Callable(),
+			_speed_step
 		)
 		_editor_screen.open()
 	else:
