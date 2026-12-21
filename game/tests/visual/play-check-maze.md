@@ -25,7 +25,7 @@ before looking at the shots.
 | `m01-old-maze-grey` | The lit patch and the black read apart; the hero shows |
 | `m02-lab-old-maze` | The panel opens upward from the button, which now reads "Maze lab ▼", and does not cover the hero. Rows: Run (empty here: the check writes no run log) and Copy greyed; Last run "none yet" and Copy greyed (block 4.29b); Difficulty "Easier none (old maze), level Harder Level's own"; Look with "▶ Blocks"; Sight with "▶ Lamp, remembered"; Lamp size 1 2 3 5 not greyed, "▶ 2"; the six measures; the shortcuts line. Then one click on "Full map" shows the whole maze for the shots that follow |
 | `m03-difficulty-80` | A different, branchier maze; the flag is no longer in the corner; the difficulty reads "80, lab", a score near 80 and a decoy depth, not "none" |
-| `m04-difficulty-20` | Longer corridors and fewer branches than `m03`; the flag back in the far corner; "20, lab" |
+| `m04-difficulty-20` | Longer corridors and fewer branches than `m03`; the flag back in or near the far corner, on a dead end with nothing behind it (`ADR-0050`); "20, lab" |
 | `m05-look-lines` | The same maze as `m03`, panel closed, walls drawn as thin straight strokes with closed corners, no grid |
 | `m06-look-hedge` | Thick dark green walls with rounded, slightly uneven edges on a sand floor |
 | `m07-look-sketch` | Thin wavering strokes, as if drawn by hand; the corners still meet |

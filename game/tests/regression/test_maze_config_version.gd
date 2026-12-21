@@ -9,6 +9,9 @@ extends GutTest
 ## Each version's settings, in `_settings` order.
 const VERSIONS := {
 	1: "12|1.0|0.5|30|60|12|4|4.0|30|60|40|0.12|1.0|2.0|2.0|2.0|1.0",
+	# Version 2 (`ADR-0050`): easy goals at a dead end. Version 1 had no such setting: its
+	# easy goal was the far corner.
+	2: "12|1.0|0.5|30|true|60|12|4|4.0|30|60|40|0.12|1.0|2.0|2.0|2.0|1.0",
 }
 
 
@@ -32,6 +35,7 @@ func _settings(config: MazeConfig) -> String:
 		config.newest_chance_easy,
 		config.newest_chance_hard,
 		config.farthest_goal_from,
+		config.easy_goal_at_dead_end,
 		config.decoy_from,
 		config.decoy_min_depth,
 		config.decoy_radius,

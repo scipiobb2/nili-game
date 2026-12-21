@@ -50,6 +50,8 @@ func make(cols: int, rows: int, maze_seed: int, difficulty: int) -> GridWorld:
 		var world := MazeGenerator.new(rng).generate(cols, rows, newest_chance)
 		if difficulty >= _config.farthest_goal_from:
 			world = _with_goal_farthest(world)
+		elif _config.easy_goal_at_dead_end:
+			world = _with_goal_at_dead_end_near_corner(world)
 		var metrics := _analyzer.measure(world)
 		var missing_decoy := 1 if wants_decoy and not metrics.has_decoy() else 0
 		var rank := [missing_decoy, absi(metrics.score - difficulty)]
@@ -57,6 +59,40 @@ func make(cols: int, rows: int, maze_seed: int, difficulty: int) -> GridWorld:
 			best = world
 			best_rank = rank
 	return best
+
+
+## The easy goal (`ADR-0050`): the dead end nearest the far corner, counted in steps across
+## and down, the start left out; ties go to the first in reading order. A dead end has no
+## floor behind it, so the whole maze is before the flag. In a perfect maze the far corner
+## is often a dead end itself, and then it stays the goal.
+func _with_goal_at_dead_end_near_corner(world: GridWorld) -> GridWorld:
+	var corner := Vector2i(world.width - 2, world.height - 2)
+	var start := Vector2i(world.start.x, world.start.y)
+	var best := Vector2i(world.goal.x, world.goal.y)
+	var best_distance := -1
+	for y in world.height:
+		for x in world.width:
+			var tile := Vector2i(x, y)
+			if tile == start or not _is_dead_end(world, tile):
+				continue
+			var distance := absi(corner.x - x) + absi(corner.y - y)
+			if best_distance < 0 or distance < best_distance:
+				best = tile
+				best_distance = distance
+	return GridWorld.new(
+		world.width, world.height, world.start, GridPos.new(best.x, best.y), world.get_walls()
+	)
+
+
+## A floor tile with exactly one open neighbour.
+func _is_dead_end(world: GridWorld, tile: Vector2i) -> bool:
+	if not world.is_walkable(tile):
+		return false
+	var open := 0
+	for way in RuleRunner.WAY_ORDER:
+		if world.is_walkable(tile + way):
+			open += 1
+	return open == 1
 
 
 func _with_goal_farthest(world: GridWorld) -> GridWorld:

@@ -7,6 +7,8 @@ date_added: 2026-12-19
 
 # ADR-0036: A difficulty dial for generated mazes
 
+> **Amended 2026-12-20 by `ADR-0050`:** below difficulty 30 the goal is the dead end nearest the far corner, not the corner itself, so no part of the maze lies behind the flag. Maze settings version 2.
+
 **Decision.** A generated level carries a `difficulty` from 0 to 100 (`LevelData`). It sets
 the recipe and then picks a maze:
 

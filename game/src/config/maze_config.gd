@@ -20,6 +20,9 @@ class_name MazeConfig
 @export var newest_chance_hard: float = 0.5
 ## From this difficulty on, the goal is the tile farthest from the start.
 @export var farthest_goal_from: int = 30
+## Below that, the goal is the dead end nearest the far corner, so no part of the maze lies
+## behind it (`ADR-0050`); off, it is the far corner itself, as in version 1.
+@export var easy_goal_at_dead_end: bool = true
 ## From this difficulty on, a maze with a decoy is preferred.
 @export var decoy_from: int = 60
 

@@ -90,10 +90,86 @@ func test_maker_moves_the_goal_only_from_its_threshold() -> void:
 	var maker := _maker()
 	var paths := PathFinder.new()
 	var easy := maker.make(15, 9, 5, config.farthest_goal_from - 1)
-	assert_true(easy.goal.equals(GridPos.new(29, 17)), "below it, the far corner")
+	var nearest := _dead_end_nearest_far_corner(easy)
+	assert_true(easy.goal.equals(GridPos.new(nearest.x, nearest.y)), "below it, near the corner")
 	var hard := maker.make(15, 9, 5, config.farthest_goal_from)
 	var farthest := paths.farthest_from(hard, Vector2i(1, 1))
 	assert_true(hard.goal.equals(GridPos.new(farthest.x, farthest.y)), "from it, the farthest tile")
+
+
+# The owner, 2026-12-20 (run a855cfaf): at difficulty 20 a whole branch lay behind the flag,
+# reachable only through it. The flag is now always a dead end, so no floor lies behind it.
+func test_no_floor_lies_behind_the_goal_at_any_difficulty() -> void:
+	var maker := _maker()
+	var found := []
+	for difficulty in [0, 10, 20, 29, 30, 50, 80, 100]:
+		for size in [Vector2i(10, 6), Vector2i(15, 9)]:
+			for seed in range(1, 26):
+				var world := maker.make(size.x, size.y, seed, difficulty)
+				var goal := Vector2i(world.goal.x, world.goal.y)
+				if _floor_behind_goal(world) > 0 or not _is_dead_end(world, goal):
+					found.append([difficulty, size, seed])
+	assert_eq(found, [], "every goal a dead end, nothing behind it")
+
+
+# With the setting off, easy mazes keep the old corner goal (`ADR-0050`), so the old mazes
+# can still be made.
+func test_the_old_corner_goal_comes_back_with_the_setting_off() -> void:
+	var config: MazeConfig = load("res://src/config/maze.tres").duplicate()
+	config.easy_goal_at_dead_end = false
+	var old := MazeMaker.new(config, MazeAnalyzer.new(config)).make(10, 6, 1455621676, 20)
+	assert_true(old.goal.equals(GridPos.new(19, 11)), "the far corner")
+	assert_gt(_floor_behind_goal(old), 0, "run a855cfaf's maze: 14 tiles behind the flag")
+
+
+## The test's own reading of the rule: the dead end nearest the far corner, the start left
+## out, nearer by steps across and down; ties go to the first in reading order.
+func _dead_end_nearest_far_corner(world: GridWorld) -> Vector2i:
+	var corner := Vector2i(world.width - 2, world.height - 2)
+	var best := Vector2i(-1, -1)
+	var best_distance := -1
+	for y in world.height:
+		for x in world.width:
+			var tile := Vector2i(x, y)
+			if tile == Vector2i(world.start.x, world.start.y) or not _is_dead_end(world, tile):
+				continue
+			var distance := absi(corner.x - x) + absi(corner.y - y)
+			if best_distance < 0 or distance < best_distance:
+				best = tile
+				best_distance = distance
+	return best
+
+
+func _is_dead_end(world: GridWorld, tile: Vector2i) -> bool:
+	if not world.is_walkable(tile):
+		return false
+	var open := 0
+	for way in [Vector2i.UP, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT]:
+		if world.is_walkable(tile + way):
+			open += 1
+	return open == 1
+
+
+## How many floor tiles can be reached from the start only by walking through the goal.
+func _floor_behind_goal(world: GridWorld) -> int:
+	var start := Vector2i(world.start.x, world.start.y)
+	var goal := Vector2i(world.goal.x, world.goal.y)
+	var seen := {start: true}
+	var todo: Array[Vector2i] = [start]
+	while not todo.is_empty():
+		var tile: Vector2i = todo.pop_front()
+		for way in [Vector2i.UP, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT]:
+			var next: Vector2i = tile + way
+			if next != goal and world.is_walkable(next) and not seen.has(next):
+				seen[next] = true
+				todo.append(next)
+	var behind := 0
+	for y in world.height:
+		for x in world.width:
+			var tile := Vector2i(x, y)
+			if world.is_walkable(tile) and tile != goal and not seen.has(tile):
+				behind += 1
+	return behind
 
 
 func test_maker_finds_decoys_when_wanted_and_harder_means_a_higher_score() -> void:

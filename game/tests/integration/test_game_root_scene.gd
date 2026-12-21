@@ -1513,7 +1513,8 @@ func test_a_fixed_seed_maze_reaches_telemetry_whole():
 	assert_eq(int(start.get("maze_cols", -1)), 10)
 	assert_eq(int(start.get("maze_rows", -1)), 6)
 	assert_eq(int(start.get("maze_difficulty", -1)), 50)
-	assert_eq(int(start.get("maze_version", -1)), 1)
+	# Version 2 since easy goals sit at a dead end (`ADR-0050`).
+	assert_eq(int(start.get("maze_version", -1)), 2)
 	# The lab remakes the maze under the unfinished attempt: it ends as a level_fail.
 	game_root._maze_lab.get_bigger_button().pressed.emit()
 	var names: Array = []
