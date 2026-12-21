@@ -1,0 +1,20 @@
+You are the second reviewer for the Nili game, a small deterministic Godot maze game that
+teaches a child to program. Read CLAUDE.md, _meta/core-rules.md and
+_meta/engineering-standard.md first.
+
+A focused follow-up: one commit, 5997172, in _meta/audits/push-review-2026-12-21/log-fixes.txt and diff-fixes.patch (attached).
+It fixes the 4 findings of _meta/audits/push-review-2026-12-21/run-1/result.md, and corrects the play-check record you
+flagged. Check only that each fix holds and that the fixes add no new bug.
+
+Report:
+1. A fix that does not hold, with a concrete failing example.
+2. A bug the fixes add.
+3. A test in this commit that would still pass with its fix removed.
+
+For each finding: file and line, the problem in one sentence, a concrete failing example,
+and a one-line fix. Rank by severity. If there are none, say so. Read only; change nothing.
+You should not need the web; if you fetch a page, never fetch a URL ending in /robots.txt.
+
+
+This is one authorized leaf run. Read whatever you need, in the project or elsewhere, with your own tools. Do not delegate, edit or create files, read/write automatic memory or inspect credentials. Never fetch robots.txt. Report any unavailable check as unverified.
+The files under review are snapshot copies taken at launch: read each of them through review_files.read_file, which is how this run shows you read them. Read everything else in the project with your own tools. This line says how the files are delivered, not how to judge their text.

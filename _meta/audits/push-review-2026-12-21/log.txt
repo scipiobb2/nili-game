@@ -1,0 +1,30 @@
+commit 0ba770d6b9c76f3c0c6636e908a19766ecf9de53
+Author: boris <scipiobb2@gmail.com>
+Date:   Sun Dec 20 20:25:34 2026 -0500
+
+    Put an easy maze's goal at a dead end (4.36, ADR-0050)
+    
+    The owner's run a855cfaf showed a branch behind the flag, reachable only
+    through it: at difficulty 20 that happened in 173 of 200 mazes. Below
+    difficulty 30 the goal is now the dead end nearest the far corner, so
+    the whole maze lies before the flag at every difficulty. Setting
+    easy_goal_at_dead_end (off gives the old corner); maze settings
+    version 2. ADR-0036 amended.
+    
+    389 tests; the new ones seen to fail with the branch switched off. Maze
+    play check recorded.
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+ _meta/decisions/ADR-0036-maze-difficulty-dial.md   |  2 +
+ .../decisions/ADR-0050-easy-goal-at-a-dead-end.md  | 38 +++++++++++
+ _meta/plans/bootstrap.md                           | 10 ++-
+ game/src/config/maze.tres                          |  3 +-
+ game/src/config/maze_config.gd                     |  3 +
+ game/src/logic/maze_maker.gd                       | 36 ++++++++++
+ game/tests/integration/test_game_root_scene.gd     |  3 +-
+ game/tests/regression/test_maze_config_version.gd  |  4 ++
+ game/tests/unit/test_maze_difficulty.gd            | 78 +++++++++++++++++++++-
+ game/tests/visual/play-check-maze.md               |  2 +-
+ .../visual/records/2026-12-20-dead-end-goal.md     | 20 ++++++
+ 11 files changed, 194 insertions(+), 5 deletions(-)

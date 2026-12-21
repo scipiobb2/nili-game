@@ -1,0 +1,2361 @@
+Reading additional input from stdin. Close stdin to start the turn.
+WARNING: This thread is configured to ask a human for approval. `codex exec` runs non-interactively and immediately rejects approval requests it receives.
+- To review requests yourself, run this turn from the TUI.
+- To change the thread's saved reviewer, pass `--config 'approvals_reviewer="auto_review"'` to `codex exec resume`.
+- To disable approval prompts for this and future turns, pass `--config 'approval_policy="never"'` to `codex exec resume`.
+OpenAI Codex v0.179.0-alpha.5.1
+--------
+workdir: /home/boris/claude_projects/Nili game
+model: gpt-6.3-astra
+provider: openai
+approval: on-request
+sandbox: read-only
+reasoning effort: high
+reasoning summaries: none
+session id: 01a298fc-bef0-78e0-91e6-8d4bc7d29a05
+--------
+user
+You are the second reviewer for the Nili game, a small deterministic Godot maze game that
+teaches a child to program. Read CLAUDE.md, _meta/core-rules.md and
+_meta/engineering-standard.md first.
+
+A focused follow-up: one commit, 5997172, in _meta/audits/push-review-2026-12-21/log-fixes.txt and diff-fixes.patch (attached).
+It fixes the 4 findings of _meta/audits/push-review-2026-12-21/run-1/result.md, and corrects the play-check record you
+flagged. Check only that each fix holds and that the fixes add no new bug.
+
+Report:
+1. A fix that does not hold, with a concrete failing example.
+2. A bug the fixes add.
+3. A test in this commit that would still pass with its fix removed.
+
+For each finding: file and line, the problem in one sentence, a concrete failing example,
+and a one-line fix. Rank by severity. If there are none, say so. Read only; change nothing.
+You should not need the web; if you fetch a page, never fetch a URL ending in /robots.txt.
+
+
+This is one authorized leaf run. Read whatever you need, in the project or elsewhere, with your own tools. Do not delegate, edit or create files, read/write automatic memory or inspect credentials. Never fetch robots.txt. Report any unavailable check as unverified.
+The files under review are snapshot copies taken at launch: read each of them through review_files.read_file, which is how this run shows you read them. Read everything else in the project with your own tools. This line says how the files are delivered, not how to judge their text.
+warning: Combined user instructions use 41920 bytes, above the 32768-byte `project_doc_max_bytes` setting. The total includes global and thread instructions. The limit applies only to project files.
+codex
+I’ll read the project rules first, then check commit `5997172` against the four findings and the play-check record. I’ll also check which tests would catch a reversal. Everything stays read-only.
+exec
+/bin/bash -lc 'cat .agent-setup.json && cat CLAUDE.md _meta/core-rules.md _meta/engineering-standard.md' in /home/boris/claude_projects/Nili game
+ succeeded in 0ms:
+{
+  "schema_version": 1,
+  "profile": "dual",
+  "canonical_instructions": "CLAUDE.md",
+  "validated": [
+    "canonical-instruction-link",
+    "shared-skills-exposed-through-agents-link",
+    "manual-only-metadata-on-disk-both-clients",
+    "native-claude-loads-router-and-real-state",
+    "native-claude-start-skill-invocation"
+  ],
+  "pending": [
+    "native-codex-start-skill-runs-on-real-state-and-stops",
+    "private-remote-with-allowlist-ignore"
+  ],
+  "evidence": "_meta/audits/governance-revisit-2026-12-08/report.md"
+}
+# Nili game
+
+A small 2D maze game that teaches children to program: instead of steering the hero
+key by key, the player plans its moves, runs them, and fixes what went wrong.
+
+This file loads every session, so it says how to work here and where to look. The
+rest is read on demand.
+
+## What this is
+
+The owner is building the game first for their daughter: she plays it, tests it, and may
+design levels. It is also the owner's learning project in small-scale game development,
+and it may go to Steam once it is fun. Steam is a later gate, not a requirement today
+(`_meta/decisions/ADR-0002-goal.md`).
+
+The teaching spine first planned was Manual, Recorder, Editor, Automation: press keys,
+then queue moves and press Go, then fix a broken program, then use repeat and if. The
+Recorder stage is parked (`ADR-0029`); the teaching order is set in `design/curriculum.md`. The engine is Godot 4
+with GDScript. The player sees "Simulated Python", blocks that look like Python and that
+the game runs itself (`_meta/decisions/ADR-0001-engine.md`).
+
+Done, for now, means she plays a build on her own and wants another level. The owner's
+words and the coverage checklist are in `_meta/brief.md`.
+
+## How this differs from Insurance data service
+
+Both ship software under the same governance. This one is a game: its claims are tested
+by a child playing, not by a frozen numeric test, so `/playtest` takes the place of
+`/experiment`. Machinery and product share one `/build` verb until the work shows they
+need two.
+
+## The rules that override everything
+
+1. **Raw material and recordings never reach a remote.** `.gitignore` is an allowlist.
+   Her name and age may appear where they help explain the game; photos, video, voice
+   and her school never go into a tracked file (core-rule 5).
+2. **Nothing is pushed while the repo is public,** unless the owner says so for that push
+   (core-rule 7).
+3. **The simulation is deterministic.** Same level and same program give the same run.
+   Replay, tests and telemetry all depend on it.
+4. **Telemetry serves learning and carries no personal data:** random IDs, no names, no
+   free text, internal use only, and it never changes the game (`ADR-0003`).
+5. **Played beats planned.** A design question is not settled until a build was played and
+   `/playtest` recorded it.
+
+The project's other rules are in `_meta/core-rules.md`.
+
+## The verbs
+
+Claude Code uses `/name`. Codex uses `$name`. Both read the same skill files.
+
+| Verb | Starts from | Answers |
+|---|---|---|
+| **`/start`** | nothing | Where are we, and what are the next blocks? Read only |
+| **`/build [block]`** | an approved block | Does the game, or its machinery, do this, with tests? |
+| **`/design [topic]`** | a level, mechanic or concept | What does this teach, and how will the player meet it? |
+| **`/playtest`** | a build and one question | What did the player do, and what do we change? |
+| **`/ingest [source]`** | a source file or archived doc | What is in it, what still holds, and where does it live now? |
+| **`/handoff`** | the end of a session | Can a cold session pick up from the files alone? |
+
+Add a verb only when the same kind of work has repeated. Every verb obeys
+`_meta/vector-protocol.md`: load, present the choices, stop.
+
+**Decisions are interviewed, in every verb.** The mechanic is `~/.claude/CLAUDE.md`
+§ Decisions. In backlog mode, reversible ones are taken on recommendation instead
+(`_meta/vector-protocol.md`). Claude and Codex review each other's governance changes under the same file's
+§ Independent governance reviews, and each design batch and push under core-rule 12.
+
+## Opening and closing a session
+
+Run `/start`, or `$start` in Codex. `_meta/session-state.md` is the resume pointer. When it
+disagrees with the disk, the disk is right. `/handoff` closes the session.
+
+## Map
+
+- `~/.claude/CLAUDE.md` — the portable rules, and the authority for them
+- `_meta/brief.md` — the owner's words and the coverage checklist
+- `_meta/core-rules.md` — this project's own rules
+- `_meta/vector-protocol.md` — how a verb enters and presents work
+- `_meta/architecture.md` — the deterministic core, the Godot views, the event log
+- `_meta/engineering-standard.md` — Godot version, GDScript habits, tests
+- `_meta/playtest-standard.md` — how one playtest runs and is recorded
+- `_meta/planning-method.md`, `_meta/ingestion-standard.md` — plans; sources into records
+- `_meta/ingestion-queue.md` — sources waiting for `/ingest`
+- `_meta/decisions/` — decision records
+- `_meta/plans/bootstrap.md` — the build plan and the current blocks
+- `_meta/audits/` — reviews, with their evidence
+- `_meta/archive/` — superseded documents, kept as sources
+- `INDEX.md` — the longer map
+- `game/` — the Godot project. `.github/workflows/` — CI and web deploy
+- `design/` — the game's knowledge: vision, curriculum, levels, telemetry events
+- `Raw/`, `Input/` — originals and the intake queue, gitignored
+
+## Conventions
+
+- Dates are `YYYY-MM-DD`.
+- Tests: `./game/run_tests.sh` from the repository root. Godot is `~/.local/bin/godot`.
+- Commit named paths only (`~/.claude/CLAUDE.md` § Project governance).
+- In chat, expand every id on first use: what it is, plus one example.
+---
+title: Core rules, this project's own rules
+type: note
+status: active
+date_added: 2026-12-02
+---
+
+# Core rules
+
+The rules every write in this project obeys, in any verb. The universal rules (absolute
+dates, flag don't normalize, archive never delete, point at the authority, commit named
+paths) live in `~/.claude/CLAUDE.md` § Project governance and are not restated here.
+Engineering rules live in `~/.claude/CLAUDE.md` § Code and `engineering-standard.md`.
+
+## Sources and records
+
+1. **Originals stay untouched.** `Raw/` holds them as they arrived. A record summarizes
+   and points back to its original; it never replaces it.
+2. **Old documents are sources, never live rules.** Anything in `_meta/archive/` or `Raw/`
+   becomes live only by `/ingest`: read, judged, and recreated in this project's own
+   shape. Nothing is copied across as it was.
+3. **Game knowledge lives in `design/`.** Vision, curriculum, levels and the telemetry
+   event list. A rule about how we work lives in `_meta/`. One home per fact.
+4. **A decided fork is a decision record** in `_meta/decisions/`, numbered `ADR-NNNN`.
+   Plans close; decisions stay.
+
+## Privacy and publication
+
+5. **Name and age yes; recordings and location no** (`ADR-0006`). Records may name the
+   player and give her age where it helps explain the game. No tracked file holds a photo,
+   video or voice recording of a child, a school, or anything that locates her. Other
+   children are "player 2", "player 3".
+6. **Raw material never reaches a remote.** `.gitignore` is an allowlist, so a new
+   top-level folder stays local until named there.
+7. **No push while the repo is public,** unless the owner says so for that push. Bootstrap
+   Phase 1 settles visibility and hosting. **Commits need no ask** (the owner, 2026-12-07):
+   a finished unit of work with a green suite is committed by named paths in the session
+   that made it. Only the push waits for the owner.
+8. **Other children play only with their parent's agreement,** and their sessions follow
+   the same telemetry rules (`ADR-0003`).
+
+## The game
+
+9. **Deterministic simulation.** Same level and same program give the same run. No frame
+   time, wall clock or unseeded randomness inside the core (`architecture.md`).
+10. **Telemetry never changes the game** and never blocks it. A failed send is a debug
+    line, not an error the player sees.
+11. **Played beats planned.** A design or teaching claim is settled only by a recorded
+    playtest (`playtest-standard.md`). Until then it is a hypothesis, and records say so.
+    The owner's play of a prototype settles controls and build order, never a teaching
+    claim (`playtest-standard.md`, Owner play).
+
+## Second opinion
+
+12. **The other model reviews each design batch and each push** (`ADR-0020`): at the close
+    of a `/design` session, and before any push, the model that did not write the work
+    reviews it with a brief from `review-briefs.md`. Findings are dispositioned first; a
+    push request carries them. Governance changes keep their own review
+    (`~/.claude/CLAUDE.md` § Independent governance reviews).
+---
+title: Engineering standard, how code is written here
+type: note
+status: active
+date_added: 2026-12-02
+---
+
+# Engineering standard
+
+`~/.claude/CLAUDE.md` § Code, § Refactoring and § Registers are the authority. This file
+adds only what is local: the stack, its idioms, and its checks. A rule stated both there
+and here is a finding.
+
+## Environment
+
+- **Godot 4.7.2**, the same version CI uses (`barichello/godot-ci:4.7.2` in
+  `.github/workflows/`). Locally at `~/.local/bin/godot`.
+- The version is written in three places: the two workflow files and `game/project.godot`
+  (`config/features`). A mismatch is a finding.
+- Changing the version is a decision; `ADR-0001` (Version) records the current one.
+- Each version installs side by side in `~/.local/opt/godot/<version>/`, from the official
+  release with its SHA-512 sum checked; `~/.local/bin/godot` is a link to the one in use.
+  Upgrading or rolling back is repointing the link.
+- Exporting locally needs matching export templates (Editor, Manage Export Templates).
+  CI's image includes them.
+- The web export preset is named exactly `Web`, matching `EXPORT_PRESET` in
+  `deploy-web.yml`. `export_presets.cfg` is committed; export secrets would go in
+  `.godot/export_credentials.cfg`, which `.gitignore` keeps out.
+
+## Commands
+
+- Play: the "Nili game" dock shortcut runs `./tools/play.sh`, which rebuilds the import
+  cache and starts the game. Its log is `~/.local/state/nili-game/play.log`. The shortcut
+  is installed by `./tools/install_shortcut.sh`.
+- Editor: `~/.local/bin/godot --path game -e` from the repository root.
+- Core boundary: `./tools/check_core_boundary.sh` fails if `entities/` or `logic/` use the
+  scene tree, input, a clock, unseeded randomness or `await`. `run_tests.sh` runs it first.
+- Tests: `./game/run_tests.sh` from the repository root. It runs the hero library's Python
+  check (`game/tests/regression/test_hero_library.py`, `ADR-0031`), imports the project,
+  then runs every `test_*.gd` under `game/tests/`. Green means the whole suite and the line
+  `All tests passed`.
+- Play check: the visual tests in `game/tests/visual/`. A driver script opens the real game
+  window, sends key presses and saves screenshots; its procedure says what each shot must
+  show, and `game-screen-map.md` maps the screen's controls and states. Each run leaves a
+  dated record in `records/`.
+
+## GDScript idioms for the global rules
+
+The principle is global; this is how it reads in GDScript.
+
+| Global rule | Here |
+|---|---|
+| The class is the default container | One `class_name` per script, named like the file (`movement.gd` holds `Movement`) |
+| Frozen values | Core values extend `RefCounted`, set fields in `_init`, and return new values rather than mutating |
+| Type hints | Static typing everywhere: typed variables, parameters, returns, typed arrays |
+| Docstrings | `##` doc comments on classes and non-trivial methods |
+| No magic values | Tunables in `config/`; level facts in level `Resource`s |
+| Domain exceptions | GDScript has none. Expected failures are result values (`MoveResult`); programmer errors use `assert` or `push_error` |
+| Logging | One logger in `views/` or `data/` writing to `user://`; the core logs nothing and returns results |
+| Fakes over patching | Collaborators come in through `_init`, so a test passes a fake |
+| Collaborators | Signals carry view events; autoloads only for true cross-cutting services (save, audio, scene flow) |
+
+## Godot habits
+
+- **Indentation is tabs**, Godot's default. CI rejects spaces in leading indentation.
+- **`gdformat` formats our code** (gdtoolkit, pinned in `requirements.txt`, installed in
+  `.venv`): `.venv/bin/gdformat game/src game/tests`. CI's format job checks it, and
+  `run_tests.sh` does when `.venv` exists. `game/addons/` is vendored and skipped by both
+  checks.
+- **Small scenes,** composed, rather than one large `.tscn`. Do not rename or reorder nodes
+  without need: scene files merge badly.
+- **Cache node references** (`@onready`); do not allocate per frame in `_process`.
+- **`project.godot` and `export_presets.cfg`** change only when the block needs it, and the
+  close names why.
+- **Export output** (`game/build/`) is never hand-edited.
+
+## Tests
+
+- Kinds: `game/tests/unit/`, `game/tests/integration/`, and `game/tests/regression/` for
+  golden runs.
+- The framework is GUT, kept in `game/addons/gut` (`ADR-0007`). A test file is
+  `test_*.gd`, `extends GutTest`, with `before_each()` and `after_each()` for setup. To
+  upgrade GUT, replace the folder with the release matching the pinned Godot version.
+- Golden runs live in `game/tests/regression/` with their expected output in `golden/`.
+  After an intended change, regenerate with `NILI_REGENERATE_GOLDEN=1 ./game/run_tests.sh`;
+  the run fails on purpose, then rerun without it and review the diff.
+- Test levels are synthetic. No test data names or describes a real child.
+
+## The example to copy
+
+`game/src/logic/manual_play.gd` (`ManualPlay`) is the module new code copies: one
+`class_name` per file named like it, collaborators passed to `_init`, typed signatures,
+`##` doc comments with Args and Returns on the non-trivial method, copies returned so
+callers cannot change core state, and no `Node`, `Input` or clock. A change that makes it
+drift is fixed first.
+
+mcp: review_files/read_file started
+mcp: review_files/read_file (completed)
+mcp: review_files/read_file started
+mcp: review_files/read_file (completed)
+exec
+/bin/bash -lc 'cat _meta/audits/push-review-2026-12-21/run-1/result.md' in /home/boris/claude_projects/Nili game
+ succeeded in 0ms:
+1. **Medium — Version 1 replay.** Old settings can produce a version 2 maze. Default the new switch to `false` and keep it explicitly enabled in version 2.
+2. **Medium — Untested tie-breaking.** Reversing the tie rule escapes the new assertions. Add a fixed example with two equally near dead ends.
+3. **Low — Weak rollback test.** A different maze with 36 tiles behind the flag passes a test claiming 14. Pin the original maze.
+4. **Low — Untyped test array.** Give the new failure list a declared element type.
+
+**Recommendation:** Fix 1 and 2 before pushing. The other two can follow separately.
+
+### Findings
+
+| Severity | File and line | Problem and concrete example | Fix |
+|---|---|---|---|
+| Medium | `game/src/config/maze_config.gd:12,25` | Version 1 omits `easy_goal_at_dead_end`, so loading its settings under the new script defaults it to `true`. Seed `1455621676`, 10 × 6, difficulty 20 then produces different walls while reporting version 1. | Default the switch to `false`, retain `true` in `maze.tres`, and test loading version 1 settings. |
+| Medium | `game/tests/unit/test_maze_difficulty.gd:92–94,102–112` | Changing `<` to `<=` in the goal selection reverses ties. At 15 × 9, seed 19, difficulty 0, it selects `(23,15)` instead of `(29,9)`. Both pass the dead-end checks. | Assert the exact goal `(29,9)` for this fixture. |
+| Low | `game/tests/unit/test_maze_difficulty.gd:120–122` | The assertion accepts any positive count. Keeping the first candidate for the recorded seed gives 36 tiles behind the flag and still passes. | Compare the original walls and goal against a fixed version 1 fixture, including exactly 14 tiles behind the flag. |
+| Low | `game/tests/unit/test_maze_difficulty.gd:104,111` | `var found := []` accepts arbitrary entries, including a string instead of the expected three values. This misses the engineering standard's typed-array requirement. | Declare `found: Array[Array] = []`, or collect typed diagnostic strings. |
+
+### Verification
+
+- **No crash, current-build determinism violation or player privacy breach found.** The replay issue concerns compatibility across versions.
+- The snapshot matches commit `0ba770d` exactly. The core boundary, formatting and whitespace checks passed.
+- An independent in-memory model matched all four stored maze examples and reproduced the recorded 173 of 200 affected mazes. Reversing ties changed nine of the 200 easy test cases without failing their applicable assertions.
+- **Unverified:** The full Godot suite and visual check require file writes. The model also predicts an opening on the left of the flag for seed 4242, while `game/tests/visual/records/2026-12-20-dead-end-goal.md:12–13` says above. Recheck that screenshot before correcting the record.
+
+No files changed.
+exec
+/bin/bash -lc "set -o pipefail
+git rev-parse HEAD && git show -s --format='%H %P' 5997172
+rg -n 'MazeConfig.new\\(|easy_goal_at_dead_end|maze.tres' game/src game/tests
+cat game/src/config/maze{_config.gd,.tres}
+cat game/tests/visual/records/2026-12-20-dead-end-goal.md
+cat -n game/tests/unit/test_maze_difficulty.gd
+rg --files |rg 'maze_(maker|analyzer)|0050|dead.end.goal|play_check|m04'" in /home/boris/claude_projects/Nili game
+ exited 127 in 13ms:
+5997172c34950e209cc68fb7e832ab5792609e5c
+5997172c34950e209cc68fb7e832ab5792609e5c 0ba770d6b9c76f3c0c6636e908a19766ecf9de53
+/bin/bash: line 3: rg: command not found
+extends Resource
+class_name MazeConfig
+## Tunables for generated mazes: the difficulty dial, how a maze is measured, and the maze
+## lab's lamp sizes (`ADR-0036`, `ADR-0038`). Values live in `config/maze.tres`. The score's
+## caps and weights are first guesses, to be tuned by play (`design/maze-research.md`).
+
+## Which version of the settings below that decide a maze (the dial, the decoy, the score).
+## Raise it whenever one of them changes: telemetry records it with each maze, so a seed
+## is rebuilt with the settings it was made with, and
+## `tests/regression/test_maze_config_version.gd` fails until the new version and its
+## settings are added there.
+@export var generator_version: int = 1
+
+@export_group("Difficulty dial")
+## How many mazes are made from one seed; the one nearest the target is kept.
+@export var candidates: int = 12
+## The growing tree's chance of carving on from the newest cell, at difficulty 0 and 100.
+## 1.0 is the recursive backtracker's long corridors.
+@export var newest_chance_easy: float = 1.0
+@export var newest_chance_hard: float = 0.5
+## From this difficulty on, the goal is the tile farthest from the start.
+@export var farthest_goal_from: int = 30
+## Below that, the goal is the dead end nearest the far corner, so no part of the maze lies
+## behind it (`ADR-0050`); off, it is the far corner itself, as in version 1. Off by default,
+## so settings written before the setting existed still make version 1 mazes; `maze.tres`
+## turns it on (push review 2026-12-21).
+@export var easy_goal_at_dead_end: bool = false
+## From this difficulty on, a maze with a decoy is preferred.
+@export var decoy_from: int = 60
+
+@export_group("Decoy")
+## A decoy is a false branch at least this many tiles deep, leaving the route at least this
+## many steps before the goal...
+@export var decoy_min_depth: int = 12
+## ...that comes within this many tiles (in straight steps) of the goal.
+@export var decoy_radius: int = 4
+
+@export_group("Score")
+## Each measure counts fully at its cap; the score is the weighted share, 0 to 100.
+@export var tortuosity_cap: float = 4.0
+@export var decisions_cap: int = 30
+@export var deepest_branch_cap: int = 60
+@export var decoy_cap: int = 40
+@export var dead_end_cap: float = 0.12
+@export var tortuosity_weight: float = 1.0
+@export var decisions_weight: float = 2.0
+@export var deepest_branch_weight: float = 2.0
+@export var decoy_weight: float = 2.0
+@export var dead_end_weight: float = 1.0
+
+@export_group("View angles")
+## How flat the Tilted and Diamond views squash the maze top to bottom (`ADR-0039`):
+## 1.0 is seen from straight above, smaller is a lower angle.
+@export var tilted_squash: float = 0.62
+@export var diamond_squash: float = 0.55
+## How tall walls stand in the Tilted and Diamond views, as a share of a tile.
+@export var wall_height: float = 0.45
+
+@export_group("Maze lab")
+## Whether the "Maze lab" button shows. Off before she plays; the `I` key still opens it.
+@export var lab_button_visible: bool = true
+## How much "Easier" and "Harder" change the difficulty.
+@export var lab_difficulty_step: int = 10
+## The lamp sizes `L` steps through, in steps of walking distance (`ADR-0038`).
+@export var lamp_radii: Array[int] = [1, 2, 3, 5]
+## What the player sees when the game opens, in the order of the lab's Sight row
+## (`MazeLab.SIGHT_ORDER`). The remembered lamp is the normal mode (`ADR-0046`); 0 switches
+## the game back to the full map.
+@export_enum("Full map", "Lamp remembered", "Lamp only") var start_sight: int = 1
+## The maze sizes "Smaller" and "Bigger" step through, in cells across and down, from
+## smallest to largest. Each keeps roughly the window's shape; the middle three are the E1
+## mazes' sizes.
+@export var lab_sizes: Array[Vector2i] = [
+	Vector2i(6, 4),
+	Vector2i(10, 6),
+	Vector2i(15, 9),
+	Vector2i(21, 12),
+	Vector2i(28, 16),
+	Vector2i(35, 20),
+]
+
+
+## What is wrong with these settings, one line each; empty when they can be used. The
+## analyzer refuses to score with any problem (push review, 2026-12-19: a tortuosity cap
+## of 1 divided by zero).
+func problems() -> Array[String]:
+	var found: Array[String] = []
+	if candidates < 1:
+		found.append("candidates must be at least 1")
+	for share in [newest_chance_easy, newest_chance_hard]:
+		if share < 0.0 or share > 1.0:
+			found.append("newest_chance_easy and _hard must be 0 to 1")
+	if tortuosity_cap <= 1.0:
+		found.append("tortuosity_cap must be above 1")
+	for cap in [decisions_cap, deepest_branch_cap, decoy_cap]:
+		if cap <= 0:
+			found.append("decisions_cap, deepest_branch_cap and decoy_cap must be above 0")
+	if dead_end_cap <= 0.0:
+		found.append("dead_end_cap must be above 0")
+	var weights := [
+		tortuosity_weight, decisions_weight, deepest_branch_weight, decoy_weight, dead_end_weight
+	]
+	var total := 0.0
+	for weight in weights:
+		if weight < 0.0:
+			found.append("score weights must not be negative")
+		total += weight
+	if total <= 0.0:
+		found.append("at least one score weight must be above 0")
+	return found
+[gd_resource type="Resource" script_class="MazeConfig" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/config/maze_config.gd" id="1_cfg"]
+
+[resource]
+script = ExtResource("1_cfg")
+generator_version = 2
+candidates = 12
+newest_chance_easy = 1.0
+newest_chance_hard = 0.5
+farthest_goal_from = 30
+easy_goal_at_dead_end = true
+decoy_from = 60
+decoy_min_depth = 12
+decoy_radius = 4
+tortuosity_cap = 4.0
+decisions_cap = 30
+deepest_branch_cap = 60
+decoy_cap = 40
+dead_end_cap = 0.12
+tortuosity_weight = 1.0
+decisions_weight = 2.0
+deepest_branch_weight = 2.0
+decoy_weight = 2.0
+dead_end_weight = 1.0
+tilted_squash = 0.62
+diamond_squash = 0.55
+wall_height = 0.45
+lab_button_visible = true
+lab_difficulty_step = 10
+lamp_radii = Array[int]([1, 2, 3, 5])
+start_sight = 1
+lab_sizes = Array[Vector2i]([Vector2i(6, 4), Vector2i(10, 6), Vector2i(15, 9), Vector2i(21, 12), Vector2i(28, 16), Vector2i(35, 20)])
+# Maze lab play check for the dead-end goal, 2026-12-20
+
+`ADR-0050`: below difficulty 30 the goal is the dead end nearest the far corner. Godot 4.7.2,
+1600x900, the window in front.
+
+## Printed lines
+
+All matched the procedure, ending `PLAY CHECK DONE at 1,3`.
+
+## Seen
+
+- m04 (difficulty 20): pass. The flag in the far corner, a dead end: its only open side is
+  on its left (corrected after push review 2026-12-21, checked by rebuilding the maze: tile
+  (41, 23), open only to the left), so nothing lies behind it. Score 42, 7 choices on the
+  route, dead ends 6%.
+- The rest as in `2026-12-20-hero-map.md`.
+
+## Measured outside the check
+
+A throwaway probe over 200 seeds of each E1 maze (`e1_maze_1` to `_3`) counted the floor
+reachable only through the flag: 0 at difficulties 20, 50 and 80. Before the change it was
+173 of 200 mazes at difficulty 20 (19% of the floor on average, 49% at worst).
+     1	extends MazeTest
+     2	## The difficulty dial (block 4.8, `ADR-0036`): the growing tree, the path finder's new
+     3	## queries, the analyzer's measures on a hand-made maze, and the maze maker's choice.
+     4	
+     5	
+     6	func test_growing_tree_makes_perfect_mazes_at_every_branchiness() -> void:
+     7		for chance in [0.0, 0.5, 1.0]:
+     8			var world := _generate(7, 10, 6, chance)
+     9			var floor_tiles := _floor_tiles(world)
+    10			# A perfect maze of n cells opens n cells and n - 1 walls between them.
+    11			assert_eq(floor_tiles.size(), 2 * 60 - 1, "tile count at chance %s" % chance)
+    12			var reach := PathFinder.new().distances_from(world, Vector2i(1, 1))
+    13			assert_eq(reach.size(), floor_tiles.size(), "every floor tile reachable at %s" % chance)
+    14	
+    15	
+    16	func test_growing_tree_is_deterministic_and_the_dial_changes_the_maze() -> void:
+    17		assert_eq(_generate(9, 10, 6, 0.5).get_walls(), _generate(9, 10, 6, 0.5).get_walls())
+    18		assert_ne(_generate(9, 10, 6, 0.5).get_walls(), _generate(9, 10, 6, 1.0).get_walls())
+    19	
+    20	
+    21	func test_distances_skip_blocked_tiles_and_farthest_is_the_far_end() -> void:
+    22		var world := world_from(BRANCH_ROWS)
+    23		var paths := PathFinder.new()
+    24		var all := paths.distances_from(world, Vector2i(1, 1))
+    25		assert_eq(all[Vector2i(7, 1)], 6)
+    26		assert_eq(all[Vector2i(5, 3)], 6)
+    27		var blocked := paths.distances_from(world, Vector2i(3, 2), {Vector2i(3, 1): true})
+    28		assert_eq(blocked.keys(), [Vector2i(3, 2), Vector2i(3, 3), Vector2i(4, 3), Vector2i(5, 3)])
+    29		# (7, 1) and (5, 3) are both 6 away; (7, 1) is found first in breadth-first order.
+    30		assert_eq(paths.farthest_from(world, Vector2i(1, 1)), Vector2i(7, 1))
+    31		assert_eq(paths.shortest_steps(world, GridPos.new(1, 1), GridPos.new(5, 3)), 6)
+    32	
+    33	
+    34	func test_analyzer_measures_the_hand_made_maze() -> void:
+    35		var config := _score_only_decisions()
+    36		var metrics := MazeAnalyzer.new(config).measure(world_from(BRANCH_ROWS))
+    37		assert_eq(metrics.route_length, 6)
+    38		assert_eq(metrics.straight_distance, 6)
+    39		assert_almost_eq(metrics.tortuosity(), 1.0, 0.0001)
+    40		assert_eq(metrics.decisions, 1, "only (3, 1) offers a choice")
+    41		assert_eq(metrics.deepest_branch, 4)
+    42		assert_almost_eq(metrics.dead_end_share, 1.0 / 11.0, 0.0001, "(5, 3) of 11 floor tiles")
+    43		assert_eq(metrics.decoy_depth, 0, "the default decoy needs a branch 12 deep")
+    44		assert_eq(metrics.score, 50, "1 decision of a cap of 2")
+    45	
+    46	
+    47	func test_a_decoy_must_come_close_enough_to_the_goal() -> void:
+    48		var config := _score_only_decisions()
+    49		config.decoy_min_depth = 3
+    50		# The branch's nearest tile, (5, 3), is 4 straight steps from the goal.
+    51		config.decoy_radius = 3
+    52		assert_eq(MazeAnalyzer.new(config).measure(world_from(BRANCH_ROWS)).decoy_depth, 0)
+    53		config.decoy_radius = 4
+    54		assert_eq(MazeAnalyzer.new(config).measure(world_from(BRANCH_ROWS)).decoy_depth, 4)
+    55	
+    56	
+    57	func test_a_decoy_must_leave_the_route_well_before_the_goal() -> void:
+    58		var config := _score_only_decisions()
+    59		config.decoy_min_depth = 3
+    60		config.decoy_radius = 10
+    61		# Deep enough (6) and close enough, but it leaves the route 2 steps before the goal.
+    62		var late_branch: Array[String] = [
+    63			"#########",
+    64			"#S.....G#",
+    65			"#####.###",
+    66			"#.....###",
+    67			"#########",
+    68		]
+    69		assert_eq(MazeAnalyzer.new(config).measure(world_from(late_branch)).decoy_depth, 0)
+    70		config.decoy_min_depth = 2
+    71		assert_eq(MazeAnalyzer.new(config).measure(world_from(late_branch)).decoy_depth, 6)
+    72	
+    73	
+    74	func test_a_start_with_two_ways_is_a_decision() -> void:
+    75		var two_ways: Array[String] = ["#######", "#.S..G#", "#######"]
+    76		var metrics := MazeAnalyzer.new(_score_only_decisions()).measure(world_from(two_ways))
+    77		assert_eq(metrics.decisions, 1)
+    78	
+    79	
+    80	func test_maker_is_deterministic() -> void:
+    81		var maker := _maker()
+    82		var first := maker.make(15, 9, 77, 70)
+    83		var second := maker.make(15, 9, 77, 70)
+    84		assert_eq(first.get_walls(), second.get_walls())
+    85		assert_true(first.goal.equals(second.goal))
+    86	
+    87	
+    88	func test_maker_moves_the_goal_only_from_its_threshold() -> void:
+    89		var config: MazeConfig = load("res://src/config/maze.tres")
+    90		var maker := _maker()
+    91		var paths := PathFinder.new()
+    92		var easy := maker.make(15, 9, 5, config.farthest_goal_from - 1)
+    93		var nearest := _dead_end_nearest_far_corner(easy)
+    94		assert_true(easy.goal.equals(GridPos.new(nearest.x, nearest.y)), "below it, near the corner")
+    95		var hard := maker.make(15, 9, 5, config.farthest_goal_from)
+    96		var farthest := paths.farthest_from(hard, Vector2i(1, 1))
+    97		assert_true(hard.goal.equals(GridPos.new(farthest.x, farthest.y)), "from it, the farthest tile")
+    98	
+    99	
+   100	# The owner, 2026-12-20 (run a855cfaf): at difficulty 20 a whole branch lay behind the flag,
+   101	# reachable only through it. The flag is now always a dead end, so no floor lies behind it.
+   102	func test_no_floor_lies_behind_the_goal_at_any_difficulty() -> void:
+   103		var maker := _maker()
+   104		var found: Array[String] = []
+   105		for difficulty in [0, 10, 20, 29, 30, 50, 80, 100]:
+   106			for size in [Vector2i(10, 6), Vector2i(15, 9)]:
+   107				for seed in range(1, 26):
+   108					var world := maker.make(size.x, size.y, seed, difficulty)
+   109					var goal := Vector2i(world.goal.x, world.goal.y)
+   110					if _floor_behind_goal(world) > 0 or not _is_dead_end(world, goal):
+   111						found.append("difficulty %d, %s, seed %d" % [difficulty, size, seed])
+   112		assert_eq(found, [] as Array[String], "every goal a dead end, nothing behind it")
+   113	
+   114	
+   115	# Push review 2026-12-21: two dead ends equally near the far corner (29, 17) of a 15 x 9
+   116	# maze, (29, 9) and (23, 15), 8 steps each: the first in reading order wins.
+   117	func test_equally_near_dead_ends_go_to_the_first_in_reading_order() -> void:
+   118		var tied := _maker().make(15, 9, 19, 0)
+   119		assert_true(tied.goal.equals(GridPos.new(29, 9)), "not (23, 15)")
+   120	
+   121	
+   122	## Run a855cfaf's maze as version 1 made it (`e1_maze_1`, 10 x 6, seed 1455621676,
+   123	## difficulty 20), drawn when the owner showed it: "#" wall, "S" start, "G" the flag, "x"
+   124	## the 14 floor tiles behind the flag.
+   125	const RUN_A855CFAF := [
+   126		"#####################",
+   127		"#S#...........#.....#",
+   128		"#.###.#######.#.###.#",
+   129		"#.........#.#...#...#",
+   130		"#########.#.#.#######",
+   131		"#.........#...#.....#",
+   132		"#.#############.###.#",
+   133		"#...#.....#.....#...#",
+   134		"###.#.###.#.#####.###",
+   135		"#...#...#...#xxx#...#",
+   136		"#.#####.#####x#x###.#",
+   137		"#.......#xxxxx#xxxxG#",
+   138		"#####################",
+   139	]
+   140	
+   141	
+   142	# With the setting off, easy mazes keep the old corner goal (`ADR-0050`): the very maze of
+   143	# run a855cfaf comes back. Off is also the default, so settings written before the setting
+   144	# existed still make version 1 mazes (push review 2026-12-21).
+   145	func test_the_old_corner_goal_comes_back_with_the_setting_off() -> void:
+   146		assert_false(MazeConfig.new().easy_goal_at_dead_end, "off unless the settings turn it on")
+   147		var config: MazeConfig = load("res://src/config/maze.tres").duplicate()
+   148		config.easy_goal_at_dead_end = false
+   149		var old := MazeMaker.new(config, MazeAnalyzer.new(config)).make(10, 6, 1455621676, 20)
+   150		assert_eq(_drawn(old), RUN_A855CFAF, "the same walls, start, flag and dead space")
+   151		assert_eq(_floor_behind_goal(old), 14)
+   152	
+   153	
+   154	## A maze drawn as RUN_A855CFAF is: "x" for floor behind the goal.
+   155	func _drawn(world: GridWorld) -> Array:
+   156		var rows := []
+   157		var behind := _tiles_behind_goal(world)
+   158		for y in world.height:
+   159			var row := ""
+   160			for x in world.width:
+   161				var tile := Vector2i(x, y)
+   162				if world.is_wall(tile):
+   163					row += "#"
+   164				elif world.start.equals(GridPos.new(x, y)):
+   165					row += "S"
+   166				elif world.goal.equals(GridPos.new(x, y)):
+   167					row += "G"
+   168				elif behind.has(tile):
+   169					row += "x"
+   170				else:
+   171					row += "."
+   172			rows.append(row)
+   173		return rows
+   174	
+   175	
+   176	## The test's own reading of the rule: the dead end nearest the far corner, the start left
+   177	## out, nearer by steps across and down; ties go to the first in reading order.
+   178	func _dead_end_nearest_far_corner(world: GridWorld) -> Vector2i:
+   179		var corner := Vector2i(world.width - 2, world.height - 2)
+   180		var best := Vector2i(-1, -1)
+   181		var best_distance := -1
+   182		for y in world.height:
+   183			for x in world.width:
+   184				var tile := Vector2i(x, y)
+   185				if tile == Vector2i(world.start.x, world.start.y) or not _is_dead_end(world, tile):
+   186					continue
+   187				var distance := absi(corner.x - x) + absi(corner.y - y)
+   188				if best_distance < 0 or distance < best_distance:
+   189					best = tile
+   190					best_distance = distance
+   191		return best
+   192	
+   193	
+   194	func _is_dead_end(world: GridWorld, tile: Vector2i) -> bool:
+   195		if not world.is_walkable(tile):
+   196			return false
+   197		var open := 0
+   198		for way in [Vector2i.UP, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT]:
+   199			if world.is_walkable(tile + way):
+   200				open += 1
+   201		return open == 1
+   202	
+   203	
+   204	## How many floor tiles can be reached from the start only by walking through the goal.
+   205	func _floor_behind_goal(world: GridWorld) -> int:
+   206		return _tiles_behind_goal(world).size()
+   207	
+   208	
+   209	## The floor tiles reachable from the start only by walking through the goal, as keys.
+   210	func _tiles_behind_goal(world: GridWorld) -> Dictionary:
+   211		var start := Vector2i(world.start.x, world.start.y)
+   212		var goal := Vector2i(world.goal.x, world.goal.y)
+   213		var seen := {start: true}
+   214		var todo: Array[Vector2i] = [start]
+   215		while not todo.is_empty():
+   216			var tile: Vector2i = todo.pop_front()
+   217			for way in [Vector2i.UP, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT]:
+   218				var next: Vector2i = tile + way
+   219				if next != goal and world.is_walkable(next) and not seen.has(next):
+   220					seen[next] = true
+   221					todo.append(next)
+   222		var behind := {}
+   223		for y in world.height:
+   224			for x in world.width:
+   225				var tile := Vector2i(x, y)
+   226				if world.is_walkable(tile) and tile != goal and not seen.has(tile):
+   227					behind[tile] = true
+   228		return behind
+   229	
+   230	
+   231	func test_maker_finds_decoys_when_wanted_and_harder_means_a_higher_score() -> void:
+   232		var config: MazeConfig = load("res://src/config/maze.tres")
+   233		var maker := _maker()
+   234		var analyzer := MazeAnalyzer.new(config)
+   235		var easy_total := 0
+   236		var hard_total := 0
+   237		for maze_seed in range(1, 6):
+   238			easy_total += analyzer.measure(maker.make(21, 12, maze_seed, 10)).score
+   239			var hard := analyzer.measure(maker.make(21, 12, maze_seed, 90))
+   240			hard_total += hard.score
+   241			assert_true(hard.has_decoy(), "seed %d at 90 has a decoy" % maze_seed)
+   242		assert_gt(hard_total, easy_total + 5 * 30, "90 scores well above 10 on average")
+   243	
+   244	
+   245	func test_a_wanted_decoy_beats_a_nearer_score() -> void:
+   246		# Branchy mazes (about half have a decoy), a decoy always wanted, and a score that does
+   247		# not see decoys: only the decoy preference can make every pick have one.
+   248		var config: MazeConfig = load("res://src/config/maze.tres").duplicate()
+   249		config.newest_chance_easy = 0.0
+   250		config.decoy_from = 0
+   251		config.decoy_weight = 0.0
+   252		var analyzer := MazeAnalyzer.new(config)
+   253		var maker := MazeMaker.new(config, analyzer)
+   254		for maze_seed in range(1, 6):
+   255			assert_true(
+   256				analyzer.measure(maker.make(15, 9, maze_seed, 0)).has_decoy(), "seed %d" % maze_seed
+   257			)
+   258	
+   259	
+   260	func test_level_difficulty_and_its_override() -> void:
+   261		var level := LevelData.new()
+   262		level.maze_cols = 15
+   263		level.maze_rows = 9
+   264		level.difficulty = 70
+   265		var expected := _maker().make(15, 9, 31, 70)
+   266		assert_eq(level.create_world(31).get_walls(), expected.get_walls(), "the level's own")
+   267		var lab := _maker().make(15, 9, 31, 20)
+   268		assert_eq(level.create_world(31, 20).get_walls(), lab.get_walls(), "the override wins")
+   269		var legacy := _generate(31, 15, 9, 1.0)
+   270		assert_eq(level.create_world(31, LevelData.LEGACY).get_walls(), legacy.get_walls())
+   271	
+   272	
+   273	func _generate(maze_seed: int, cols: int, rows: int, chance: float) -> GridWorld:
+   274		var rng := RandomNumberGenerator.new()
+   275		rng.seed = maze_seed
+   276		return MazeGenerator.new(rng).generate(cols, rows, chance)
+   277	
+   278	
+   279	func _maker() -> MazeMaker:
+   280		var config: MazeConfig = load("res://src/config/maze.tres")
+   281		return MazeMaker.new(config, MazeAnalyzer.new(config))
+   282	
+   283	
+   284	## A config whose score counts decisions only, at a cap of 2.
+   285	func _score_only_decisions() -> MazeConfig:
+   286		var config := MazeConfig.new()
+   287		config.decisions_cap = 2
+   288		config.decisions_weight = 1.0
+   289		config.tortuosity_weight = 0.0
+   290		config.deepest_branch_weight = 0.0
+   291		config.decoy_weight = 0.0
+   292		config.dead_end_weight = 0.0
+   293		return config
+   294	
+   295	
+   296	func _floor_tiles(world: GridWorld) -> Array[Vector2i]:
+   297		var tiles: Array[Vector2i] = []
+   298		for y in world.height:
+   299			for x in world.width:
+   300				if world.is_walkable(Vector2i(x, y)):
+   301					tiles.append(Vector2i(x, y))
+   302		return tiles
+   303	
+   304	
+   305	# Push review, 2026-12-19: the maker keeps exactly the nearest score, the first of equals,
+   306	# and a wanted decoy before a nearer score; shown with scores the test chooses.
+   307	func test_maker_keeps_the_nearest_score_and_a_wanted_decoy_first() -> void:
+   308		assert_eq(
+   309			_winner([70, 51, 49], [false, false, false], 50, false), 1, "51 is nearest; 49 ties later"
+   310		)
+   311		assert_eq(
+   312			_winner([50, 90, 30], [false, true, true], 50, true), 2, "a decoy first, then nearest"
+   313		)
+   314		assert_eq(
+   315			_winner([80, 52, 60], [false, false, false], 50, true), 1, "no decoy anywhere: nearest"
+   316		)
+   317		assert_eq(_winner([50, 90, 30], [false, true, true], 50, false), 0, "decoys not wanted")
+   318	
+   319	
+   320	func test_config_problems_are_named_and_the_shipped_config_has_none() -> void:
+   321		var shipped: MazeConfig = load("res://src/config/maze.tres")
+   322		assert_eq(shipped.problems(), [] as Array[String])
+   323		var broken := MazeConfig.new()
+   324		broken.tortuosity_cap = 1.0
+   325		broken.decisions_cap = 0
+   326		broken.candidates = 0
+   327		var problems := broken.problems()
+   328		assert_has(problems, "tortuosity_cap must be above 1")
+   329		assert_has(problems, "decisions_cap, deepest_branch_cap and decoy_cap must be above 0")
+   330		assert_has(problems, "candidates must be at least 1")
+   331		var weightless := MazeConfig.new()
+   332		for field in [
+   333			"tortuosity_weight",
+   334			"decisions_weight",
+   335			"deepest_branch_weight",
+   336			"decoy_weight",
+   337			"dead_end_weight"
+   338		]:
+   339			weightless.set(field, 0.0)
+   340		assert_has(weightless.problems(), "at least one score weight must be above 0")
+   341	
+   342	
+   343	## Which candidate the maker keeps, by index, when the analyzer reports these scores.
+   344	func _winner(scores: Array, decoys: Array, difficulty: int, wants_decoy: bool) -> int:
+   345		var config: MazeConfig = load("res://src/config/maze.tres").duplicate()
+   346		config.candidates = scores.size()
+   347		config.farthest_goal_from = MazeMaker.HARDEST + 1
+   348		config.decoy_from = 0 if wants_decoy else MazeMaker.HARDEST + 1
+   349		var analyzer := FakeAnalyzer.new(config, scores, decoys)
+   350		var kept := MazeMaker.new(config, analyzer).make(10, 6, 3, difficulty)
+   351		for index in analyzer.worlds.size():
+   352			if is_same(analyzer.worlds[index], kept):
+   353				return index
+   354		return -1
+   355	
+   356	
+   357	## An analyzer that reports the scores and decoys it is given, in turn, and keeps the
+   358	## worlds it was shown.
+   359	class FakeAnalyzer:
+   360		extends MazeAnalyzer
+   361		var worlds: Array[GridWorld] = []
+   362		var _scores: Array
+   363		var _decoys: Array
+   364	
+   365		func _init(config: MazeConfig, scores: Array, decoys: Array):
+   366			super(config)
+   367			_scores = scores
+   368			_decoys = decoys
+   369	
+   370		func measure(world: GridWorld) -> MazeMetrics:
+   371			var index := worlds.size()
+   372			worlds.append(world)
+   373			var decoy_depth := 20 if _decoys[index] else 0
+   374			return MazeMetrics.new(10, 5, 0, 0, decoy_depth, 0.0, _scores[index])
+/bin/bash: line 7: rg: command not found
+/bin/bash: line 7: rg: command not found
+
+exec
+/bin/bash -lc "set -o pipefail
+git grep -n -E 'MazeConfig.new\\(|easy_goal_at_dead_end|maze.tres' -- game/src game/tests/regression
+git grep -n -E 'm04|4242' -- game/tests/visual/*.gd
+cat game/src/logic/maze_{maker,analyzer,generator}.gd game/tests/regression/test_maze_config_version.gd
+cat _meta/decisions/*0050*
+git log -4 --oneline -- game/src/config/maze.tres
+ls -l ~/.local/bin/godot
+git diff --check 5997172"'^ 5997172' in /home/boris/claude_projects/Nili game
+ succeeded in 135ms:
+game/src/config/maze.tres:12:easy_goal_at_dead_end = true
+game/src/config/maze_config.gd:4:## lab's lamp sizes (`ADR-0036`, `ADR-0038`). Values live in `config/maze.tres`. The score's
+game/src/config/maze_config.gd:25:## so settings written before the setting existed still make version 1 mazes; `maze.tres`
+game/src/config/maze_config.gd:27:@export var easy_goal_at_dead_end: bool = false
+game/src/data/level_data.gd:28:const MAZE_CONFIG_PATH := "res://src/config/maze.tres"
+game/src/entities/maze_spec.gd:4:## its difficulty. With the level file and `config/maze.tres` of the same build, a spec
+game/src/entities/maze_spec.gd:14:## Which settings of `config/maze.tres` made it (`MazeConfig.generator_version`), so a
+game/src/logic/manual_play.gd:56:## `config/maze.tres`, `lamp_radii`). The game passes the lab's size; tests may rely on this.
+game/src/logic/maze_maker.gd:53:		elif _config.easy_goal_at_dead_end:
+game/src/views/game_root.gd:17:const MAZE_CONFIG_PATH := "res://src/config/maze.tres"
+game/tests/regression/test_maze_config_version.gd:6:## `config/maze.tres`, and add the new version and its settings below, keeping the old
+game/tests/regression/test_maze_config_version.gd:19:	var config: MazeConfig = load("res://src/config/maze.tres")
+game/tests/regression/test_maze_config_version.gd:38:		config.easy_goal_at_dead_end,
+game/tests/visual/play_check_maze_driver.gd:14:const SEED := 4242
+game/tests/visual/play_check_maze_driver.gd:68:	await _shot("m04-difficulty-20")
+extends RefCounted
+class_name MazeMaker
+## Makes a maze for a difficulty from 0 to 100 (`ADR-0036`). Deterministic: one seed and one
+## difficulty always give the same maze (core-rule 9).
+##
+## The difficulty sets the recipe: how branchy the growing tree is, whether the goal moves
+## to the tile farthest from the start, and whether a decoy is wanted. Then it makes
+## `candidates` mazes, each from a seed drawn from the maze's seed, measures each, and keeps
+## the one whose score is nearest the difficulty. A wanted decoy comes first: a maze without
+## one is kept only when no candidate has one.
+
+const EASIEST := 0
+const HARDEST := 100
+
+var _config: MazeConfig
+var _analyzer: MazeAnalyzer
+var _paths: PathFinder
+
+
+func _init(config: MazeConfig, analyzer: MazeAnalyzer, paths: PathFinder = PathFinder.new()):
+	assert(config != null and analyzer != null, "MazeMaker requires a config and an analyzer")
+	assert(config.candidates >= 1, "MazeMaker needs at least one candidate")
+	_config = config
+	_analyzer = analyzer
+	_paths = paths
+
+
+## Makes the maze.
+##
+## Args:
+##     cols: Cells across, at least 2.
+##     rows: Cells down, at least 2.
+##     maze_seed: The maze's seed.
+##     difficulty: From `EASIEST` (0) to `HARDEST` (100).
+## Returns:
+##     The chosen `GridWorld`, start at (1, 1).
+func make(cols: int, rows: int, maze_seed: int, difficulty: int) -> GridWorld:
+	assert(difficulty >= EASIEST and difficulty <= HARDEST, "Difficulty runs from 0 to 100")
+	var seeds := RandomNumberGenerator.new()
+	seeds.seed = maze_seed
+	var share := float(difficulty) / HARDEST
+	var newest_chance := lerpf(_config.newest_chance_easy, _config.newest_chance_hard, share)
+	var wants_decoy := difficulty >= _config.decoy_from
+
+	var best: GridWorld = null
+	var best_rank := []
+	for candidate in _config.candidates:
+		var rng := RandomNumberGenerator.new()
+		rng.seed = seeds.randi()
+		var world := MazeGenerator.new(rng).generate(cols, rows, newest_chance)
+		if difficulty >= _config.farthest_goal_from:
+			world = _with_goal_farthest(world)
+		elif _config.easy_goal_at_dead_end:
+			world = _with_goal_at_dead_end_near_corner(world)
+		var metrics := _analyzer.measure(world)
+		var missing_decoy := 1 if wants_decoy and not metrics.has_decoy() else 0
+		var rank := [missing_decoy, absi(metrics.score - difficulty)]
+		if best == null or rank < best_rank:
+			best = world
+			best_rank = rank
+	return best
+
+
+## The easy goal (`ADR-0050`): the dead end nearest the far corner, counted in steps across
+## and down, the start left out; ties go to the first in reading order. A dead end has no
+## floor behind it, so the whole maze is before the flag. In a perfect maze the far corner
+## is often a dead end itself, and then it stays the goal.
+func _with_goal_at_dead_end_near_corner(world: GridWorld) -> GridWorld:
+	var corner := Vector2i(world.width - 2, world.height - 2)
+	var start := Vector2i(world.start.x, world.start.y)
+	var best := Vector2i(world.goal.x, world.goal.y)
+	var best_distance := -1
+	for y in world.height:
+		for x in world.width:
+			var tile := Vector2i(x, y)
+			if tile == start or not _is_dead_end(world, tile):
+				continue
+			var distance := absi(corner.x - x) + absi(corner.y - y)
+			if best_distance < 0 or distance < best_distance:
+				best = tile
+				best_distance = distance
+	return GridWorld.new(
+		world.width, world.height, world.start, GridPos.new(best.x, best.y), world.get_walls()
+	)
+
+
+## A floor tile with exactly one open neighbour.
+func _is_dead_end(world: GridWorld, tile: Vector2i) -> bool:
+	if not world.is_walkable(tile):
+		return false
+	var open := 0
+	for way in RuleRunner.WAY_ORDER:
+		if world.is_walkable(tile + way):
+			open += 1
+	return open == 1
+
+
+func _with_goal_farthest(world: GridWorld) -> GridWorld:
+	var farthest := _paths.farthest_from(world, Vector2i(world.start.x, world.start.y))
+	return GridWorld.new(
+		world.width,
+		world.height,
+		world.start,
+		GridPos.new(farthest.x, farthest.y),
+		world.get_walls()
+	)
+extends RefCounted
+class_name MazeAnalyzer
+## Measures how hard a maze is to solve by eye (`design/maze-research.md`, metrics M1 to M5;
+## `ADR-0036`). Pure: it reads a `GridWorld` and returns a `MazeMetrics`.
+##
+## The route is the best walk from start to goal. A false branch is everything reachable
+## from a route tile through a side exit without stepping back onto the route; its depth is
+## its longest walk, counting the first tile. A decoy is a deep false branch that leaves the
+## route well before the goal and then comes close to it, so the eye says "almost there".
+
+var _config: MazeConfig
+var _paths: PathFinder
+
+
+func _init(config: MazeConfig, paths: PathFinder = PathFinder.new()):
+	assert(config != null, "MazeAnalyzer requires a MazeConfig")
+	var problems := config.problems()
+	for problem in problems:
+		push_error("Maze config: %s" % problem)
+	assert(problems.is_empty(), "MazeAnalyzer refuses maze settings with problems")
+	_config = config
+	_paths = paths
+
+
+## Measures one maze.
+##
+## Args:
+##     world: A maze whose goal can be reached from its start.
+## Returns:
+##     The `MazeMetrics`, with its score from the config's caps and weights.
+func measure(world: GridWorld) -> MazeMetrics:
+	var start := Vector2i(world.start.x, world.start.y)
+	var goal := Vector2i(world.goal.x, world.goal.y)
+	var to_goal := _paths.distances_from(world, goal)
+	assert(to_goal.has(start), "MazeAnalyzer needs a goal reachable from the start")
+	var route := _route(world, start, to_goal)
+	var on_route := {}
+	for tile in route:
+		on_route[tile] = true
+
+	var decisions := 0
+	var deepest := 0
+	var decoy := 0
+	for index in route.size() - 1:
+		var tile: Vector2i = route[index]
+		var exits := _exits(world, tile)
+		# At the start every way is a choice; further on, one way is where the walker came from.
+		if exits.size() >= (2 if index == 0 else 3):
+			decisions += 1
+		var steps_to_goal := route.size() - 1 - index
+		for exit in exits:
+			if on_route.has(exit):
+				continue
+			var branch := _paths.distances_from(world, exit, on_route)
+			var depth := 0
+			var nearest := GridPos.UNREACHABLE_DISTANCE
+			for branch_tile in branch:
+				depth = maxi(depth, branch[branch_tile] + 1)
+				nearest = mini(nearest, _straight(branch_tile, goal))
+			deepest = maxi(deepest, depth)
+			if (
+				steps_to_goal >= _config.decoy_min_depth
+				and depth >= _config.decoy_min_depth
+				and nearest <= _config.decoy_radius
+			):
+				decoy = maxi(decoy, depth)
+
+	var dead_end_share := _dead_end_share(world, start, goal)
+	var metrics := MazeMetrics.new(
+		route.size() - 1, _straight(start, goal), decisions, deepest, decoy, dead_end_share
+	)
+	return metrics.with_score(_score(metrics))
+
+
+## The best route as tiles from start to goal, always stepping to a neighbour one move
+## nearer the goal; neighbours are tried in `MazeGenerator.DIRECTIONS` order.
+func _route(world: GridWorld, start: Vector2i, to_goal: Dictionary) -> Array[Vector2i]:
+	var route: Array[Vector2i] = [start]
+	var tile := start
+	while to_goal[tile] > 0:
+		for exit in _exits(world, tile):
+			if to_goal.get(exit, -1) == to_goal[tile] - 1:
+				tile = exit
+				break
+		route.append(tile)
+	return route
+
+
+func _exits(world: GridWorld, tile: Vector2i) -> Array[Vector2i]:
+	var exits: Array[Vector2i] = []
+	for direction in MazeGenerator.DIRECTIONS:
+		if world.is_walkable(tile + direction):
+			exits.append(tile + direction)
+	return exits
+
+
+func _dead_end_share(world: GridWorld, start: Vector2i, goal: Vector2i) -> float:
+	var floor_tiles := 0
+	var dead_ends := 0
+	for y in world.height:
+		for x in world.width:
+			var tile := Vector2i(x, y)
+			if not world.is_walkable(tile):
+				continue
+			floor_tiles += 1
+			if tile != start and tile != goal and _exits(world, tile).size() == 1:
+				dead_ends += 1
+	return float(dead_ends) / floor_tiles if floor_tiles > 0 else 0.0
+
+
+func _straight(a: Vector2i, b: Vector2i) -> int:
+	return absi(a.x - b.x) + absi(a.y - b.y)
+
+
+## The weighted share of each measure against its cap, as 0 to 100.
+func _score(metrics: MazeMetrics) -> int:
+	var parts := [
+		[
+			clampf((metrics.tortuosity() - 1.0) / (_config.tortuosity_cap - 1.0), 0.0, 1.0),
+			_config.tortuosity_weight
+		],
+		[_share(metrics.decisions, _config.decisions_cap), _config.decisions_weight],
+		[_share(metrics.deepest_branch, _config.deepest_branch_cap), _config.deepest_branch_weight],
+		[_share(metrics.decoy_depth, _config.decoy_cap), _config.decoy_weight],
+		[minf(metrics.dead_end_share / _config.dead_end_cap, 1.0), _config.dead_end_weight],
+	]
+	var total := 0.0
+	var weights := 0.0
+	for part in parts:
+		total += part[0] * part[1]
+		weights += part[1]
+	return roundi(100.0 * total / weights) if weights > 0.0 else 0
+
+
+func _share(value: int, cap: int) -> float:
+	return minf(float(value) / cap, 1.0) if cap > 0 else 0.0
+extends RefCounted
+class_name MazeGenerator
+## Builds perfect mazes (one route between any two tiles) with the growing-tree method
+## (`design/maze-research.md`). Deterministic: the caller passes a seeded generator, so the
+## same seed always gives the same maze (core-rule 9).
+##
+## The growing tree keeps a list of cells still being carved and, each step, carves on from
+## one of them. Which one is the `newest_chance` dial (`ADR-0036`): always the newest gives
+## the recursive backtracker's long winding corridors; a random one gives many short side
+## branches, like Prim's method. At 1.0 the generator draws no extra random numbers, so it
+## makes exactly the mazes the backtracker made before the dial (pinned by
+## `tests/regression/test_maze_generator_golden.gd`).
+##
+## A maze of `cols` x `rows` cells is a grid of (2 * cols + 1) x (2 * rows + 1) tiles: cells
+## sit on odd coordinates, walls fill the rest, and carving opens the wall between two cells.
+
+## Neighbour order is fixed so the seed alone decides the maze.
+const DIRECTIONS: Array[Vector2i] = [Vector2i.UP, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT]
+## Always carve on from the newest cell: the recursive backtracker.
+const BACKTRACKER := 1.0
+
+var _rng: RandomNumberGenerator
+
+
+func _init(rng: RandomNumberGenerator):
+	assert(rng != null, "MazeGenerator requires a seeded RandomNumberGenerator")
+	_rng = rng
+
+
+## Carves a maze from the top-left cell; the goal is the bottom-right cell.
+##
+## Args:
+##     cols: Cells across, at least 2.
+##     rows: Cells down, at least 2.
+##     newest_chance: From 0.0 to 1.0, the chance of carving on from the newest cell rather
+##         than a random one. 1.0 (the default) is the recursive backtracker.
+## Returns:
+##     A `GridWorld` with start (1, 1) and goal at the opposite corner.
+func generate(cols: int, rows: int, newest_chance: float = BACKTRACKER) -> GridWorld:
+	assert(cols >= 2 and rows >= 2, "A maze needs at least 2x2 cells")
+	assert(newest_chance >= 0.0 and newest_chance <= 1.0, "newest_chance is a share, 0 to 1")
+	var width := 2 * cols + 1
+	var height := 2 * rows + 1
+	var open_tiles := {Vector2i(1, 1): true}
+	var visited := {Vector2i.ZERO: true}
+	var stack: Array[Vector2i] = [Vector2i.ZERO]
+
+	while not stack.is_empty():
+		var index := _pick_index(stack.size(), newest_chance)
+		var cell: Vector2i = stack[index]
+		var choices: Array[Vector2i] = []
+		for direction in DIRECTIONS:
+			var next := cell + direction
+			if (
+				next.x >= 0
+				and next.x < cols
+				and next.y >= 0
+				and next.y < rows
+				and not visited.has(next)
+			):
+				choices.append(direction)
+		if choices.is_empty():
+			stack.remove_at(index)
+			continue
+		var step: Vector2i = choices[_rng.randi_range(0, choices.size() - 1)]
+		var next_cell := cell + step
+		visited[next_cell] = true
+		open_tiles[_cell_to_tile(cell) + step] = true
+		open_tiles[_cell_to_tile(next_cell)] = true
+		stack.append(next_cell)
+
+	var walls: Array[Vector2i] = []
+	for y in height:
+		for x in width:
+			if not open_tiles.has(Vector2i(x, y)):
+				walls.append(Vector2i(x, y))
+	return GridWorld.new(
+		width, height, GridPos.new(1, 1), GridPos.new(width - 2, height - 2), walls
+	)
+
+
+## Which cell in the growing list to carve on from. At `BACKTRACKER` it is always the newest
+## and no random number is drawn, which keeps the old mazes.
+func _pick_index(size: int, newest_chance: float) -> int:
+	if newest_chance >= BACKTRACKER or _rng.randf() < newest_chance:
+		return size - 1
+	return _rng.randi_range(0, size - 1)
+
+
+static func _cell_to_tile(cell: Vector2i) -> Vector2i:
+	return cell * 2 + Vector2i.ONE
+extends GutTest
+## Pins the maze settings to their version (`MazeConfig.generator_version`, push review of
+## 2026-12-19). Telemetry records the version with each maze; a seed rebuilds the same maze
+## only with the same settings. Change a setting that decides a maze without raising the
+## version, and this fails. To change one: raise `generator_version` in
+## `config/maze.tres`, and add the new version and its settings below, keeping the old
+## lines so older records can be read.
+
+## Each version's settings, in `_settings` order.
+const VERSIONS := {
+	1: "12|1.0|0.5|30|60|12|4|4.0|30|60|40|0.12|1.0|2.0|2.0|2.0|1.0",
+	# Version 2 (`ADR-0050`): easy goals at a dead end. Version 1 had no such setting: its
+	# easy goal was the far corner.
+	2: "12|1.0|0.5|30|true|60|12|4|4.0|30|60|40|0.12|1.0|2.0|2.0|2.0|1.0",
+}
+
+
+func test_the_maze_settings_match_their_version() -> void:
+	var config: MazeConfig = load("res://src/config/maze.tres")
+	assert_true(
+		VERSIONS.has(config.generator_version),
+		"version %d is not listed here; add it" % config.generator_version
+	)
+	assert_eq(
+		_settings(config),
+		VERSIONS.get(config.generator_version, ""),
+		"a maze setting changed: raise generator_version and add the new line"
+	)
+
+
+## The settings that decide which maze a seed and difficulty give.
+func _settings(config: MazeConfig) -> String:
+	var values := [
+		config.candidates,
+		config.newest_chance_easy,
+		config.newest_chance_hard,
+		config.farthest_goal_from,
+		config.easy_goal_at_dead_end,
+		config.decoy_from,
+		config.decoy_min_depth,
+		config.decoy_radius,
+		config.tortuosity_cap,
+		config.decisions_cap,
+		config.deepest_branch_cap,
+		config.decoy_cap,
+		config.dead_end_cap,
+		config.tortuosity_weight,
+		config.decisions_weight,
+		config.deepest_branch_weight,
+		config.decoy_weight,
+		config.dead_end_weight,
+	]
+	var parts: Array[String] = []
+	for value in values:
+		parts.append(str(value))
+	return "|".join(parts)
+---
+title: ADR-0050 An easy maze's goal is the dead end nearest the far corner
+type: decision
+status: accepted (the owner, 2026-12-20: "build the dead-end fix"); the details taken on recommendation (owner to review)
+date_added: 2026-12-20
+---
+
+# ADR-0050: An easy maze's goal is the dead end nearest the far corner
+
+**Decision.** Amends `ADR-0036`. Below `farthest_goal_from` (30), the goal is no longer the
+far corner tile but the dead end nearest it: a floor tile with one open neighbour, the start
+left out, nearest in steps across and down, ties to the first in reading order. From 30 up
+nothing changes: the goal is the tile farthest from the start, which in a maze without loops
+is always a dead end. So at every difficulty the whole maze lies before the flag.
+
+The setting `easy_goal_at_dead_end` in `config/maze.tres` turns it on; off gives the far
+corner again. The maze settings version is 2 (`MazeConfig.generator_version`): a seed makes
+a different maze than under version 1, and run logs and telemetry name the version. Old
+mazes made without a difficulty (`LevelData.LEGACY`) keep their corner goal; no shipped
+level uses them.
+
+**Why.** The owner, 2026-12-20, on run `a855cfaf` (`e1_maze_1`, difficulty 20): a part of
+the maze lay after the flag, reachable only through it, which wastes the maze. Measured
+over 200 seeds each: at difficulty 20, 173 mazes had floor behind the goal, 19% of the floor
+on average and 49% at worst; at 50 and 80, none. In that run 14 of 119 floor tiles were
+behind the flag. After the change: none in 600 mazes.
+
+**Alternatives weighed.**
+- The farthest tile at every difficulty: one rule, but it makes easy mazes harder, against
+  `ADR-0036`'s easy end of the dial.
+- Keep the corner and wall off the branch behind it: the space stays dead, only closed.
+
+**Forecloses.** Nothing; the setting brings the corner back.
+
+**Reversible?** Yes, by the setting.
+
+**Source.** The owner, 2026-12-20: "look at this run and the map ... a whole portion of the
+maze being after the endpoint", then "push, then build the dead-end fix".
+0ba770d Put an easy maze's goal at a dead end (4.36, ADR-0050)
+752529d Open in the remembered lamp; a Last run row (4.31, 4.29b)
+2217106 Fix the push review's sixteen findings
+edf3b93 Add view angles and a 3D peek to the maze lab (blocks 4.18, 4.19)
+lrwxrwxrwx 1 boris boris 67 Dec  2 22:00 /home/boris/.local/bin/godot -> /home/boris/.local/opt/godot/4.7.2/Godot_v4.7.2-stable_linux.x86_64
+
+exec
+/bin/bash -lc 'set -o pipefail
+git diff 0ba770d''^ 5997172 -- game/src/config/maze.tres game/src/logic/maze_maker.gd
+head -110 game/tests/visual/play_check_maze_driver.gd
+ls -la _meta/audits/push-review-2026-12-21/run-1
+find game -iname '"'*m04*'
+cat game/src/entities/maze_metrics.gd
+cat game/run_tests.sh
+git ls-files '*maze*golden*' '*golden*maze*'" in /home/boris/claude_projects/Nili game
+ succeeded in 0ms:
+diff --git a/game/src/config/maze.tres b/game/src/config/maze.tres
+index 2c2c3c1..815a373 100644
+--- a/game/src/config/maze.tres
++++ b/game/src/config/maze.tres
+@@ -4,11 +4,12 @@
+ 
+ [resource]
+ script = ExtResource("1_cfg")
+-generator_version = 1
++generator_version = 2
+ candidates = 12
+ newest_chance_easy = 1.0
+ newest_chance_hard = 0.5
+ farthest_goal_from = 30
++easy_goal_at_dead_end = true
+ decoy_from = 60
+ decoy_min_depth = 12
+ decoy_radius = 4
+diff --git a/game/src/logic/maze_maker.gd b/game/src/logic/maze_maker.gd
+index 1b896f1..efc29f4 100644
+--- a/game/src/logic/maze_maker.gd
++++ b/game/src/logic/maze_maker.gd
+@@ -50,6 +50,8 @@ func make(cols: int, rows: int, maze_seed: int, difficulty: int) -> GridWorld:
+ 		var world := MazeGenerator.new(rng).generate(cols, rows, newest_chance)
+ 		if difficulty >= _config.farthest_goal_from:
+ 			world = _with_goal_farthest(world)
++		elif _config.easy_goal_at_dead_end:
++			world = _with_goal_at_dead_end_near_corner(world)
+ 		var metrics := _analyzer.measure(world)
+ 		var missing_decoy := 1 if wants_decoy and not metrics.has_decoy() else 0
+ 		var rank := [missing_decoy, absi(metrics.score - difficulty)]
+@@ -59,6 +61,40 @@ func make(cols: int, rows: int, maze_seed: int, difficulty: int) -> GridWorld:
+ 	return best
+ 
+ 
++## The easy goal (`ADR-0050`): the dead end nearest the far corner, counted in steps across
++## and down, the start left out; ties go to the first in reading order. A dead end has no
++## floor behind it, so the whole maze is before the flag. In a perfect maze the far corner
++## is often a dead end itself, and then it stays the goal.
++func _with_goal_at_dead_end_near_corner(world: GridWorld) -> GridWorld:
++	var corner := Vector2i(world.width - 2, world.height - 2)
++	var start := Vector2i(world.start.x, world.start.y)
++	var best := Vector2i(world.goal.x, world.goal.y)
++	var best_distance := -1
++	for y in world.height:
++		for x in world.width:
++			var tile := Vector2i(x, y)
++			if tile == start or not _is_dead_end(world, tile):
++				continue
++			var distance := absi(corner.x - x) + absi(corner.y - y)
++			if best_distance < 0 or distance < best_distance:
++				best = tile
++				best_distance = distance
++	return GridWorld.new(
++		world.width, world.height, world.start, GridPos.new(best.x, best.y), world.get_walls()
++	)
++
++
++## A floor tile with exactly one open neighbour.
++func _is_dead_end(world: GridWorld, tile: Vector2i) -> bool:
++	if not world.is_walkable(tile):
++		return false
++	var open := 0
++	for way in RuleRunner.WAY_ORDER:
++		if world.is_walkable(tile + way):
++			open += 1
++	return open == 1
++
++
+ func _with_goal_farthest(world: GridWorld) -> GridWorld:
+ 	var farthest := _paths.farthest_from(world, Vector2i(world.start.x, world.start.y))
+ 	return GridWorld.new(
+extends SceneTree
+## Drives the real game window through the maze lab's play check
+## (`game/tests/visual/play-check-maze.md`, blocks 4.8 to 4.10) and saves a screenshot at
+## each step. Keys go through Godot's input pipeline, as a player's would. A few shots also
+## get a greyscale copy, to check that each look reads without colour.
+##
+## Run from the repository root:
+##     ~/.local/bin/godot --path game --resolution 1600x900 \
+##         --script res://tests/visual/play_check_maze_driver.gd -- <output folder>
+
+## The third E1 maze's size, with a fixed seed so every run shows the same maze.
+const COLS := 21
+const ROWS := 12
+const SEED := 4242
+## A greyscale copy is made at this width, which keeps the per-pixel loop quick.
+const GREY_WIDTH := 800
+
+var _out := ""
+var _game: Node
+## Set when a write failed; the check then never reports done.
+var _failed := false
+
+
+func _initialize() -> void:
+	var args := OS.get_cmdline_user_args()
+	_out = args[0] if args.size() > 0 else OS.get_user_data_dir().path_join("play_check_maze")
+	# A write that fails stops the check: a clean finish must mean every shot exists.
+	_check(DirAccess.make_dir_recursive_absolute(_out), _out)
+	_run.call_deferred()
+
+
+func _run() -> void:
+	var level := LevelData.new()
+	level.maze_cols = COLS
+	level.maze_rows = ROWS
+	level.maze_seed = SEED
+	level.tile_size = 0.0
+	var scene: PackedScene = load("res://src/views/game_root.tscn")
+	_game = scene.instantiate()
+	_game.level_data = level
+	_game.telemetry_enabled = false
+	_game.progress_directory = "user://test_progress"
+	_game.run_log_directory = ""
+	_game.program_directory = ""
+	root.add_child(_game)
+	await _settle(0.3)
+	# Block 4.31 (`ADR-0046`): the game opens in the remembered lamp.
+	print("START SIGHT ", _game._world_view.get_sight().describe())
+	await _shot("m01-old-maze", true)
+	var lab: MazeLab = _game._maze_lab
+	await _click(lab.get_open_button())
+	await _shot("m02-lab-old-maze")
+	# The maze's shape needs the whole map: one click switches back to it.
+	await _click(lab.get_sight_buttons()[0])
+	print("SIGHT ", _game._world_view.get_sight().describe())
+
+	# Block 4.13: the panel's buttons, clicked as the owner would. From the old maze, the
+	# first "Harder" gives 10; eight clicks reach 80.
+	for click in 8:
+		await _click(lab.get_harder_button())
+	await _settle(0.2)
+	print("LAB DIFFICULTY ", lab.effective_difficulty())
+	await _shot("m03-difficulty-80")
+	for click in 6:
+		await _click(lab.get_easier_button())
+	await _settle(0.2)
+	print("LAB DIFFICULTY ", lab.effective_difficulty())
+	await _shot("m04-difficulty-20")
+	for click in 6:
+		await _click(lab.get_harder_button())
+
+	# Each look: chosen on the panel, then the panel closed by its shortcut for the shot.
+	var looks := {1: "m05-look-lines", 2: "m06-look-hedge", 3: "m07-look-sketch"}
+	for index in looks:
+		await _click(lab.get_style_buttons()[index])
+		await _key(KEY_I)
+		await _settle(0.1)
+		await _shot(looks[index], true)
+		await _key(KEY_I)
+	print("STYLE ", _game._world_view.style.display_name)
+	await _click(lab.get_style_buttons()[0])
+
+	await _click(lab.get_sight_buttons()[1])
+	await _click(lab.get_open_button())
+	for direction in [KEY_DOWN, KEY_DOWN, KEY_RIGHT, KEY_RIGHT, KEY_DOWN, KEY_DOWN]:
+		await _key(direction)
+		await _settle(0.12)
+	await _settle(0.2)
+	await _shot("m08-lamp-remembered-2", true)
+	await _click(lab.get_open_button())
+	await _click(lab.get_lamp_buttons()[2])
+	await _settle(0.1)
+	await _shot("m09-lamp-remembered-3-panel")
+	await _click(lab.get_sight_buttons()[2])
+	await _click(lab.get_open_button())
+	await _settle(0.1)
+	print("SIGHT ", _game._world_view.get_sight().describe())
+	await _shot("m10-lamp-only-3")
+
+	# Block 4.14: back to the full map, two sizes bigger. This level fixes its seed so every
+	# run shows the same maze, so "New maze" must be greyed; the scene test
+	# `test_lab_new_maze_keeps_the_lab_size_and_difficulty` covers a random-seed level.
+	await _click(lab.get_open_button())
+	await _click(lab.get_sight_buttons()[0])
+	await _click(lab.get_bigger_button())
+	await _click(lab.get_bigger_button())
+	await _settle(0.3)
+	var size := lab.effective_size()
+	print("LAB SIZE %d x %d" % [size.x, size.y])
+	await _shot("m11-size-35x20")
+total 232
+drwxrwxr-x 2 boris boris   4096 Dec 21 09:18 .
+drwxrwxr-x 4 boris boris   4096 Dec 21 09:23 ..
+-rw-rw-r-- 1 boris boris    115 Dec 21 09:18 reads.jsonl
+-rw-rw-r-- 1 boris boris   1759 Dec 21 09:18 request.txt
+-rw-rw-r-- 1 boris boris   2785 Dec 21 09:20 result.md
+-rw-rw-r-- 1 boris boris   2842 Dec 21 09:20 run.json
+-rw-rw-r-- 1 boris boris  25502 Dec 21 09:18 snapshots.json
+-rw-rw-r-- 1 boris boris 179036 Dec 21 09:20 stderr.txt
+-rw-rw-r-- 1 boris boris   2786 Dec 21 09:20 stdout.txt
+extends RefCounted
+class_name MazeMetrics
+## What a maze measures (`design/maze-research.md`, metrics M1 to M5; `ADR-0036`). A value:
+## fields are set once in `_init`. All counts are in tiles.
+
+## Moves on the best route from start to goal.
+var route_length: int
+## Straight steps from start to goal, ignoring walls.
+var straight_distance: int
+## Route tiles where the walker has a choice of way (M2).
+var decisions: int
+## The longest walk into any false branch off the route (M3).
+var deepest_branch: int
+## The deepest false branch that comes close to the goal, or 0 when none does (M4).
+var decoy_depth: int
+## Dead-end tiles as a share of all floor tiles (M5).
+var dead_end_share: float
+## The weighted difficulty score, 0 to 100.
+var score: int
+
+
+func _init(
+	_route_length: int,
+	_straight_distance: int,
+	_decisions: int,
+	_deepest_branch: int,
+	_decoy_depth: int,
+	_dead_end_share: float,
+	_score: int = 0
+):
+	route_length = _route_length
+	straight_distance = _straight_distance
+	decisions = _decisions
+	deepest_branch = _deepest_branch
+	decoy_depth = _decoy_depth
+	dead_end_share = _dead_end_share
+	score = _score
+
+
+## The same measures with a score.
+func with_score(new_score: int) -> MazeMetrics:
+	return MazeMetrics.new(
+		route_length,
+		straight_distance,
+		decisions,
+		deepest_branch,
+		decoy_depth,
+		dead_end_share,
+		new_score
+	)
+
+
+## How winding the route is: route length over straight distance (M1); 1.0 is straight.
+func tortuosity() -> float:
+	if straight_distance == 0:
+		return 1.0
+	return float(route_length) / straight_distance
+
+
+func has_decoy() -> bool:
+	return decoy_depth > 0
+
+
+## The measures as short lines for the maze lab's readout.
+func describe() -> Array[String]:
+	return [
+		"Score %d / 100" % score,
+		"Route %d steps (%.1fx straight)" % [route_length, tortuosity()],
+		"Choices on the route %d" % decisions,
+		"Deepest false path %d" % deepest_branch,
+		"Decoy near the exit %s" % (str(decoy_depth) if has_decoy() else "none"),
+		"Dead ends %d%%" % roundi(dead_end_share * 100.0),
+	]
+#!/bin/bash
+set -euo pipefail
+
+# Get the directory of the script
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+
+# 0. CORE BOUNDARY
+# The deterministic core must not touch the scene tree, input or a clock.
+"$SCRIPT_DIR/../tools/check_core_boundary.sh"
+
+# 0b. FORMATTING
+# gdformat checks our code (not addons/). CI's format job enforces it; locally it runs when
+# the project's .venv exists and otherwise says it skipped.
+GDFORMAT="$SCRIPT_DIR/../.venv/bin/gdformat"
+if [ -x "$GDFORMAT" ]; then
+	"$GDFORMAT" --check "$SCRIPT_DIR/src" "$SCRIPT_DIR/tests"
+else
+	echo "Formatting check skipped: no .venv (see requirements.txt)."
+fi
+
+# 0c. THE HERO LIBRARY'S PYTHON CHECK (ADR-0031)
+# Runs the program text the game stored (golden/hero_library_runs.json) with each level of
+# the hero's library. It runs before the Godot tests, so "All tests passed" stays the last
+# line of a green run. It never skips silently: while regenerating golden files it waits for
+# the verification pass (the stored runs may not exist yet), and NILI_SKIP_PYTHON_CHECK=1 is
+# only for CI's Godot job, since CI's format job runs the check. Otherwise python3 is required.
+if [ "${NILI_REGENERATE_GOLDEN:-}" = "1" ]; then
+	echo "Hero library check deferred: rerun without NILI_REGENERATE_GOLDEN to run it."
+elif command -v python3 >/dev/null 2>&1; then
+	python3 "$SCRIPT_DIR/tests/regression/test_hero_library.py"
+elif [ "${NILI_SKIP_PYTHON_CHECK:-}" = "1" ]; then
+	echo "Hero library check skipped: NILI_SKIP_PYTHON_CHECK=1 (CI runs it in its format job)."
+else
+	echo "ERROR: the hero library check needs python3." >&2
+	exit 1
+fi
+
+# 1. IMPORT ASSETS (Safe Mode)
+# --recovery-mode: disables editor plugins and GDExtensions to avoid crashes
+# --import: runs the editor import process and automatically quits
+echo "Building project cache (Safe Mode)..."
+godot --headless --path "$SCRIPT_DIR" --recovery-mode --import
+
+# 2. RUN TESTS
+# Cache now exists from the import step
+# The play-check drivers run only by hand, with a window, so nothing else loads them: parse
+# each here, or a broken driver hides until the next play check (push review, 2026-12-20).
+echo "Parsing play-check drivers..."
+for driver in "$SCRIPT_DIR"/tests/visual/*_driver.gd; do
+	name="res://tests/visual/$(basename "$driver")"
+	# The output is captured first: grep -q on a pipe stops early, and with pipefail the
+	# broken pipe would read as "no match" and let every driver pass.
+	# A failed run (a crash, a kill) fails too, not only the two messages (push review
+	# 2026-12-20-d: exit 137 and "SCRIPT ERROR" both passed), and Godot's words are shown.
+	parse_status=0
+	parse_output="$(godot --headless --path "$SCRIPT_DIR" --check-only --script "$name" 2>&1)" || parse_status=$?
+	if [ "$parse_status" -ne 0 ] || grep -q -E 'Parse Error|Failed to load script|SCRIPT ERROR' <<<"$parse_output"; then
+		echo "$parse_output" >&2
+		echo "ERROR: $name does not parse (exit $parse_status). Run: godot --headless --path game --check-only --script $name" >&2
+		exit 1
+	fi
+done
+echo "Running tests..."
+output_file="$(mktemp)"
+trap 'rm -f "$output_file"' EXIT
+# GUT's command-line runner (game/addons/gut, ADR-0007). -gexit returns a non-zero code when
+# any test fails.
+godot --headless --path "$SCRIPT_DIR" -s res://addons/gut/gut_cmdln.gd \
+	-gdir=res://tests -ginclude_subdirs -gexit 2>&1 | tee "$output_file"
+
+# 3. FAIL ON SCRIPTS THAT DID NOT LOAD
+# GUT skips a test script that fails to parse and still reports a green run, so a typo
+# could silently remove a whole test file. These are Godot's own messages for that.
+if grep -q -E 'SCRIPT ERROR|Parse Error|Failed to load script' "$output_file"; then
+	echo "ERROR: a script failed to load, so its tests did not run. See the errors above." >&2
+	exit 1
+fi
+
+# 4. FAIL ON LEAKS
+# Godot only warns about objects left alive at exit, so a passing suite can still leak.
+# GUT reports orphans but still passes, so this check is what fails the run.
+# The two patterns are Godot's own exit messages for leaked objects ("instances leaked at
+# exit" in 4.5, "instances were leaked at exit" in 4.7) and for resources.
+if grep -q -E 'leaked at exit|resources still in use at exit' "$output_file"; then
+	echo "ERROR: the tests left objects alive at exit. Rerun with --verbose to see which." >&2
+	exit 1
+fi
+game/tests/regression/golden/maze_generator.txt
+game/tests/regression/test_maze_generator_golden.gd
+game/tests/regression/test_maze_generator_golden.gd.uid
+
+exec
+/bin/bash -lc 'git show --format=medium 5997172' in /home/boris/claude_projects/Nili game
+ succeeded in 0ms:
+commit 5997172c34950e209cc68fb7e832ab5792609e5c
+Author: boris <scipiobb2@gmail.com>
+Date:   Mon Dec 21 09:23:49 2026 -0500
+
+    Fix push review 2026-12-21's findings
+    
+    easy_goal_at_dead_end is off by default and on in maze.tres, so settings
+    written before it existed still make version 1 mazes. Tests: two equally
+    near dead ends go to the first in reading order; run a855cfaf's maze is
+    pinned tile for tile with the setting off, 14 tiles behind its flag; a
+    typed failure list. The play-check record now says the flag opens to its
+    left, checked by rebuilding the maze. 390 tests; both new checks seen to
+    fail on planted breaks.
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+diff --git a/game/src/config/maze_config.gd b/game/src/config/maze_config.gd
+index e59b76f..2701fec 100644
+--- a/game/src/config/maze_config.gd
++++ b/game/src/config/maze_config.gd
+@@ -21,8 +21,10 @@ class_name MazeConfig
+ ## From this difficulty on, the goal is the tile farthest from the start.
+ @export var farthest_goal_from: int = 30
+ ## Below that, the goal is the dead end nearest the far corner, so no part of the maze lies
+-## behind it (`ADR-0050`); off, it is the far corner itself, as in version 1.
+-@export var easy_goal_at_dead_end: bool = true
++## behind it (`ADR-0050`); off, it is the far corner itself, as in version 1. Off by default,
++## so settings written before the setting existed still make version 1 mazes; `maze.tres`
++## turns it on (push review 2026-12-21).
++@export var easy_goal_at_dead_end: bool = false
+ ## From this difficulty on, a maze with a decoy is preferred.
+ @export var decoy_from: int = 60
+ 
+diff --git a/game/tests/unit/test_maze_difficulty.gd b/game/tests/unit/test_maze_difficulty.gd
+index a13fb5b..a7b9ca6 100644
+--- a/game/tests/unit/test_maze_difficulty.gd
++++ b/game/tests/unit/test_maze_difficulty.gd
+@@ -101,25 +101,76 @@ func test_maker_moves_the_goal_only_from_its_threshold() -> void:
+ # reachable only through it. The flag is now always a dead end, so no floor lies behind it.
+ func test_no_floor_lies_behind_the_goal_at_any_difficulty() -> void:
+ 	var maker := _maker()
+-	var found := []
++	var found: Array[String] = []
+ 	for difficulty in [0, 10, 20, 29, 30, 50, 80, 100]:
+ 		for size in [Vector2i(10, 6), Vector2i(15, 9)]:
+ 			for seed in range(1, 26):
+ 				var world := maker.make(size.x, size.y, seed, difficulty)
+ 				var goal := Vector2i(world.goal.x, world.goal.y)
+ 				if _floor_behind_goal(world) > 0 or not _is_dead_end(world, goal):
+-					found.append([difficulty, size, seed])
+-	assert_eq(found, [], "every goal a dead end, nothing behind it")
+-
+-
+-# With the setting off, easy mazes keep the old corner goal (`ADR-0050`), so the old mazes
+-# can still be made.
++					found.append("difficulty %d, %s, seed %d" % [difficulty, size, seed])
++	assert_eq(found, [] as Array[String], "every goal a dead end, nothing behind it")
++
++
++# Push review 2026-12-21: two dead ends equally near the far corner (29, 17) of a 15 x 9
++# maze, (29, 9) and (23, 15), 8 steps each: the first in reading order wins.
++func test_equally_near_dead_ends_go_to_the_first_in_reading_order() -> void:
++	var tied := _maker().make(15, 9, 19, 0)
++	assert_true(tied.goal.equals(GridPos.new(29, 9)), "not (23, 15)")
++
++
++## Run a855cfaf's maze as version 1 made it (`e1_maze_1`, 10 x 6, seed 1455621676,
++## difficulty 20), drawn when the owner showed it: "#" wall, "S" start, "G" the flag, "x"
++## the 14 floor tiles behind the flag.
++const RUN_A855CFAF := [
++	"#####################",
++	"#S#...........#.....#",
++	"#.###.#######.#.###.#",
++	"#.........#.#...#...#",
++	"#########.#.#.#######",
++	"#.........#...#.....#",
++	"#.#############.###.#",
++	"#...#.....#.....#...#",
++	"###.#.###.#.#####.###",
++	"#...#...#...#xxx#...#",
++	"#.#####.#####x#x###.#",
++	"#.......#xxxxx#xxxxG#",
++	"#####################",
++]
++
++
++# With the setting off, easy mazes keep the old corner goal (`ADR-0050`): the very maze of
++# run a855cfaf comes back. Off is also the default, so settings written before the setting
++# existed still make version 1 mazes (push review 2026-12-21).
+ func test_the_old_corner_goal_comes_back_with_the_setting_off() -> void:
++	assert_false(MazeConfig.new().easy_goal_at_dead_end, "off unless the settings turn it on")
+ 	var config: MazeConfig = load("res://src/config/maze.tres").duplicate()
+ 	config.easy_goal_at_dead_end = false
+ 	var old := MazeMaker.new(config, MazeAnalyzer.new(config)).make(10, 6, 1455621676, 20)
+-	assert_true(old.goal.equals(GridPos.new(19, 11)), "the far corner")
+-	assert_gt(_floor_behind_goal(old), 0, "run a855cfaf's maze: 14 tiles behind the flag")
++	assert_eq(_drawn(old), RUN_A855CFAF, "the same walls, start, flag and dead space")
++	assert_eq(_floor_behind_goal(old), 14)
++
++
++## A maze drawn as RUN_A855CFAF is: "x" for floor behind the goal.
++func _drawn(world: GridWorld) -> Array:
++	var rows := []
++	var behind := _tiles_behind_goal(world)
++	for y in world.height:
++		var row := ""
++		for x in world.width:
++			var tile := Vector2i(x, y)
++			if world.is_wall(tile):
++				row += "#"
++			elif world.start.equals(GridPos.new(x, y)):
++				row += "S"
++			elif world.goal.equals(GridPos.new(x, y)):
++				row += "G"
++			elif behind.has(tile):
++				row += "x"
++			else:
++				row += "."
++		rows.append(row)
++	return rows
+ 
+ 
+ ## The test's own reading of the rule: the dead end nearest the far corner, the start left
+@@ -152,6 +203,11 @@ func _is_dead_end(world: GridWorld, tile: Vector2i) -> bool:
+ 
+ ## How many floor tiles can be reached from the start only by walking through the goal.
+ func _floor_behind_goal(world: GridWorld) -> int:
++	return _tiles_behind_goal(world).size()
++
++
++## The floor tiles reachable from the start only by walking through the goal, as keys.
++func _tiles_behind_goal(world: GridWorld) -> Dictionary:
+ 	var start := Vector2i(world.start.x, world.start.y)
+ 	var goal := Vector2i(world.goal.x, world.goal.y)
+ 	var seen := {start: true}
+@@ -163,12 +219,12 @@ func _floor_behind_goal(world: GridWorld) -> int:
+ 			if next != goal and world.is_walkable(next) and not seen.has(next):
+ 				seen[next] = true
+ 				todo.append(next)
+-	var behind := 0
++	var behind := {}
+ 	for y in world.height:
+ 		for x in world.width:
+ 			var tile := Vector2i(x, y)
+ 			if world.is_walkable(tile) and tile != goal and not seen.has(tile):
+-				behind += 1
++				behind[tile] = true
+ 	return behind
+ 
+ 
+diff --git a/game/tests/visual/records/2026-12-20-dead-end-goal.md b/game/tests/visual/records/2026-12-20-dead-end-goal.md
+index 3008acf..b5551db 100644
+--- a/game/tests/visual/records/2026-12-20-dead-end-goal.md
++++ b/game/tests/visual/records/2026-12-20-dead-end-goal.md
+@@ -10,7 +10,9 @@ All matched the procedure, ending `PLAY CHECK DONE at 1,3`.
+ ## Seen
+ 
+ - m04 (difficulty 20): pass. The flag in the far corner, a dead end: its only open side is
+-  above it, so nothing lies behind it. Score 42, 7 choices on the route, dead ends 6%.
++  on its left (corrected after push review 2026-12-21, checked by rebuilding the maze: tile
++  (41, 23), open only to the left), so nothing lies behind it. Score 42, 7 choices on the
++  route, dead ends 6%.
+ - The rest as in `2026-12-20-hero-map.md`.
+ 
+ ## Measured outside the check
+
+exec
+/bin/bash -lc "set -o pipefail
+cat game/tests/regression/golden/maze_generator.txt
+cat game/tests/regression/test_maze_generator_golden.gd
+cat tools/check_core_boundary.sh
+find . -iname 'm04-difficulty-20*'
+ls -l '/home/boris/.local/share/godot/app_userdata/Nili game/play_check_maze/m04-difficulty-20.png'" in /home/boris/claude_projects/Nili game
+ exited 2 in 0ms:
+# Generated by tests/regression/test_maze_generator_golden.gd with NILI_REGENERATE_GOLDEN=1; do not edit.
+seed 1, 2 x 2 cells
+#####
+#S#.#
+#.#.#
+#..G#
+#####
+seed 42, 10 x 6 cells
+#####################
+#S#.................#
+#.###.###########.#.#
+#...#.#...........#.#
+###.#.#.###########.#
+#.#.#.#...#.#.......#
+#.#.#.###.#.#.#######
+#.#.#...#.#...#.....#
+#.#.#####.#.###.###.#
+#.#.......#.#.....#.#
+#.#########.#######.#
+#..................G#
+#####################
+seed 123456, 15 x 9 cells
+###############################
+#S..#...#.#.....#...#.........#
+###.#.#.#.#.#.#.#.#.#####.###.#
+#.#...#.#.#.#.#...#.......#.#.#
+#.#####.#.#.#.#############.#.#
+#.......#...#.......#.#...#...#
+#.#######.#########.#.#.#.#.###
+#.....#.#.......#...#.#.#...#.#
+#####.#.#.#####.#.###.#.#####.#
+#...#.#...#...#.#...#.........#
+#.###.#.###.#.#####.#########.#
+#.#...#...#.#.....#...#.......#
+#.#.#######.#####.#.#.#####.###
+#.#.....#...#.....#.#.....#...#
+#.#####.#.###.#########.#.###.#
+#.....#...#.#.#.......#.#...#.#
+#.#########.#.#.#####.#####.#.#
+#...............#...........#G#
+###############################
+seed 2000000000, 21 x 12 cells
+###########################################
+#S#.......#.......#.......#...#.......#...#
+#.#.#####.#.#####.###.###.#.#.#.#.###.#.#.#
+#...#...#...#...#.....#.#.#.#...#.#.#.#.#.#
+#####.#.#####.#########.#.#.#####.#.#.#.#.#
+#.....#.#...........#.....#...#...#...#.#.#
+#.#.###.#.#########.#.#######.#.###.#####.#
+#.#...#.#.#.........#.#...#...#...#.#.....#
+#.###.###.#.#####.###.#.###.#####.#.###.#.#
+#...#...#.#.....#.#...#.#.....#...#.....#.#
+###.###.#.#####.###.###.#.#####.#########.#
+#...#...#.#...#...#...#...#...#.#.......#.#
+#.###.###.#.#####.###.#####.#.#.###.###.#.#
+#...#...#...#.....#...#.....#.#...#.#...#.#
+###.###.#.###.###.#.###.#####.###.###.###.#
+#...#.#...#...#...#.#.....#.#...#...#.....#
+#.###.#####.#######.#####.#.###.###.#.#####
+#.#.......#.#.....#...#...#...#.#...#.#...#
+#.#.#####.#.#.###.###.#.###.###.#.###.#.#.#
+#...#.....#.#.#.#...#.#...#.#...#.#...#.#.#
+#####.#####.#.#.###.#.###.#.#.###.#.#####.#
+#...#.....#.#...#.#.#...#.#.#.#...#.......#
+#.#.#####.#.###.#.#.###.#.#.#.###.#######.#
+#.#.......#.......#.......#.......#......G#
+###########################################
+extends GoldenTest
+## Pins the mazes the recursive backtracker made before the difficulty dial (block 4.8,
+## `ADR-0036`). Seeds already played, and the ones telemetry recorded, must keep rebuilding
+## the same maze, so a level with no difficulty set must give exactly these walls.
+
+const GOLDEN_PATH := "res://tests/regression/golden/maze_generator.txt"
+const HEADER := "# Generated by tests/regression/test_maze_generator_golden.gd with NILI_REGENERATE_GOLDEN=1; do not edit."
+## Seed and size triples: [seed, cols, rows]. The sizes are the three E1 mazes and a tiny one.
+const CASES: Array = [
+	[1, 2, 2],
+	[42, 10, 6],
+	[123456, 15, 9],
+	[2_000_000_000, 21, 12],
+]
+
+
+func test_legacy_mazes_match_golden() -> void:
+	var lines: Array[String] = [HEADER]
+	for case in CASES:
+		var rng := RandomNumberGenerator.new()
+		rng.seed = case[0]
+		var world := MazeGenerator.new(rng).generate(case[1], case[2])
+		lines.append("seed %d, %d x %d cells" % [case[0], case[1], case[2]])
+		lines.append_array(_picture(world))
+	compare_with_golden("\n".join(lines) + "\n", GOLDEN_PATH)
+
+
+func test_level_without_difficulty_gives_the_legacy_maze() -> void:
+	var level := LevelData.new()
+	level.maze_cols = 10
+	level.maze_rows = 6
+	var from_level := level.create_world(42)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 42
+	var legacy := MazeGenerator.new(rng).generate(10, 6)
+	assert_eq(_picture(from_level), _picture(legacy))
+
+
+## A `level_start` recorded before 2026-12-19 has no `maze_difficulty`; read as `LEGACY`, the
+## campaign level rebuilds the maze that was played, though the level now sets 20.
+func test_a_record_without_difficulty_rebuilds_the_old_campaign_maze() -> void:
+	var level: LevelData = load("res://src/data/levels/e1_maze_1.tres")
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 42
+	var played := MazeGenerator.new(rng).generate(level.maze_cols, level.maze_rows)
+	assert_eq(_picture(level.create_world(42, LevelData.LEGACY)), _picture(played))
+	assert_ne(_picture(level.create_world(42)), _picture(played), "the level's own 20 differs")
+
+
+## The maze as text rows: `#` wall, `.` floor, `S` start, `G` goal.
+func _picture(world: GridWorld) -> Array[String]:
+	var rows: Array[String] = []
+	for y in world.height:
+		var row := ""
+		for x in world.width:
+			var tile := Vector2i(x, y)
+			if world.start.equals(GridPos.new(x, y)):
+				row += "S"
+			elif world.goal.equals(GridPos.new(x, y)):
+				row += "G"
+			else:
+				row += "#" if world.is_wall(tile) else "."
+		rows.append(row)
+	return rows
+#!/bin/bash
+# Fails when the deterministic core uses the engine's scene tree, input, clock or
+# unseeded randomness (_meta/architecture.md, "The game: a deterministic core and Godot
+# views"). The core is game/src/entities and game/src/logic. run_tests.sh calls this.
+#
+# Usage: ./tools/check_core_boundary.sh   (from anywhere; exits 1 and lists offending lines)
+set -euo pipefail
+
+REPO_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
+CORE_DIRS=("$REPO_DIR/game/src/entities" "$REPO_DIR/game/src/logic")
+
+# Each pattern is an extended regex matched against code lines, with why it is banned.
+PATTERNS=(
+	# "extends Node", "extends Node2D", "extends Control": a core class must not be a scene node.
+	'^extends (Node|Node2D|Node3D|Control|CanvasItem)\b'
+	# get_tree(), get_node(), $Child, SceneTree: reaching into the scene tree.
+	'get_tree\(|get_node\(|SceneTree|\$[A-Za-z_"]'
+	# Input.is_action_pressed and friends: reading the keyboard or mouse.
+	'\bInput\.'
+	# Time.get_ticks_msec(), OS.get_ticks_*, Time.get_unix_time*: any clock.
+	'\bTime\.|OS\.get_ticks'
+	# randi(), randf(), randomize(): the global, unseeded generator. A method on a seeded
+	# generator the caller passed in, such as rng.randi_range(), is allowed: the character
+	# before the name must not be "." or part of a word.
+	'(^|[^.A-Za-z0-9_])(randi|randf|randi_range|randf_range|randomize)\('
+	# await: waiting on frames or signals, which ties results to timing.
+	'\bawait\b'
+)
+
+found=0
+for pattern in "${PATTERNS[@]}"; do
+	# grep -v '^\s*#' drops comment lines, so prose about a banned call is not flagged.
+	if matches=$(grep -rnE --include='*.gd' "$pattern" "${CORE_DIRS[@]}" | grep -vE ':[0-9]+:\s*#'); then
+		echo "Core boundary broken (pattern: $pattern):"
+		echo "$matches"
+		found=1
+	fi
+done
+
+if [ "$found" -ne 0 ]; then
+	echo "ERROR: the core must not use the scene tree, input, a clock or unseeded randomness." >&2
+	exit 1
+fi
+echo "Core boundary check passed."
+ls: cannot access '/home/boris/.local/share/godot/app_userdata/Nili game/play_check_maze/m04-difficulty-20.png': No such file or directory
+
+exec
+/bin/bash -lc "set -o pipefail
+python3 -B -c 'from pathlib import Path
+class R:
+ def __init__(self,seed):
+  self.s=0
+  self.i=(1442695040888963407<<1)|1
+  self.draw()
+  self.s=(self.s+seed)%(1<<64)
+  self.draw()
+ def draw(self):
+  s=self.s
+  self.s=(s*6364136223846793005+self.i)%(1<<64)
+  x=(((s>>18)"'^s)>>27)&0xffffffff
+  r=s>>59
+  return ((x>>r)|(x<<((-r)&31)))&0xffffffff
+ def pick(self,n):
+  if n==1:return 0
+  while True:
+   x=self.draw()
+   if x>=(1<<32)%n:return x%n
+ def f(self):
+  e=self.draw()
+  return (self.draw()|0x80000001)*2.**(e.bit_length()-64) if e else 0.
+start=1+1j
+dirs=[-1j,1,1j,-1]
+def gen(seed,w,h,d=0):
+ rng=R(seed)
+ floor={start}
+ stack=[start]
+ while stack:
+  index=-1 if d==0 or rng.f()<1-d/200 else rng.pick(len(stack))
+  c=stack[index]
+  choices=[c+t*2 for t in dirs if 0<(c+t*2).real<w*2 and 0<(c+t*2).imag<h*2 and c+t*2 not in floor]
+  if not choices: stack.pop(index);continue
+  nxt=choices[rng.pick(len(choices))]
+  floor.update([nxt,(nxt+c)/2])
+  stack.append(nxt)
+ return floor
+def draw(floor,w,h,goal,behind=set()):
+ symbols={p:"x" if p in behind else "." for p in floor}
+ symbols.update({start:"S",goal:"G"})
+ return ["".join(symbols.get(x+y*1j,"#") for x in range(2*w+1)) for y in range(2*h+1)]
+gold=iter(Path("game/tests/regression/golden/maze_generator.txt").read_text().splitlines()[1:])
+for seed,w,h in [(1,2,2),(42,10,6),(123456,15,9),(2_000_000_000,21,12)]:
+ print(next(gold),draw(gen(seed,w,h),w,h,2*w-1+(2*h-1)*1j)==[next(gold) for _ in range(2*h+1)])
+'"'" in /home/boris/claude_projects/Nili game
+ succeeded in 0ms:
+seed 1, 2 x 2 cells True
+seed 42, 10 x 6 cells True
+seed 123456, 15 x 9 cells True
+seed 2000000000, 21 x 12 cells True
+
+exec
+/bin/bash -lc "set -o pipefail
+./tools/check_core_boundary.sh
+grep 'config/name' game/project.godot
+find ~/.local/share/godot/app_userdata -name 'm04-difficulty-20.png'" in /home/boris/claude_projects/Nili game
+ succeeded in 0ms:
+Core boundary check passed.
+config/name="Nili game"
+
+codex
+The patch matches commit `5997172`. Version 1 omits the switch, and version 2 explicitly enables it. My in-memory model matched all four stored mazes. I’ll use it to check the two new examples and the flag’s opening.
+exec
+/bin/bash -lc "set -o pipefail
+python3 -B -c 'from pathlib import Path
+class R:
+ def __init__(self,seed):
+  self.s=0
+  self.i=(1442695040888963407<<1)|1
+  self.draw()
+  self.s=(self.s+seed)%(1<<64)
+  self.draw()
+ def draw(self):
+  s=self.s
+  self.s=(s*6364136223846793005+self.i)%(1<<64)
+  x=(((s>>18)"'^s)>>27)&0xffffffff
+  r=s>>59
+  return ((x>>r)|(x<<((-r)&31)))&0xffffffff
+ def pick(self,n):
+  if n==1:return 0
+  while True:
+   x=self.draw()
+   if x>=(1<<32)%n:return x%n
+ def f(self):
+  e=self.draw()
+  return (self.draw()|0x80000001)*2.**(e.bit_length()-64) if e else 0.
+start=1+1j
+dirs=[-1j,1,1j,-1]
+def gen(seed,w,h,d=0):
+ rng=R(seed)
+ floor={start}
+ stack=[start]
+ while stack:
+  index=-1 if d==0 or rng.f()<1-d/200 else rng.pick(len(stack))
+  c=stack[index]
+  choices=[c+t*2 for t in dirs if 0<(c+t*2).real<w*2 and 0<(c+t*2).imag<h*2 and c+t*2 not in floor]
+  if not choices: stack.pop(index);continue
+  nxt=choices[rng.pick(len(choices))]
+  floor.update([nxt,(nxt+c)/2])
+  stack.append(nxt)
+ return floor
+def draw(floor,w,h,goal,behind=set()):
+ symbols={p:"x" if p in behind else "." for p in floor}
+ symbols.update({start:"S",goal:"G"})
+ return ["".join(symbols.get(x+y*1j,"#") for x in range(2*w+1)) for y in range(2*h+1)]
+gold=iter(Path("game/tests/regression/golden/maze_generator.txt").read_text().splitlines()[1:])
+for seed,w,h in [(1,2,2),(42,10,6),(123456,15,9),(2_000_000_000,21,12)]:
+ print(next(gold),draw(gen(seed,w,h),w,h,2*w-1+(2*h-1)*1j)==[next(gold) for _ in range(2*h+1)])
+
+def dist(a,b):
+ return abs((a-b).real)+abs((a-b).imag)
+def make(seed,w,h,d,rule="first",n=12):
+ seeds=R(seed)
+ candidates=[]
+ for i in range(n):
+  floor=gen(seeds.draw(),w,h,d)
+  adj={p:[p+t for t in dirs if p+t in floor] for p in floor}
+  corner=2*w-1+(2*h-1)*1j
+  ends=[p for p in floor if p!=start and len(adj[p])==1]
+  nearest=min(dist(p,corner) for p in ends)
+  tied=sorted((p for p in ends if dist(p,corner)==nearest),key=lambda p:(p.imag,p.real))
+  goal=corner if rule=="old" else tied[-1 if rule=="last" else 0]
+  prev={start:None}
+  q=[start]
+  for p in q:
+   if p==goal:continue
+   for x in adj[p]:
+    if x not in prev:prev[x]=p;q.append(x)
+  behind=floor-prev.keys()
+  path=[goal]
+  while path[-1]!=start:path.append(prev[path[-1]])
+  on=set(path)
+  decisions=deep=decoy=0
+  for steps,p in enumerate(path):
+   if steps==0:continue
+   decisions+=len(adj[p])>=(2 if p==start else 3)
+   for x in adj[p]:
+    if x in on:continue
+    branch={x:1}
+    q=[x]
+    for y in q:
+     for z in adj[y]:
+      if z not in on and z not in branch:branch[z]=branch[y]+1;q.append(z)
+    depth=max(branch.values())
+    deep=max(deep,depth)
+    if steps>=12 and depth>=12 and min(dist(y,goal) for y in branch)<=4:decoy=max(decoy,depth)
+  share=len(set(ends)-{goal})/len(floor)
+  parts=[((len(path)-1)/dist(start,goal)-1)/3,decisions/30,deep/60,decoy/40,share/.12]
+  score=int(0.5+100*sum(min(1,a)*b for a,b in zip(parts,[1,2,2,2,1]))/8)
+  candidates.append((abs(score-d),i,goal,tied,adj[goal],len(behind),score,decisions,round(100*share),draw(floor,w,h,goal,behind)))
+ return min(candidates)
+fixture=[row.strip().strip(",").strip(chr(34)) for row in Path("game/tests/unit/test_maze_difficulty.gd").read_text().splitlines()[125:138]]
+for opts in [(19,15,9,0),(19,15,9,0,"last"),(19,15,9,0,"old"),(1455621676,10,6,20,"old"),(1455621676,10,6,20,"old",1),(1455621676,10,6,20),(4242,21,12,20)]:
+ r=make(*opts)
+ print(opts,r[:-1],"matches old",r[-1]==fixture)
+'"'" in /home/boris/claude_projects/Nili game
+ succeeded in 0ms:
+seed 1, 2 x 2 cells True
+seed 42, 10 x 6 cells True
+seed 123456, 15 x 9 cells True
+seed 2000000000, 21 x 12 cells True
+(19, 15, 9, 0) (33, 4, (29+9j), [(29+9j), (23+15j)], [(29+10j)], 0, 33, 9, 4) matches old False
+(19, 15, 9, 0, 'last') (33, 4, (23+15j), [(29+9j), (23+15j)], [(23+14j)], 0, 33, 9, 4) matches old False
+(19, 15, 9, 0, 'old') (32, 4, (29+17j), [(29+9j), (23+15j)], [(29+16j), (28+17j)], 18, 32, 8, 4) matches old False
+(1455621676, 10, 6, 20, 'old') (1, 10, (19+11j), [(17+3j), (9+11j)], [(19+10j), (18+11j)], 14, 21, 1, 3) matches old True
+(1455621676, 10, 6, 20, 'old', 1) (3, 0, (19+11j), [(17+9j)], [(19+10j), (18+11j)], 36, 17, 2, 5) matches old False
+(1455621676, 10, 6, 20) (3, 6, (19+11j), [(19+11j)], [(18+11j)], 0, 23, 6, 5) matches old False
+(4242, 21, 12, 20) (22, 2, (41+23j), [(41+23j)], [(40+23j)], 0, 42, 7, 6) matches old False
+
+exec
+/bin/bash -lc "set -o pipefail
+git grep -n -A28 'func assert_eq(' -- game/addons/gut/test.gd
+git grep -n -E 'Array\\[String\\]|func _picture' -- game/tests/regression/test_maze_generator_golden.gd
+git grep -n -E 'assert_false\\(|func _assert_true' -- game/addons/gut/test.gd | head -10
+ls -la .venv/bin/gdformat
+find /tmp -maxdepth 3 -name 'm04-difficulty-20.png' -readable 2>/dev/null" in /home/boris/claude_projects/Nili game
+ exited 1 in 1333ms:
+game/addons/gut/test.gd:857:func assert_eq(got, expected, text=""):
+game/addons/gut/test.gd-858-
+game/addons/gut/test.gd-859-	if(_do_datatypes_match__fail_if_not(got, expected, text)):
+game/addons/gut/test.gd-860-		var disp = "[" + _str(got) + "] expected to equal [" + _str(expected) + "]:  " + text
+game/addons/gut/test.gd-861-		var result = null
+game/addons/gut/test.gd-862-
+game/addons/gut/test.gd-863-		result = _compare.simple(got, expected)
+game/addons/gut/test.gd-864-
+game/addons/gut/test.gd-865-		if(typeof(got) in [TYPE_ARRAY, TYPE_DICTIONARY]):
+game/addons/gut/test.gd-866-			disp = str(result.summary, '  ', text)
+game/addons/gut/test.gd-867-			_lgr.info('Array/Dictionary compared by value.  Use assert_same to compare references.  Use assert_eq_deep to see diff when failing.')
+game/addons/gut/test.gd-868-
+game/addons/gut/test.gd-869-		if(result.are_equal):
+game/addons/gut/test.gd-870-			_pass(disp)
+game/addons/gut/test.gd-871-		else:
+game/addons/gut/test.gd-872-			_fail(disp)
+game/addons/gut/test.gd-873-
+game/addons/gut/test.gd-874-
+game/addons/gut/test.gd-875-## asserts got != expected and prints optional text.  See
+game/addons/gut/test.gd-876-## [wiki]Comparing-Things[/wiki] for information about comparing dictionaries
+game/addons/gut/test.gd-877-## and arrays.
+game/addons/gut/test.gd-878-##[br]
+game/addons/gut/test.gd-879-## See also: [method assert_eq], [method assert_same], [method assert_not_same]
+game/addons/gut/test.gd-880-## [codeblock]
+game/addons/gut/test.gd-881-##    var two = 2
+game/addons/gut/test.gd-882-##    var node1 = Node.new()
+game/addons/gut/test.gd-883-##
+game/addons/gut/test.gd-884-##    # Passing
+game/addons/gut/test.gd-885-##    assert_ne(two, 1, 'Two should not equal one.')
+game/tests/regression/test_maze_generator_golden.gd:18:	var lines: Array[String] = [HEADER]
+game/tests/regression/test_maze_generator_golden.gd:51:func _picture(world: GridWorld) -> Array[String]:
+game/tests/regression/test_maze_generator_golden.gd:52:	var rows: Array[String] = []
+game/addons/gut/test.gd:1061:func assert_false(got, text=""):
+-rwxrwxr-x 1 boris boris 301 Dec  3 00:44 .venv/bin/gdformat
+
+exec
+/bin/bash -lc 'set -o pipefail
+head -40 game/tests/visual/play-check-maze.md
+PYTHONDONTWRITEBYTECODE=1 .venv/bin/gdformat --check game/src/config/maze_config.gd game/tests/unit/test_maze_difficulty.gd
+git diff --check 5997172''^ 5997172' in /home/boris/claude_projects/Nili game
+ succeeded in 1657ms:
+# Play check: the maze lab
+
+The visual half of the maze tests (blocks 4.8 to 4.10, 4.13, 4.14, 4.18, 4.19, 4.29b and 4.31; `ADR-0036` to `ADR-0038`, `ADR-0046`). The
+automated tests prove what the generator, the lamp and the lab decide; this check proves
+the screen shows it. Controls are mapped in `game-screen-map.md`.
+
+## Run
+
+From the repository root. A game window opens for about 15 seconds.
+
+```bash
+~/.local/bin/godot --path game --resolution 1600x900 --script res://tests/visual/play_check_maze_driver.gd -- /tmp/nili-maze-check
+```
+
+The driver prints `START SIGHT lamp, remembered, 2`, `SIGHT full map`, `LAB DIFFICULTY 80`, `LAB DIFFICULTY 20`, `STYLE Sketch`,
+`SIGHT lamp only, 3`, `LAB SIZE 35 x 20`, `NEW MAZE GREYED true SEED KEPT true`, `COMPASS SHOWN true`, `DIAMOND STYLE Hedge`, `PEEK WALLS 572 OF 572`, and ends with
+`PLAY CHECK DONE at 1,3`. Any other value is a fail
+before looking at the shots.
+
+## Look at, and what counts as a pass
+
+| Shot | Pass when |
+|---|---|
+| `m01-old-maze` | The game opens in the remembered lamp (`ADR-0046`): black everywhere but a small lit patch round the hero in the top-left corner, following the corridor, not through walls; the flag not shown; only the "Maze lab ▲" button, bottom-left above the strip |
+| `m01-old-maze-grey` | The lit patch and the black read apart; the hero shows |
+| `m02-lab-old-maze` | The panel opens upward from the button, which now reads "Maze lab ▼", and does not cover the hero. Rows: Run (empty here: the check writes no run log) and Copy greyed; Last run "none yet" and Copy greyed (block 4.29b); Difficulty "Easier none (old maze), level Harder Level's own"; Look with "▶ Blocks"; Sight with "▶ Lamp, remembered"; Lamp size 1 2 3 5 not greyed, "▶ 2"; the six measures; the shortcuts line. Then one click on "Full map" shows the whole maze for the shots that follow |
+| `m03-difficulty-80` | A different, branchier maze; the flag is no longer in the corner; the difficulty reads "80, lab", a score near 80 and a decoy depth, not "none" |
+| `m04-difficulty-20` | Longer corridors and fewer branches than `m03`; the flag back in or near the far corner, on a dead end with nothing behind it (`ADR-0050`); "20, lab" |
+| `m05-look-lines` | The same maze as `m03`, panel closed, walls drawn as thin straight strokes with closed corners, no grid |
+| `m06-look-hedge` | Thick dark green walls with rounded, slightly uneven edges on a sand floor |
+| `m07-look-sketch` | Thin wavering strokes, as if drawn by hand; the corners still meet |
+| `m05` to `m07` `-grey` | In each greyscale copy, walls and floor are told apart at a glance, and the hero and flag still show |
+| `m08-lamp-remembered-2` | Black everywhere but a small lit patch round the hero, following the corridor, not through walls; the tiles lit at the start stay, dimmed |
+| `m08-lamp-remembered-2-grey` | The lit patch, the dimmed tiles and the black still read as three levels |
+| `m09-lamp-remembered-3-panel` | The panel is open: "▶ Blocks", "▶ Lamp, remembered", "▶ 3", lamp sizes not greyed; the lit patch reaches one step further along the corridor |
+| `m10-lamp-only-3` | Panel closed; only the lit patch shows; the start tiles are black again. The driver prints `SIGHT lamp only, 3` |
+| `m11-size-35x20` | A larger, finer maze filling the same area; the panel reads "35 x 20, lab" with Bigger greyed, "▶ Full map", and the measures of the new maze |
+| `m12-new-maze-greyed` | The same maze as `m11` (this level fixes seed 4242); "New maze" greyed beside "seed 4242, fixed" |
+| `m13-view-tilted` | The 21 x 12 maze squashed top to bottom; walls stand up with lighter tops and darker near sides; the hero two tiles down from the start |
+| `m13-view-tilted-grey` | Floor, wall tops and wall sides read as three levels of grey |
+2 files would be left unchanged
+
+codex
+1. **Low — Untyped arrays introduced again.** The failure list is fixed, but the new maze drawing uses untyped arrays. I recommend typing them before pushing.
+
+**Finding** — `game/tests/unit/test_maze_difficulty.gd:125,155–156`
+
+The new fixture and `_drawn()` repeat the fourth finding’s violation of the engineering standard. For example, `rows.append(42)` is accepted despite every row representing text.
+
+**Fix** — Declare the fixture, return type and `rows` as `Array[String]`.
+
+**Other checks passed.**
+- Version 1 defaults correctly. Version 2 explicitly enables dead-end goals.
+- Reversing the tie rule changes `(29,9)` to `(23,15)` and fails the new assertion.
+- The recorded maze matches exactly, including 14 tiles behind the flag. The incorrect 36-tile alternative fails.
+- The corrected flag at `(41,23)` opens only left.
+
+No new gameplay bug or ineffective behavioral test found.
+
+**Unverified** — The full Godot suite and original screenshot. Independent in-memory reconstruction matched all four stored maze examples. Formatting and core-boundary checks passed.
+
+No files changed.
+tokens used
+55,808

@@ -1,0 +1,340 @@
+diff --git a/_meta/decisions/ADR-0036-maze-difficulty-dial.md b/_meta/decisions/ADR-0036-maze-difficulty-dial.md
+index 621bdd6..2b29b3c 100644
+--- a/_meta/decisions/ADR-0036-maze-difficulty-dial.md
++++ b/_meta/decisions/ADR-0036-maze-difficulty-dial.md
+@@ -7,6 +7,8 @@ date_added: 2026-12-19
+ 
+ # ADR-0036: A difficulty dial for generated mazes
+ 
++> **Amended 2026-12-20 by `ADR-0050`:** below difficulty 30 the goal is the dead end nearest the far corner, not the corner itself, so no part of the maze lies behind the flag. Maze settings version 2.
++
+ **Decision.** A generated level carries a `difficulty` from 0 to 100 (`LevelData`). It sets
+ the recipe and then picks a maze:
+ 
+diff --git a/_meta/decisions/ADR-0050-easy-goal-at-a-dead-end.md b/_meta/decisions/ADR-0050-easy-goal-at-a-dead-end.md
+new file mode 100644
+index 0000000..f2c76c9
+--- /dev/null
++++ b/_meta/decisions/ADR-0050-easy-goal-at-a-dead-end.md
+@@ -0,0 +1,38 @@
++---
++title: ADR-0050 An easy maze's goal is the dead end nearest the far corner
++type: decision
++status: accepted (the owner, 2026-12-20: "build the dead-end fix"); the details taken on recommendation (owner to review)
++date_added: 2026-12-20
++---
++
++# ADR-0050: An easy maze's goal is the dead end nearest the far corner
++
++**Decision.** Amends `ADR-0036`. Below `farthest_goal_from` (30), the goal is no longer the
++far corner tile but the dead end nearest it: a floor tile with one open neighbour, the start
++left out, nearest in steps across and down, ties to the first in reading order. From 30 up
++nothing changes: the goal is the tile farthest from the start, which in a maze without loops
++is always a dead end. So at every difficulty the whole maze lies before the flag.
++
++The setting `easy_goal_at_dead_end` in `config/maze.tres` turns it on; off gives the far
++corner again. The maze settings version is 2 (`MazeConfig.generator_version`): a seed makes
++a different maze than under version 1, and run logs and telemetry name the version. Old
++mazes made without a difficulty (`LevelData.LEGACY`) keep their corner goal; no shipped
++level uses them.
++
++**Why.** The owner, 2026-12-20, on run `a855cfaf` (`e1_maze_1`, difficulty 20): a part of
++the maze lay after the flag, reachable only through it, which wastes the maze. Measured
++over 200 seeds each: at difficulty 20, 173 mazes had floor behind the goal, 19% of the floor
++on average and 49% at worst; at 50 and 80, none. In that run 14 of 119 floor tiles were
++behind the flag. After the change: none in 600 mazes.
++
++**Alternatives weighed.**
++- The farthest tile at every difficulty: one rule, but it makes easy mazes harder, against
++  `ADR-0036`'s easy end of the dial.
++- Keep the corner and wall off the branch behind it: the space stays dead, only closed.
++
++**Forecloses.** Nothing; the setting brings the corner back.
++
++**Reversible?** Yes, by the setting.
++
++**Source.** The owner, 2026-12-20: "look at this run and the map ... a whole portion of the
++maze being after the endpoint", then "push, then build the dead-end fix".
+diff --git a/_meta/plans/bootstrap.md b/_meta/plans/bootstrap.md
+index adb4035..ec360cc 100644
+--- a/_meta/plans/bootstrap.md
++++ b/_meta/plans/bootstrap.md
+@@ -11,7 +11,7 @@ date_added: 2026-12-02
+ 
+ | | |
+ |---|---|
+-| Phase | 0–3 done (3.4 parked, `ADR-0009`). Phase 4: experiments E1–E3 and rule cards built on 2026-12-03; execution model designed 2026-12-04 (`ADR-0013` to `ADR-0018`); 4.1k and 4.1l built 2026-12-04; outer-loop `/design` closed 2026-12-07 (`ADR-0021`, `ADR-0022`, review dispositioned); 4.1r, 4.1s, 4.1t, 4.1h and 4.1u built 2026-12-07; pushed up to `26a9ed9` 2026-12-08; 4.1v and 4.1w built 2026-12-07; Phase 6 done 2026-12-08; 4.1m, 4.1n, 4.1o, 4.1p, 4.1q, 4.6 and 4.7 built 2026-12-08; pushed up to `1b208d7` 2026-12-09; 4.8, 4.9 and 4.10 (the maze's difficulty, looks and lamp), 4.13 and 4.14 (the maze lab's buttons, new maze and sizes) built 2026-12-19; 4.15 (a look-back "missed" mark) put on the backlog; 4.18 and 4.19 (view angles, 3D peek) built and 4.16 (the capabilities catalogue) done 2026-12-19; the owner chose the capabilities roadmap (`ADR-0040`); 4.21 to 4.25 (the editor at scale and four capabilities) built 2026-12-19 (`ADR-0041`, `ADR-0042`). The owner played the editor and asked for its own screen with repeat blocks (`ADR-0043`). 4.21d (the editor screen's design) and 4.21e (its build) done 2026-12-19 (`ADR-0044`). 4.21f (the Test tab) and 4.21g (one layout, the program on the panel) done 2026-12-20 (`ADR-0045`), with the owner's additions (top-bar name and Save, speed, Step, Stop, the test run's log); pushed 2026-12-20 after three Codex push reviews. On 2026-12-20 the owner checked the editor screen ("it seems okay") and made the remembered lamp the normal mode (`ADR-0046`), which unblocks 4.20 and 4.26. Same day: 4.31 (the lamp as the default) and 4.29b (the previous run's id) built, the editor play check's new steps run, and 4.20 designed (`ADR-0047` to `ADR-0049`). Then 4.32 (the hero's map in the core) built. Then 4.33 ("the exit is known", "head for the exit") built. Next: 4.26 (looking ahead, reading the map; the first card with a value). Still waiting: the owner's play of 4.1u to 4.1w, the "too late" mark and the maze lab (4.12) |
++| Phase | 0–3 done (3.4 parked, `ADR-0009`). Phase 4: experiments E1–E3 and rule cards built on 2026-12-03; execution model designed 2026-12-04 (`ADR-0013` to `ADR-0018`); 4.1k and 4.1l built 2026-12-04; outer-loop `/design` closed 2026-12-07 (`ADR-0021`, `ADR-0022`, review dispositioned); 4.1r, 4.1s, 4.1t, 4.1h and 4.1u built 2026-12-07; pushed up to `26a9ed9` 2026-12-08; 4.1v and 4.1w built 2026-12-07; Phase 6 done 2026-12-08; 4.1m, 4.1n, 4.1o, 4.1p, 4.1q, 4.6 and 4.7 built 2026-12-08; pushed up to `1b208d7` 2026-12-09; 4.8, 4.9 and 4.10 (the maze's difficulty, looks and lamp), 4.13 and 4.14 (the maze lab's buttons, new maze and sizes) built 2026-12-19; 4.15 (a look-back "missed" mark) put on the backlog; 4.18 and 4.19 (view angles, 3D peek) built and 4.16 (the capabilities catalogue) done 2026-12-19; the owner chose the capabilities roadmap (`ADR-0040`); 4.21 to 4.25 (the editor at scale and four capabilities) built 2026-12-19 (`ADR-0041`, `ADR-0042`). The owner played the editor and asked for its own screen with repeat blocks (`ADR-0043`). 4.21d (the editor screen's design) and 4.21e (its build) done 2026-12-19 (`ADR-0044`). 4.21f (the Test tab) and 4.21g (one layout, the program on the panel) done 2026-12-20 (`ADR-0045`), with the owner's additions (top-bar name and Save, speed, Step, Stop, the test run's log); pushed 2026-12-20 after three Codex push reviews. On 2026-12-20 the owner checked the editor screen ("it seems okay") and made the remembered lamp the normal mode (`ADR-0046`), which unblocks 4.20 and 4.26. Same day: 4.31 (the lamp as the default) and 4.29b (the previous run's id) built, the editor play check's new steps run, and 4.20 designed (`ADR-0047` to `ADR-0049`). Then 4.32 (the hero's map in the core) built. Then 4.33 ("the exit is known", "head for the exit") built. Pushed 2026-12-20 up to `0e321c6`. Then 4.36 (the easy goal at a dead end) built. Next: 4.26 (looking ahead, reading the map; the first card with a value). Still waiting: the owner's play of 4.1u to 4.1w, the "too late" mark and the maze lab (4.12) |
+ | Working mode | Plan-wide `auto-start` since 2026-12-02 and backlog mode since 2026-12-08, both the owner's; what each allows and where each still stops is `vector-protocol.md`, Two shortcuts. Decisions taken on recommendation are listed below |
+ | Where to work | `~/claude_projects/Nili game/`. Open sessions here and run `/start` |
+ | Old folder | `~/PycharmProjects/nili-game` is the pre-scaffold clone. Not used any more; the owner may delete it once this folder is confirmed |
+@@ -649,6 +649,14 @@ in brackets.
+   strip (a pet cell; `pet` joins the strip's and telemetry's log-cell kinds) and the Python
+   check; one that adds nothing is progress in none. After
+   4.26. Which animal it is waits for the story.
++- [x] 4.36 `/build` the easy goal at a dead end (the owner, 2026-12-20, run `a855cfaf`: "a
++  whole portion of the maze being after the endpoint"). Done 2026-12-20 (`ADR-0050`): below
++  difficulty 30 the goal is the dead end nearest the far corner; setting
++  `easy_goal_at_dead_end`, maze settings version 2. 389 tests: no floor behind the goal at
++  eight difficulties, two sizes and 25 seeds each, and the old corner back with the setting
++  off (run `a855cfaf`'s maze, 14 tiles behind the flag); seen to fail with the branch
++  switched off. Over 200 seeds per E1 maze: 0 behind the goal, against 173 of 200 at
++  difficulty 20 before. Play check: `records/2026-12-20-dead-end-goal.md`.
+ - [ ] 4.12 Play the maze lab (the owner): harder mazes, the four looks and the lamp. Then
+   tune `config/maze.tres`, nominate looks and sights to try further, or reverse any of
+   `ADR-0036` to `ADR-0038`. Which level she meets them on is the teaching ladder's (4.1x).
+diff --git a/game/src/config/maze.tres b/game/src/config/maze.tres
+index 2c2c3c1..815a373 100644
+--- a/game/src/config/maze.tres
++++ b/game/src/config/maze.tres
+@@ -4,11 +4,12 @@
+ 
+ [resource]
+ script = ExtResource("1_cfg")
+-generator_version = 1
++generator_version = 2
+ candidates = 12
+ newest_chance_easy = 1.0
+ newest_chance_hard = 0.5
+ farthest_goal_from = 30
++easy_goal_at_dead_end = true
+ decoy_from = 60
+ decoy_min_depth = 12
+ decoy_radius = 4
+diff --git a/game/src/config/maze_config.gd b/game/src/config/maze_config.gd
+index 67c57ad..e59b76f 100644
+--- a/game/src/config/maze_config.gd
++++ b/game/src/config/maze_config.gd
+@@ -20,6 +20,9 @@ class_name MazeConfig
+ @export var newest_chance_hard: float = 0.5
+ ## From this difficulty on, the goal is the tile farthest from the start.
+ @export var farthest_goal_from: int = 30
++## Below that, the goal is the dead end nearest the far corner, so no part of the maze lies
++## behind it (`ADR-0050`); off, it is the far corner itself, as in version 1.
++@export var easy_goal_at_dead_end: bool = true
+ ## From this difficulty on, a maze with a decoy is preferred.
+ @export var decoy_from: int = 60
+ 
+diff --git a/game/src/logic/maze_maker.gd b/game/src/logic/maze_maker.gd
+index 1b896f1..efc29f4 100644
+--- a/game/src/logic/maze_maker.gd
++++ b/game/src/logic/maze_maker.gd
+@@ -50,6 +50,8 @@ func make(cols: int, rows: int, maze_seed: int, difficulty: int) -> GridWorld:
+ 		var world := MazeGenerator.new(rng).generate(cols, rows, newest_chance)
+ 		if difficulty >= _config.farthest_goal_from:
+ 			world = _with_goal_farthest(world)
++		elif _config.easy_goal_at_dead_end:
++			world = _with_goal_at_dead_end_near_corner(world)
+ 		var metrics := _analyzer.measure(world)
+ 		var missing_decoy := 1 if wants_decoy and not metrics.has_decoy() else 0
+ 		var rank := [missing_decoy, absi(metrics.score - difficulty)]
+@@ -59,6 +61,40 @@ func make(cols: int, rows: int, maze_seed: int, difficulty: int) -> GridWorld:
+ 	return best
+ 
+ 
++## The easy goal (`ADR-0050`): the dead end nearest the far corner, counted in steps across
++## and down, the start left out; ties go to the first in reading order. A dead end has no
++## floor behind it, so the whole maze is before the flag. In a perfect maze the far corner
++## is often a dead end itself, and then it stays the goal.
++func _with_goal_at_dead_end_near_corner(world: GridWorld) -> GridWorld:
++	var corner := Vector2i(world.width - 2, world.height - 2)
++	var start := Vector2i(world.start.x, world.start.y)
++	var best := Vector2i(world.goal.x, world.goal.y)
++	var best_distance := -1
++	for y in world.height:
++		for x in world.width:
++			var tile := Vector2i(x, y)
++			if tile == start or not _is_dead_end(world, tile):
++				continue
++			var distance := absi(corner.x - x) + absi(corner.y - y)
++			if best_distance < 0 or distance < best_distance:
++				best = tile
++				best_distance = distance
++	return GridWorld.new(
++		world.width, world.height, world.start, GridPos.new(best.x, best.y), world.get_walls()
++	)
++
++
++## A floor tile with exactly one open neighbour.
++func _is_dead_end(world: GridWorld, tile: Vector2i) -> bool:
++	if not world.is_walkable(tile):
++		return false
++	var open := 0
++	for way in RuleRunner.WAY_ORDER:
++		if world.is_walkable(tile + way):
++			open += 1
++	return open == 1
++
++
+ func _with_goal_farthest(world: GridWorld) -> GridWorld:
+ 	var farthest := _paths.farthest_from(world, Vector2i(world.start.x, world.start.y))
+ 	return GridWorld.new(
+diff --git a/game/tests/integration/test_game_root_scene.gd b/game/tests/integration/test_game_root_scene.gd
+index ffc7619..d980432 100644
+--- a/game/tests/integration/test_game_root_scene.gd
++++ b/game/tests/integration/test_game_root_scene.gd
+@@ -1513,7 +1513,8 @@ func test_a_fixed_seed_maze_reaches_telemetry_whole():
+ 	assert_eq(int(start.get("maze_cols", -1)), 10)
+ 	assert_eq(int(start.get("maze_rows", -1)), 6)
+ 	assert_eq(int(start.get("maze_difficulty", -1)), 50)
+-	assert_eq(int(start.get("maze_version", -1)), 1)
++	# Version 2 since easy goals sit at a dead end (`ADR-0050`).
++	assert_eq(int(start.get("maze_version", -1)), 2)
+ 	# The lab remakes the maze under the unfinished attempt: it ends as a level_fail.
+ 	game_root._maze_lab.get_bigger_button().pressed.emit()
+ 	var names: Array = []
+diff --git a/game/tests/regression/test_maze_config_version.gd b/game/tests/regression/test_maze_config_version.gd
+index 29867ab..dbaa115 100644
+--- a/game/tests/regression/test_maze_config_version.gd
++++ b/game/tests/regression/test_maze_config_version.gd
+@@ -9,6 +9,9 @@ extends GutTest
+ ## Each version's settings, in `_settings` order.
+ const VERSIONS := {
+ 	1: "12|1.0|0.5|30|60|12|4|4.0|30|60|40|0.12|1.0|2.0|2.0|2.0|1.0",
++	# Version 2 (`ADR-0050`): easy goals at a dead end. Version 1 had no such setting: its
++	# easy goal was the far corner.
++	2: "12|1.0|0.5|30|true|60|12|4|4.0|30|60|40|0.12|1.0|2.0|2.0|2.0|1.0",
+ }
+ 
+ 
+@@ -32,6 +35,7 @@ func _settings(config: MazeConfig) -> String:
+ 		config.newest_chance_easy,
+ 		config.newest_chance_hard,
+ 		config.farthest_goal_from,
++		config.easy_goal_at_dead_end,
+ 		config.decoy_from,
+ 		config.decoy_min_depth,
+ 		config.decoy_radius,
+diff --git a/game/tests/unit/test_maze_difficulty.gd b/game/tests/unit/test_maze_difficulty.gd
+index 33d704c..a13fb5b 100644
+--- a/game/tests/unit/test_maze_difficulty.gd
++++ b/game/tests/unit/test_maze_difficulty.gd
+@@ -90,12 +90,88 @@ func test_maker_moves_the_goal_only_from_its_threshold() -> void:
+ 	var maker := _maker()
+ 	var paths := PathFinder.new()
+ 	var easy := maker.make(15, 9, 5, config.farthest_goal_from - 1)
+-	assert_true(easy.goal.equals(GridPos.new(29, 17)), "below it, the far corner")
++	var nearest := _dead_end_nearest_far_corner(easy)
++	assert_true(easy.goal.equals(GridPos.new(nearest.x, nearest.y)), "below it, near the corner")
+ 	var hard := maker.make(15, 9, 5, config.farthest_goal_from)
+ 	var farthest := paths.farthest_from(hard, Vector2i(1, 1))
+ 	assert_true(hard.goal.equals(GridPos.new(farthest.x, farthest.y)), "from it, the farthest tile")
+ 
+ 
++# The owner, 2026-12-20 (run a855cfaf): at difficulty 20 a whole branch lay behind the flag,
++# reachable only through it. The flag is now always a dead end, so no floor lies behind it.
++func test_no_floor_lies_behind_the_goal_at_any_difficulty() -> void:
++	var maker := _maker()
++	var found := []
++	for difficulty in [0, 10, 20, 29, 30, 50, 80, 100]:
++		for size in [Vector2i(10, 6), Vector2i(15, 9)]:
++			for seed in range(1, 26):
++				var world := maker.make(size.x, size.y, seed, difficulty)
++				var goal := Vector2i(world.goal.x, world.goal.y)
++				if _floor_behind_goal(world) > 0 or not _is_dead_end(world, goal):
++					found.append([difficulty, size, seed])
++	assert_eq(found, [], "every goal a dead end, nothing behind it")
++
++
++# With the setting off, easy mazes keep the old corner goal (`ADR-0050`), so the old mazes
++# can still be made.
++func test_the_old_corner_goal_comes_back_with_the_setting_off() -> void:
++	var config: MazeConfig = load("res://src/config/maze.tres").duplicate()
++	config.easy_goal_at_dead_end = false
++	var old := MazeMaker.new(config, MazeAnalyzer.new(config)).make(10, 6, 1455621676, 20)
++	assert_true(old.goal.equals(GridPos.new(19, 11)), "the far corner")
++	assert_gt(_floor_behind_goal(old), 0, "run a855cfaf's maze: 14 tiles behind the flag")
++
++
++## The test's own reading of the rule: the dead end nearest the far corner, the start left
++## out, nearer by steps across and down; ties go to the first in reading order.
++func _dead_end_nearest_far_corner(world: GridWorld) -> Vector2i:
++	var corner := Vector2i(world.width - 2, world.height - 2)
++	var best := Vector2i(-1, -1)
++	var best_distance := -1
++	for y in world.height:
++		for x in world.width:
++			var tile := Vector2i(x, y)
++			if tile == Vector2i(world.start.x, world.start.y) or not _is_dead_end(world, tile):
++				continue
++			var distance := absi(corner.x - x) + absi(corner.y - y)
++			if best_distance < 0 or distance < best_distance:
++				best = tile
++				best_distance = distance
++	return best
++
++
++func _is_dead_end(world: GridWorld, tile: Vector2i) -> bool:
++	if not world.is_walkable(tile):
++		return false
++	var open := 0
++	for way in [Vector2i.UP, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT]:
++		if world.is_walkable(tile + way):
++			open += 1
++	return open == 1
++
++
++## How many floor tiles can be reached from the start only by walking through the goal.
++func _floor_behind_goal(world: GridWorld) -> int:
++	var start := Vector2i(world.start.x, world.start.y)
++	var goal := Vector2i(world.goal.x, world.goal.y)
++	var seen := {start: true}
++	var todo: Array[Vector2i] = [start]
++	while not todo.is_empty():
++		var tile: Vector2i = todo.pop_front()
++		for way in [Vector2i.UP, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT]:
++			var next: Vector2i = tile + way
++			if next != goal and world.is_walkable(next) and not seen.has(next):
++				seen[next] = true
++				todo.append(next)
++	var behind := 0
++	for y in world.height:
++		for x in world.width:
++			var tile := Vector2i(x, y)
++			if world.is_walkable(tile) and tile != goal and not seen.has(tile):
++				behind += 1
++	return behind
++
++
+ func test_maker_finds_decoys_when_wanted_and_harder_means_a_higher_score() -> void:
+ 	var config: MazeConfig = load("res://src/config/maze.tres")
+ 	var maker := _maker()
+diff --git a/game/tests/visual/play-check-maze.md b/game/tests/visual/play-check-maze.md
+index 3ff5ff7..0ff41d9 100644
+--- a/game/tests/visual/play-check-maze.md
++++ b/game/tests/visual/play-check-maze.md
+@@ -25,7 +25,7 @@ before looking at the shots.
+ | `m01-old-maze-grey` | The lit patch and the black read apart; the hero shows |
+ | `m02-lab-old-maze` | The panel opens upward from the button, which now reads "Maze lab ▼", and does not cover the hero. Rows: Run (empty here: the check writes no run log) and Copy greyed; Last run "none yet" and Copy greyed (block 4.29b); Difficulty "Easier none (old maze), level Harder Level's own"; Look with "▶ Blocks"; Sight with "▶ Lamp, remembered"; Lamp size 1 2 3 5 not greyed, "▶ 2"; the six measures; the shortcuts line. Then one click on "Full map" shows the whole maze for the shots that follow |
+ | `m03-difficulty-80` | A different, branchier maze; the flag is no longer in the corner; the difficulty reads "80, lab", a score near 80 and a decoy depth, not "none" |
+-| `m04-difficulty-20` | Longer corridors and fewer branches than `m03`; the flag back in the far corner; "20, lab" |
++| `m04-difficulty-20` | Longer corridors and fewer branches than `m03`; the flag back in or near the far corner, on a dead end with nothing behind it (`ADR-0050`); "20, lab" |
+ | `m05-look-lines` | The same maze as `m03`, panel closed, walls drawn as thin straight strokes with closed corners, no grid |
+ | `m06-look-hedge` | Thick dark green walls with rounded, slightly uneven edges on a sand floor |
+ | `m07-look-sketch` | Thin wavering strokes, as if drawn by hand; the corners still meet |
+diff --git a/game/tests/visual/records/2026-12-20-dead-end-goal.md b/game/tests/visual/records/2026-12-20-dead-end-goal.md
+new file mode 100644
+index 0000000..3008acf
+--- /dev/null
++++ b/game/tests/visual/records/2026-12-20-dead-end-goal.md
+@@ -0,0 +1,20 @@
++# Maze lab play check for the dead-end goal, 2026-12-20
++
++`ADR-0050`: below difficulty 30 the goal is the dead end nearest the far corner. Godot 4.7.2,
++1600x900, the window in front.
++
++## Printed lines
++
++All matched the procedure, ending `PLAY CHECK DONE at 1,3`.
++
++## Seen
++
++- m04 (difficulty 20): pass. The flag in the far corner, a dead end: its only open side is
++  above it, so nothing lies behind it. Score 42, 7 choices on the route, dead ends 6%.
++- The rest as in `2026-12-20-hero-map.md`.
++
++## Measured outside the check
++
++A throwaway probe over 200 seeds of each E1 maze (`e1_maze_1` to `_3`) counted the floor
++reachable only through the flag: 0 at difficulties 20, 50 and 80. Before the change it was
++173 of 200 mazes at difficulty 20 (19% of the floor on average, 49% at worst).

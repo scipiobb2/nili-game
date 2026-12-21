@@ -1,0 +1,20 @@
+commit 5997172c34950e209cc68fb7e832ab5792609e5c
+Author: boris <scipiobb2@gmail.com>
+Date:   Mon Dec 21 09:23:49 2026 -0500
+
+    Fix push review 2026-12-21's findings
+    
+    easy_goal_at_dead_end is off by default and on in maze.tres, so settings
+    written before it existed still make version 1 mazes. Tests: two equally
+    near dead ends go to the first in reading order; run a855cfaf's maze is
+    pinned tile for tile with the setting off, 14 tiles behind its flag; a
+    typed failure list. The play-check record now says the flag opens to its
+    left, checked by rebuilding the maze. 390 tests; both new checks seen to
+    fail on planted breaks.
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+ game/src/config/maze_config.gd                     |  6 +-
+ game/tests/unit/test_maze_difficulty.gd            | 78 +++++++++++++++++++---
+ .../visual/records/2026-12-20-dead-end-goal.md     |  4 +-
+ 3 files changed, 74 insertions(+), 14 deletions(-)

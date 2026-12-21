@@ -490,7 +490,8 @@ in brackets.
   `design/exploring-in-the-dark.md`, section 3, item 4). After 4.33.
   Also carry push review `-d` run 4's deferred test fix: in
   `test_a_tile_stays_dark_until_the_step_that_finds_it_plays`, check `is_hidden(found_late)`
-  just before switching sight too.
+  just before switching sight too. And push review 2026-12-21 run 2's: type `RUN_A855CFAF`
+  and `_drawn()` in `test_maze_difficulty.gd` as `Array[String]`.
 - [ ] 4.27 The rest of the catalogue, family by family, each family its own block when it
   starts: the remaining senses and actions (W, D), the compass (B2), the rest of looking
   ahead (L3 to L9, with 4.20), memory (K, with 4.20), structures (S), the dice unlock
