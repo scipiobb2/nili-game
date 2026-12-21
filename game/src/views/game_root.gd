@@ -1151,7 +1151,12 @@ func _on_lab_sight_changed(sight: Sight) -> void:
 		_world_view.set_sight(sight)
 		return
 	var reach := _maze_lab.get_lamp_radius()
-	if reach != _manual_play.get_reach() and not _manual_play.set_reach(reach):
+	if reach == _manual_play.get_reach():
+		# Only the drawing changes. The map shown stays as the playback has shown it: copying
+		# the core's map here would show a pass's later tiles early (second follow-up).
+		_world_view.set_sight(sight)
+		return
+	if not _manual_play.set_reach(reach):
 		# The lab waits during a Go, so this is a bug: say so, and put the lab and the board
 		# back to the hero's reach rather than draw a lamp it does not have (push review
 		# 2026-12-20-d and its follow-up).

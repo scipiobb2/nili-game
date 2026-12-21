@@ -45,19 +45,29 @@ def known_from(effects: list[str]) -> dict[tuple[int, int], str]:
     return known
 
 
-def maps_along(effects: list[str]) -> list[dict[tuple[int, int], str]]:
-    """The map the game's effects describe at each "know" and "reach" effect, in order: what
-    `HeroBody.map_snapshots` must hold.
+def maps_after_calls(effects: list[str]) -> list[dict[tuple[int, int], str]]:
+    """The map the game's effects describe after the start and after each call that can
+    change it: every move or bump, and every reach change, each with the "know" effect that
+    directly follows it. What `LibraryRun` reads from the hero after each such call.
     """
     known: dict[tuple[int, int], str] = {}
     maps: list[dict[tuple[int, int], str]] = []
-    for effect in effects:
-        if effect.startswith("know "):
-            for x, y, kind in KNOWN_TILE.findall(effect):
+    index = 0
+
+    def take_what_follows() -> None:
+        nonlocal index
+        while index < len(effects) and effects[index].startswith("know "):
+            for x, y, kind in KNOWN_TILE.findall(effects[index]):
                 known[(int(x), int(y))] = kind
-            maps.append(dict(known))
-        elif effect.startswith("reach "):
-            maps.append(dict(known))
+            index += 1
+        maps.append(dict(known))
+
+    take_what_follows()
+    while index < len(effects):
+        effect = effects[index]
+        index += 1
+        if effect.startswith(("move ", "bump ", "reach ")):
+            take_what_follows()
     return maps
 
 
@@ -78,11 +88,23 @@ class LibraryRun:
         hero = self.hero_class(
             maze, start, self.run["round_limit"], self.run.get("seed", 0), self.run["reach"]
         )
+        # The hero's map, read from outside after the start and after every call that can
+        # change it, so a library cannot spoil its map between reports (second follow-up of
+        # push review 2026-12-20-d).
+        self.maps = [hero.knows()]
+        library_move = hero.move
+
+        def move_and_read(way: tuple[int, int]) -> None:
+            library_move(way)
+            self.maps.append(hero.knows())
+
+        hero.move = move_and_read
         for key in self.run["keys"]:
             hero.move(WAYS[key])
         # A reach change between the hand moves and the Gos (block 4.32).
-        if "reach_before_gos" in self.run:
+        if "reach_before_gos" in self.run and self.run["reach_before_gos"] != hero.reach:
             hero.set_reach(self.run["reach_before_gos"])
+            self.maps.append(hero.knows())
         for _ in range(self.run["gos"]):
             hero.new_go()
             try:
@@ -112,9 +134,9 @@ class HeroLibraryTest(unittest.TestCase):
                     # The map it keeps, not only the tiles it reported (push review
                     # 2026-12-20-d): a library that forgot tiles later would still match.
                     self.assertEqual(played.hero.knows(), known_from(run["effects"]))
-                    # And the map at every change, so a tile spoilt and later mended fails
-                    # too (its follow-up).
-                    self.assertEqual(played.hero.map_snapshots, maps_along(run["effects"]))
+                    # And the map after every call that can change it, so a tile spoilt and
+                    # later mended fails too (its follow-ups).
+                    self.assertEqual(played.maps, maps_after_calls(run["effects"]))
 
     def test_the_log_lines_run_in_every_level(self) -> None:
         # The log strip shows key presses as these calls (`game/src/views/ui/log_strip.gd`).

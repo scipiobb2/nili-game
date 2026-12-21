@@ -267,11 +267,18 @@ func test_the_lamp_size_waits_during_a_go_and_changes_the_reach_between_gos():
 	# Should a change slip past the wait, the core refuses it, says so, and the lab and the
 	# board go back to the hero's reach (push review 2026-12-20-d follow-up).
 	lab._lamp_index = 3
+	lab._refresh()
+	assert_eq(lab.get_lamp_buttons()[3].text, MazeLab.CHOSEN_MARK + "5", "marked as it slipped")
 	game_root._on_lab_sight_changed(lab.make_sight())
 	assert_push_error("during a Go")
 	assert_eq(game_root._manual_play.get_reach(), 2)
 	assert_eq(lab.get_lamp_radius(), 2, "the lab is put back")
 	assert_eq(game_root._world_view.get_sight()._lamp.radius, 2, "the board draws the hero's")
+	var marked: Array[String] = []
+	for button in lab.get_lamp_buttons():
+		if button.text.begins_with(MazeLab.CHOSEN_MARK):
+			marked.append(button.text)
+	assert_eq(marked, [MazeLab.CHOSEN_MARK + "2"] as Array[String], "only 2 is marked again")
 	for tick in 50:
 		if not game_root._is_playing_pass:
 			break
@@ -359,6 +366,10 @@ func test_a_tile_stays_dark_until_the_step_that_finds_it_plays():
 	# The first step plays from 0.4 s, its tiles join at 0.8 s; the second step from 1.2 s.
 	await wait_seconds(1.0)
 	assert_true(game_root._is_playing_pass)
+	# Switching the sight now changes only the drawing, not what has been shown (second
+	# follow-up of push review 2026-12-20-d).
+	game_root._maze_lab.choose_sight(0)
+	game_root._maze_lab.choose_sight(1)
 	assert_false(game_root._world_view.get_sight()._seen.has(found_late), "not yet")
 	# And not drawn either: the board could show it without remembering it (its follow-up).
 	assert_true(game_root._world_view.get_sight().is_hidden(found_late), "dark on the board")
