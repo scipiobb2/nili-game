@@ -10,7 +10,9 @@ All matched the procedure, ending `PLAY CHECK DONE at 1,3`.
 ## Seen
 
 - m04 (difficulty 20): pass. The flag in the far corner, a dead end: its only open side is
-  above it, so nothing lies behind it. Score 42, 7 choices on the route, dead ends 6%.
+  on its left (corrected after push review 2026-12-21, checked by rebuilding the maze: tile
+  (41, 23), open only to the left), so nothing lies behind it. Score 42, 7 choices on the
+  route, dead ends 6%.
 - The rest as in `2026-12-20-hero-map.md`.
 
 ## Measured outside the check

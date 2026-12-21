@@ -21,8 +21,10 @@ class_name MazeConfig
 ## From this difficulty on, the goal is the tile farthest from the start.
 @export var farthest_goal_from: int = 30
 ## Below that, the goal is the dead end nearest the far corner, so no part of the maze lies
-## behind it (`ADR-0050`); off, it is the far corner itself, as in version 1.
-@export var easy_goal_at_dead_end: bool = true
+## behind it (`ADR-0050`); off, it is the far corner itself, as in version 1. Off by default,
+## so settings written before the setting existed still make version 1 mazes; `maze.tres`
+## turns it on (push review 2026-12-21).
+@export var easy_goal_at_dead_end: bool = false
 ## From this difficulty on, a maze with a decoy is preferred.
 @export var decoy_from: int = 60
 

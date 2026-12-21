@@ -101,25 +101,76 @@ func test_maker_moves_the_goal_only_from_its_threshold() -> void:
 # reachable only through it. The flag is now always a dead end, so no floor lies behind it.
 func test_no_floor_lies_behind_the_goal_at_any_difficulty() -> void:
 	var maker := _maker()
-	var found := []
+	var found: Array[String] = []
 	for difficulty in [0, 10, 20, 29, 30, 50, 80, 100]:
 		for size in [Vector2i(10, 6), Vector2i(15, 9)]:
 			for seed in range(1, 26):
 				var world := maker.make(size.x, size.y, seed, difficulty)
 				var goal := Vector2i(world.goal.x, world.goal.y)
 				if _floor_behind_goal(world) > 0 or not _is_dead_end(world, goal):
-					found.append([difficulty, size, seed])
-	assert_eq(found, [], "every goal a dead end, nothing behind it")
+					found.append("difficulty %d, %s, seed %d" % [difficulty, size, seed])
+	assert_eq(found, [] as Array[String], "every goal a dead end, nothing behind it")
 
 
-# With the setting off, easy mazes keep the old corner goal (`ADR-0050`), so the old mazes
-# can still be made.
+# Push review 2026-12-21: two dead ends equally near the far corner (29, 17) of a 15 x 9
+# maze, (29, 9) and (23, 15), 8 steps each: the first in reading order wins.
+func test_equally_near_dead_ends_go_to_the_first_in_reading_order() -> void:
+	var tied := _maker().make(15, 9, 19, 0)
+	assert_true(tied.goal.equals(GridPos.new(29, 9)), "not (23, 15)")
+
+
+## Run a855cfaf's maze as version 1 made it (`e1_maze_1`, 10 x 6, seed 1455621676,
+## difficulty 20), drawn when the owner showed it: "#" wall, "S" start, "G" the flag, "x"
+## the 14 floor tiles behind the flag.
+const RUN_A855CFAF := [
+	"#####################",
+	"#S#...........#.....#",
+	"#.###.#######.#.###.#",
+	"#.........#.#...#...#",
+	"#########.#.#.#######",
+	"#.........#...#.....#",
+	"#.#############.###.#",
+	"#...#.....#.....#...#",
+	"###.#.###.#.#####.###",
+	"#...#...#...#xxx#...#",
+	"#.#####.#####x#x###.#",
+	"#.......#xxxxx#xxxxG#",
+	"#####################",
+]
+
+
+# With the setting off, easy mazes keep the old corner goal (`ADR-0050`): the very maze of
+# run a855cfaf comes back. Off is also the default, so settings written before the setting
+# existed still make version 1 mazes (push review 2026-12-21).
 func test_the_old_corner_goal_comes_back_with_the_setting_off() -> void:
+	assert_false(MazeConfig.new().easy_goal_at_dead_end, "off unless the settings turn it on")
 	var config: MazeConfig = load("res://src/config/maze.tres").duplicate()
 	config.easy_goal_at_dead_end = false
 	var old := MazeMaker.new(config, MazeAnalyzer.new(config)).make(10, 6, 1455621676, 20)
-	assert_true(old.goal.equals(GridPos.new(19, 11)), "the far corner")
-	assert_gt(_floor_behind_goal(old), 0, "run a855cfaf's maze: 14 tiles behind the flag")
+	assert_eq(_drawn(old), RUN_A855CFAF, "the same walls, start, flag and dead space")
+	assert_eq(_floor_behind_goal(old), 14)
+
+
+## A maze drawn as RUN_A855CFAF is: "x" for floor behind the goal.
+func _drawn(world: GridWorld) -> Array:
+	var rows := []
+	var behind := _tiles_behind_goal(world)
+	for y in world.height:
+		var row := ""
+		for x in world.width:
+			var tile := Vector2i(x, y)
+			if world.is_wall(tile):
+				row += "#"
+			elif world.start.equals(GridPos.new(x, y)):
+				row += "S"
+			elif world.goal.equals(GridPos.new(x, y)):
+				row += "G"
+			elif behind.has(tile):
+				row += "x"
+			else:
+				row += "."
+		rows.append(row)
+	return rows
 
 
 ## The test's own reading of the rule: the dead end nearest the far corner, the start left
@@ -152,6 +203,11 @@ func _is_dead_end(world: GridWorld, tile: Vector2i) -> bool:
 
 ## How many floor tiles can be reached from the start only by walking through the goal.
 func _floor_behind_goal(world: GridWorld) -> int:
+	return _tiles_behind_goal(world).size()
+
+
+## The floor tiles reachable from the start only by walking through the goal, as keys.
+func _tiles_behind_goal(world: GridWorld) -> Dictionary:
 	var start := Vector2i(world.start.x, world.start.y)
 	var goal := Vector2i(world.goal.x, world.goal.y)
 	var seen := {start: true}
@@ -163,12 +219,12 @@ func _floor_behind_goal(world: GridWorld) -> int:
 			if next != goal and world.is_walkable(next) and not seen.has(next):
 				seen[next] = true
 				todo.append(next)
-	var behind := 0
+	var behind := {}
 	for y in world.height:
 		for x in world.width:
 			var tile := Vector2i(x, y)
 			if world.is_walkable(tile) and tile != goal and not seen.has(tile):
-				behind += 1
+				behind[tile] = true
 	return behind
 
 
