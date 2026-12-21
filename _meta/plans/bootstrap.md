@@ -488,6 +488,9 @@ in brackets.
   picker (2, 3, 5; default 3), save and load, undo, the generated Python, the value in the
   run's events, and a numeric telemetry field checked as a number (`ADR-0003`;
   `design/exploring-in-the-dark.md`, section 3, item 4). After 4.33.
+  Also carry push review `-d` run 4's deferred test fix: in
+  `test_a_tile_stays_dark_until_the_step_that_finds_it_plays`, check `is_hidden(found_late)`
+  just before switching sight too.
 - [ ] 4.27 The rest of the catalogue, family by family, each family its own block when it
   starts: the remaining senses and actions (W, D), the compass (B2), the rest of looking
   ahead (L3 to L9, with 4.20), memory (K, with 4.20), structures (S), the dice unlock

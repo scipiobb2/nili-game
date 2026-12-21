@@ -1,0 +1,182 @@
+commit e895ce1fbb2a75c59da5d46218e2a7428071c4d6
+Author: boris <scipiobb2@gmail.com>
+Date:   Sun Dec 20 19:00:02 2026 -0500
+
+    Fix the second follow-up's three findings
+    
+    Switching the sight during a playback changes only the drawing again;
+    copying the core's map there showed a pass's later tiles early. The
+    Python check now reads each library's map from outside after the start,
+    every move or bump and every reach change, in place of copies the
+    library made itself. The refused-lamp test checks which size is marked.
+    387 tests; each check seen to fail on its planted break.
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+diff --git a/game/hero_library/hero_body.py b/game/hero_library/hero_body.py
+index 42bf20d..ee965ac 100644
+--- a/game/hero_library/hero_body.py
++++ b/game/hero_library/hero_body.py
+@@ -177,9 +177,6 @@ class HeroBody:
+         _check_reach(reach)
+         self.reach = reach
+         self._known: dict[Tile, str] = {}
+-        # The map after each change, for the check (push review 2026-12-20-d follow-up): a
+-        # library that spoils its map between reports must fail too.
+-        self.map_snapshots: list[dict[Tile, str]] = []
+         self._light()
+ 
+     def _light(self) -> None:
+@@ -196,11 +193,6 @@ class HeroBody:
+             self._known[tile] = self.maze.kind_of(tile)
+         listed = ", ".join(f"({x}, {y}) {self._known[(x, y)]}" for x, y in added)
+         self.effects.append(f"know {listed}")
+-        self._snapshot()
+-
+-    def _snapshot(self) -> None:
+-        """Keeps a copy of the map as it is now: one per "know" and "reach" effect."""
+-        self.map_snapshots.append(dict(self._known))
+ 
+     def set_reach(self, reach: int) -> None:
+         """Changes the lamp's reach between Gos, then lights from where the hero stands."""
+@@ -209,7 +201,6 @@ class HeroBody:
+             return
+         self.reach = reach
+         self.effects.append(f"reach {reach}")
+-        self._snapshot()
+         self._light()
+ 
+     def knows(self) -> dict[Tile, str]:
+diff --git a/game/src/views/game_root.gd b/game/src/views/game_root.gd
+index ba90440..82b0b0d 100644
+--- a/game/src/views/game_root.gd
++++ b/game/src/views/game_root.gd
+@@ -1151,7 +1151,12 @@ func _on_lab_sight_changed(sight: Sight) -> void:
+ 		_world_view.set_sight(sight)
+ 		return
+ 	var reach := _maze_lab.get_lamp_radius()
+-	if reach != _manual_play.get_reach() and not _manual_play.set_reach(reach):
++	if reach == _manual_play.get_reach():
++		# Only the drawing changes. The map shown stays as the playback has shown it: copying
++		# the core's map here would show a pass's later tiles early (second follow-up).
++		_world_view.set_sight(sight)
++		return
++	if not _manual_play.set_reach(reach):
+ 		# The lab waits during a Go, so this is a bug: say so, and put the lab and the board
+ 		# back to the hero's reach rather than draw a lamp it does not have (push review
+ 		# 2026-12-20-d and its follow-up).
+diff --git a/game/tests/integration/test_game_root_scene.gd b/game/tests/integration/test_game_root_scene.gd
+index 5c9c768..ffc7619 100644
+--- a/game/tests/integration/test_game_root_scene.gd
++++ b/game/tests/integration/test_game_root_scene.gd
+@@ -267,11 +267,18 @@ func test_the_lamp_size_waits_during_a_go_and_changes_the_reach_between_gos():
+ 	# Should a change slip past the wait, the core refuses it, says so, and the lab and the
+ 	# board go back to the hero's reach (push review 2026-12-20-d follow-up).
+ 	lab._lamp_index = 3
++	lab._refresh()
++	assert_eq(lab.get_lamp_buttons()[3].text, MazeLab.CHOSEN_MARK + "5", "marked as it slipped")
+ 	game_root._on_lab_sight_changed(lab.make_sight())
+ 	assert_push_error("during a Go")
+ 	assert_eq(game_root._manual_play.get_reach(), 2)
+ 	assert_eq(lab.get_lamp_radius(), 2, "the lab is put back")
+ 	assert_eq(game_root._world_view.get_sight()._lamp.radius, 2, "the board draws the hero's")
++	var marked: Array[String] = []
++	for button in lab.get_lamp_buttons():
++		if button.text.begins_with(MazeLab.CHOSEN_MARK):
++			marked.append(button.text)
++	assert_eq(marked, [MazeLab.CHOSEN_MARK + "2"] as Array[String], "only 2 is marked again")
+ 	for tick in 50:
+ 		if not game_root._is_playing_pass:
+ 			break
+@@ -359,6 +366,10 @@ func test_a_tile_stays_dark_until_the_step_that_finds_it_plays():
+ 	# The first step plays from 0.4 s, its tiles join at 0.8 s; the second step from 1.2 s.
+ 	await wait_seconds(1.0)
+ 	assert_true(game_root._is_playing_pass)
++	# Switching the sight now changes only the drawing, not what has been shown (second
++	# follow-up of push review 2026-12-20-d).
++	game_root._maze_lab.choose_sight(0)
++	game_root._maze_lab.choose_sight(1)
+ 	assert_false(game_root._world_view.get_sight()._seen.has(found_late), "not yet")
+ 	# And not drawn either: the board could show it without remembering it (its follow-up).
+ 	assert_true(game_root._world_view.get_sight().is_hidden(found_late), "dark on the board")
+diff --git a/game/tests/regression/test_hero_library.py b/game/tests/regression/test_hero_library.py
+index 4acbf3b..48b378d 100644
+--- a/game/tests/regression/test_hero_library.py
++++ b/game/tests/regression/test_hero_library.py
+@@ -45,19 +45,29 @@ def known_from(effects: list[str]) -> dict[tuple[int, int], str]:
+     return known
+ 
+ 
+-def maps_along(effects: list[str]) -> list[dict[tuple[int, int], str]]:
+-    """The map the game's effects describe at each "know" and "reach" effect, in order: what
+-    `HeroBody.map_snapshots` must hold.
++def maps_after_calls(effects: list[str]) -> list[dict[tuple[int, int], str]]:
++    """The map the game's effects describe after the start and after each call that can
++    change it: every move or bump, and every reach change, each with the "know" effect that
++    directly follows it. What `LibraryRun` reads from the hero after each such call.
+     """
+     known: dict[tuple[int, int], str] = {}
+     maps: list[dict[tuple[int, int], str]] = []
+-    for effect in effects:
+-        if effect.startswith("know "):
+-            for x, y, kind in KNOWN_TILE.findall(effect):
++    index = 0
++
++    def take_what_follows() -> None:
++        nonlocal index
++        while index < len(effects) and effects[index].startswith("know "):
++            for x, y, kind in KNOWN_TILE.findall(effects[index]):
+                 known[(int(x), int(y))] = kind
+-            maps.append(dict(known))
+-        elif effect.startswith("reach "):
+-            maps.append(dict(known))
++            index += 1
++        maps.append(dict(known))
++
++    take_what_follows()
++    while index < len(effects):
++        effect = effects[index]
++        index += 1
++        if effect.startswith(("move ", "bump ", "reach ")):
++            take_what_follows()
+     return maps
+ 
+ 
+@@ -78,11 +88,23 @@ class LibraryRun:
+         hero = self.hero_class(
+             maze, start, self.run["round_limit"], self.run.get("seed", 0), self.run["reach"]
+         )
++        # The hero's map, read from outside after the start and after every call that can
++        # change it, so a library cannot spoil its map between reports (second follow-up of
++        # push review 2026-12-20-d).
++        self.maps = [hero.knows()]
++        library_move = hero.move
++
++        def move_and_read(way: tuple[int, int]) -> None:
++            library_move(way)
++            self.maps.append(hero.knows())
++
++        hero.move = move_and_read
+         for key in self.run["keys"]:
+             hero.move(WAYS[key])
+         # A reach change between the hand moves and the Gos (block 4.32).
+-        if "reach_before_gos" in self.run:
++        if "reach_before_gos" in self.run and self.run["reach_before_gos"] != hero.reach:
+             hero.set_reach(self.run["reach_before_gos"])
++            self.maps.append(hero.knows())
+         for _ in range(self.run["gos"]):
+             hero.new_go()
+             try:
+@@ -112,9 +134,9 @@ class HeroLibraryTest(unittest.TestCase):
+                     # The map it keeps, not only the tiles it reported (push review
+                     # 2026-12-20-d): a library that forgot tiles later would still match.
+                     self.assertEqual(played.hero.knows(), known_from(run["effects"]))
+-                    # And the map at every change, so a tile spoilt and later mended fails
+-                    # too (its follow-up).
+-                    self.assertEqual(played.hero.map_snapshots, maps_along(run["effects"]))
++                    # And the map after every call that can change it, so a tile spoilt and
++                    # later mended fails too (its follow-ups).
++                    self.assertEqual(played.maps, maps_after_calls(run["effects"]))
+ 
+     def test_the_log_lines_run_in_every_level(self) -> None:
+         # The log strip shows key presses as these calls (`game/src/views/ui/log_strip.gd`).

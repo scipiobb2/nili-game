@@ -1,0 +1,25 @@
+commit 05701d5e60169f5d4066ddddda5c7bf91892c404
+Author: boris <scipiobb2@gmail.com>
+Date:   Sun Dec 20 18:56:21 2026 -0500
+
+    Fix the push review follow-up's six findings
+    
+    A refused lamp change now leaves the lab and the board on the hero's
+    reach. Tests: the Python check compares each library's map at every
+    change, and a refused negative reach changes nothing; the chalk detour
+    is now the longer way; every Test-tab header (first run, restart, new
+    maze) is checked against keys written out in the test; the dark-tile
+    test checks what is drawn too. 387 tests; each new check seen to fail
+    on its planted break.
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+ game/hero_library/hero_body.py                     |  9 ++++++++
+ game/src/views/game_root.gd                        | 14 +++++++-----
+ game/src/views/ui/maze_lab.gd                      |  9 ++++++++
+ game/tests/integration/test_editor_screen.gd       | 26 ++++++++++++++++++++++
+ game/tests/integration/test_game_root_scene.gd     | 19 +++++++++++++++-
+ .../tests/regression/golden/hero_library_runs.json |  7 +++---
+ game/tests/regression/hero_library/cases.json      |  6 ++---
+ game/tests/regression/test_hero_library.py         | 22 ++++++++++++++++++
+ 8 files changed, 99 insertions(+), 13 deletions(-)

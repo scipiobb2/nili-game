@@ -1,0 +1,20 @@
+commit e895ce1fbb2a75c59da5d46218e2a7428071c4d6
+Author: boris <scipiobb2@gmail.com>
+Date:   Sun Dec 20 19:00:02 2026 -0500
+
+    Fix the second follow-up's three findings
+    
+    Switching the sight during a playback changes only the drawing again;
+    copying the core's map there showed a pass's later tiles early. The
+    Python check now reads each library's map from outside after the start,
+    every move or bump and every reach change, in place of copies the
+    library made itself. The refused-lamp test checks which size is marked.
+    387 tests; each check seen to fail on its planted break.
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+ game/hero_library/hero_body.py                 |  9 -----
+ game/src/views/game_root.gd                    |  7 +++-
+ game/tests/integration/test_game_root_scene.gd | 11 ++++++
+ game/tests/regression/test_hero_library.py     | 48 +++++++++++++++++++-------
+ 4 files changed, 52 insertions(+), 23 deletions(-)

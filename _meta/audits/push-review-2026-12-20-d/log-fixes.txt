@@ -1,0 +1,35 @@
+commit d730846ce5fbbdf1bcfc9dd4ad9ef2a1033bc096
+Author: boris <scipiobb2@gmail.com>
+Date:   Sun Dec 20 18:49:50 2026 -0500
+
+    Fix push review 2026-12-20-d's findings
+    
+    Esc now ends the Go in the core, so a new lamp size reaches the hero;
+    a refused reach is reported, not drawn. The Test tab's new mazes keep
+    the reach (one header method). Python refuses a negative reach. The
+    driver parse check fails on a crash or any script error. Save as new
+    cancels a name being typed in the top bar.
+    
+    Tests: the Python check compares each library's whole map; chalk cases
+    with a detour and with no route; a known long way against an unknown
+    shortcut; the header's reach and keys checked against chosen values; a
+    tile stays dark until its step plays; move, map_grew, goal_reached in
+    order; typed lists. 387 tests; each new test seen to fail on its break.
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+ game/hero_library/hero_body.py                     |  9 ++++
+ game/run_tests.sh                                  | 10 +++--
+ game/src/entities/run_event.gd                     |  2 +-
+ game/src/logic/manual_play.gd                      |  3 ++
+ game/src/views/game_root.gd                        | 47 +++++++++++++--------
+ game/src/views/ui/editor/editor_screen.gd          |  9 +++-
+ game/tests/integration/test_editor_screen.gd       | 26 ++++++++++++
+ game/tests/integration/test_game_root_scene.gd     | 49 ++++++++++++++++++++--
+ .../tests/regression/golden/hero_library_runs.json | 47 +++++++++++++++++++++
+ game/tests/regression/hero_library/cases.json      | 28 +++++++++++++
+ game/tests/regression/test_hero_library.py         | 37 +++++++++++++++-
+ game/tests/regression/test_hero_library_runs.gd    |  2 +-
+ game/tests/unit/test_exit_known.gd                 | 20 ++++++++-
+ game/tests/unit/test_hero_map.gd                   | 23 ++++++++--
+ 14 files changed, 278 insertions(+), 34 deletions(-)

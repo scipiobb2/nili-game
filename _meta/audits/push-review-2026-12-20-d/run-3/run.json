@@ -1,0 +1,73 @@
+{
+  "author": "claude",
+  "automatic_memory": false,
+  "caller_session_id": "3b316a9d-e72e-4b9d-b368-05e6a63f3c52",
+  "caller_session_ledger": "/tmp/claude-1000/-home-boris--claude-spares-spare-UHrHbN/3b316a9d-e72e-4b9d-b368-05e6a63f3c52/scratchpad/session-ledger.json",
+  "cwd": "/home/boris/claude_projects/Nili game",
+  "desktop": {
+    "cwd": "/home/boris/claude_projects/Nili game",
+    "delivery_mode": "open",
+    "delivery_status": "open-requested",
+    "error": null,
+    "session_id": "01a295e2-9de1-77c1-bb13-a8ca0b8f65b0",
+    "target": "codex",
+    "uri": "codex://threads/01a295e2-9de1-77c1-bb13-a8ca0b8f65b0",
+    "visibility": "not-verified"
+  },
+  "effort_verification": "Native startup header",
+  "elapsed_seconds": 68.67,
+  "executable": "/usr/lib/chatgpt/resources/codex",
+  "exit_code": 0,
+  "files": [
+    {
+      "path": "_meta/audits/push-review-2026-12-20-d/diff-fixes-2.patch",
+      "sha256": "fb367adeae976c0f6d4658b86936e724d4e8d4446e0473bc4e69f82d96171cc3"
+    },
+    {
+      "path": "_meta/audits/push-review-2026-12-20-d/log-fixes-2.txt",
+      "sha256": "1c5e849a7c5b63f7917e88b56b5788dff8d03e8104b59ffd8d2945c0a3e716c7"
+    },
+    {
+      "path": "/home/boris/claude_projects/Agent compatibility/_meta/evidence/codex-judge-legion-v-2026-12-19/approval.json",
+      "sha256": "e705f010f86125cdd979942dab8962d019627799ba151d0cc995997a65610341"
+    }
+  ],
+  "files_read": [
+    "/home/boris/claude_projects/Nili game/_meta/audits/push-review-2026-12-20-d/diff-fixes-2.patch",
+    "/home/boris/claude_projects/Nili game/_meta/audits/push-review-2026-12-20-d/log-fixes-2.txt"
+  ],
+  "files_required": [
+    "/home/boris/claude_projects/Nili game/_meta/audits/push-review-2026-12-20-d/diff-fixes-2.patch",
+    "/home/boris/claude_projects/Nili game/_meta/audits/push-review-2026-12-20-d/log-fixes-2.txt"
+  ],
+  "finished_at": "2026-12-20T23:57:35.020887+00:00",
+  "judge_policy": {
+    "approval": {
+      "path": "/home/boris/claude_projects/Agent compatibility/_meta/evidence/codex-judge-legion-v-2026-12-19/approval.json",
+      "sha256": "e705f010f86125cdd979942dab8962d019627799ba151d0cc995997a65610341"
+    },
+    "mode": "guarded_read_only",
+    "project_root": "/home/boris/claude_projects/Nili game",
+    "strict_tool_exclusion_verified": false
+  },
+  "kind": "acceptance",
+  "launch": 3,
+  "level": null,
+  "native_session_persistence": true,
+  "replacements": [],
+  "reported_effort": "high",
+  "reported_model": "gpt-6.3-astra",
+  "requested_effort": "high",
+  "requested_max_turns": null,
+  "requested_model": "gpt-6.3-astra",
+  "review_eligible": true,
+  "session_grant": null,
+  "session_id": "01a295e2-9de1-77c1-bb13-a8ca0b8f65b0",
+  "session_launch": 8,
+  "session_launch_ceiling": 25,
+  "started_at": "2026-12-20T23:56:26.353781+00:00",
+  "status": "completed",
+  "target": "codex",
+  "timeout_seconds": 900,
+  "version": "codex-cli 0.179.0-alpha.5.1"
+}

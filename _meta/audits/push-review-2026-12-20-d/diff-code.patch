@@ -1,0 +1,1259 @@
+diff --git a/game/hero_library/child.py b/game/hero_library/child.py
+index f59ef18..f912592 100644
+--- a/game/hero_library/child.py
++++ b/game/hero_library/child.py
+@@ -10,6 +10,10 @@
+ # - times_here(): visits to this tile
+ # - exit_way(): the way to the exit
+ #   next to me, or None
++# - exit_on_my_map(): has my lamp
++#   shown me the exit?
++# - way_to_the_exit(): the first step
++#   of the shortest way I know, or None
+ # - ahead(), left(), right(): ways as
+ #   I face; is_wall(way); face(way)
+ # - back(): the way it came from
+@@ -64,6 +68,11 @@ class Hero(Givens):
+             return False
+         return self.exit_way() is not None
+ 
++    def exit_known(self):
++        if self.at_goal():
++            return False
++        return self.exit_on_my_map()
++
+     def take_that_way(self):
+         if self.count_ways_on() == 1:
+             self.move(self.one_way_on())
+@@ -88,6 +97,10 @@ class Hero(Givens):
+         if self.exit_way() is not None:
+             self.move(self.exit_way())
+ 
++    def head_for_exit(self):
++        if self.way_to_the_exit() is not None:
++            self.move(self.way_to_the_exit())
++
+     def pick_a_way(self):
+         way = self.any_way_on()
+         if way is not None:
+diff --git a/game/hero_library/child_givens.py b/game/hero_library/child_givens.py
+index 94211b9..e6c6289 100644
+--- a/game/hero_library/child_givens.py
++++ b/game/hero_library/child_givens.py
+@@ -53,3 +53,21 @@ class Givens(FullHero):
+         if len(ways) == 1:
+             return ways[0]
+         return ways[self.roll(len(ways))]
++
++    def exit_on_my_map(self) -> bool:
++        """Whether the hero's lamp has shown it the exit (block 4.33)."""
++        return "exit" in self.knows().values()
++
++    def way_to_the_exit(self) -> Way | None:
++        """The first step of the shortest way the hero knows to the exit, the first of
++        equally short ways in DIRECTIONS; None when it knows no way there (block 4.33).
++        """
++        steps = self.steps_to_exit()
++        x, y = self.where()
++        best: Way | None = None
++        for way in self.DIRECTIONS:
++            there = (x + way[0], y + way[1])
++            best_steps = None if best is None else steps[(x + best[0], y + best[1])]
++            if there in steps and (best_steps is None or steps[there] < best_steps):
++                best = way
++        return best
+diff --git a/game/hero_library/full.py b/game/hero_library/full.py
+index 1b0a090..b20e87b 100644
+--- a/game/hero_library/full.py
++++ b/game/hero_library/full.py
+@@ -4,8 +4,11 @@
+ # is_open, is_exit, is_chalked,
+ # back, move, chalk, at_goal, stuck,
+ # roll (the dice: 0 up to sides - 1),
+-# times_here (the crumbs), facing
+-# and face (turn to a way).
++# times_here (the crumbs), facing,
++# face (turn to a way), where (my
++# tile), knows (my map: tile to
++# "floor", "wall" or "exit") and
++# is_chalked_tile.
+ from hero_body import HeroBody
+ 
+ 
+@@ -81,6 +84,37 @@ class Hero(HeroBody):
+             return False
+         return any(self.is_exit(way) for way in self.DIRECTIONS)
+ 
++    def exit_known(self):
++        # My lamp has shown me the exit.
++        if self.at_goal():
++            return False
++        return "exit" in self.knows().values()
++
++    def steps_to_exit(self):
++        # Steps to the exit from each tile
++        # I know is open, counted back from
++        # the exit. Chalk is a wall.
++        known = self.knows()
++        steps = {}
++        frontier = []
++        for tile, kind in known.items():
++            if kind == "exit":
++                steps[tile] = 0
++                frontier.append(tile)
++        while frontier:
++            tile = frontier.pop(0)
++            for way in self.DIRECTIONS:
++                there = (tile[0] + way[0],
++                         tile[1] + way[1])
++                if (there not in steps
++                        and known.get(there)
++                        in ("floor", "exit")
++                        and not self.is_chalked_tile(
++                            there)):
++                    steps[there] = steps[tile] + 1
++                    frontier.append(there)
++        return steps
++
+     def been_here(self):
+         # This visit is one; before makes two.
+         if self.at_goal():
+@@ -114,6 +148,22 @@ class Hero(HeroBody):
+                 self.move(way)
+                 return
+ 
++    def head_for_exit(self):
++        # One step on the shortest way I
++        # know; the first of equal ones.
++        steps = self.steps_to_exit()
++        here = self.where()
++        best = None
++        for way in self.DIRECTIONS:
++            there = (here[0] + way[0],
++                     here[1] + way[1])
++            if there in steps and (
++                    best is None
++                    or steps[there] < steps[best[1]]):
++                best = (way, there)
++        if best is not None:
++            self.move(best[0])
++
+     def pick_a_way(self):
+         ways = self.ways_on()
+         if len(ways) == 1:
+diff --git a/game/hero_library/hero_body.py b/game/hero_library/hero_body.py
+index 4223e6e..99096fe 100644
+--- a/game/hero_library/hero_body.py
++++ b/game/hero_library/hero_body.py
+@@ -85,11 +85,45 @@ class Maze:
+                     goal = (x, y)
+         return cls(len(rows[0]), len(rows), walls, goal), start
+ 
++    def is_inside(self, tile: Tile) -> bool:
++        """Whether `tile` is inside the grid."""
++        x, y = tile
++        return 0 <= x < self.width and 0 <= y < self.height
++
+     def is_open(self, tile: Tile) -> bool:
+         """Whether `tile` is inside the grid and not a wall."""
+-        x, y = tile
+-        inside = 0 <= x < self.width and 0 <= y < self.height
+-        return inside and tile not in self.walls
++        return self.is_inside(tile) and tile not in self.walls
++
++    def kind_of(self, tile: Tile) -> str:
++        """What a tile is, as the hero's map names it: "wall", "exit" or "floor"."""
++        if tile in self.walls:
++            return "wall"
++        return "exit" if tile == self.goal else "floor"
++
++    def lit_from(self, tile: Tile, reach: int) -> set[Tile]:
++        """What a lamp at `tile` lights, as the game's `Lamp` does: every open tile within
++        `reach` steps of walking, and every wall inside the grid touching one, corners
++        included.
++        """
++        walk = {tile: 0}
++        frontier = [tile]
++        while frontier:
++            here = frontier.pop(0)
++            if walk[here] == reach:
++                continue
++            for way in (UP, RIGHT, DOWN, LEFT):
++                there = (here[0] + way[0], here[1] + way[1])
++                if there not in walk and self.is_open(there):
++                    walk[there] = walk[here] + 1
++                    frontier.append(there)
++        lit = set(walk)
++        for x, y in walk:
++            for dx in (-1, 0, 1):
++                for dy in (-1, 0, 1):
++                    side = (x + dx, y + dy)
++                    if self.is_inside(side) and side in self.walls:
++                        lit.add(side)
++        return lit
+ 
+ 
+ class HeroBody:
+@@ -106,12 +140,16 @@ class HeroBody:
+     # The game's order (`RuleRunner.WAY_ORDER`): a roll's number means the same way in both.
+     DIRECTIONS = (UP, RIGHT, DOWN, LEFT)
+ 
+-    def __init__(self, maze: Maze, start: Tile, round_limit: int, seed: int = 0) -> None:
++    def __init__(
++        self, maze: Maze, start: Tile, round_limit: int, seed: int = 0, reach: int = 2
++    ) -> None:
+         """Args:
+         maze: The maze the hero walks.
+         start: Where the hero starts.
+         round_limit: The most rounds a "repeat until stuck" loop runs (`ADR-0024`).
+         seed: The maze's seed, which starts the dice (block 4.22).
++        reach: How many steps of walking the hero's lamp lights (block 4.32); 2 as the
++            game's `ManualPlay.DEFAULT_REACH`.
+         """
+         self.maze = maze
+         self._dice = Dice(seed)
+@@ -128,6 +166,45 @@ class HeroBody:
+         self._changes = 0
+         self._changes_at_round_start = 0
+         self._rounds = 0
++        # The hero's map (block 4.32, ADR-0047): each tile the lamp has lit, and its kind.
++        self.reach = reach
++        self._known: dict[Tile, str] = {}
++        self._light()
++
++    def _light(self) -> None:
++        """The lamp lights from where the hero stands; the tiles it newly shows are one
++        "know" effect, none when nothing is new, as the game's `map_grew` event.
++        """
++        lit = self.maze.lit_from(self.position, self.reach)
++        # By row, then column, as the game's `HeroMap.reads_before`.
++        new = [tile for tile in lit if tile not in self._known]
++        added = sorted(new, key=lambda t: (t[1], t[0]))
++        if not added:
++            return
++        for tile in added:
++            self._known[tile] = self.maze.kind_of(tile)
++        listed = ", ".join(f"({x}, {y}) {self._known[(x, y)]}" for x, y in added)
++        self.effects.append(f"know {listed}")
++
++    def set_reach(self, reach: int) -> None:
++        """Changes the lamp's reach between Gos, then lights from where the hero stands."""
++        if reach == self.reach:
++            return
++        self.reach = reach
++        self.effects.append(f"reach {reach}")
++        self._light()
++
++    def knows(self) -> dict[Tile, str]:
++        """A copy of the hero's map: each known tile and its kind."""
++        return dict(self._known)
++
++    def where(self) -> Tile:
++        """The hero's tile."""
++        return self.position
++
++    def is_chalked_tile(self, tile: Tile) -> bool:
++        """Whether `tile` carries a chalk mark."""
++        return tile in self._marks
+ 
+     def _next(self, way: Way) -> Tile:
+         return (self.position[0] + way[0], self.position[1] + way[1])
+@@ -164,6 +241,7 @@ class HeroBody:
+         self._way_back = (-way[0], -way[1])
+         self._visits[self.position] = self._visits.get(self.position, 0) + 1
+         self.effects.append(f"move {WAY_NAMES[way]} ({self.position[0]}, {self.position[1]})")
++        self._light()
+ 
+     def chalk(self) -> None:
+         """Marks the hero's tile, unless it is marked already or is the goal."""
+diff --git a/game/src/config/maze.tres b/game/src/config/maze.tres
+index 94a1cc6..2c2c3c1 100644
+--- a/game/src/config/maze.tres
++++ b/game/src/config/maze.tres
+@@ -28,4 +28,5 @@ wall_height = 0.45
+ lab_button_visible = true
+ lab_difficulty_step = 10
+ lamp_radii = Array[int]([1, 2, 3, 5])
++start_sight = 1
+ lab_sizes = Array[Vector2i]([Vector2i(6, 4), Vector2i(10, 6), Vector2i(15, 9), Vector2i(21, 12), Vector2i(28, 16), Vector2i(35, 20)])
+diff --git a/game/src/config/maze_config.gd b/game/src/config/maze_config.gd
+index 337467c..67c57ad 100644
+--- a/game/src/config/maze_config.gd
++++ b/game/src/config/maze_config.gd
+@@ -58,6 +58,10 @@ class_name MazeConfig
+ @export var lab_difficulty_step: int = 10
+ ## The lamp sizes `L` steps through, in steps of walking distance (`ADR-0038`).
+ @export var lamp_radii: Array[int] = [1, 2, 3, 5]
++## What the player sees when the game opens, in the order of the lab's Sight row
++## (`MazeLab.SIGHT_ORDER`). The remembered lamp is the normal mode (`ADR-0046`); 0 switches
++## the game back to the full map.
++@export_enum("Full map", "Lamp remembered", "Lamp only") var start_sight: int = 1
+ ## The maze sizes "Smaller" and "Bigger" step through, in cells across and down, from
+ ## smallest to largest. Each keeps roughly the window's shape; the middle three are the E1
+ ## mazes' sizes.
+diff --git a/game/src/entities/card_catalogue.gd b/game/src/entities/card_catalogue.gd
+index b50b825..df282b5 100644
+--- a/game/src/entities/card_catalogue.gd
++++ b/game/src/entities/card_catalogue.gd
+@@ -47,12 +47,15 @@ const SENTENCES := {
+ 	Rule.CONDITION_WALL_LEFT: "A wall, the edge or chalk is on my left.",
+ 	Rule.CONDITION_WALL_RIGHT: "A wall, the edge or chalk is on my right.",
+ 	Rule.CONDITION_BEEN_HERE: "I have stood on this tile before.",
++	Rule.CONDITION_EXIT_KNOWN: "My lamp has shown me the exit: it is on my map.",
+ 	Rule.ACTION_TAKE_THAT_WAY: "Walk the one way on.",
+ 	Rule.ACTION_TURN_BACK: "Walk back the way I came.",
+ 	Rule.ACTION_STEP: "One step the way I face. A wall there makes a bump.",
+ 	Rule.ACTION_TURN_LEFT: "Turn a quarter to the left, without moving.",
+ 	Rule.ACTION_TURN_RIGHT: "Turn a quarter to the right, without moving.",
+ 	Rule.ACTION_STEP_TO_EXIT: "Step onto the exit next to me.",
++	Rule.ACTION_HEAD_FOR_EXIT:
++	"One step towards the exit, the shortest way I know. Chalk counts as a wall.",
+ 	Rule.ACTION_CHALK_HERE: "Mark this tile with chalk. Chalk counts as a wall.",
+ 	Rule.ACTION_PICK_A_WAY: "Walk one of the ways on. With two or more, the dice choose.",
+ 	STRUCTURE_REPEAT: "Run this block's rules a number of times.",
+@@ -63,7 +66,7 @@ const SENTENCES := {
+ const SECTION_SENTENCES := {
+ 	SECTION_AROUND_ME: "What the tiles next to me are like.",
+ 	SECTION_FACING: "What is in front of me, and on my left and right.",
+-	SECTION_MEMORY: "Where I have been before.",
++	SECTION_MEMORY: "Where I have been, and what my lamp has shown me.",
+ 	SECTION_MOVE: "Ways to walk and turn.",
+ 	SECTION_MARKS: "Chalk I leave behind.",
+ 	SECTION_CHANCE: "Let the dice choose.",
+@@ -95,12 +98,14 @@ const CARDS := [
+ 	[Rule.CONDITION_WALL_LEFT, Card.ROLE_WHEN, SECTION_FACING, "wall on my left"],
+ 	[Rule.CONDITION_WALL_RIGHT, Card.ROLE_WHEN, SECTION_FACING, "wall on my right"],
+ 	[Rule.CONDITION_BEEN_HERE, Card.ROLE_WHEN, SECTION_MEMORY, "been here"],
++	[Rule.CONDITION_EXIT_KNOWN, Card.ROLE_WHEN, SECTION_MEMORY, "exit known"],
+ 	[Rule.ACTION_TAKE_THAT_WAY, Card.ROLE_DO, SECTION_MOVE, "take it"],
+ 	[Rule.ACTION_TURN_BACK, Card.ROLE_DO, SECTION_MOVE, "turn back"],
+ 	[Rule.ACTION_STEP, Card.ROLE_DO, SECTION_MOVE, "step"],
+ 	[Rule.ACTION_TURN_LEFT, Card.ROLE_DO, SECTION_MOVE, "turn left"],
+ 	[Rule.ACTION_TURN_RIGHT, Card.ROLE_DO, SECTION_MOVE, "turn right"],
+ 	[Rule.ACTION_STEP_TO_EXIT, Card.ROLE_DO, SECTION_MOVE, "step to the exit"],
++	[Rule.ACTION_HEAD_FOR_EXIT, Card.ROLE_DO, SECTION_MOVE, "head for the exit"],
+ 	[Rule.ACTION_CHALK_HERE, Card.ROLE_DO, SECTION_MARKS, "chalk it"],
+ 	[Rule.ACTION_PICK_A_WAY, Card.ROLE_DO, SECTION_CHANCE, "pick a way"],
+ 	[STRUCTURE_REPEAT, Card.ROLE_STRUCTURE, SECTION_LOOPS, "repeat"],
+diff --git a/game/src/entities/hero_map.gd b/game/src/entities/hero_map.gd
+new file mode 100644
+index 0000000..ca1934a
+--- /dev/null
++++ b/game/src/entities/hero_map.gd
+@@ -0,0 +1,89 @@
++extends RefCounted
++class_name HeroMap
++## The hero's map (block 4.32, `ADR-0047`): every tile its lamp has lit on this run, and what
++## each is. What the lamp has shown is what the hero knows; the remembered lamp on screen
++## draws it. The core keeps it beside the breadcrumbs; it grows only through `ManualPlay`'s
++## map events, so a run and its replay know the same tiles (core-rule 9).
++
++const KIND_FLOOR := "floor"
++const KIND_WALL := "wall"
++const KIND_EXIT := "exit"
++## What `exit_tile` gives when the exit is not known: outside every maze.
++const NO_EXIT := Vector2i(-1, -1)
++
++## Each known tile (`Vector2i`) and its kind.
++var _known := {}
++
++
++## Adds the lit tiles the map did not know yet.
++##
++## Args:
++##     world: The maze, to say what each tile is.
++##     lit: The lit tiles, as keys (`Lamp.lit_tiles`).
++## Returns:
++##     The tiles newly known, sorted by row, then column, so the order is the same on every
++##     run.
++func learn(world: GridWorld, lit: Dictionary) -> Array[Vector2i]:
++	var added: Array[Vector2i] = []
++	for tile in lit:
++		if _known.has(tile):
++			continue
++		_known[tile] = _kind_in(world, tile)
++		added.append(tile)
++	added.sort_custom(HeroMap.reads_before)
++	return added
++
++
++## Whether the hero knows `tile`.
++func knows(tile: Vector2i) -> bool:
++	return _known.has(tile)
++
++
++## Whether the exit is on the map ("the exit is known", block 4.33).
++func knows_exit() -> bool:
++	return exit_tile() != NO_EXIT
++
++
++## The exit's tile when the map knows it, else `NO_EXIT`.
++func exit_tile() -> Vector2i:
++	for tile in _known:
++		if _known[tile] == KIND_EXIT:
++			return tile
++	return NO_EXIT
++
++
++## Whether `tile` is known and the hero could stand on it: floor or the exit.
++func is_known_open(tile: Vector2i) -> bool:
++	var kind: String = _known.get(tile, "")
++	return kind == KIND_FLOOR or kind == KIND_EXIT
++
++
++## What `tile` is, or "" when the hero does not know it.
++func kind_of(tile: Vector2i) -> String:
++	return _known.get(tile, "")
++
++
++## A copy of every known tile and its kind, so a caller cannot change the map.
++func get_known() -> Dictionary:
++	return _known.duplicate()
++
++
++func size() -> int:
++	return _known.size()
++
++
++func clear() -> void:
++	_known.clear()
++
++
++## The reading order of tiles: by row, then by column.
++static func reads_before(a: Vector2i, b: Vector2i) -> bool:
++	return a.y < b.y or (a.y == b.y and a.x < b.x)
++
++
++static func _kind_in(world: GridWorld, tile: Vector2i) -> String:
++	if world.is_wall(tile):
++		return KIND_WALL
++	if world.is_goal(GridPos.new(tile.x, tile.y)):
++		return KIND_EXIT
++	return KIND_FLOOR
+diff --git a/game/src/entities/hero_map.gd.uid b/game/src/entities/hero_map.gd.uid
+new file mode 100644
+index 0000000..d94e2d7
+--- /dev/null
++++ b/game/src/entities/hero_map.gd.uid
+@@ -0,0 +1 @@
++uid://bwjjvmn2ohup0
+diff --git a/game/src/entities/rule.gd b/game/src/entities/rule.gd
+index 53a5888..69222f6 100644
+--- a/game/src/entities/rule.gd
++++ b/game/src/entities/rule.gd
+@@ -2,7 +2,8 @@ extends RefCounted
+ class_name Rule
+ ## One reflex rule: "if <condition>: <action>", switched on or off. The hero runs its rules
+ ## each step, top to bottom (`RuleRunner`). Conditions sense only the tiles next to the
+-## hero (`ADR-0011`) and the tile it came from (`ADR-0030`).
++## hero (`ADR-0011`) and the tile it came from (`ADR-0030`); the map cards read what the
++## hero's lamp has shown (`ADR-0047`).
+ 
+ const CONDITION_ONE_WAY_ON := "only_one_way_on"
+ const CONDITION_DEAD_END := "dead_end"
+@@ -18,6 +19,8 @@ const CONDITION_EXIT_NEXT_TO_ME := "exit_next_to_me"
+ const CONDITION_WALL_AHEAD := "wall_ahead"
+ const CONDITION_WALL_LEFT := "wall_left"
+ const CONDITION_WALL_RIGHT := "wall_right"
++## The exit is on the hero's map: its lamp has shown it (block 4.33, `ADR-0047`).
++const CONDITION_EXIT_KNOWN := "exit_known"
+ const CONDITIONS: Array[String] = [
+ 	CONDITION_ONE_WAY_ON,
+ 	CONDITION_DEAD_END,
+@@ -28,6 +31,7 @@ const CONDITIONS: Array[String] = [
+ 	CONDITION_WALL_AHEAD,
+ 	CONDITION_WALL_LEFT,
+ 	CONDITION_WALL_RIGHT,
++	CONDITION_EXIT_KNOWN,
+ ]
+ 
+ const ACTION_TAKE_THAT_WAY := "take_that_way"
+@@ -42,6 +46,8 @@ const ACTION_STEP_TO_EXIT := "step_to_exit"
+ const ACTION_STEP := "step"
+ const ACTION_TURN_LEFT := "turn_left"
+ const ACTION_TURN_RIGHT := "turn_right"
++## One step along the shortest way to the exit over known tiles (block 4.33).
++const ACTION_HEAD_FOR_EXIT := "head_for_exit"
+ const ACTIONS: Array[String] = [
+ 	ACTION_TAKE_THAT_WAY,
+ 	ACTION_TURN_BACK,
+@@ -51,6 +57,7 @@ const ACTIONS: Array[String] = [
+ 	ACTION_STEP,
+ 	ACTION_TURN_LEFT,
+ 	ACTION_TURN_RIGHT,
++	ACTION_HEAD_FOR_EXIT,
+ ]
+ ## An empty half: a rule started from one card, the other half still to choose
+ ## (`ADR-0041`). It is drawn as a dashed "?" and never runs.
+@@ -58,7 +65,12 @@ const EMPTY := ""
+ 
+ ## Actions that move the hero; a move ends the step.
+ const MOVING_ACTIONS: Array[String] = [
+-	ACTION_TAKE_THAT_WAY, ACTION_TURN_BACK, ACTION_PICK_A_WAY, ACTION_STEP_TO_EXIT, ACTION_STEP
++	ACTION_TAKE_THAT_WAY,
++	ACTION_TURN_BACK,
++	ACTION_PICK_A_WAY,
++	ACTION_STEP_TO_EXIT,
++	ACTION_STEP,
++	ACTION_HEAD_FOR_EXIT,
+ ]
+ ## Actions that turn the hero without moving it (block 4.25).
+ const TURNING_ACTIONS: Array[String] = [ACTION_TURN_LEFT, ACTION_TURN_RIGHT]
+diff --git a/game/src/entities/run_event.gd b/game/src/entities/run_event.gd
+index 5bc2f15..ec40546 100644
+--- a/game/src/entities/run_event.gd
++++ b/game/src/entities/run_event.gd
+@@ -31,6 +31,17 @@ const KIND_LOOP_LIMIT_REACHED := "loop_limit_reached"
+ const KIND_WAY_PICKED := "way_picked"
+ ## A rule turned the hero a quarter turn without moving it (block 4.25).
+ const KIND_TURNED := "turned"
++## The hero's map learned tiles (block 4.32, `ADR-0047`): why, and each new tile with its
++## kind. Stays in the core's stream and the run logs; telemetry does not send it.
++const KIND_MAP_GREW := "map_grew"
++## The lamp's reach changed between Gos (block 4.32). Stays in the core's stream and the
++## run logs.
++const KIND_REACH_CHANGED := "reach_changed"
++
++## Why the map grew: the run's start, a move that landed, a larger reach.
++const MAP_CAUSE_START := "start"
++const MAP_CAUSE_MOVE := "move"
++const MAP_CAUSE_REACH := "reach"
+ 
+ const SOURCE_MANUAL := "manual"
+ const SOURCE_AUTO := "auto"
+@@ -166,6 +177,26 @@ static func turned(rule_number: int, action: String, facing: Vector2i) -> RunEve
+ 	)
+ 
+ 
++## Builds the event of the map learning tiles.
++##
++## Args:
++##     cause: `MAP_CAUSE_START`, `MAP_CAUSE_MOVE` or `MAP_CAUSE_REACH`.
++##     tiles: The tiles newly known, in `HeroMap.reads_before` order.
++##     kinds: The map's kinds by tile (`HeroMap.get_known`), to name what each is.
++## Returns:
++##     A `map_grew` event listing each tile as x, y and kind.
++static func map_grew(cause: String, tiles: Array[Vector2i], kinds: Dictionary) -> RunEvent:
++	var listed := []
++	for tile in tiles:
++		listed.append({"x": tile.x, "y": tile.y, "kind": kinds[tile]})
++	return RunEvent.new(KIND_MAP_GREW, {"cause": cause, "tiles": listed})
++
++
++## The lamp's reach is `reach` steps of walking from now on (block 4.32).
++static func reach_changed(reach: int) -> RunEvent:
++	return RunEvent.new(KIND_REACH_CHANGED, {"reach": reach})
++
++
+ static func loop_limit_reached(rounds: int) -> RunEvent:
+ 	return RunEvent.new(KIND_LOOP_LIMIT_REACHED, {"rounds": rounds})
+ 
+diff --git a/game/src/entities/surroundings.gd b/game/src/entities/surroundings.gd
+index 96c07eb..b378e89 100644
+--- a/game/src/entities/surroundings.gd
++++ b/game/src/entities/surroundings.gd
+@@ -2,8 +2,8 @@ extends RefCounted
+ class_name Surroundings
+ ## What the hero's rules can sense where it stands (`ADR-0011`, `ADR-0030`): the level, the
+ ## chalk, the hero's tile, the way back, the breadcrumbs (block 4.23) and the way it faces
+-## (block 4.25). One value, so a new sense adds a field here instead of a parameter on
+-## every check of `RuleRunner`. Set once in `_init`.
++## (block 4.25), and the hero's map (block 4.33). One value, so a new sense adds a field
++## here instead of a parameter on every check of `RuleRunner`. Set once in `_init`.
+ 
+ var world: GridWorld
+ var chalk: Chalk
+@@ -14,6 +14,9 @@ var way_back: Vector2i
+ var crumbs: Crumbs
+ ## The way the hero faces; `Vector2i.ZERO` for none.
+ var facing: Vector2i
++## What the hero's lamp has shown (`ADR-0047`); none means it knows nothing far away. Read
++## only: the rules never change it.
++var hero_map: HeroMap
+ 
+ 
+ func _init(
+@@ -22,7 +25,8 @@ func _init(
+ 	here_position: GridPos,
+ 	here_way_back: Vector2i = Vector2i.ZERO,
+ 	here_crumbs: Crumbs = null,
+-	here_facing: Vector2i = Vector2i.ZERO
++	here_facing: Vector2i = Vector2i.ZERO,
++	here_map: HeroMap = null
+ ) -> void:
+ 	world = here_world
+ 	chalk = here_chalk
+@@ -30,6 +34,7 @@ func _init(
+ 	way_back = here_way_back
+ 	crumbs = here_crumbs
+ 	facing = here_facing
++	hero_map = here_map
+ 
+ 
+ ## The hero's tile as a vector.
+diff --git a/game/src/logic/manual_play.gd b/game/src/logic/manual_play.gd
+index 5a27ab1..239d735 100644
+--- a/game/src/logic/manual_play.gd
++++ b/game/src/logic/manual_play.gd
+@@ -52,13 +52,24 @@ var _round_limit := 0
+ ## so "Play again" makes the same picks (core-rule 9, block 4.22).
+ var _random_seed := 0
+ var _dice := Dice.new(0)
++## The lamp's reach when the caller names none: the maze lab's starting lamp size (2 in
++## `config/maze.tres`, `lamp_radii`). The game passes the lab's size; tests may rely on this.
++const DEFAULT_REACH := 2
++## The hero's map (block 4.32, `ADR-0047`): what its lamp has lit this run. The lamp's reach
++## is part of the run; it changes only between Gos.
++var _reach := DEFAULT_REACH
++var _lamp := Lamp.new(DEFAULT_REACH)
++var _map := HeroMap.new()
+ 
+ 
+-func _init(world: GridWorld, movement_service: MovementService):
++func _init(world: GridWorld, movement_service: MovementService, reach: int = DEFAULT_REACH):
+ 	assert(world != null, "ManualPlay requires a world")
+ 	assert(movement_service != null, "ManualPlay requires a movement_service")
++	assert(reach >= 0, "A lamp's reach is at least 0")
+ 	_world = world
+ 	_movement_service = movement_service
++	_reach = reach
++	_lamp = Lamp.new(reach)
+ 	_start_position = GridPos.new(world.start.x, world.start.y)
+ 	_current_position = GridPos.new(_start_position.x, _start_position.y)
+ 	assert(
+@@ -242,7 +253,7 @@ func _run_pass(block: RuleBlock) -> int:
+ 
+ ## What the rules can sense where the hero stands now.
+ func _here() -> Surroundings:
+-	return Surroundings.new(_world, _chalk, _current_position, _way_back, _crumbs, _facing)
++	return Surroundings.new(_world, _chalk, _current_position, _way_back, _crumbs, _facing, _map)
+ 
+ 
+ ## The facing at the start (`ADR-0042`): the first open way from the start in
+@@ -318,11 +329,53 @@ func _apply_move(direction: Vector2i, rule_number: int) -> MoveResult:
+ 		_current_position = GridPos.new(result.destination.x, result.destination.y)
+ 		_way_back = -direction
+ 		_crumbs.drop(Vector2i(_current_position.x, _current_position.y))
++		# The lamp lights from the new tile before the goal is announced, so a replay shows
++		# the exit known when the hero stands on it.
++		_light(RunEvent.MAP_CAUSE_MOVE)
+ 		if is_at_goal():
+ 			_events.append(RunEvent.goal_reached(_moves_in_run))
+ 	return result
+ 
+ 
++## Changes the lamp's reach (block 4.32): only between Gos, so a run and its replay light the
++## same tiles at the same moment (core-rule 9). A new reach is a `reach_changed` event, then
++## the lamp lights from where the hero stands. A smaller reach forgets nothing.
++##
++## Args:
++##     reach: Steps of walking the lamp lights, at least 0.
++## Returns:
++##     False while a Go is running, and nothing changes; true otherwise.
++func set_reach(reach: int) -> bool:
++	assert(reach >= 0, "A lamp's reach is at least 0")
++	if _go_running:
++		return false
++	if reach == _reach:
++		return true
++	_reach = reach
++	_lamp = Lamp.new(reach)
++	_events.append(RunEvent.reach_changed(reach))
++	_light(RunEvent.MAP_CAUSE_REACH)
++	return true
++
++
++func get_reach() -> int:
++	return _reach
++
++
++## A copy of the hero's map: each known tile (`Vector2i`) and its kind (`HeroMap`).
++func get_known() -> Dictionary:
++	return _map.get_known()
++
++
++## The lamp lights from where the hero stands; the tiles it newly shows become one
++## `map_grew` event, none when nothing is new.
++func _light(cause: String) -> void:
++	var here := Vector2i(_current_position.x, _current_position.y)
++	var added := _map.learn(_world, _lamp.lit_tiles(_world, here))
++	if not added.is_empty():
++		_events.append(RunEvent.map_grew(cause, added, _map.get_known()))
++
++
+ ## Puts the hero back on the start tile and begins a new run in the event stream.
+ func reset() -> void:
+ 	_current_position = GridPos.new(_start_position.x, _start_position.y)
+@@ -360,3 +413,6 @@ func _start_run(entry: String) -> void:
+ 	_crumbs.clear()
+ 	_crumbs.drop(Vector2i(_current_position.x, _current_position.y))
+ 	_events.append(RunEvent.run_started(_world, entry))
++	# A new run starts an empty map, lit from the start with the reach in use.
++	_map.clear()
++	_light(RunEvent.MAP_CAUSE_START)
+diff --git a/game/src/logic/program_editor.gd b/game/src/logic/program_editor.gd
+index daf9417..a02dfc3 100644
+--- a/game/src/logic/program_editor.gd
++++ b/game/src/logic/program_editor.gd
+@@ -11,6 +11,8 @@ class_name ProgramEditor
+ 
+ ## Emitted after every edit that changed the program, undo and a load included.
+ signal program_changed
++## Emitted when another program replaces this one as a whole: a load or an undo.
++signal program_replaced
+ 
+ const SELECT_NONE := "none"
+ const SELECT_WHEN := "when"
+@@ -267,6 +269,7 @@ func load_program(loaded: RuleBook) -> bool:
+ 	if changed:
+ 		let_go()
+ 		_note = LOADED_NOTE
++		program_replaced.emit()
+ 	return changed
+ 
+ 
+@@ -283,6 +286,7 @@ func undo() -> bool:
+ 		return false
+ 	_book.restore(_history.undo())
+ 	let_go()
++	program_replaced.emit()
+ 	program_changed.emit()
+ 	return true
+ 
+diff --git a/game/src/logic/rule_runner.gd b/game/src/logic/rule_runner.gd
+index f6398f5..902604e 100644
+--- a/game/src/logic/rule_runner.gd
++++ b/game/src/logic/rule_runner.gd
+@@ -42,6 +42,8 @@ func holds(rule: Rule, here: Surroundings) -> bool:
+ 			return here.is_closed(left_of(here.facing))
+ 		Rule.CONDITION_WALL_RIGHT:
+ 			return here.is_closed(right_of(here.facing))
++		Rule.CONDITION_EXIT_KNOWN:
++			return here.hero_map != null and here.hero_map.knows_exit()
+ 		Rule.CONDITION_LEADS_NOWHERE:
+ 			var unchalked := 0
+ 			for direction in WAY_ORDER:
+@@ -73,9 +75,48 @@ func move_for(rule: Rule, here: Surroundings) -> Vector2i:
+ 			return exit_way(here.world, tile)
+ 		Rule.ACTION_STEP:
+ 			return here.facing
++		Rule.ACTION_HEAD_FOR_EXIT:
++			return way_to_exit(here)
+ 	return Vector2i.ZERO
+ 
+ 
++## "Head for the exit" (block 4.33): the first step of the shortest way to the exit over
++## tiles the hero's map knows to be open. Chalk is a wall, as for every sense (`ADR-0042`);
++## the way back is allowed, since a plan ignores it; equally short ways go in `WAY_ORDER`.
++##
++## Args:
++##     here: Where the hero stands, with its map.
++## Returns:
++##     The way to step, or `Vector2i.ZERO` when the exit is not known or no known way
++##     reaches it.
++func way_to_exit(here: Surroundings) -> Vector2i:
++	if here.hero_map == null or not here.hero_map.knows_exit():
++		return Vector2i.ZERO
++	# Steps to the exit from every known open tile, counted back from the exit.
++	var exit := here.hero_map.exit_tile()
++	var steps := {exit: 0}
++	var frontier: Array[Vector2i] = [exit]
++	while not frontier.is_empty():
++		var tile: Vector2i = frontier.pop_front()
++		for direction in WAY_ORDER:
++			var next: Vector2i = tile + direction
++			if (
++				not steps.has(next)
++				and here.hero_map.is_known_open(next)
++				and not here.chalk.is_marked(next)
++			):
++				steps[next] = steps[tile] + 1
++				frontier.append(next)
++	var best := Vector2i.ZERO
++	var best_steps := -1
++	for direction in WAY_ORDER:
++		var next := here.tile() + direction
++		if steps.has(next) and (best_steps < 0 or steps[next] < best_steps):
++			best = direction
++			best_steps = steps[next]
++	return best
++
++
+ ## The way the hero faces after `rule`'s action: a quarter turn for "turn left" or "turn
+ ## right", else the facing as it is.
+ func facing_after(rule: Rule, facing: Vector2i) -> Vector2i:
+diff --git a/game/src/views/game_root.gd b/game/src/views/game_root.gd
+index 0d72f02..5d1337e 100644
+--- a/game/src/views/game_root.gd
++++ b/game/src/views/game_root.gd
+@@ -190,7 +190,8 @@ func _initialize_world(seed_mode: int = SEED_NEW_LEVEL) -> void:
+ 	)
+ 	_world = _level_config.world_for(spec) if spec != null else _level_config.create_world()
+ 	_maze_spec = spec
+-	_manual_play = ManualPlay.new(_world, MovementService.new())
++	# The lamp's size in the lab is the hero's reach (`ADR-0047`).
++	_manual_play = ManualPlay.new(_world, MovementService.new(), _maze_lab.get_lamp_radius())
+ 	_manual_play.set_random_seed(_maze_seed)
+ 	_manual_play.set_rules(_rule_book)
+ 	if program_config == null:
+@@ -203,6 +204,7 @@ func _initialize_world(seed_mode: int = SEED_NEW_LEVEL) -> void:
+ 	_forward_events()
+ 
+ 	_world_view.set_world(_world)
++	_world_view.show_known(_manual_play.get_known())
+ 	if spec != null:
+ 		_maze_lab.show_maze(_world, spec.maze_seed)
+ 	_stop_pass()
+@@ -290,6 +292,8 @@ func _on_move_attempted(direction: Vector2i) -> void:
+ 	var from := _manual_play.get_current_position()
+ 	var result := _manual_play.try_move(direction)
+ 	_forward_events()
++	# A key move is shown at once, so the hero's map is too (`ADR-0047`).
++	_world_view.show_known(_manual_play.get_known())
+ 	# A bump turns the hero too (`ADR-0010`), so the nose follows before either branch.
+ 	_hero_view.set_facing(_manual_play.get_facing())
+ 	_log_strip.add_move(direction, result.is_moved(), 0)
+@@ -363,6 +367,7 @@ func _step_seconds() -> float:
+ ## nothing too, and the hero waits for the player.
+ func _play_pass(events: Array[RunEvent]) -> void:
+ 	_is_playing_pass = true
++	_maze_lab.set_lamp_waiting(true)
+ 	_rule_panel.set_locked(true)
+ 	var generation := _pass_generation
+ 	var changes := 0
+@@ -447,6 +452,14 @@ func _play_pass(events: Array[RunEvent]) -> void:
+ 				)
+ 			RunEvent.KIND_GOAL_REACHED:
+ 				_log_strip.add_goal()
++			RunEvent.KIND_MAP_GREW:
++				# The tiles join the map with the move that found them, not from the end of the
++				# pass (`ADR-0047`, `ADR-0030`). Not a step of its own.
++				var learned: Array[Vector2i] = []
++				for tile in fields["tiles"]:
++					learned.append(Vector2i(tile["x"], tile["y"]))
++				_world_view.learn_tiles(learned)
++				continue
+ 			_:
+ 				continue
+ 		if _step_seconds() > 0.0 and is_inside_tree():
+@@ -465,6 +478,7 @@ func _play_pass(events: Array[RunEvent]) -> void:
+ 	_rule_panel.end_checks()
+ 	_rule_panel.show_pass(0, 0)
+ 	_is_playing_pass = false
++	_maze_lab.set_lamp_waiting(false)
+ 	_rule_panel.set_locked(false)
+ 	if _go_changes == 0:
+ 		_log_strip.mark_last_go_empty()
+@@ -494,6 +508,8 @@ func _play_pass(events: Array[RunEvent]) -> void:
+ func _stop_pass() -> void:
+ 	_pass_generation += 1
+ 	_is_playing_pass = false
++	if _maze_lab != null:
++		_maze_lab.set_lamp_waiting(false)
+ 	_set_queued(0)
+ 	_shown_chalk.clear()
+ 	_world_view.set_chalk(_shown_chalk)
+@@ -541,6 +557,7 @@ func _reset_run() -> void:
+ 	_world_view.clear_crumbs()
+ 	_sync_hero_to_state()
+ 	_world_view.reset_sight()
++	_world_view.show_known(_manual_play.get_known())
+ 
+ 
+ ## The maze lab changed the difficulty: the same seed, made again at the new difficulty.
+@@ -724,6 +741,9 @@ func _log_run(events: Array[RunEvent]) -> void:
+ ## What names the maze of this run in its log.
+ func _run_header() -> Dictionary:
+ 	var header := {"level_id": _level_id(), "maze_seed": _maze_seed}
++	# The lamp's reach at the run's start (block 4.32); later changes are events in the log.
++	if _manual_play != null:
++		header["reach"] = _manual_play.get_reach()
+ 	if _maze_spec != null:
+ 		header["maze_cols"] = _maze_spec.cols
+ 		header["maze_rows"] = _maze_spec.rows
+@@ -1111,7 +1131,9 @@ func _build_maze_lab() -> void:
+ 	_maze_lab.size_changed.connect(_rebuild_maze.unbind(1))
+ 	_maze_lab.new_maze_requested.connect(_new_lab_maze)
+ 	_maze_lab.style_changed.connect(_on_lab_style_changed)
+-	_maze_lab.sight_changed.connect(_world_view.set_sight)
++	_maze_lab.sight_changed.connect(_on_lab_sight_changed)
++	# The game opens in the lab's start sight, the remembered lamp (`ADR-0046`).
++	_world_view.set_sight(_maze_lab.make_sight())
+ 	_maze_lab.view_changed.connect(_on_lab_view_changed)
+ 	_maze_config = config
+ 	# The 3D peek is drawn first in the HUD, under the win screen and every panel; the lab
+@@ -1122,6 +1144,18 @@ func _build_maze_lab() -> void:
+ 	$HUD.add_child(_maze_lab)
+ 
+ 
++## A new sight from the lab. Its mode only changes the drawing; its lamp size is the hero's
++## reach (`ADR-0047`), changed in the core between Gos (the lab waits during a Go).
++func _on_lab_sight_changed(sight: Sight) -> void:
++	_world_view.set_sight(sight)
++	if _manual_play == null:
++		return
++	var reach := _maze_lab.get_lamp_radius()
++	if reach != _manual_play.get_reach() and _manual_play.set_reach(reach):
++		_forward_events()
++		_world_view.show_known(_manual_play.get_known())
++
++
+ func _on_lab_style_changed(style: MazeStyle) -> void:
+ 	_world_view.set_style(style)
+ 	_show_peek_if_open()
+diff --git a/game/src/views/ui/editor/editor_screen.gd b/game/src/views/ui/editor/editor_screen.gd
+index e6f5612..61642f5 100644
+--- a/game/src/views/ui/editor/editor_screen.gd
++++ b/game/src/views/ui/editor/editor_screen.gd
+@@ -181,6 +181,8 @@ func setup(editor: ProgramEditor, library: ProgramLibrary, view: String) -> void
+ 	_library = library
+ 	if not _editor.program_changed.is_connected(_clear_test_results):
+ 		_editor.program_changed.connect(_clear_test_results)
++	if not _editor.program_replaced.is_connected(_cancel_top_naming):
++		_editor.program_replaced.connect(_cancel_top_naming)
+ 	_view = view if _is_screen_view(view) else RuleCard.VIEW_PICTURES
+ 	_refresh()
+ 
+@@ -289,13 +291,19 @@ func is_test_shown() -> bool:
+ func _clear_test_results() -> void:
+ 	_checks.clear()
+ 	_pointer = 0
+-	if _top_naming and _editor.get_book().saved_id != _top_naming_id:
+-		_top_naming = false
+-		_top_note = NAME_CANCELLED_NOTE
++
+ 	if _editor != null and visible:
+ 		_build_program()
+ 
+ 
++## A load or an undo brings in another program as a whole: a name being typed for the old one
++## is dropped, saved or not (follow-up push review, 2026-12-20).
++func _cancel_top_naming() -> void:
++	if _top_naming:
++		_top_naming = false
++		_top_note = NAME_CANCELLED_NOTE
++
++
+ func _on_test_check(rule_number: int, check: String) -> void:
+ 	_checks[rule_number] = check
+ 	if check != RuleCard.CHECK_MISSED:
+diff --git a/game/src/views/ui/editor/test_maze.gd b/game/src/views/ui/editor/test_maze.gd
+index bd06a45..9927201 100644
+--- a/game/src/views/ui/editor/test_maze.gd
++++ b/game/src/views/ui/editor/test_maze.gd
+@@ -180,7 +180,10 @@ func _use(world: GridWorld, seed: int, header: Dictionary = {}) -> void:
+ 	_header = header
+ 	_world = world
+ 	_seed = seed
+-	_play = ManualPlay.new(world, MovementService.new())
++	# The same reach as the maze she came from, so its log header tells the truth (block
++	# 4.32). The tab still draws the full map (`ADR-0046`).
++	var reach := int(header.get("reach", ManualPlay.DEFAULT_REACH))
++	_play = ManualPlay.new(world, MovementService.new(), reach)
+ 	_play.set_random_seed(seed)
+ 	_play.set_round_limit(_round_limit)
+ 	_play.set_rules(_book)
+@@ -313,6 +316,9 @@ func restart() -> void:
+ 	if _play == null:
+ 		return
+ 	_generation += 1
++	# A run that never had a Go has no log; its events go, so the new log opens once.
++	if not _log_started:
++		_play.take_new_events()
+ 	_play.reset()
+ 	_chalk.clear()
+ 	_world_view.set_chalk(_chalk)
+diff --git a/game/src/views/ui/maze_lab.gd b/game/src/views/ui/maze_lab.gd
+index a14a40e..4e25958 100644
+--- a/game/src/views/ui/maze_lab.gd
++++ b/game/src/views/ui/maze_lab.gd
+@@ -59,6 +59,8 @@ var _maze_seed := 0
+ var _style_index := 0
+ var _sight_index := 0
+ var _lamp_index := 1
++## Whether a Go is playing, so the lamp's size waits (block 4.32).
++var _lamp_waiting := false
+ var _view_index := 0
+ var _view_buttons: Array[Button] = []
+ var _compass: ViewCompass
+@@ -74,6 +76,14 @@ var _copy_run_button: Button
+ var _run_id := ""
+ ## Shown in the Run row when this run could not be logged.
+ const NO_LOG_TEXT := "no log"
++## The run before this one (block 4.29b), and whether there was one.
++var _previous_run_label: Label
++var _copy_previous_button: Button
++var _previous_run_id := ""
++var _has_previous := false
++var _has_run := false
++## Shown in the Last run row before a second run has started.
++const NO_PREVIOUS_TEXT := "none yet"
+ var _smaller_button: Button
+ var _bigger_button: Button
+ var _level_size_button: Button
+@@ -94,6 +104,12 @@ func _init(config: MazeConfig, analyzer: MazeAnalyzer):
+ 	_config = config
+ 	_analyzer = analyzer
+ 	_lamp_index = mini(_lamp_index, config.lamp_radii.size() - 1)
++	_sight_index = config.start_sight
++	if _sight_index < 0 or _sight_index >= SIGHT_ORDER.size():
++		push_error(
++			"MazeConfig.start_sight %d is not a Sight row; showing the full map" % _sight_index
++		)
++		_sight_index = 0
+ 	_build()
+ 	_refresh()
+ 
+@@ -255,12 +271,27 @@ func choose_sight(index: int) -> void:
+ 	sight_changed.emit(make_sight())
+ 
+ 
++## A new lamp size, which is the hero's reach too (`ADR-0047`): it waits while a Go plays.
+ func choose_lamp(index: int) -> void:
++	if _lamp_waiting:
++		return
+ 	_lamp_index = posmod(index, _config.lamp_radii.size())
+ 	_refresh()
+ 	sight_changed.emit(make_sight())
+ 
+ 
++## The lamp's size now, in steps of walking: the hero's reach.
++func get_lamp_radius() -> int:
++	return _config.lamp_radii[_lamp_index]
++
++
++## While a Go plays, the lamp sizes and `L` wait (block 4.32): the reach changes only
++## between Gos, so a run and its replay light the same tiles.
++func set_lamp_waiting(waiting: bool) -> void:
++	_lamp_waiting = waiting
++	_refresh()
++
++
+ ## Another angle (`ADR-0039`) or the 3D peek. The compass beside the "Maze lab" button shows
+ ## where the arrow keys go in the Diamond view.
+ func choose_view(index: int) -> void:
+@@ -316,29 +347,58 @@ func handle_key(keycode: int) -> bool:
+ ## the play check.
+ func get_text() -> String:
+ 	return (
+-		"Maze %s\nRun %s\nSize %s\nDifficulty %s\n%s"
+-		% [_seed_label.text, _run_id, _size_label.text, _difficulty_label.text, _measures.text]
++		"Maze %s\nRun %s\nLast run %s\nSize %s\nDifficulty %s\n%s"
++		% [
++			_seed_label.text,
++			_run_id,
++			_previous_run_label.text,
++			_size_label.text,
++			_difficulty_label.text,
++			_measures.text
++		]
+ 	)
+ 
+ 
+-## Shows the short id of the run now playing (block 4.29).
++## Shows the short id of the run now playing (block 4.29), and moves the one before it to
++## the Last run row (block 4.29b).
+ func show_run_id(run_id: String) -> void:
++	if _has_run:
++		_previous_run_id = _run_id
++		_has_previous = true
++	_has_run = true
+ 	_run_id = run_id
+ 	# An empty id means the run has no log: say so, and offer nothing to copy.
+ 	_run_label.text = run_id if run_id != "" else NO_LOG_TEXT
+ 	_copy_run_button.disabled = run_id == ""
++	_previous_run_label.text = (
++		NO_PREVIOUS_TEXT
++		if not _has_previous
++		else (_previous_run_id if _previous_run_id != "" else NO_LOG_TEXT)
++	)
++	_copy_previous_button.disabled = _previous_run_id == ""
+ 
+ 
+ func get_run_id() -> String:
+ 	return _run_id
+ 
+ 
++## The id of the run before this one; empty before a second run, or when it had no log.
++func get_previous_run_id() -> String:
++	return _previous_run_id
++
++
+ ## Puts the run's id on the clipboard, to paste where the run is talked about.
+ func copy_run_id() -> void:
+ 	if _run_id != "":
+ 		DisplayServer.clipboard_set(_run_id)
+ 
+ 
++## Puts the previous run's id on the clipboard.
++func copy_previous_run_id() -> void:
++	if _previous_run_id != "":
++		DisplayServer.clipboard_set(_previous_run_id)
++
++
+ func get_new_maze_button() -> Button:
+ 	return _new_maze_button
+ 
+@@ -401,7 +461,14 @@ func _build() -> void:
+ 	# The run's short id (block 4.29): its log is `user://runs/run-<id>.jsonl`.
+ 	_run_label = _label("")
+ 	_copy_run_button = _button("Copy", copy_run_id)
++	# Nothing to copy until a run shows its id (the play check of 2026-12-20).
++	_copy_run_button.disabled = true
+ 	rows.add_child(_row("Run", [_run_label, _copy_run_button]))
++	# The run before it (block 4.29b): winning moves on to the next maze and a new run.
++	_previous_run_label = _label(NO_PREVIOUS_TEXT)
++	_copy_previous_button = _button("Copy", copy_previous_run_id)
++	_copy_previous_button.disabled = true
++	rows.add_child(_row("Last run", [_previous_run_label, _copy_previous_button]))
+ 
+ 	_size_label = _label("")
+ 	_smaller_button = _button("Smaller", step_size.bind(-1))
+@@ -504,7 +571,9 @@ func _refresh() -> void:
+ 		_mark(_sight_buttons[index], SIGHT_LABELS[index], index == _sight_index)
+ 	for index in _lamp_buttons.size():
+ 		_mark(_lamp_buttons[index], str(_config.lamp_radii[index]), index == _lamp_index)
+-		_lamp_buttons[index].disabled = SIGHT_ORDER[_sight_index] == Sight.Mode.FULL
++		_lamp_buttons[index].disabled = (
++			SIGHT_ORDER[_sight_index] == Sight.Mode.FULL or _lamp_waiting
++		)
+ 	for index in _view_buttons.size():
+ 		_mark(_view_buttons[index], VIEW_LABELS[index], index == _view_index)
+ 		# The bear walks in pixels; a new angle mid-walk would send it to old positions
+diff --git a/game/src/views/ui/rule_card.gd b/game/src/views/ui/rule_card.gd
+index b90906e..4132d17 100644
+--- a/game/src/views/ui/rule_card.gd
++++ b/game/src/views/ui/rule_card.gd
+@@ -51,6 +51,8 @@ const PICTURES := {
+ 	Rule.CONDITION_WALL_AHEAD: [".#.", ".F.", "..."],
+ 	Rule.CONDITION_WALL_LEFT: ["...", "#F.", "..."],
+ 	Rule.CONDITION_WALL_RIGHT: ["...", ".F#", "..."],
++	# The exit two steps off, round a corner: known, not next to me (block 4.33).
++	Rule.CONDITION_EXIT_KNOWN: ["G..", "#H#", "#b#"],
+ }
+ ## The way each facing card's symbol points: ahead is up, as in the pictures.
+ const FACING_SYMBOL_WAYS := {
+@@ -478,6 +480,11 @@ func _draw_symbol(condition: String, rect: Rect2, alpha: float) -> void:
+ 			_cross(Rect2(centre - Vector2(r, r) * 0.5, Vector2(r, r)), Color(CHALK, alpha))
+ 		Rule.CONDITION_EXIT_NEXT_TO_ME:
+ 			_flag(Rect2(centre - Vector2(r, r) * 0.55, Vector2(r, r) * 1.1), alpha)
++		Rule.CONDITION_EXIT_KNOWN:
++			# A flag on a sheet of map: the exit is on my map (block 4.33).
++			var sheet := Rect2(centre - Vector2(r, r) * 0.6, Vector2(r, r) * 1.2)
++			draw_rect(sheet, Color(INK, alpha), false, 2.5)
++			_flag(sheet.grow(-r * 0.2), alpha)
+ 		Rule.CONDITION_WALL_AHEAD, Rule.CONDITION_WALL_LEFT, Rule.CONDITION_WALL_RIGHT:
+ 			# An arrow that way into a wall bar.
+ 			var way: Vector2 = FACING_SYMBOL_WAYS[condition]
+@@ -532,6 +539,18 @@ func _draw_action(action: String, rect: Rect2, alpha: float) -> void:
+ 				4.0
+ 			)
+ 			_flag(Rect2(centre + Vector2(h * 0.1, -h), Vector2(h, h * 1.6)), alpha)
++		Rule.ACTION_HEAD_FOR_EXIT:
++			# A route with a corner, ending in an arrowhead at a flag (block 4.33).
++			var route := PackedVector2Array(
++				[
++					centre + Vector2(-h, h),
++					centre + Vector2(-h, -h * 0.2),
++					centre + Vector2(0, -h * 0.2)
++				]
++			)
++			draw_polyline(route, Color(ARROW, alpha), 4.0)
++			_arrow(route[1], route[2], Color(ARROW, alpha), 4.0)
++			_flag(Rect2(centre + Vector2(h * 0.1, -h), Vector2(h, h * 1.6)), alpha)
+ 		Rule.ACTION_STEP:
+ 			# One short arrow up from a footstep line.
+ 			draw_line(
+diff --git a/game/src/views/world/sight.gd b/game/src/views/world/sight.gd
+index 60f95a6..41558c1 100644
+--- a/game/src/views/world/sight.gd
++++ b/game/src/views/world/sight.gd
+@@ -1,8 +1,8 @@
+ extends RefCounted
+ class_name Sight
+-## What the player sees of the maze (`ADR-0038`, a prototype for the owner): the whole map,
+-## or only what the hero's lamp lights, remembered or not. A view matter only: the hero's
+-## rules and the run do not change with it (core-rule 9).
++## What the player sees of the maze (`ADR-0038`, `ADR-0046`): the whole map, or the lamp,
++## remembered or not. The remembered tiles are the hero's map, kept in the core (`ADR-0047`);
++## the mode only decides what is drawn, never what the hero knows (core-rule 9).
+ 
+ enum Mode {
+ 	## The whole maze, as before (`ADR-0011`).
+@@ -37,18 +37,26 @@ func describe() -> String:
+ 	return "%s, %d" % [MODE_NAMES[mode], _lamp.radius]
+ 
+ 
+-## The lamp is at `tile` now.
++## The lamp is at `tile` now: what it lights is drawn bright. It remembers nothing itself;
++## what stays on the map is the hero's map (`ADR-0047`), given by `learn` and `set_known`.
+ func look_from(world: GridWorld, tile: Vector2i) -> void:
+ 	_lit = _lamp.lit_tiles(world, tile)
+-	for lit_tile in _lit:
+-		_seen[lit_tile] = true
+ 
+ 
+-## Remembers what the lamp lights from a tile the hero walked through, without moving the
+-## lamp there: the lamp moves with the drawing, memory with the walk.
+-func remember_from(world: GridWorld, tile: Vector2i) -> void:
+-	for lit_tile in _lamp.lit_tiles(world, tile):
+-		_seen[lit_tile] = true
++## The hero's map learned these tiles (a `map_grew` event, shown as it plays back).
++func learn(tiles: Array[Vector2i]) -> void:
++	for tile in tiles:
++		_seen[tile] = true
++
++
++## The hero's map as the core holds it now, in place of what was shown.
++##
++## Args:
++##     known: The core's known tiles, as keys (`ManualPlay.get_known`).
++func set_known(known: Dictionary) -> void:
++	_seen = {}
++	for tile in known:
++		_seen[tile] = true
+ 
+ 
+ ## Keeps what an earlier sight on the same run had seen, and its exit reveal, so changing
+diff --git a/game/src/views/world/world_view.gd b/game/src/views/world/world_view.gd
+index 586eef8..28b1996 100644
+--- a/game/src/views/world/world_view.gd
++++ b/game/src/views/world/world_view.gd
+@@ -117,9 +117,10 @@ func _process(_delta: float) -> void:
+ 	_follow_hero()
+ 
+ 
+-## Follows a hero view: the lamp moves with it as it is drawn walking, and every tile it
+-## walks through is remembered at once, however fast the walk is drawn (push review,
+-## 2026-12-19). The scene's caller wires it once.
++## Follows a hero view: the lamp's bright light moves with it as it is drawn walking, and
++## every tile it walks through gets its crumb at once, however fast the walk is drawn (push
++## review, 2026-12-19). What stays on the map is the core's (`learn_tiles`, `show_known`).
++## The scene's caller wires it once.
+ func watch_hero(hero: HeroView) -> void:
+ 	_hero = hero
+ 	hero.tiles_entered.connect(_on_hero_tiles_entered)
+@@ -129,10 +130,19 @@ func _on_hero_tiles_entered(tiles: Array[Vector2i]) -> void:
+ 	for tile in tiles:
+ 		_crumbs[tile] = true
+ 	queue_redraw()
+-	if _world == null or _sight.mode == Sight.Mode.FULL:
+-		return
+-	for tile in tiles:
+-		_sight.remember_from(_world, tile)
++
++
++## The hero's map learned these tiles (a `map_grew` event as it plays back, `ADR-0047`), in
++## every sight mode; the mode decides what is drawn.
++func learn_tiles(tiles: Array[Vector2i]) -> void:
++	_sight.learn(tiles)
++	queue_redraw()
++
++
++## Shows the hero's map as the core holds it now: after a key move, a restart, a new maze or
++## a new reach, when nothing is playing back.
++func show_known(known: Dictionary) -> void:
++	_sight.set_known(known)
+ 	queue_redraw()
+ 
+ 

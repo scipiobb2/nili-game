@@ -1,0 +1,819 @@
+diff --git a/game/tests/regression/golden/hero_library_runs.json b/game/tests/regression/golden/hero_library_runs.json
+index 35af4ce..25d4fa7 100644
+--- a/game/tests/regression/golden/hero_library_runs.json
++++ b/game/tests/regression/golden/hero_library_runs.json
+@@ -3,10 +3,14 @@
+ 	"runs": [
+ 		{
+ 			"effects": [
++				"know (0, 0) floor, (1, 0) floor, (2, 0) floor, (3, 0) wall, (0, 1) wall, (1, 1) wall, (3, 1) wall",
+ 				"move right (1, 0)",
++				"know (2, 1) floor",
+ 				"bump up",
+ 				"move right (2, 0)",
+-				"move down (2, 1)"
++				"know (2, 2) floor, (1, 3) wall, (3, 3) wall",
++				"move down (2, 1)",
++				"know (1, 2) floor, (3, 2) floor, (0, 3) wall, (2, 3) exit"
+ 			],
+ 			"gos": 2,
+ 			"keys": [
+@@ -21,11 +25,13 @@
+ 			],
+ 			"name": "walker after a bump",
+ 			"program": "# Go runs these once, top to bottom.\nif hero.only_one_way_on():\n    hero.take_that_way()",
++			"reach": 2,
+ 			"round_limit": 30,
+ 			"seed": 0
+ 		},
+ 		{
+ 			"effects": [
++				"know (0, 0) floor, (1, 0) floor, (2, 0) floor, (3, 0) wall, (0, 1) wall, (1, 1) wall, (3, 1) wall",
+ 				"bump up"
+ 			],
+ 			"gos": 1,
+@@ -40,15 +46,21 @@
+ 			],
+ 			"name": "turn back with no way back",
+ 			"program": "# Go runs these once, top to bottom.\nif hero.only_one_way_on():\n    hero.turn_back()",
++			"reach": 2,
+ 			"round_limit": 30,
+ 			"seed": 0
+ 		},
+ 		{
+ 			"effects": [
++				"know (0, 0) floor, (1, 0) floor, (2, 0) floor, (3, 0) wall, (0, 1) wall, (1, 1) wall, (3, 1) wall",
+ 				"move right (1, 0)",
++				"know (2, 1) floor",
+ 				"move right (2, 0)",
++				"know (2, 2) floor, (1, 3) wall, (3, 3) wall",
+ 				"move down (2, 1)",
++				"know (1, 2) floor, (3, 2) floor, (0, 3) wall, (2, 3) exit",
+ 				"move down (2, 2)",
++				"know (0, 2) floor",
+ 				"move left (1, 2)",
+ 				"move left (0, 2)",
+ 				"move right (1, 2)",
+@@ -71,14 +83,19 @@
+ 			],
+ 			"name": "otherwise chain at a dead end",
+ 			"program": "# Go runs these once, top to bottom.\nif hero.only_one_way_on():\n    hero.take_that_way()\nelif hero.dead_end():\n    hero.turn_back()",
++			"reach": 2,
+ 			"round_limit": 30,
+ 			"seed": 0
+ 		},
+ 		{
+ 			"effects": [
++				"know (0, 1) wall, (1, 1) wall, (2, 1) wall, (0, 2) floor, (1, 2) floor, (2, 2) floor, (0, 3) wall, (1, 3) wall, (2, 3) wall, (3, 3) wall",
+ 				"move right (1, 2)",
++				"know (4, 1) wall, (3, 2) floor, (4, 3) wall",
+ 				"move right (2, 2)",
++				"know (2, 0) wall, (4, 0) wall, (3, 1) floor, (5, 1) wall, (4, 2) floor, (5, 3) wall",
+ 				"move right (3, 2)",
++				"know (3, 0) floor, (6, 1) wall, (5, 2) floor, (6, 3) wall",
+ 				"move up (3, 1)",
+ 				"move up (3, 0)",
+ 				"chalk (3, 0)",
+@@ -102,15 +119,21 @@
+ 			],
+ 			"name": "sealing a branch with chalk",
+ 			"program": "# Go runs these once, top to bottom.\nif hero.leads_nowhere():\n    hero.chalk_here()\nif hero.only_one_way_on():\n    hero.take_that_way()\nif hero.leads_nowhere():\n    hero.chalk_here()\nif hero.dead_end():\n    hero.turn_back()",
++			"reach": 2,
+ 			"round_limit": 30,
+ 			"seed": 0
+ 		},
+ 		{
+ 			"effects": [
++				"know (0, 0) floor, (1, 0) floor, (2, 0) floor, (3, 0) wall, (0, 1) wall, (1, 1) wall, (3, 1) wall",
+ 				"move right (1, 0)",
++				"know (2, 1) floor",
+ 				"move right (2, 0)",
++				"know (2, 2) floor, (1, 3) wall, (3, 3) wall",
+ 				"move down (2, 1)",
++				"know (1, 2) floor, (3, 2) floor, (0, 3) wall, (2, 3) exit",
+ 				"move down (2, 2)",
++				"know (0, 2) floor",
+ 				"move left (1, 2)",
+ 				"move left (0, 2)"
+ 			],
+@@ -131,14 +154,19 @@
+ 			],
+ 			"name": "take that way at a dead end does nothing",
+ 			"program": "# Go runs these once, top to bottom.\nif hero.dead_end():\n    hero.take_that_way()",
++			"reach": 2,
+ 			"round_limit": 30,
+ 			"seed": 0
+ 		},
+ 		{
+ 			"effects": [
++				"know (0, 1) wall, (1, 1) wall, (2, 1) wall, (0, 2) floor, (1, 2) floor, (2, 2) floor, (0, 3) wall, (1, 3) wall, (2, 3) wall, (3, 3) wall",
+ 				"move right (1, 2)",
++				"know (4, 1) wall, (3, 2) floor, (4, 3) wall",
+ 				"move right (2, 2)",
++				"know (2, 0) wall, (4, 0) wall, (3, 1) floor, (5, 1) wall, (4, 2) floor, (5, 3) wall",
+ 				"move right (3, 2)",
++				"know (3, 0) floor, (6, 1) wall, (5, 2) floor, (6, 3) wall",
+ 				"move up (3, 1)",
+ 				"move up (3, 0)",
+ 				"chalk (3, 0)"
+@@ -160,19 +188,29 @@
+ 			],
+ 			"name": "chalking a marked tile again does nothing",
+ 			"program": "# Go runs these once, top to bottom.\nif hero.leads_nowhere():\n    hero.chalk_here()\nif hero.leads_nowhere():\n    hero.chalk_here()",
++			"reach": 2,
+ 			"round_limit": 30,
+ 			"seed": 0
+ 		},
+ 		{
+ 			"effects": [
++				"know (0, 1) wall, (1, 1) wall, (2, 1) wall, (0, 2) floor, (1, 2) floor, (2, 2) floor, (0, 3) wall, (1, 3) wall, (2, 3) wall, (3, 3) wall",
+ 				"move right (1, 2)",
++				"know (4, 1) wall, (3, 2) floor, (4, 3) wall",
+ 				"move right (2, 2)",
++				"know (2, 0) wall, (4, 0) wall, (3, 1) floor, (5, 1) wall, (4, 2) floor, (5, 3) wall",
+ 				"move right (3, 2)",
++				"know (3, 0) floor, (6, 1) wall, (5, 2) floor, (6, 3) wall",
+ 				"move right (4, 2)",
++				"know (7, 1) wall, (6, 2) floor, (7, 3) wall",
+ 				"move right (5, 2)",
++				"know (8, 1) wall, (7, 2) floor",
+ 				"move right (6, 2)",
++				"know (8, 2) floor",
+ 				"move right (7, 2)",
++				"know (8, 3) floor, (7, 4) wall",
+ 				"move right (8, 2)",
++				"know (8, 4) exit",
+ 				"move down (8, 3)",
+ 				"move down (8, 4)"
+ 			],
+@@ -192,14 +230,19 @@
+ 			],
+ 			"name": "repeat six walks the corridor to the goal",
+ 			"program": "# Go runs this loop once.\nfor _ in range(6):\n    if hero.only_one_way_on():\n        hero.take_that_way()",
++			"reach": 2,
+ 			"round_limit": 30,
+ 			"seed": 0
+ 		},
+ 		{
+ 			"effects": [
++				"know (0, 1) wall, (1, 1) wall, (2, 1) wall, (0, 2) floor, (1, 2) floor, (2, 2) floor, (0, 3) wall, (1, 3) wall, (2, 3) wall, (3, 3) wall",
+ 				"move right (1, 2)",
++				"know (4, 1) wall, (3, 2) floor, (4, 3) wall",
+ 				"move right (2, 2)",
++				"know (2, 0) wall, (4, 0) wall, (3, 1) floor, (5, 1) wall, (4, 2) floor, (5, 3) wall",
+ 				"move right (3, 2)",
++				"know (3, 0) floor, (6, 1) wall, (5, 2) floor, (6, 3) wall",
+ 				"move up (3, 1)",
+ 				"move up (3, 0)",
+ 				"chalk (3, 0)",
+@@ -223,15 +266,21 @@
+ 			],
+ 			"name": "repeat four out of the dead end",
+ 			"program": "# Go runs this loop once.\nfor _ in range(4):\n    if hero.leads_nowhere():\n        hero.chalk_here()\n    if hero.dead_end():\n        hero.turn_back()\n    if hero.only_one_way_on():\n        hero.take_that_way()",
++			"reach": 2,
+ 			"round_limit": 30,
+ 			"seed": 0
+ 		},
+ 		{
+ 			"effects": [
++				"know (0, 0) floor, (1, 0) floor, (2, 0) floor, (3, 0) wall, (0, 1) wall, (1, 1) wall, (3, 1) wall",
+ 				"move right (1, 0)",
++				"know (2, 1) floor",
+ 				"move right (2, 0)",
++				"know (2, 2) floor, (1, 3) wall, (3, 3) wall",
+ 				"move down (2, 1)",
+-				"move down (2, 2)"
++				"know (1, 2) floor, (3, 2) floor, (0, 3) wall, (2, 3) exit",
++				"move down (2, 2)",
++				"know (0, 2) floor"
+ 			],
+ 			"gos": 2,
+ 			"keys": [
+@@ -245,16 +294,23 @@
+ 			],
+ 			"name": "until stuck stops at a junction",
+ 			"program": "# Go runs this loop once.\nwhile not hero.stuck():\n    if hero.only_one_way_on():\n        hero.take_that_way()",
++			"reach": 2,
+ 			"round_limit": 30,
+ 			"seed": 0
+ 		},
+ 		{
+ 			"effects": [
++				"know (0, 0) floor, (1, 0) floor, (2, 0) floor, (0, 1) floor, (1, 1) wall, (2, 1) wall, (0, 2) floor",
+ 				"move right (1, 0)",
++				"know (3, 0) floor, (4, 0) wall, (4, 1) wall",
+ 				"move right (2, 0)",
++				"know (3, 1) floor, (4, 2) wall",
+ 				"move right (3, 0)",
++				"know (3, 2) floor",
+ 				"move down (3, 1)",
++				"know (2, 2) floor",
+ 				"move down (3, 2)",
++				"know (1, 2) floor",
+ 				"move left (2, 2)",
+ 				"move left (1, 2)",
+ 				"move left (0, 2)",
+@@ -293,13 +349,17 @@
+ 			],
+ 			"name": "until stuck on a ring stops at the round limit",
+ 			"program": "# Go runs this loop once.\nwhile not hero.stuck():\n    if hero.only_one_way_on():\n        hero.take_that_way()",
++			"reach": 2,
+ 			"round_limit": 30,
+ 			"seed": 0
+ 		},
+ 		{
+ 			"effects": [
++				"know (0, 0) floor, (1, 0) floor, (2, 0) floor",
+ 				"move right (1, 0)",
++				"know (3, 0) floor",
+ 				"move right (2, 0)",
++				"know (4, 0) exit",
+ 				"move right (3, 0)"
+ 			],
+ 			"gos": 1,
+@@ -309,12 +369,15 @@
+ 			],
+ 			"name": "an unfinished first rule leaves the otherwise below it a plain if",
+ 			"program": "# Go runs this loop once.\nfor _ in range(3):\n    # rule 1: not finished\n    if hero.only_one_way_on():\n        hero.take_that_way()\n    # rule 3: not finished",
++			"reach": 2,
+ 			"round_limit": 30,
+ 			"seed": 0
+ 		},
+ 		{
+ 			"effects": [
+-				"move right (1, 0)"
++				"know (0, 0) floor, (1, 0) floor, (2, 0) floor",
++				"move right (1, 0)",
++				"know (3, 0) exit"
+ 			],
+ 			"gos": 1,
+ 			"keys": [
+@@ -325,19 +388,29 @@
+ 			],
+ 			"name": "a loop round only unfinished rules has pass as its body",
+ 			"program": "# Go runs this loop once.\n# (no rule can run yet: the hero waits for you)\nfor _ in range(2):\n    # rule 1: not finished\n    pass",
++			"reach": 2,
+ 			"round_limit": 30,
+ 			"seed": 0
+ 		},
+ 		{
+ 			"effects": [
++				"know (0, 0) floor, (1, 0) floor, (2, 0) floor, (0, 1) floor, (1, 1) wall, (3, 1) wall, (0, 2) floor, (1, 3) wall",
+ 				"move down (0, 1)",
++				"know (1, 2) floor, (0, 3) floor",
+ 				"move down (0, 2)",
++				"know (2, 2) floor, (3, 3) wall, (0, 4) floor",
+ 				"move down (0, 3)",
++				"know (1, 4) floor",
+ 				"move down (0, 4)",
++				"know (2, 4) floor",
+ 				"move right (1, 4)",
++				"know (2, 3) floor, (3, 4) floor",
+ 				"move right (2, 4)",
++				"know (4, 4) exit",
+ 				"move right (3, 4)",
+-				"move right (4, 4)"
++				"know (4, 3) floor",
++				"move right (4, 4)",
++				"know (4, 2) floor"
+ 			],
+ 			"gos": 1,
+ 			"keys": [],
+@@ -350,21 +423,33 @@
+ 			],
+ 			"name": "random walk with seed 7 picks at each crossroads",
+ 			"program": "# Go runs this loop once.\nwhile not hero.stuck():\n    if hero.at_crossroads():\n        hero.pick_a_way()\n    if hero.only_one_way_on():\n        hero.take_that_way()\n    if hero.dead_end():\n        hero.turn_back()",
++			"reach": 2,
+ 			"round_limit": 30,
+ 			"seed": 7
+ 		},
+ 		{
+ 			"effects": [
++				"know (0, 0) floor, (1, 0) floor, (2, 0) floor, (0, 1) floor, (1, 1) wall, (3, 1) wall, (0, 2) floor, (1, 3) wall",
+ 				"move right (1, 0)",
++				"know (3, 0) floor, (2, 1) floor",
+ 				"move right (2, 0)",
++				"know (4, 0) floor, (2, 2) floor, (3, 3) wall",
+ 				"move right (3, 0)",
++				"know (4, 1) floor",
+ 				"move right (4, 0)",
++				"know (4, 2) floor",
+ 				"move down (4, 1)",
++				"know (3, 2) floor, (4, 3) floor",
+ 				"move down (4, 2)",
++				"know (4, 4) exit",
+ 				"move left (3, 2)",
++				"know (1, 2) floor, (2, 3) floor",
+ 				"move left (2, 2)",
++				"know (2, 4) floor",
+ 				"move down (2, 3)",
++				"know (1, 4) floor, (3, 4) floor",
+ 				"move down (2, 4)",
++				"know (0, 4) floor",
+ 				"move right (3, 4)",
+ 				"move right (4, 4)"
+ 			],
+@@ -379,12 +464,15 @@
+ 			],
+ 			"name": "the same walk with seed 8 picks other ways",
+ 			"program": "# Go runs this loop once.\nwhile not hero.stuck():\n    if hero.at_crossroads():\n        hero.pick_a_way()\n    if hero.only_one_way_on():\n        hero.take_that_way()\n    if hero.dead_end():\n        hero.turn_back()",
++			"reach": 2,
+ 			"round_limit": 30,
+ 			"seed": 8
+ 		},
+ 		{
+ 			"effects": [
++				"know (0, 0) floor, (1, 0) floor, (2, 0) floor",
+ 				"move right (1, 0)",
++				"know (3, 0) exit",
+ 				"move right (2, 0)",
+ 				"move right (3, 0)"
+ 			],
+@@ -395,12 +483,15 @@
+ 			],
+ 			"name": "pick a way with one way on takes it without a roll",
+ 			"program": "# Go runs this loop once.\nfor _ in range(3):\n    if hero.only_one_way_on():\n        hero.pick_a_way()",
++			"reach": 2,
+ 			"round_limit": 30,
+ 			"seed": 7
+ 		},
+ 		{
+ 			"effects": [
++				"know (0, 0) floor, (1, 0) floor, (2, 0) floor",
+ 				"move right (1, 0)",
++				"know (3, 0) exit",
+ 				"move left (0, 0)",
+ 				"chalk (0, 0)"
+ 			],
+@@ -414,13 +505,16 @@
+ 			],
+ 			"name": "back on the start the hero has been here and chalks it",
+ 			"program": "# Go runs these once, top to bottom.\nif hero.been_here():\n    hero.chalk_here()",
++			"reach": 2,
+ 			"round_limit": 30,
+ 			"seed": 0
+ 		},
+ 		{
+ 			"effects": [
++				"know (0, 0) floor, (1, 0) floor, (2, 0) floor",
+ 				"bump up",
+-				"move right (1, 0)"
++				"move right (1, 0)",
++				"know (3, 0) exit"
+ 			],
+ 			"gos": 1,
+ 			"keys": [
+@@ -432,11 +526,13 @@
+ 			],
+ 			"name": "a bump is no visit, so a first visit is not been here",
+ 			"program": "# Go runs these once, top to bottom.\nif hero.been_here():\n    hero.chalk_here()",
++			"reach": 2,
+ 			"round_limit": 30,
+ 			"seed": 0
+ 		},
+ 		{
+ 			"effects": [
++				"know (0, 0) wall, (1, 0) floor, (2, 0) wall, (0, 1) floor, (1, 1) floor, (2, 1) exit, (0, 2) wall, (1, 2) floor, (2, 2) wall",
+ 				"move right (1, 1)",
+ 				"move right (2, 1)"
+ 			],
+@@ -451,12 +547,15 @@
+ 			],
+ 			"name": "at a crossroads beside the exit the walker waits and the exit card steps out",
+ 			"program": "# Go runs these once, top to bottom.\nif hero.only_one_way_on():\n    hero.take_that_way()\nif hero.exit_next_to_me():\n    hero.step_to_exit()",
++			"reach": 2,
+ 			"round_limit": 30,
+ 			"seed": 0
+ 		},
+ 		{
+ 			"effects": [
+-				"move right (1, 0)"
++				"know (0, 0) floor, (1, 0) floor, (2, 0) floor",
++				"move right (1, 0)",
++				"know (3, 0) floor"
+ 			],
+ 			"gos": 1,
+ 			"keys": [
+@@ -467,12 +566,15 @@
+ 			],
+ 			"name": "with no exit next to it the exit card does nothing",
+ 			"program": "# Go runs these once, top to bottom.\nif hero.exit_next_to_me():\n    hero.step_to_exit()",
++			"reach": 2,
+ 			"round_limit": 30,
+ 			"seed": 0
+ 		},
+ 		{
+ 			"effects": [
++				"know (0, 0) floor, (1, 0) floor, (2, 0) floor, (3, 0) wall, (0, 1) wall, (1, 1) floor, (2, 1) wall, (3, 1) wall, (0, 2) wall",
+ 				"move right (1, 0)",
++				"know (1, 2) floor",
+ 				"move right (2, 0)",
+ 				"face down",
+ 				"bump down",
+@@ -488,11 +590,13 @@
+ 			],
+ 			"name": "facing cards turn at walls and step on while a wall is on the left",
+ 			"program": "# Go runs this loop once.\nwhile not hero.stuck():\n    if hero.wall_ahead():\n        hero.turn_right()\n    if hero.wall_left():\n        hero.step()",
++			"reach": 2,
+ 			"round_limit": 30,
+ 			"seed": 0
+ 		},
+ 		{
+ 			"effects": [
++				"know (0, 0) floor, (1, 0) floor, (2, 0) exit",
+ 				"bump up",
+ 				"bump up"
+ 			],
+@@ -505,11 +609,13 @@
+ 			],
+ 			"name": "a step into a wall is a bump, and a bump is no progress",
+ 			"program": "# Go runs this loop once.\nwhile not hero.stuck():\n    if hero.wall_ahead():\n        hero.step()",
++			"reach": 2,
+ 			"round_limit": 30,
+ 			"seed": 0
+ 		},
+ 		{
+ 			"effects": [
++				"know (0, 0) floor, (1, 0) floor, (2, 0) floor",
+ 				"face up",
+ 				"bump up",
+ 				"face left",
+@@ -524,13 +630,17 @@
+ 			],
+ 			"name": "turn left turns to the left of the facing each time",
+ 			"program": "# Go runs this loop once.\nfor _ in range(3):\n    if hero.wall_left():\n        hero.turn_left()\n    if hero.wall_ahead():\n        hero.step()",
++			"reach": 2,
+ 			"round_limit": 30,
+ 			"seed": 0
+ 		},
+ 		{
+ 			"effects": [
++				"know (0, 0) floor, (1, 0) floor, (2, 0) floor, (0, 1) wall, (1, 1) wall",
+ 				"move right (1, 0)",
+-				"move right (2, 0)"
++				"know (2, 1) floor",
++				"move right (2, 0)",
++				"know (2, 2) exit"
+ 			],
+ 			"gos": 1,
+ 			"keys": [],
+@@ -541,13 +651,16 @@
+ 			],
+ 			"name": "wall on my right steps along a wall below",
+ 			"program": "# Go runs this loop once.\nfor _ in range(3):\n    if hero.wall_right():\n        hero.step()",
++			"reach": 2,
+ 			"round_limit": 30,
+ 			"seed": 0
+ 		},
+ 		{
+ 			"effects": [
++				"know (0, 0) floor, (1, 0) floor, (2, 0) floor",
+ 				"chalk (0, 0)",
+ 				"move right (1, 0)",
++				"know (3, 0) exit",
+ 				"face down",
+ 				"face left",
+ 				"move left (0, 0)"
+@@ -559,11 +672,13 @@
+ 			],
+ 			"name": "step crosses chalk, though the senses call it a wall",
+ 			"program": "# Go runs these once, top to bottom.\nif hero.only_one_way_on():\n    hero.chalk_here()\nif hero.only_one_way_on():\n    hero.take_that_way()\nif hero.wall_left():\n    hero.turn_right()\nif hero.wall_ahead():\n    hero.turn_right()\nif hero.wall_left():\n    hero.step()",
++			"reach": 2,
+ 			"round_limit": 30,
+ 			"seed": 0
+ 		},
+ 		{
+ 			"effects": [
++				"know (0, 0) floor, (1, 0) floor, (2, 0) floor",
+ 				"bump up"
+ 			],
+ 			"gos": 1,
+@@ -575,12 +690,15 @@
+ 			],
+ 			"name": "a bump on the start is no visit, so it has not been here",
+ 			"program": "# Go runs these once, top to bottom.\nif hero.been_here():\n    hero.chalk_here()",
++			"reach": 2,
+ 			"round_limit": 30,
+ 			"seed": 0
+ 		},
+ 		{
+ 			"effects": [
+-				"move right (1, 0)"
++				"know (0, 0) floor, (1, 0) floor, (2, 0) floor",
++				"move right (1, 0)",
++				"know (3, 0) floor"
+ 			],
+ 			"gos": 1,
+ 			"keys": [
+@@ -591,13 +709,17 @@
+ 			],
+ 			"name": "the exit sensor says no two tiles away",
+ 			"program": "# Go runs these once, top to bottom.\nif hero.exit_next_to_me():\n    hero.chalk_here()",
++			"reach": 2,
+ 			"round_limit": 30,
+ 			"seed": 0
+ 		},
+ 		{
+ 			"effects": [
++				"know (0, 0) floor, (1, 0) floor, (2, 0) floor",
+ 				"move right (1, 0)",
++				"know (3, 0) floor",
+ 				"move right (2, 0)",
++				"know (4, 0) exit",
+ 				"move right (3, 0)",
+ 				"chalk (3, 0)"
+ 			],
+@@ -612,17 +734,25 @@
+ 			],
+ 			"name": "the exit sensor says yes beside the exit",
+ 			"program": "# Go runs these once, top to bottom.\nif hero.exit_next_to_me():\n    hero.chalk_here()",
++			"reach": 2,
+ 			"round_limit": 30,
+ 			"seed": 0
+ 		},
+ 		{
+ 			"effects": [
++				"know (0, 0) floor, (1, 0) floor, (2, 0) floor, (3, 0) wall, (0, 1) wall, (1, 1) floor, (2, 1) wall, (0, 2) wall",
+ 				"move right (1, 0)",
++				"know (1, 2) floor",
+ 				"move down (1, 1)",
++				"know (2, 2) floor",
+ 				"move down (1, 2)",
++				"know (3, 2) floor",
+ 				"move right (2, 2)",
++				"know (3, 1) floor, (4, 2) exit",
+ 				"move right (3, 2)",
++				"know (4, 1) floor",
+ 				"move up (3, 1)",
++				"know (4, 0) floor",
+ 				"move right (4, 1)",
+ 				"move up (4, 0)"
+ 			],
+@@ -635,11 +765,13 @@
+ 			],
+ 			"name": "seed 0 walks a corridor without rolling, then rolls at each crossroads",
+ 			"program": "# Go runs this loop once.\nwhile not hero.stuck():\n    if hero.only_one_way_on():\n        hero.pick_a_way()\n    if hero.at_crossroads():\n        hero.pick_a_way()",
++			"reach": 2,
+ 			"round_limit": 30,
+ 			"seed": 0
+ 		},
+ 		{
+ 			"effects": [
++				"know (0, 0) floor, (1, 0) wall, (2, 0) wall, (0, 1) floor, (1, 1) floor, (2, 1) exit",
+ 				"face right",
+ 				"move right (1, 1)",
+ 				"move right (2, 1)"
+@@ -652,11 +784,13 @@
+ 			],
+ 			"name": "two blocks: turn until no wall on the left, then walk",
+ 			"program": "# Go runs these blocks in order, top to bottom.\n# block 1: repeat until stuck\nwhile not hero.stuck():\n    if hero.wall_left():\n        hero.turn_right()\n# block 2: repeat until stuck\nwhile not hero.stuck():\n    if hero.wall_right():\n        hero.step()",
++			"reach": 2,
+ 			"round_limit": 30,
+ 			"seed": 0
+ 		},
+ 		{
+ 			"effects": [
++				"know (0, 0) floor, (1, 0) wall, (2, 0) wall, (0, 1) floor, (1, 1) floor, (2, 1) exit",
+ 				"face right",
+ 				"move right (1, 1)",
+ 				"face down"
+@@ -669,12 +803,15 @@
+ 			],
+ 			"name": "the same two rules in one block stall",
+ 			"program": "# Go runs this loop once.\nwhile not hero.stuck():\n    if hero.wall_left():\n        hero.turn_right()\n    if hero.wall_right():\n        hero.step()",
++			"reach": 2,
+ 			"round_limit": 30,
+ 			"seed": 0
+ 		},
+ 		{
+ 			"effects": [
++				"know (0, 0) floor, (1, 0) floor, (2, 0) floor",
+ 				"move right (1, 0)",
++				"know (3, 0) exit",
+ 				"move right (2, 0)",
+ 				"move right (3, 0)"
+ 			],
+@@ -685,13 +822,17 @@
+ 			],
+ 			"name": "a block after the goal does nothing",
+ 			"program": "# Go runs these blocks in order, top to bottom.\n# block 1: repeat until stuck\nwhile not hero.stuck():\n    if hero.only_one_way_on():\n        hero.take_that_way()\n# block 2: repeat 3 times\nfor _ in range(3):\n    if hero.dead_end():\n        hero.turn_back()",
++			"reach": 2,
+ 			"round_limit": 30,
+ 			"seed": 0
+ 		},
+ 		{
+ 			"effects": [
++				"know (0, 0) floor, (1, 0) floor, (2, 0) floor",
+ 				"move right (1, 0)",
++				"know (3, 0) floor",
+ 				"move right (2, 0)",
++				"know (4, 0) exit",
+ 				"move right (3, 0)"
+ 			],
+ 			"gos": 1,
+@@ -701,11 +842,13 @@
+ 			],
+ 			"name": "an empty block between two blocks",
+ 			"program": "# Go runs these blocks in order, top to bottom.\n# block 1: once\nif hero.only_one_way_on():\n    hero.take_that_way()\n# block 2: empty\n# block 3: repeat 2 times\nfor _ in range(2):\n    if hero.only_one_way_on():\n        hero.take_that_way()",
++			"reach": 2,
+ 			"round_limit": 30,
+ 			"seed": 0
+ 		},
+ 		{
+ 			"effects": [
++				"know (0, 0) floor, (1, 0) floor, (2, 0) floor",
+ 				"face down",
+ 				"face right",
+ 				"face down",
+@@ -766,7 +909,8 @@
+ 				"face right",
+ 				"face down",
+ 				"face right",
+-				"move right (1, 0)"
++				"move right (1, 0)",
++				"know (3, 0) exit"
+ 			],
+ 			"gos": 1,
+ 			"keys": [],
+@@ -775,6 +919,152 @@
+ 			],
+ 			"name": "a block at the round limit, then a block that moves",
+ 			"program": "# Go runs these blocks in order, top to bottom.\n# block 1: repeat until stuck\nwhile not hero.stuck():\n    if hero.wall_left():\n        hero.turn_right()\n    if hero.wall_right():\n        hero.turn_left()\n# block 2: once\nif hero.only_one_way_on():\n    hero.take_that_way()",
++			"reach": 2,
++			"round_limit": 30,
++			"seed": 0
++		},
++		{
++			"effects": [
++				"know (0, 0) floor, (1, 0) floor, (0, 1) wall, (1, 1) wall",
++				"move right (1, 0)",
++				"know (2, 0) floor, (3, 0) wall, (3, 1) wall",
++				"reach 3",
++				"know (2, 1) floor, (2, 2) floor, (1, 3) wall, (3, 3) wall",
++				"move right (2, 0)",
++				"know (1, 2) floor, (3, 2) floor, (0, 3) wall, (2, 3) exit",
++				"move down (2, 1)",
++				"know (0, 2) floor",
++				"move down (2, 2)"
++			],
++			"gos": 1,
++			"keys": [
++				"right"
++			],
++			"maze": [
++				"S..#",
++				"##.#",
++				"....",
++				"##G#"
++			],
++			"name": "a lamp of 1, then 3 between the Gos",
++			"program": "# Go runs this loop once.\nwhile not hero.stuck():\n    if hero.only_one_way_on():\n        hero.take_that_way()",
++			"reach": 1,
++			"reach_before_gos": 3,
++			"round_limit": 30,
++			"seed": 0
++		},
++		{
++			"effects": [
++				"know (0, 0) wall, (1, 0) wall, (2, 0) wall, (3, 0) wall, (4, 0) wall, (0, 1) wall, (1, 1) floor, (2, 1) floor, (3, 1) floor, (4, 1) wall, (0, 2) wall, (1, 2) floor, (2, 2) wall, (3, 2) floor, (4, 2) wall, (0, 3) wall, (1, 3) floor, (2, 3) wall, (0, 4) wall, (1, 4) wall, (2, 4) wall",
++				"move right (2, 1)",
++				"know (3, 3) floor, (3, 4) wall, (4, 4) wall",
++				"move right (3, 1)",
++				"know (4, 3) floor, (5, 4) wall",
++				"move down (3, 2)",
++				"know (6, 2) wall, (5, 3) floor, (6, 3) wall, (6, 4) wall",
++				"move down (3, 3)",
++				"know (6, 1) wall, (5, 2) floor",
++				"move right (4, 3)",
++				"know (5, 0) wall, (6, 0) wall, (5, 1) exit",
++				"move right (5, 3)",
++				"move up (5, 2)",
++				"move up (5, 1)"
++			],
++			"gos": 1,
++			"keys": [
++				"right",
++				"right"
++			],
++			"maze": [
++				"#######",
++				"#S..#G#",
++				"#.#.#.#",
++				"#.#...#",
++				"#######"
++			],
++			"name": "the lamp lights the exit before the hero reaches it",
++			"program": "# Go runs this loop once.\nwhile not hero.stuck():\n    if hero.only_one_way_on():\n        hero.take_that_way()",
++			"reach": 3,
++			"round_limit": 30,
++			"seed": 0
++		},
++		{
++			"effects": [
++				"know (0, 0) wall, (1, 0) wall, (2, 0) wall, (3, 0) wall, (4, 0) wall, (0, 1) wall, (1, 1) floor, (2, 1) floor, (3, 1) floor, (4, 1) wall, (0, 2) wall, (1, 2) floor, (2, 2) wall, (3, 2) floor, (4, 2) wall, (0, 3) wall, (1, 3) floor, (2, 3) wall, (3, 3) floor, (4, 3) floor, (0, 4) wall, (1, 4) wall, (2, 4) wall, (3, 4) wall, (4, 4) wall, (5, 4) wall",
++				"move right (2, 1)",
++				"know (6, 2) wall, (5, 3) floor, (6, 3) wall, (6, 4) wall",
++				"move right (3, 1)",
++				"know (6, 1) wall, (5, 2) floor",
++				"move down (3, 2)",
++				"know (5, 0) wall, (6, 0) wall, (5, 1) exit",
++				"move down (3, 3)",
++				"move right (4, 3)",
++				"move right (5, 3)",
++				"move up (5, 2)",
++				"move up (5, 1)"
++			],
++			"gos": 1,
++			"keys": [
++				"right",
++				"right",
++				"down"
++			],
++			"maze": [
++				"#######",
++				"#S..#G#",
++				"#.#.#.#",
++				"#.#...#",
++				"#######"
++			],
++			"name": "head for the exit once the lamp shows it",
++			"program": "# Go runs this loop once.\nwhile not hero.stuck():\n    if hero.exit_known():\n        hero.head_for_exit()",
++			"reach": 5,
++			"round_limit": 30,
++			"seed": 0
++		},
++		{
++			"effects": [
++				"know (0, 0) wall, (1, 0) wall, (2, 0) wall, (3, 0) wall, (4, 0) wall, (0, 1) wall, (1, 1) floor, (2, 1) floor, (3, 1) floor, (4, 1) wall, (0, 2) wall, (1, 2) floor, (2, 2) wall, (3, 2) exit, (4, 2) wall, (0, 3) wall, (1, 3) floor, (2, 3) floor, (3, 3) floor, (4, 3) wall, (0, 4) wall, (1, 4) wall, (2, 4) wall, (3, 4) wall, (4, 4) wall",
++				"move up (1, 1)",
++				"move right (2, 1)",
++				"move right (3, 1)",
++				"move down (3, 2)"
++			],
++			"gos": 2,
++			"keys": [],
++			"maze": [
++				"#####",
++				"#...#",
++				"#S#G#",
++				"#...#",
++				"#####"
++			],
++			"name": "head for the exit: two equal ways, up first",
++			"program": "# Go runs these once, top to bottom.\nif hero.exit_known():\n    hero.head_for_exit()\nif hero.exit_known():\n    hero.head_for_exit()",
++			"reach": 5,
++			"round_limit": 30,
++			"seed": 0
++		},
++		{
++			"effects": [
++				"know (0, 0) wall, (1, 0) wall, (2, 0) wall, (3, 0) wall, (4, 0) wall, (0, 1) wall, (1, 1) floor, (2, 1) floor, (3, 1) floor, (4, 1) wall, (0, 2) wall, (1, 2) floor, (2, 2) wall, (4, 2) wall, (0, 3) wall, (1, 3) floor, (2, 3) wall, (0, 4) wall, (1, 4) wall, (2, 4) wall",
++				"move right (2, 1)",
++				"know (3, 2) floor"
++			],
++			"gos": 1,
++			"keys": [
++				"right"
++			],
++			"maze": [
++				"#######",
++				"#S..#G#",
++				"#.#.#.#",
++				"#.#...#",
++				"#######"
++			],
++			"name": "the exit not known yet: no chalk, no route",
++			"program": "# Go runs these once, top to bottom.\nif hero.exit_known():\n    hero.chalk_here()\nif hero.only_one_way_on():\n    hero.head_for_exit()",
++			"reach": 2,
+ 			"round_limit": 30,
+ 			"seed": 0
+ 		}
+diff --git a/game/tests/regression/golden/manual_play_events.jsonl b/game/tests/regression/golden/manual_play_events.jsonl
+index d6ae819..3253e91 100644
+--- a/game/tests/regression/golden/manual_play_events.jsonl
++++ b/game/tests/regression/golden/manual_play_events.jsonl
+@@ -1,16 +1,24 @@
+ # Generated by tests/regression/test_manual_play_golden.gd with NILI_REGENERATE_GOLDEN=1; do not edit.
+ {"entry":"start","goal":{"x":3,"y":2},"kind":"run_started","level_height":3,"level_width":4,"start":{"x":0,"y":0}}
++{"cause":"start","kind":"map_grew","tiles":[{"kind":"floor","x":0,"y":0},{"kind":"wall","x":1,"y":0},{"kind":"floor","x":0,"y":1},{"kind":"wall","x":1,"y":1},{"kind":"floor","x":0,"y":2}]}
+ {"blocked_reason":"bounds","direction":"left","kind":"move","outcome":"blocked","position_after":{"x":0,"y":0},"position_before":{"x":0,"y":0},"sequence_index":0,"source":"manual"}
+ {"blocked_reason":"wall","direction":"right","kind":"move","outcome":"blocked","position_after":{"x":0,"y":0},"position_before":{"x":0,"y":0},"sequence_index":1,"source":"manual"}
+ {"blocked_reason":"none","direction":"down","kind":"move","outcome":"moved","position_after":{"x":0,"y":1},"position_before":{"x":0,"y":0},"sequence_index":2,"source":"manual"}
++{"cause":"move","kind":"map_grew","tiles":[{"kind":"floor","x":1,"y":2}]}
+ {"blocked_reason":"none","direction":"down","kind":"move","outcome":"moved","position_after":{"x":0,"y":2},"position_before":{"x":0,"y":1},"sequence_index":3,"source":"manual"}
++{"cause":"move","kind":"map_grew","tiles":[{"kind":"floor","x":2,"y":2}]}
+ {"blocked_reason":"none","direction":"right","kind":"move","outcome":"moved","position_after":{"x":1,"y":2},"position_before":{"x":0,"y":2},"sequence_index":4,"source":"manual"}
++{"cause":"move","kind":"map_grew","tiles":[{"kind":"floor","x":2,"y":1},{"kind":"exit","x":3,"y":2}]}
+ {"blocked_reason":"none","direction":"right","kind":"move","outcome":"moved","position_after":{"x":2,"y":2},"position_before":{"x":1,"y":2},"sequence_index":5,"source":"manual"}
++{"cause":"move","kind":"map_grew","tiles":[{"kind":"floor","x":2,"y":0},{"kind":"floor","x":3,"y":1}]}
+ {"blocked_reason":"none","direction":"up","kind":"move","outcome":"moved","position_after":{"x":2,"y":1},"position_before":{"x":2,"y":2},"sequence_index":6,"source":"manual"}
++{"cause":"move","kind":"map_grew","tiles":[{"kind":"floor","x":3,"y":0}]}
+ {"blocked_reason":"none","direction":"up","kind":"move","outcome":"moved","position_after":{"x":2,"y":0},"position_before":{"x":2,"y":1},"sequence_index":7,"source":"manual"}
+ {"blocked_reason":"none","direction":"right","kind":"move","outcome":"moved","position_after":{"x":3,"y":0},"position_before":{"x":2,"y":0},"sequence_index":8,"source":"manual"}
+ {"blocked_reason":"none","direction":"down","kind":"move","outcome":"moved","position_after":{"x":3,"y":1},"position_before":{"x":3,"y":0},"sequence_index":9,"source":"manual"}
+ {"blocked_reason":"none","direction":"down","kind":"move","outcome":"moved","position_after":{"x":3,"y":2},"position_before":{"x":3,"y":1},"sequence_index":10,"source":"manual"}
+ {"kind":"goal_reached","steps_taken":11}
+ {"entry":"restart","goal":{"x":3,"y":2},"kind":"run_started","level_height":3,"level_width":4,"start":{"x":0,"y":0}}
++{"cause":"start","kind":"map_grew","tiles":[{"kind":"floor","x":0,"y":0},{"kind":"wall","x":1,"y":0},{"kind":"floor","x":0,"y":1},{"kind":"wall","x":1,"y":1},{"kind":"floor","x":0,"y":2}]}
+ {"blocked_reason":"none","direction":"down","kind":"move","outcome":"moved","position_after":{"x":0,"y":1},"position_before":{"x":0,"y":0},"sequence_index":0,"source":"manual"}
++{"cause":"move","kind":"map_grew","tiles":[{"kind":"floor","x":1,"y":2}]}

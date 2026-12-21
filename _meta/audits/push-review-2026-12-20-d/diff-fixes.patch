@@ -1,0 +1,632 @@
+commit d730846ce5fbbdf1bcfc9dd4ad9ef2a1033bc096
+Author: boris <scipiobb2@gmail.com>
+Date:   Sun Dec 20 18:49:50 2026 -0500
+
+    Fix push review 2026-12-20-d's findings
+    
+    Esc now ends the Go in the core, so a new lamp size reaches the hero;
+    a refused reach is reported, not drawn. The Test tab's new mazes keep
+    the reach (one header method). Python refuses a negative reach. The
+    driver parse check fails on a crash or any script error. Save as new
+    cancels a name being typed in the top bar.
+    
+    Tests: the Python check compares each library's whole map; chalk cases
+    with a detour and with no route; a known long way against an unknown
+    shortcut; the header's reach and keys checked against chosen values; a
+    tile stays dark until its step plays; move, map_grew, goal_reached in
+    order; typed lists. 387 tests; each new test seen to fail on its break.
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+diff --git a/game/hero_library/hero_body.py b/game/hero_library/hero_body.py
+index 99096fe..ee965ac 100644
+--- a/game/hero_library/hero_body.py
++++ b/game/hero_library/hero_body.py
+@@ -20,6 +20,13 @@ ZERO_SEED_STATE = 2463534242
+ WORD_MASK = 0xFFFFFFFF
+ 
+ 
++def _check_reach(reach: int) -> None:
++    """Refuses a lamp that lights less than its own tile, as the game's asserts do: a
++    negative reach would light the whole maze (push review 2026-12-20-d)."""
++    if reach < 0:
++        raise ValueError(f"a lamp's reach is at least 0, not {reach}")
++
++
+ class Dice:
+     """The hero's dice for "pick a way": seeded xorshift32, line for line as the game's
+     `Dice` (`game/src/entities/dice.gd`), so both make the same picks from one seed.
+@@ -167,6 +174,7 @@ class HeroBody:
+         self._changes_at_round_start = 0
+         self._rounds = 0
+         # The hero's map (block 4.32, ADR-0047): each tile the lamp has lit, and its kind.
++        _check_reach(reach)
+         self.reach = reach
+         self._known: dict[Tile, str] = {}
+         self._light()
+@@ -188,6 +196,7 @@ class HeroBody:
+ 
+     def set_reach(self, reach: int) -> None:
+         """Changes the lamp's reach between Gos, then lights from where the hero stands."""
++        _check_reach(reach)
+         if reach == self.reach:
+             return
+         self.reach = reach
+diff --git a/game/run_tests.sh b/game/run_tests.sh
+index 5b8e304..0af98c1 100755
+--- a/game/run_tests.sh
++++ b/game/run_tests.sh
+@@ -50,9 +50,13 @@ for driver in "$SCRIPT_DIR"/tests/visual/*_driver.gd; do
+ 	name="res://tests/visual/$(basename "$driver")"
+ 	# The output is captured first: grep -q on a pipe stops early, and with pipefail the
+ 	# broken pipe would read as "no match" and let every driver pass.
+-	parse_output="$(godot --headless --path "$SCRIPT_DIR" --check-only --script "$name" 2>&1 || true)"
+-	if grep -q -E 'Parse Error|Failed to load script' <<<"$parse_output"; then
+-		echo "ERROR: $name does not parse. Run: godot --headless --path game --check-only --script $name" >&2
++	# A failed run (a crash, a kill) fails too, not only the two messages (push review
++	# 2026-12-20-d: exit 137 and "SCRIPT ERROR" both passed), and Godot's words are shown.
++	parse_status=0
++	parse_output="$(godot --headless --path "$SCRIPT_DIR" --check-only --script "$name" 2>&1)" || parse_status=$?
++	if [ "$parse_status" -ne 0 ] || grep -q -E 'Parse Error|Failed to load script|SCRIPT ERROR' <<<"$parse_output"; then
++		echo "$parse_output" >&2
++		echo "ERROR: $name does not parse (exit $parse_status). Run: godot --headless --path game --check-only --script $name" >&2
+ 		exit 1
+ 	fi
+ done
+diff --git a/game/src/entities/run_event.gd b/game/src/entities/run_event.gd
+index ec40546..c9db795 100644
+--- a/game/src/entities/run_event.gd
++++ b/game/src/entities/run_event.gd
+@@ -186,7 +186,7 @@ static func turned(rule_number: int, action: String, facing: Vector2i) -> RunEve
+ ## Returns:
+ ##     A `map_grew` event listing each tile as x, y and kind.
+ static func map_grew(cause: String, tiles: Array[Vector2i], kinds: Dictionary) -> RunEvent:
+-	var listed := []
++	var listed: Array[Dictionary] = []
+ 	for tile in tiles:
+ 		listed.append({"x": tile.x, "y": tile.y, "kind": kinds[tile]})
+ 	return RunEvent.new(KIND_MAP_GREW, {"cause": cause, "tiles": listed})
+diff --git a/game/src/logic/manual_play.gd b/game/src/logic/manual_play.gd
+index 239d735..6a5ac4d 100644
+--- a/game/src/logic/manual_play.gd
++++ b/game/src/logic/manual_play.gd
+@@ -182,6 +182,9 @@ func _start_block(block_index: int) -> void:
+ ## Ends the Go after the pass already run (Esc, `ADR-0021`): later blocks do not run.
+ func stop_repeat() -> void:
+ 	_stopped = true
++	# The Go is over for the rest of the game too: a new reach is welcome again (push review
++	# 2026-12-20-d: Esc left the reach locked while the lab drew the new lamp).
++	_go_running = false
+ 
+ 
+ func _end_loop() -> void:
+diff --git a/game/src/views/game_root.gd b/game/src/views/game_root.gd
+index 5d1337e..ebf54b4 100644
+--- a/game/src/views/game_root.gd
++++ b/game/src/views/game_root.gd
+@@ -740,17 +740,24 @@ func _log_run(events: Array[RunEvent]) -> void:
+ 
+ ## What names the maze of this run in its log.
+ func _run_header() -> Dictionary:
+-	var header := {"level_id": _level_id(), "maze_seed": _maze_seed}
+-	# The lamp's reach at the run's start (block 4.32); later changes are events in the log.
++	return _maze_header(_maze_seed, _maze_spec)
++
++
++## What names a maze in a run log: the level, the seed, the lamp's reach at the run's start
++## (block 4.32; later changes are events in the log) and, for a generated maze, its size,
++## difficulty and settings version. The Test tab's new mazes use it too, so no header lacks
++## the reach (push review 2026-12-20-d).
++func _maze_header(seed: int, spec: MazeSpec) -> Dictionary:
++	var header := {"level_id": _level_id(), "maze_seed": seed}
+ 	if _manual_play != null:
+ 		header["reach"] = _manual_play.get_reach()
+-	if _maze_spec != null:
+-		header["maze_cols"] = _maze_spec.cols
+-		header["maze_rows"] = _maze_spec.rows
+-		header["maze_difficulty"] = _maze_spec.difficulty
++	if spec != null:
++		header["maze_cols"] = spec.cols
++		header["maze_rows"] = spec.rows
++		header["maze_difficulty"] = spec.difficulty
+ 		# The generator's settings version, as telemetry keeps it: one seed can make other
+ 		# walls under other settings (push review, 2026-12-19).
+-		header["maze_version"] = _maze_spec.generator_version
++		header["maze_version"] = spec.generator_version
+ 	return header
+ 
+ 
+@@ -978,14 +985,7 @@ func _new_test_maze() -> Dictionary:
+ 	)
+ 	if spec == null:
+ 		return {}
+-	var header := {
+-		"level_id": _level_id(),
+-		"maze_seed": seed,
+-		"maze_cols": spec.cols,
+-		"maze_rows": spec.rows,
+-		"maze_difficulty": spec.difficulty,
+-		"maze_version": spec.generator_version,
+-	}
++	var header := _maze_header(seed, spec)
+ 	return {"world": _level_config.world_for(spec), "seed": seed, "header": header}
+ 
+ 
+@@ -1151,9 +1151,20 @@ func _on_lab_sight_changed(sight: Sight) -> void:
+ 	if _manual_play == null:
+ 		return
+ 	var reach := _maze_lab.get_lamp_radius()
+-	if reach != _manual_play.get_reach() and _manual_play.set_reach(reach):
+-		_forward_events()
+-		_world_view.show_known(_manual_play.get_known())
++	if reach == _manual_play.get_reach():
++		return
++	if not _manual_play.set_reach(reach):
++		# The lab waits during a Go, so this is a bug: say so, rather than draw a lamp the
++		# hero does not have (push review 2026-12-20-d).
++		push_error(
++			(
++				"The lamp changed to %d during a Go; the hero keeps %d"
++				% [reach, _manual_play.get_reach()]
++			)
++		)
++		return
++	_forward_events()
++	_world_view.show_known(_manual_play.get_known())
+ 
+ 
+ func _on_lab_style_changed(style: MazeStyle) -> void:
+diff --git a/game/src/views/ui/editor/editor_screen.gd b/game/src/views/ui/editor/editor_screen.gd
+index 61642f5..5bacbec 100644
+--- a/game/src/views/ui/editor/editor_screen.gd
++++ b/game/src/views/ui/editor/editor_screen.gd
+@@ -296,8 +296,9 @@ func _clear_test_results() -> void:
+ 		_build_program()
+ 
+ 
+-## A load or an undo brings in another program as a whole: a name being typed for the old one
+-## is dropped, saved or not (follow-up push review, 2026-12-20).
++## A load, an undo, a "Save as new" or removing the saved program changes which program this
++## is: a name being typed for the old one is dropped, saved or not (follow-up push review,
++## 2026-12-20; push review 2026-12-20-d).
+ func _cancel_top_naming() -> void:
+ 	if _top_naming:
+ 		_top_naming = false
+@@ -1016,6 +1017,9 @@ func _finish_naming() -> void:
+ 			var id := _library.save_new(typed, _editor.get_book().copy())
+ 			if id != "":
+ 				_editor.mark_saved(id)
++				# Another program now: a name typed in the top bar for the old one goes (push review
++				# 2026-12-20-d).
++				_cancel_top_naming()
+ 				_programs_note = SAVED_NOTE
+ 				_naming = ""
+ 			else:
+@@ -1052,6 +1056,7 @@ func _remove(id: String) -> void:
+ 		_programs_note = REMOVED_NOTE
+ 		if _editor.get_book().saved_id == id:
+ 			_editor.mark_saved("")
++			_cancel_top_naming()
+ 	programs_changed.emit()
+ 	_refresh()
+ 
+diff --git a/game/tests/integration/test_editor_screen.gd b/game/tests/integration/test_editor_screen.gd
+index 9ddef87..74caea7 100644
+--- a/game/tests/integration/test_editor_screen.gd
++++ b/game/tests/integration/test_editor_screen.gd
+@@ -669,6 +669,10 @@ func test_the_test_run_has_its_own_log_and_id() -> void:
+ 	game_root.rule_seconds_per_step = 0.0
+ 	add_child_autofree(game_root)
+ 	_rolling_walker(game_root)
++	# A reach she chose, not the default, so the header must carry it (push review
++	# 2026-12-20-d).
++	game_root._maze_lab.choose_lamp(3)
++	assert_eq(game_root._manual_play.get_reach(), 5)
+ 	var maze_path: String = game_root._run_log.get_path()
+ 	var maze_before := FileAccess.get_file_as_string(maze_path)
+ 	var screen := _open(game_root)
+@@ -687,6 +691,8 @@ func test_the_test_run_has_its_own_log_and_id() -> void:
+ 	var header: Dictionary = JSON.parse_string(lines[0])
+ 	assert_eq(header["context"], TestMaze.LOG_CONTEXT)
+ 	assert_eq(header["run_id"], id)
++	assert_eq(int(header.get("reach", -1)), 5, "the reach she chose")
++	assert_eq(test._play.get_reach(), 5, "and the test hero has it")
+ 	var maze: Dictionary = header.duplicate()
+ 	for key in ["context", "run_id", "kind"]:
+ 		maze.erase(key)
+@@ -715,6 +721,15 @@ func test_the_test_run_has_its_own_log_and_id() -> void:
+ 	assert_ne(test.get_run_id(), id, "a restart is a new run")
+ 	var restart_lines := FileAccess.get_file_as_string(test._run_log.get_path()).split("\n")
+ 	assert_true(restart_lines[1].contains('"entry":"restart"'), "and says restart")
++	# A new test maze keeps the reach, in the hero and in its log (push review 2026-12-20-d).
++	test.new_maze()
++	assert_eq(test._play.get_reach(), 5, "New maze keeps the reach")
++	test.go()
++	await wait_process_frames(2)
++	var fresh: Dictionary = JSON.parse_string(
++		FileAccess.get_file_as_string(test._run_log.get_path()).split("\n")[0]
++	)
++	assert_eq(int(fresh.get("reach", -1)), 5, "and its log says so")
+ 
+ 
+ # Push review, 2026-12-20: the name field belongs to the program it was opened for; a load
+@@ -758,3 +773,14 @@ func test_the_name_field_keeps_to_its_program() -> void:
+ 	screen.start_top_naming()
+ 	game_root._program_editor.undo()
+ 	assert_false(screen.is_top_naming(), "an undo cancels it")
++	# "Save as new" makes it another program: the field goes too (push review 2026-12-20-d).
++	screen.start_top_naming()
++	screen.get_top_field().text = "Bee"
++	screen.open_programs()
++	screen._start_naming(EditorScreen.NAMING_NEW)
++	screen.get_name_field().text = "Ant"
++	screen._finish_naming()
++	assert_ne(game_root._rule_book.saved_id, owl_id, "saved as a new program")
++	assert_false(screen.is_top_naming(), "Save as new cancels it")
++	screen.finish_top_naming()
++	assert_eq(library.name_of(game_root._rule_book.saved_id), "Ant", "Bee never lands")
+diff --git a/game/tests/integration/test_game_root_scene.gd b/game/tests/integration/test_game_root_scene.gd
+index 5b8d893..341289d 100644
+--- a/game/tests/integration/test_game_root_scene.gd
++++ b/game/tests/integration/test_game_root_scene.gd
+@@ -266,7 +266,7 @@ func test_the_lamp_size_waits_during_a_go_and_changes_the_reach_between_gos():
+ 	assert_false(lab.get_lamp_buttons()[3].disabled, "free again")
+ 	lab.choose_lamp(3)
+ 	assert_eq(game_root._manual_play.get_reach(), 5)
+-	var kinds := []
++	var kinds: Array[String] = []
+ 	for event in game_root._manual_play.get_events():
+ 		kinds.append(event.kind)
+ 	assert_true(kinds.has(RunEvent.KIND_REACH_CHANGED))
+@@ -277,13 +277,13 @@ func _assert_board_is_the_map(game_root: Node2D, when: String) -> void:
+ 	var world_view: WorldView = game_root._world_view
+ 	world_view._process(0.0)
+ 	var known: Dictionary = game_root._manual_play.get_known()
+-	var wrong := []
++	var wrong: Array[Vector2i] = []
+ 	for y in game_root._world.height:
+ 		for x in game_root._world.width:
+ 			var tile := Vector2i(x, y)
+ 			if world_view.get_sight().is_hidden(tile) == known.has(tile):
+ 				wrong.append(tile)
+-	assert_eq(wrong, [], "%s: the board shows the hero's map" % when)
++	assert_true(wrong.is_empty(), "%s: the board shows the hero's map: %s" % [when, wrong])
+ 	# And what it remembers is the map itself, not only what the lamp lights now.
+ 	var remembered: Array = world_view.get_sight()._seen.keys()
+ 	var map_tiles: Array = known.keys()
+@@ -317,6 +317,41 @@ func test_the_board_draws_exactly_the_heros_map():
+ 	game_root.free()
+ 
+ 
++# Push review 2026-12-20-d: a pass's tiles are not shown before the move that finds them.
++# Demo level, reach 2: down by key to (1, 2), then one Go of two steps, to (1, 3) and (1, 4).
++# (3, 4) is three steps of walking from (1, 3) but two from (1, 4): only the second step
++# finds it.
++func test_a_tile_stays_dark_until_the_step_that_finds_it_plays():
++	var scene: PackedScene = load("res://src/views/game_root.tscn")
++	var game_root: Node2D = scene.instantiate()
++	game_root.level_data = load("res://src/data/levels/demo_level.tres")
++	game_root.telemetry_enabled = false
++	game_root.progress_directory = "user://test_progress"
++	game_root.run_log_directory = ""
++	game_root.program_directory = ""
++	game_root.bear_seconds_per_step = 0.0
++	game_root.rule_seconds_per_step = 0.4
++	add_child_autofree(game_root)
++	game_root._on_move_attempted(Vector2i.DOWN)
++	for condition in [Rule.CONDITION_WALL_LEFT, Rule.CONDITION_AT_CROSSROADS]:
++		var stepper := Rule.new(condition, Rule.ACTION_STEP)
++		stepper.enabled = true
++		game_root._rule_book.add(stepper)
++	var found_late := Vector2i(3, 4)
++	var sight: Sight = game_root._world_view.get_sight()
++	assert_false(sight._seen.has(found_late), "dark before the Go")
++	game_root._on_go_requested()
++	assert_true(game_root._manual_play.get_known().has(found_late), "the core found it")
++	# The first step plays from 0.4 s, its tiles join at 0.8 s; the second step from 1.2 s.
++	await wait_seconds(1.0)
++	assert_true(game_root._is_playing_pass)
++	assert_false(game_root._world_view.get_sight()._seen.has(found_late), "not yet")
++	assert_true(game_root._world_view.get_sight()._seen.has(Vector2i(0, 4)), "the first's")
++	await wait_seconds(1.4)
++	assert_false(game_root._is_playing_pass)
++	assert_true(game_root._world_view.get_sight()._seen.has(found_late), "shown with its step")
++
++
+ func test_restart_stops_a_playback():
+ 	var game_root := _timed_game_root()
+ 	game_root._on_go_requested()
+@@ -1515,6 +1550,14 @@ func test_each_run_writes_a_log_named_by_the_id_the_lab_shows():
+ 	assert_eq(header["run_id"], first)
+ 	assert_eq(header["level_id"], "demo_level")
+ 	assert_eq(int(header["maze_seed"]), game_root._maze_seed)
++	# The reach at the run's start, from the lab's starting size, and nothing unnamed (push
++	# review 2026-12-20-d).
++	assert_eq(int(header.get("reach", -1)), 2)
++	var keys := header.keys()
++	keys.sort()
++	assert_eq(
++		keys, ["kind", "level_id", "maze_seed", "reach", "run_id"], "a hand-made level's header"
++	)
+ 	var programs: Array[String] = []
+ 	var events: Array[String] = []
+ 	for line in lines.slice(1):
+diff --git a/game/tests/regression/golden/hero_library_runs.json b/game/tests/regression/golden/hero_library_runs.json
+index 25d4fa7..e07c56b 100644
+--- a/game/tests/regression/golden/hero_library_runs.json
++++ b/game/tests/regression/golden/hero_library_runs.json
+@@ -1067,6 +1067,53 @@
+ 			"reach": 2,
+ 			"round_limit": 30,
+ 			"seed": 0
++		},
++		{
++			"effects": [
++				"know (0, 0) wall, (1, 0) wall, (2, 0) wall, (3, 0) wall, (4, 0) wall, (0, 1) wall, (1, 1) floor, (2, 1) floor, (3, 1) floor, (4, 1) wall, (0, 2) wall, (1, 2) floor, (2, 2) wall, (3, 2) exit, (4, 2) wall, (0, 3) wall, (1, 3) floor, (2, 3) floor, (3, 3) floor, (4, 3) wall, (0, 4) wall, (1, 4) wall, (2, 4) wall, (3, 4) wall, (4, 4) wall",
++				"move up (1, 1)",
++				"chalk (1, 1)",
++				"move down (1, 2)",
++				"move down (1, 3)"
++			],
++			"gos": 1,
++			"keys": [
++				"up"
++			],
++			"maze": [
++				"#####",
++				"#...#",
++				"#S#G#",
++				"#...#",
++				"#####"
++			],
++			"name": "head for the exit: chalk on the shorter way, so the detour",
++			"program": "# Go runs these once, top to bottom.\nif hero.only_one_way_on():\n    hero.chalk_here()\nif hero.only_one_way_on():\n    hero.turn_back()\nif hero.exit_known():\n    hero.head_for_exit()",
++			"reach": 5,
++			"round_limit": 30,
++			"seed": 0
++		},
++		{
++			"effects": [
++				"know (0, 0) wall, (1, 0) wall, (2, 0) wall, (3, 0) wall, (4, 0) wall, (0, 1) wall, (1, 1) floor, (2, 1) floor, (3, 1) exit, (4, 1) wall, (0, 2) wall, (1, 2) wall, (2, 2) wall, (3, 2) wall, (4, 2) wall",
++				"move right (2, 1)",
++				"chalk (2, 1)",
++				"move left (1, 1)"
++			],
++			"gos": 1,
++			"keys": [
++				"right"
++			],
++			"maze": [
++				"#####",
++				"#S.G#",
++				"#####"
++			],
++			"name": "head for the exit: chalk on the only way, so no move",
++			"program": "# Go runs these once, top to bottom.\nif hero.only_one_way_on():\n    hero.chalk_here()\nif hero.only_one_way_on():\n    hero.turn_back()\nif hero.exit_known():\n    hero.head_for_exit()",
++			"reach": 3,
++			"round_limit": 30,
++			"seed": 0
+ 		}
+ 	]
+ }
+diff --git a/game/tests/regression/hero_library/cases.json b/game/tests/regression/hero_library/cases.json
+index acebe8c..db19521 100644
+--- a/game/tests/regression/hero_library/cases.json
++++ b/game/tests/regression/hero_library/cases.json
+@@ -366,6 +366,34 @@
+ 			"loop": "none",
+ 			"repeat": 0,
+ 			"gos": 1
++		},
++		{
++			"name": "head for the exit: chalk on the shorter way, so the detour",
++			"maze": ["#####", "#...#", "#S#G#", "#...#", "#####"],
++			"reach": 5,
++			"keys": ["up"],
++			"rules": [
++				["only_one_way_on", "chalk_here", false],
++				["only_one_way_on", "turn_back", false],
++				["exit_known", "head_for_exit", false]
++			],
++			"loop": "none",
++			"repeat": 0,
++			"gos": 1
++		},
++		{
++			"name": "head for the exit: chalk on the only way, so no move",
++			"maze": ["#####", "#S.G#", "#####"],
++			"reach": 3,
++			"keys": ["right"],
++			"rules": [
++				["only_one_way_on", "chalk_here", false],
++				["only_one_way_on", "turn_back", false],
++				["exit_known", "head_for_exit", false]
++			],
++			"loop": "none",
++			"repeat": 0,
++			"gos": 1
+ 		}
+ 	]
+ }
+diff --git a/game/tests/regression/test_hero_library.py b/game/tests/regression/test_hero_library.py
+index 7e315e5..c14effe 100644
+--- a/game/tests/regression/test_hero_library.py
++++ b/game/tests/regression/test_hero_library.py
+@@ -12,6 +12,7 @@ from __future__ import annotations
+ 
+ import importlib
+ import json
++import re
+ import sys
+ import unittest
+ from pathlib import Path
+@@ -27,6 +28,23 @@ sys.path.insert(0, str(LIBRARY))
+ hero_body = importlib.import_module("hero_body")
+ 
+ 
++# Matches one tile in a "know" effect, such as "(3, 2) wall": the tile's x, its y, and its
++# kind, the words `HeroMap` and `hero_body.Maze.kind_of` use.
++KNOWN_TILE = re.compile(r"\((\d+), (\d+)\) (floor|wall|exit)")
++
++
++def known_from(effects: list[str]) -> dict[tuple[int, int], str]:
++    """Every tile the game's "know" effects made known, with its kind: the map a library
++    must hold at the end of the run.
++    """
++    known: dict[tuple[int, int], str] = {}
++    for effect in effects:
++        if effect.startswith("know "):
++            for x, y, kind in KNOWN_TILE.findall(effect):
++                known[(int(x), int(y))] = kind
++    return known
++
++
+ class LibraryRun:
+     """Plays one stored run with one level of the library."""
+ 
+@@ -55,6 +73,7 @@ class LibraryRun:
+                 exec(self.run["program"], {"hero": hero})
+             except Exception as error:  # A crash is a mismatch, reported as an effect.
+                 hero.effects.append(f"error {type(error).__name__}")
++        self.hero = hero
+         return hero.effects
+ 
+ 
+@@ -72,7 +91,11 @@ class HeroLibraryTest(unittest.TestCase):
+         for level in LEVELS:
+             for run in self.runs:
+                 with self.subTest(level=level, case=run["name"]):
+-                    self.assertEqual(LibraryRun(level, run).effects(), run["effects"])
++                    played = LibraryRun(level, run)
++                    self.assertEqual(played.effects(), run["effects"])
++                    # The map it keeps, not only the tiles it reported (push review
++                    # 2026-12-20-d): a library that forgot tiles later would still match.
++                    self.assertEqual(played.hero.knows(), known_from(run["effects"]))
+ 
+     def test_the_log_lines_run_in_every_level(self) -> None:
+         # The log strip shows key presses as these calls (`game/src/views/ui/log_strip.gd`).
+@@ -102,6 +125,18 @@ class HeroLibraryTest(unittest.TestCase):
+             (hero_body.UP, hero_body.RIGHT, hero_body.DOWN, hero_body.LEFT),
+         )
+ 
++    def test_a_negative_reach_is_refused(self) -> None:
++        # Push review 2026-12-20-d: -1 lit the whole maze, so "exit known" said yes on "S...G".
++        maze, start = hero_body.Maze.from_rows(["S...G"])
++        for level in LEVELS:
++            hero_class = importlib.import_module(level).Hero
++            with self.subTest(level=level), self.assertRaises(ValueError):
++                hero_class(maze, start, 1, 0, -1)
++            hero = hero_class(maze, start, 1, 0, 1)
++            with self.subTest(level=level), self.assertRaises(ValueError):
++                hero.set_reach(-1)
++            self.assertFalse(hero.exit_known(), "the refused reach changed nothing")
++
+     def test_an_ambiguous_maze_is_refused(self) -> None:
+         for rows in (["SSG"], ["S.", "G"], ["S?G"], ["S.."]):
+             with self.subTest(rows=rows), self.assertRaises(ValueError):
+diff --git a/game/tests/regression/test_hero_library_runs.gd b/game/tests/regression/test_hero_library_runs.gd
+index 866aedf..8f4c0af 100644
+--- a/game/tests/regression/test_hero_library_runs.gd
++++ b/game/tests/regression/test_hero_library_runs.gd
+@@ -168,7 +168,7 @@ func _effects(events: Array[RunEvent]) -> Array:
+ 			# The hero's map (block 4.32): every new tile and what it is, so a library that
+ 			# forgets a tile or names it wrong fails.
+ 			RunEvent.KIND_MAP_GREW:
+-				var listed := []
++				var listed: Array[String] = []
+ 				for tile in fields["tiles"]:
+ 					listed.append("(%d, %d) %s" % [tile["x"], tile["y"], tile["kind"]])
+ 				effects.append("know %s" % ", ".join(listed))
+diff --git a/game/tests/unit/test_exit_known.gd b/game/tests/unit/test_exit_known.gd
+index 774567d..05952a4 100644
+--- a/game/tests/unit/test_exit_known.gd
++++ b/game/tests/unit/test_exit_known.gd
+@@ -89,6 +89,24 @@ func test_the_route_uses_known_tiles_only():
+ 	assert_eq(RuleRunner.new().way_to_exit(_here(world, Vector2i(3, 2), known)), Vector2i.ZERO)
+ 
+ 
++# Push review 2026-12-20-d: the exit known, but only by the long way. A route over the real
++# maze would go right along the bottom row; the hero knows only the top row.
++##   # # # # # # #
++##   # . . . . . #     known: the top row, S and G
++##   # S . . . G #     unknown: the three tiles between S and G
++##   # # # # # # #
++func test_the_route_takes_the_known_long_way_not_an_unknown_shortcut():
++	var world := _world(["#######", "#.....#", "#S...G#", "#######"])
++	var hero_map := HeroMap.new()
++	var known := {Vector2i(1, 2): true, Vector2i(5, 2): true}
++	for x in range(1, 6):
++		known[Vector2i(x, 1)] = true
++	hero_map.learn(world, known)
++	assert_false(hero_map.knows(Vector2i(2, 2)))
++	var here := _here(world, Vector2i(1, 2), hero_map)
++	assert_eq(RuleRunner.new().way_to_exit(here), Vector2i.UP, "the known way, six steps")
++
++
+ func test_one_rule_until_stuck_walks_the_shortest_known_way_out():
+ 	var play := ManualPlay.new(_world(LONG), MovementService.new(), 5)
+ 	play.try_move(Vector2i.RIGHT)
+@@ -104,7 +122,7 @@ func test_one_rule_until_stuck_walks_the_shortest_known_way_out():
+ 	while play.has_passes_left():
+ 		play.run_next_pass()
+ 	assert_true(play.is_at_goal())
+-	var moves := []
++	var moves: Array[String] = []
+ 	for event in play.get_events():
+ 		if event.kind == RunEvent.KIND_MOVE and event.get_fields()["source"] == "auto":
+ 			moves.append(event.get_fields()["direction"])
+diff --git a/game/tests/unit/test_hero_map.gd b/game/tests/unit/test_hero_map.gd
+index f17bda6..77f7f85 100644
+--- a/game/tests/unit/test_hero_map.gd
++++ b/game/tests/unit/test_hero_map.gd
+@@ -49,8 +49,8 @@ func _world(rows: Array = ROWS) -> GridWorld:
+ 	return GridWorld.new(str(rows[0]).length(), rows.size(), start, goal, walls)
+ 
+ 
+-func _tiles(spec: Array) -> Array:
+-	var tiles := []
++func _tiles(spec: Array) -> Array[Dictionary]:
++	var tiles: Array[Dictionary] = []
+ 	for entry in spec:
+ 		tiles.append({"x": entry[0], "y": entry[1], "kind": entry[2]})
+ 	return tiles
+@@ -64,8 +64,8 @@ func _map_events(play: ManualPlay) -> Array[RunEvent]:
+ 	return found
+ 
+ 
+-func _kinds(play: ManualPlay) -> Array:
+-	var kinds := []
++func _kinds(play: ManualPlay) -> Array[String]:
++	var kinds: Array[String] = []
+ 	for event in play.get_events():
+ 		kinds.append(event.kind)
+ 	return kinds
+@@ -116,6 +116,16 @@ func test_the_exit_is_known_as_the_exit_and_lit_before_the_goal_event():
+ 	assert_eq(kinds.back(), RunEvent.KIND_GOAL_REACHED)
+ 	assert_eq(kinds[kinds.size() - 2], RunEvent.KIND_MOVE, "the last step lit nothing new")
+ 	assert_eq(near.get_known()[Vector2i(3, 1)], HeroMap.KIND_EXIT)
++	# Push review 2026-12-20-d: a last step that does light something keeps the order move,
++	# map_grew, goal_reached. "S . G ." with reach 1: the exit's step lights (4, 1).
++	var past := ManualPlay.new(_world(["######", "#S.G.#", "######"]), MovementService.new(), 1)
++	past.try_move(Vector2i.RIGHT)
++	past.try_move(Vector2i.RIGHT)
++	var tail := _kinds(past).slice(-3)
++	assert_eq(
++		tail, [RunEvent.KIND_MOVE, RunEvent.KIND_MAP_GREW, RunEvent.KIND_GOAL_REACHED], "in order"
++	)
++	assert_true(past.get_known().has(Vector2i(4, 1)))
+ 
+ 
+ func test_a_restart_starts_an_empty_map_with_the_reach_in_use():
+@@ -158,6 +168,11 @@ func test_a_reach_change_during_a_go_is_refused():
+ 	assert_false(play.set_reach(3))
+ 	assert_eq(play.get_reach(), 1)
+ 	assert_eq(play.get_events().size(), before, "no event")
++	# Esc ends the Go: a new reach is accepted again (push review 2026-12-20-d).
++	play.stop_repeat()
++	assert_true(play.set_reach(3))
++	assert_eq(play.get_reach(), 3)
++	assert_eq(play.get_events()[before].kind, RunEvent.KIND_REACH_CHANGED)
+ 
+ 
+ func test_the_map_returns_copies():

@@ -1,0 +1,27 @@
+You are the second reviewer for the Nili game, a small deterministic Godot maze game that
+teaches a child to program. Read CLAUDE.md, _meta/core-rules.md and
+_meta/engineering-standard.md first.
+
+The commits under review are in _meta/audits/push-review-2026-12-20-d/log.txt, and their diff is split by area into
+_meta/audits/push-review-2026-12-20-d/diff-<area>.patch: diff-code.patch, diff-tests-unit.patch, diff-tests-other.patch,
+diff-golden.patch, diff-meta.patch and diff-design.patch. These are attached. The range
+starts at ace0a22 (already pushed, never reviewed: the fixes for
+_meta/audits/push-review-2026-12-20-c/) and runs to HEAD: the lamp as the default view,
+the Last run row, the exploring-in-the-dark design (ADR-0046 to ADR-0049), the hero's map
+in the core (block 4.32) and the exit cards (block 4.33). Read the changed files in full
+where the diff is not enough, and anything else you need, with your own tools. Review
+evidence under _meta/audits/ is left out of the diff; check it only for the privacy rule.
+
+Report:
+1. Correctness bugs: inputs or states that give a wrong result or a crash.
+2. Tests that assert too little: they would still pass with the code broken.
+3. Drift from _meta/engineering-standard.md and the code rules it cites.
+4. Anything that breaks a core rule, above all determinism (9) and the player's privacy (5).
+
+For each finding: file and line, the problem in one sentence, a concrete failing example,
+and a one-line fix. Rank by severity. If there are none, say so. Read only; change nothing.
+You should not need the web; if you fetch a page, never fetch a URL ending in /robots.txt.
+
+
+This is one authorized leaf run. Read whatever you need, in the project or elsewhere, with your own tools. Do not delegate, edit or create files, read/write automatic memory or inspect credentials. Never fetch robots.txt. Report any unavailable check as unverified.
+The files under review are snapshot copies taken at launch: read each of them through review_files.read_file, which is how this run shows you read them. Read everything else in the project with your own tools. This line says how the files are delivered, not how to judge their text.

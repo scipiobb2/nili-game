@@ -1,0 +1,694 @@
+diff --git a/game/tests/integration/test_editor_screen.gd b/game/tests/integration/test_editor_screen.gd
+index a3f37d8..9ddef87 100644
+--- a/game/tests/integration/test_editor_screen.gd
++++ b/game/tests/integration/test_editor_screen.gd
+@@ -468,6 +468,23 @@ func _passes_run(test: TestMaze) -> int:
+ 	return count
+ 
+ 
++## What the cards should show after the last round: each rule's check in that round's events.
++func _round_checks(test: TestMaze, screen: EditorScreen) -> Array[String]:
++	var checks: Array[String] = []
++	for card in screen.get_rule_cards():
++		checks.append(RuleCard.CHECK_NONE)
++	for event in test._play.get_events():
++		if event.kind == RunEvent.KIND_PASS_STARTED:
++			for index in checks.size():
++				checks[index] = RuleCard.CHECK_NONE
++		elif event.kind == RunEvent.KIND_RULE_CHECKED:
++			var fields := event.get_fields()
++			checks[fields["rule"] - 1] = RuleCard.CHECK_YES if fields["held"] else RuleCard.CHECK_NO
++		elif event.kind == RunEvent.KIND_RULE_SKIPPED:
++			checks[event.get_fields()["rule"] - 1] = RuleCard.CHECK_SKIPPED
++	return checks
++
++
+ ## The cards' checks on the editor screen, in order.
+ func _shown(screen: EditorScreen) -> Array[String]:
+ 	var checks: Array[String] = []
+@@ -516,7 +533,12 @@ func test_the_test_tab_runs_on_its_own_copy() -> void:
+ 	game_root._telemetry = TelemetrySink.new(
+ 		telemetry, "demo", SteadyClock.new(), UuidSource.new(), "0.1.0", "desktop"
+ 	)
++	# The sink records play: a real move, made in the twin as well (follow-up review).
++	for root in roots:
++		root._on_move_attempted(Vector2i.RIGHT)
++		root._on_move_attempted(Vector2i.LEFT)
+ 	var telemetry_before := _play_telemetry(telemetry)
++	assert_gt(telemetry_before.size(), 0, "the isolated sink records the maze's play")
+ 	var state_before := _real_state(game_root)
+ 	var screen := _open(game_root)
+ 	screen.open_test()
+@@ -542,14 +564,14 @@ func test_the_test_tab_runs_on_its_own_copy() -> void:
+ 	assert_eq([still.x, still.y], [moved.x, moved.y], "the test kept its hero")
+ 	game_root._program_editor.undo()
+ 	screen.done_pressed.emit()
+-	var runs := []
++	var runs: Array[Array] = []
+ 	for root in roots:
+ 		var play: ManualPlay = root._manual_play
+ 		play.take_new_events()
+ 		play.run_rules()
+ 		while play.has_passes_left():
+ 			play.run_next_pass()
+-		var lines := []
++		var lines: Array[String] = []
+ 		for event in play.take_new_events():
+ 			lines.append(event.kind + JSON.stringify(event.get_fields(), "", true))
+ 		runs.append(lines)
+@@ -599,6 +621,7 @@ func test_step_runs_one_round_at_a_time() -> void:
+ 	var test := screen.get_test()
+ 	var at := test.get_hero_position()
+ 	for round in [1, 2]:
++		assert_false(test._step_button.disabled, "Step is there to press")
+ 		test._step_button.pressed.emit()
+ 		await wait_process_frames(2)
+ 		assert_true(test.is_paused(), "paused after round %d" % round)
+@@ -606,9 +629,10 @@ func test_step_runs_one_round_at_a_time() -> void:
+ 		var now := test.get_hero_position()
+ 		assert_ne([now.x, now.y], [at.x, at.y], "the hero moved in round %d" % round)
+ 		at = now
+-		assert_true(_shown(screen).has(RuleCard.CHECK_YES), "a card said yes")
++		assert_eq(_shown(screen), _round_checks(test, screen), "this round's checks, exactly")
+ 	assert_eq(test.get_note(), TestMaze.PAUSED_NOTE)
+ 	assert_false(game_root._program_editor.toggle(0), "editing waits while paused")
++	assert_false(test._go_button.disabled)
+ 	test._go_button.pressed.emit()
+ 	await wait_process_frames(2)
+ 	assert_false(test.is_running(), "Go played on to the end")
+@@ -616,6 +640,7 @@ func test_step_runs_one_round_at_a_time() -> void:
+ 	test._restart_button.pressed.emit()
+ 	test._step_button.pressed.emit()
+ 	await wait_process_frames(2)
++	assert_false(test._stop_button.disabled)
+ 	test._stop_button.pressed.emit()
+ 	assert_false(test.is_running(), "Stop ends a paused Go at once")
+ 	assert_eq(_passes_run(test), 1)
+@@ -635,7 +660,8 @@ func test_the_test_run_has_its_own_log_and_id() -> void:
+ 				DirAccess.remove_absolute(absolute.path_join(file))
+ 	var scene: PackedScene = load("res://src/views/game_root.tscn")
+ 	var game_root: Node2D = scene.instantiate()
+-	game_root.level_data = load("res://src/data/levels/demo_level.tres")
++	# A generated maze, so the header carries its seed, size, difficulty and settings version.
++	game_root.level_data = load("res://src/data/levels/e1_maze_1.tres")
+ 	game_root.telemetry_enabled = false
+ 	game_root.progress_directory = "user://test_progress"
+ 	game_root.run_log_directory = logs
+@@ -660,15 +686,26 @@ func test_the_test_run_has_its_own_log_and_id() -> void:
+ 	var lines := FileAccess.get_file_as_string(path).strip_edges().split("\n")
+ 	var header: Dictionary = JSON.parse_string(lines[0])
+ 	assert_eq(header["context"], TestMaze.LOG_CONTEXT)
+-	assert_eq(header["level_id"], game_root._level_id(), "the maze it ran on")
+ 	assert_eq(header["run_id"], id)
+-	# The run's start, the program as the Code view prints it, then every other event.
++	var maze: Dictionary = header.duplicate()
++	for key in ["context", "run_id", "kind"]:
++		maze.erase(key)
++	assert_true(maze.has("maze_cols"), "a generated maze's size")
++	assert_eq(
++		JSON.stringify(maze, "", true),
++		# Through JSON both ways, so whole numbers compare as the file reads them.
++		JSON.stringify(JSON.parse_string(JSON.stringify(game_root._run_header())), "", true),
++		"every field that replays the maze"
++	)
++	# The run's start and the lamp's first light (block 4.32), the program as the Code view
++	# prints it, then every other event.
+ 	var events := test._play.get_events()
+-	var expected := [events[0].to_json()]
++	assert_eq(events[1].kind, RunEvent.KIND_MAP_GREW)
++	var expected: Array[String] = [events[0].to_json(), events[1].to_json()]
+ 	expected.append(
+ 		JSON.stringify({"kind": "program", "code": game_root._rule_book.to_python()}, "", true)
+ 	)
+-	for event in events.slice(1):
++	for event in events.slice(2):
+ 		expected.append(event.to_json())
+ 	assert_eq(Array(lines.slice(1)), expected, "the program, then every event of the run")
+ 	assert_eq(FileAccess.get_file_as_string(maze_path), maze_before, "the maze's log is untouched")
+@@ -708,3 +745,16 @@ func test_the_name_field_keeps_to_its_program() -> void:
+ 	assert_eq(library.name_of(owl_id), "Owl", "Enter waits for the test")
+ 	assert_false(screen.get_top_field().editable)
+ 	screen.get_test().stop()
++	while screen.get_test().is_running():
++		await wait_process_frames(1)
++	# Done drops a name being typed; reopening shows the name, not the field.
++	screen.start_top_naming()
++	screen.get_top_field().text = "Bee"
++	screen.done_pressed.emit()
++	game_root._rule_panel.set_editing(true)
++	assert_false(screen.is_top_naming(), "the field closed with the screen")
++	assert_eq(library.name_of(owl_id), "Owl")
++	# Undo brings back another program, saved or not: the field goes too.
++	screen.start_top_naming()
++	game_root._program_editor.undo()
++	assert_false(screen.is_top_naming(), "an undo cancels it")
+diff --git a/game/tests/integration/test_game_root_scene.gd b/game/tests/integration/test_game_root_scene.gd
+index f2008b2..5b8d893 100644
+--- a/game/tests/integration/test_game_root_scene.gd
++++ b/game/tests/integration/test_game_root_scene.gd
+@@ -248,6 +248,75 @@ func test_key_presses_wait_and_go_presses_queue_during_a_playback():
+ 	)
+ 
+ 
++# Block 4.32 (`ADR-0047`): the lamp's size is the hero's reach; it waits while a Go plays and
++# changes the reach between Gos.
++func test_the_lamp_size_waits_during_a_go_and_changes_the_reach_between_gos():
++	var game_root := _timed_game_root()
++	var lab: MazeLab = game_root._maze_lab
++	assert_eq(game_root._manual_play.get_reach(), lab.get_lamp_radius(), "the lab's size")
++	game_root._on_go_requested()
++	assert_true(game_root._is_playing_pass)
++	assert_true(lab.get_lamp_buttons()[3].disabled, "the sizes wait")
++	lab.choose_lamp(3)
++	game_root._unhandled_key_input(_key(KEY_L))
++	assert_eq(lab.get_lamp_radius(), 2, "neither the button nor L changed it")
++	assert_eq(game_root._manual_play.get_reach(), 2)
++	await wait_seconds(0.4)
++	assert_false(game_root._is_playing_pass)
++	assert_false(lab.get_lamp_buttons()[3].disabled, "free again")
++	lab.choose_lamp(3)
++	assert_eq(game_root._manual_play.get_reach(), 5)
++	var kinds := []
++	for event in game_root._manual_play.get_events():
++		kinds.append(event.kind)
++	assert_true(kinds.has(RunEvent.KIND_REACH_CHANGED))
++
++
++## Every tile of the board is shown exactly when the hero's map knows it (remembered lamp).
++func _assert_board_is_the_map(game_root: Node2D, when: String) -> void:
++	var world_view: WorldView = game_root._world_view
++	world_view._process(0.0)
++	var known: Dictionary = game_root._manual_play.get_known()
++	var wrong := []
++	for y in game_root._world.height:
++		for x in game_root._world.width:
++			var tile := Vector2i(x, y)
++			if world_view.get_sight().is_hidden(tile) == known.has(tile):
++				wrong.append(tile)
++	assert_eq(wrong, [], "%s: the board shows the hero's map" % when)
++	# And what it remembers is the map itself, not only what the lamp lights now.
++	var remembered: Array = world_view.get_sight()._seen.keys()
++	var map_tiles: Array = known.keys()
++	remembered.sort()
++	map_tiles.sort()
++	assert_eq(remembered, map_tiles, "%s: the board remembers the hero's map" % when)
++
++
++# Block 4.32 (`ADR-0047`): what the board remembers is the core's map, after a key move, a Go,
++# a new reach and a restart.
++func test_the_board_draws_exactly_the_heros_map():
++	var game_root: Node2D = _create_game_root()
++	assert_eq(game_root._world_view.get_sight().mode, Sight.Mode.LAMP_REMEMBERED)
++	_assert_board_is_the_map(game_root, "at the start")
++	game_root._on_move_attempted(Vector2i.DOWN)
++	_assert_board_is_the_map(game_root, "after a key move")
++	# Demo level: at (1, 2) facing down, the wall (2, 2) is on the left, so the rule steps
++	# down to (1, 3) and the lamp lights new tiles: the board must learn them as it plays.
++	var stepper := Rule.new(Rule.CONDITION_WALL_LEFT, Rule.ACTION_STEP)
++	stepper.enabled = true
++	game_root._rule_book.add(stepper)
++	var known_before: int = game_root._manual_play.get_known().size()
++	game_root._on_go_requested()
++	assert_gt(game_root._manual_play.get_known().size(), known_before, "the Go lit new tiles")
++	_assert_board_is_the_map(game_root, "after a Go")
++	game_root._maze_lab.choose_lamp(0)
++	game_root._maze_lab.choose_lamp(3)
++	_assert_board_is_the_map(game_root, "after a new reach")
++	game_root._on_restart_requested()
++	_assert_board_is_the_map(game_root, "after a restart")
++	game_root.free()
++
++
+ func test_restart_stops_a_playback():
+ 	var game_root := _timed_game_root()
+ 	game_root._on_go_requested()
+@@ -1226,15 +1295,36 @@ func test_lab_new_maze_keeps_the_lab_size_and_difficulty():
+ 	game_root.free()
+ 
+ 
+-# Blocks 4.9 and 4.10 (`ADR-0037`, `ADR-0038`): M changes the look; V turns on the lamp,
+-# the exit lights the whole maze, and a restart forgets what the lamp showed.
++# Block 4.31 (`ADR-0046`): the game opens in the remembered lamp, the lab's Sight row says
++# so, and V steps on to the lamp alone and then back to the full map.
++func test_the_game_opens_in_the_remembered_lamp():
++	var game_root: Node2D = _create_game_root()
++	var world_view: WorldView = game_root._world_view
++	world_view._process(0.0)
++	# Demo level: start (1, 1), goal (4, 3); the lamp's 2 steps do not reach the goal.
++	assert_eq(world_view.get_sight().mode, Sight.Mode.LAMP_REMEMBERED)
++	assert_true(world_view.get_sight().is_hidden(Vector2i(4, 3)), "the goal starts dark")
++	assert_eq(world_view.get_sight()._lamp.radius, 2, "the lab's default lamp size")
++	var chosen: Array[String] = []
++	for button in game_root._maze_lab.get_sight_buttons():
++		if button.text.begins_with(MazeLab.CHOSEN_MARK):
++			chosen.append(button.text)
++	assert_eq(chosen, [MazeLab.CHOSEN_MARK + "Lamp, remembered"] as Array[String])
++	game_root._unhandled_key_input(_key(KEY_V))
++	assert_eq(world_view.get_sight().mode, Sight.Mode.LAMP_ONLY)
++	game_root._unhandled_key_input(_key(KEY_V))
++	assert_eq(world_view.get_sight().mode, Sight.Mode.FULL, "one switch back to the full map")
++	game_root.free()
++
++
++# Blocks 4.9 and 4.10 (`ADR-0037`, `ADR-0038`): M changes the look; the lamp is on from the
++# start (`ADR-0046`), the exit lights the whole maze, and a restart forgets what it showed.
+ func test_lab_keys_change_the_look_and_the_sight():
+ 	var game_root: Node2D = _create_game_root()
+ 	var world_view: WorldView = game_root._world_view
+ 	game_root._unhandled_key_input(_key(KEY_M))
+ 	assert_eq(world_view.style.display_name, "Lines")
+ 	assert_true(world_view._painter is LineWallPainter)
+-	game_root._unhandled_key_input(_key(KEY_V))
+ 	world_view._process(0.0)
+ 	# Demo level: start (1, 1), goal (4, 3); the lamp's 2 steps do not reach the goal.
+ 	var goal := Vector2i(4, 3)
+@@ -1416,6 +1506,7 @@ func test_each_run_writes_a_log_named_by_the_id_the_lab_shows():
+ 	game_root._on_restart_requested()
+ 	var second: String = game_root._maze_lab.get_run_id()
+ 	assert_ne(second, first, "a restart is a new run")
++	assert_eq(game_root._maze_lab.get_previous_run_id(), first, "the Last run row keeps it")
+ 	var lines := FileAccess.get_file_as_string(folder.path_join("run-%s.jsonl" % first)).split(
+ 		"\n", false
+ 	)
+diff --git a/game/tests/regression/hero_library/cases.json b/game/tests/regression/hero_library/cases.json
+index 43f3c4e..acebe8c 100644
+--- a/game/tests/regression/hero_library/cases.json
++++ b/game/tests/regression/hero_library/cases.json
+@@ -1,5 +1,5 @@
+ {
+-	"about": "Cases for the hero-library check (ADR-0031). Maze rows: # wall, . open, S start, G goal. keys: hand moves before the Gos. rules: [condition, action, otherwise]; an empty name is an unfinished half (ADR-0041). seed: the dice's seed, 0 when left out (block 4.22). loop: none, repeat or until_stuck. blocks, in place of rules, loop and repeat: the program's blocks in order, each with runs (once, times, until_stuck), count and rules (ADR-0044).",
++	"about": "Cases for the hero-library check (ADR-0031). Maze rows: # wall, . open, S start, G goal. keys: hand moves before the Gos. rules: [condition, action, otherwise]; an empty name is an unfinished half (ADR-0041). seed: the dice's seed, 0 when left out (block 4.22). reach: the lamp's reach, 2 when left out; reach_before_gos: a reach change after the keys and before the Gos (block 4.32). loop: none, repeat or until_stuck. blocks, in place of rules, loop and repeat: the program's blocks in order, each with runs (once, times, until_stuck), count and rules (ADR-0044).",
+ 	"cases": [
+ 		{
+ 			"name": "walker after a bump",
+@@ -315,6 +315,57 @@
+ 				{"runs": "once", "count": 0, "rules": [["only_one_way_on", "take_that_way", false]]}
+ 			],
+ 			"gos": 1
++		},
++		{
++			"name": "a lamp of 1, then 3 between the Gos",
++			"maze": ["S..#", "##.#", "....", "##G#"],
++			"reach": 1,
++			"keys": ["right"],
++			"reach_before_gos": 3,
++			"rules": [["only_one_way_on", "take_that_way", false]],
++			"loop": "until_stuck",
++			"repeat": 0,
++			"gos": 1
++		},
++		{
++			"name": "the lamp lights the exit before the hero reaches it",
++			"maze": ["#######", "#S..#G#", "#.#.#.#", "#.#...#", "#######"],
++			"reach": 3,
++			"keys": ["right", "right"],
++			"rules": [["only_one_way_on", "take_that_way", false]],
++			"loop": "until_stuck",
++			"repeat": 0,
++			"gos": 1
++		},
++		{
++			"name": "head for the exit once the lamp shows it",
++			"maze": ["#######", "#S..#G#", "#.#.#.#", "#.#...#", "#######"],
++			"reach": 5,
++			"keys": ["right", "right", "down"],
++			"rules": [["exit_known", "head_for_exit", false]],
++			"loop": "until_stuck",
++			"repeat": 0,
++			"gos": 1
++		},
++		{
++			"name": "head for the exit: two equal ways, up first",
++			"maze": ["#####", "#...#", "#S#G#", "#...#", "#####"],
++			"reach": 5,
++			"keys": [],
++			"rules": [["exit_known", "head_for_exit", false], ["exit_known", "head_for_exit", false]],
++			"loop": "none",
++			"repeat": 0,
++			"gos": 2
++		},
++		{
++			"name": "the exit not known yet: no chalk, no route",
++			"maze": ["#######", "#S..#G#", "#.#.#.#", "#.#...#", "#######"],
++			"reach": 2,
++			"keys": ["right"],
++			"rules": [["exit_known", "chalk_here", false], ["only_one_way_on", "head_for_exit", false]],
++			"loop": "none",
++			"repeat": 0,
++			"gos": 1
+ 		}
+ 	]
+ }
+diff --git a/game/tests/regression/test_hero_library.py b/game/tests/regression/test_hero_library.py
+index 6538f48..7e315e5 100644
+--- a/game/tests/regression/test_hero_library.py
++++ b/game/tests/regression/test_hero_library.py
+@@ -41,9 +41,14 @@ class LibraryRun:
+     def effects(self) -> list[str]:
+         """Plays the hand moves, then each Go's program text, and returns the effects."""
+         maze, start = hero_body.Maze.from_rows(self.run["maze"])
+-        hero = self.hero_class(maze, start, self.run["round_limit"], self.run.get("seed", 0))
++        hero = self.hero_class(
++            maze, start, self.run["round_limit"], self.run.get("seed", 0), self.run["reach"]
++        )
+         for key in self.run["keys"]:
+             hero.move(WAYS[key])
++        # A reach change between the hand moves and the Gos (block 4.32).
++        if "reach_before_gos" in self.run:
++            hero.set_reach(self.run["reach_before_gos"])
+         for _ in range(self.run["gos"]):
+             hero.new_go()
+             try:
+@@ -82,8 +87,10 @@ class HeroLibraryTest(unittest.TestCase):
+                 maze, start = hero_body.Maze.from_rows(["G.#", ".S.", "..."])
+                 hero = importlib.import_module(level).Hero(maze, start, 1)
+                 exec(line + "  # bonk\n# goal reached", {"hero": hero})
++                # The lamp's "know" effects are the map's (block 4.32), checked by the runs.
++                moves = [e for e in hero.effects if not e.startswith("know ")]
+                 with self.subTest(level=level, line=line):
+-                    self.assertEqual(hero.effects, [effect])
++                    self.assertEqual(moves, [effect])
+ 
+     def test_the_dice_match_the_game_and_the_way_order_is_shared(self) -> None:
+         # The first rolls of seed 7 on 2, 3 and 4 sides, as the game's `Dice` gives them
+diff --git a/game/tests/regression/test_hero_library_runs.gd b/game/tests/regression/test_hero_library_runs.gd
+index f1aab9b..866aedf 100644
+--- a/game/tests/regression/test_hero_library_runs.gd
++++ b/game/tests/regression/test_hero_library_runs.gd
+@@ -15,6 +15,8 @@ const GOLDEN_PATH := "res://tests/regression/golden/hero_library_runs.json"
+ ## The round limit of every stored case: fixed here, not read from the game's config, so
+ ## a change of the setting never rewrites the stored runs (a fixture, not the live game).
+ const CASE_ROUND_LIMIT := 30
++## The lamp's reach of a case that names none (block 4.32): fixed here for the same reason.
++const CASE_REACH := 2
+ const REGENERATE_ENV := "NILI_REGENERATE_GOLDEN"
+ const GENERATED_BY := "tests/regression/test_hero_library_runs.gd with NILI_REGENERATE_GOLDEN=1; do not edit"
+ 
+@@ -87,7 +89,8 @@ func test_every_case_has_effects():
+ func _run(case: Dictionary, round_limit: int) -> Dictionary:
+ 	assert_eq(_maze_problem(case["maze"]), "", "%s: a clear maze" % case["name"])
+ 	var parsed := _world_from_rows(case["maze"])
+-	var play := ManualPlay.new(parsed["world"], MovementService.new())
++	var reach := int(case.get("reach", CASE_REACH))
++	var play := ManualPlay.new(parsed["world"], MovementService.new(), reach)
+ 	play.set_round_limit(round_limit)
+ 	# The dice's seed (block 4.22); 0 when the case names none.
+ 	var seed := int(case.get("seed", 0))
+@@ -96,20 +99,26 @@ func _run(case: Dictionary, round_limit: int) -> Dictionary:
+ 	play.set_rules(book)
+ 	for key in case["keys"]:
+ 		play.try_move(RunEvent.direction_vector(key))
++	if case.has("reach_before_gos"):
++		assert_true(play.set_reach(int(case["reach_before_gos"])), "between Gos")
+ 	for go in int(case["gos"]):
+ 		play.run_rules()
+ 		while play.has_passes_left():
+ 			play.run_next_pass()
+-	return {
++	var run := {
+ 		"name": case["name"],
+ 		"maze": case["maze"],
+ 		"seed": seed,
++		"reach": reach,
+ 		"keys": case["keys"],
+ 		"gos": int(case["gos"]),
+ 		"round_limit": round_limit,
+ 		"program": book.to_python(),
+ 		"effects": _effects(play.get_events()),
+ 	}
++	if case.has("reach_before_gos"):
++		run["reach_before_gos"] = int(case["reach_before_gos"])
++	return run
+ 
+ 
+ ## The case's program: its blocks (`ADR-0044`), or one block from its rules and loop.
+@@ -156,6 +165,15 @@ func _effects(events: Array[RunEvent]) -> Array:
+ 				effects.append("chalk (%d, %d)" % [fields["tile"]["x"], fields["tile"]["y"]])
+ 			RunEvent.KIND_TURNED:
+ 				effects.append("face %s" % fields["facing"])
++			# The hero's map (block 4.32): every new tile and what it is, so a library that
++			# forgets a tile or names it wrong fails.
++			RunEvent.KIND_MAP_GREW:
++				var listed := []
++				for tile in fields["tiles"]:
++					listed.append("(%d, %d) %s" % [tile["x"], tile["y"], tile["kind"]])
++				effects.append("know %s" % ", ".join(listed))
++			RunEvent.KIND_REACH_CHANGED:
++				effects.append("reach %d" % fields["reach"])
+ 	return effects
+ 
+ 
+diff --git a/game/tests/visual/game-screen-map.md b/game/tests/visual/game-screen-map.md
+index 1a3b9e5..c2d2755 100644
+--- a/game/tests/visual/game-screen-map.md
++++ b/game/tests/visual/game-screen-map.md
+@@ -17,7 +17,7 @@ and 4.1u, and 2026-12-19 for the maze lab (blocks 4.8 to 4.10).
+ | **Editor screen** ("Edit rules", `ADR-0043`, `ADR-0044`; over everything, no maze) | Top bar: "Done", the program's name as a button ("not saved", or its name with "· changed"; a tap opens a field to type it, Enter keeps it), "Save" ("Saved", greyed, when nothing has changed), the undo icon (also Ctrl+Z), "Programs", "Test" (opens the Test tab), "Pictures", "Symbols", "Words". Left: each block a frame with its head (tap: how it runs), its rules (tap the number: the rule's settings; tap the on/off pill; tap the When or Do half: its cards; drop a card on a rule; drag a rule onto another), its dashed "+ new rule" slot (tap: When cards; drop a card), then "+ new block". A tap on empty space lets go. Right, by selection: nothing, the tabs "Code" (the help line and the code) and "Test" (`ADR-0045`: the maze she came from on a play of its own, "Go", "Step" (one round, then "Paused after this round..."), "Stop", "Restart", "New maze", greyed on a hand-made or fixed-seed level; "Test run: <id>" and "Copy"; "Slower -", "Speed Nx", "+ Faster", the game's one speed, and the - and + keys; it sends no telemetry and keeps a local run log of its own in `runs/editor_test/`, started by its first Go or Step; this "New maze" makes a maze for the test only, unlike the maze lab's; while it plays, editing, undo, "Done", "Programs", "Test" and the tabs are greyed and Esc stops it), the tab last chosen; a half or the slot, its cards by section, a first tap on a card opens the explanation box with "Put it in", a second puts it in; a rule, on/off, "joined to the rule above" or "not joined", up, down, "Move to block", bin; a block, "Once", "Repeat N times", "Repeat until stuck", a 2 to 20 grid, up, down, bin; Programs, "Back", "Save as new" (a name field, "Save", "Cancel"), "Save", and per program "Load", "Rename", bin. Esc: name field, box, Programs, selection, one per press; never leaves | The one selection has a 4-pixel frame with a filled corner tab; a card being looked at has a dashed outline; a chosen way to run or count is filled and reads "(chosen)"; a switched-on rule with an empty half shows a dashed "?" and "not finished"; section headings with a sentence each; the owner's "new" badge on a card the first time its half is offered; notes under the top bar (a removed block, a load) |
+ | **Map editor** (hero on the goal) | Route lines (select a stretch by click and shift-click, or Down, Up and Shift with them; the list has the keys when it opens), "Cut", "Undo", "Give the map to the bear" | Route drawn on the maze, status line; rule panel and strip hidden |
+ | **Bear walking** | Speed buttons and keys | Bear on the maze; the strip shows its route and lights the current step |
+-| **Maze lab** (the owner's tool, any state; the hint does not name it) | Button "Maze lab ▲" (bottom-left above the strip; "▼" while open) opens the panel above it. Rows of buttons: Run (the run's short id and "Copy", block 4.29); Maze "New maze" (a fresh seed; greyed when the level fixes its seed); Size "Smaller", "Bigger" (through the preset sizes), "Level's own"; Difficulty "Easier", "Harder" (10 a step), "Level's own"; Look "Blocks", "Lines", "Hedge", "Sketch"; Sight "Full map", "Lamp, remembered", "Lamp only"; Lamp size "1", "2", "3", "5"; View "Top", "Tilted", "Diamond", "3D peek". None takes keyboard focus. Shortcut keys for the same: I (panel), `[` `]` (difficulty; opens the panel), M (next look), V (next sight), L (next lamp size) | The chosen button in each row starts with "▶"; the seed reads "seed N" or "seed N, fixed", the size "21 x 12, level" or "35 x 20, lab", the difficulty "80, lab" or "20, level"; Smaller and Bigger grey out at the smallest and largest preset; every maze button greys out on a hand-made level; New maze, the size and difficulty buttons grey out on the win screen and in the map editor, Level's own also while the level's own is in use, the lamp sizes while the full map is on. Then the maze's six measures and a shortcuts line. With a lamp, unlit tiles are black and remembered ones dimmed. In the Diamond view a compass beside the button names where each arrow key goes on screen |
++| **Maze lab** (the owner's tool, any state; the hint does not name it) | Button "Maze lab ▲" (bottom-left above the strip; "▼" while open) opens the panel above it. Rows of buttons: Run (the run's short id and "Copy", block 4.29); Last run (the run before it, its id and "Copy"; "none yet" before a second run, block 4.29b); Maze "New maze" (a fresh seed; greyed when the level fixes its seed); Size "Smaller", "Bigger" (through the preset sizes), "Level's own"; Difficulty "Easier", "Harder" (10 a step), "Level's own"; Look "Blocks", "Lines", "Hedge", "Sketch"; Sight "Full map", "Lamp, remembered", "Lamp only"; Lamp size "1", "2", "3", "5"; View "Top", "Tilted", "Diamond", "3D peek". None takes keyboard focus. Shortcut keys for the same: I (panel), `[` `]` (difficulty; opens the panel), M (next look), V (next sight), L (next lamp size) | The chosen button in each row starts with "▶"; the seed reads "seed N" or "seed N, fixed", the size "21 x 12, level" or "35 x 20, lab", the difficulty "80, lab" or "20, level"; Smaller and Bigger grey out at the smallest and largest preset; every maze button greys out on a hand-made level; New maze, the size and difficulty buttons grey out on the win screen and in the map editor, Level's own also while the level's own is in use, the lamp sizes while the full map is on. Then the maze's six measures and a shortcuts line. The game opens on "▶ Lamp, remembered" (`ADR-0046`, `config/maze.tres` `start_sight`). With a lamp, unlit tiles are black and remembered ones dimmed. In the Diamond view a compass beside the button names where each arrow key goes on screen |
+ | **Win overlay** | "Play again (R)", "Next maze (Enter)"; neither takes focus, so Space does nothing | Stars, presses, the bear's cost line by line (moves, bumps, Cuts) against the best, and honey jars: this walk and the saved total (`ADR-0033`) |
+ 
+ ## Duplicated labels (findings)
+@@ -43,7 +43,8 @@ and 4.1u, and 2026-12-19 for the maze lab (blocks 4.8 to 4.10).
+   in place.
+ - **Log cell tap:** a card above the strip says what happened in words and code, and its cause: the rule's own card as it fired, a key cap, or nothing; the cell gets a middle frame; telemetry `log_cell_opened`. A new cell, R or the bear's walk closes the scroll-back; R and the bear also close the card.
+ - **Wheel, drag or "more" button on the strip:** older or newer cells come in; reaching the end follows the newest again, as does any new cell.
+-- **"New maze":** a fresh seed at the lab's size and difficulty: a new maze, the hero on the start, chalk, strip and badges cleared; telemetry `level_start` with the new seed, size and difficulty.
++- **"New maze" in the Test tab:** a fresh seed for the test only, at the maze's size and difficulty; the maze, its attempt and its telemetry are untouched; no telemetry; the test's next Go or Step starts a new local log in `runs/editor_test/`.
++- **"New maze" in the maze lab:** a fresh seed at the lab's size and difficulty: a new maze, the hero on the start, chalk, strip and badges cleared; telemetry `level_start` with the new seed, size and difficulty.
+ - **"Smaller" or "Bigger":** the same seed at the next preset size, fitted to the screen; otherwise as `[` or `]`. "Level's own" goes back.
+ - **A lab button does what its key does:** "Easier" and "Harder" are `[` and `]`, "Level's
+   own" remakes the same seed at the level's difficulty, a Look, Sight or Lamp size button
+diff --git a/game/tests/visual/play-check-editor.md b/game/tests/visual/play-check-editor.md
+index dbd4333..be27f5b 100644
+--- a/game/tests/visual/play-check-editor.md
++++ b/game/tests/visual/play-check-editor.md
+@@ -24,6 +24,7 @@ NO RULES 'No rule is switched on. Press 1-9 or Edit rules to switch one on.' str
+ START leads_nowhere:chalk_here, only_one_way_on:take_that_way, dead_end:turn_back
+ TEST REAL HERO UNMOVED true
+ TEST HERO MOVED true
++WHEN CARDS condition exit_known=true
+ DO CARDS action new=true
+ LOOKING true placed=only_one_way_on:take_that_way
+ TAPPED TWICE leads_nowhere:chalk_here, only_one_way_on:turn_back, dead_end:turn_back
+@@ -58,7 +59,8 @@ used here, since its count depends on frame timing; an automated test covers its
+ | `01-editor-open` | The editor screen fills the window; no maze. Top bar: "Done", "not saved" on a light outlined button, "Save", the undo icon dimmed, "Programs", "Test", "Pictures" (pressed), "Symbols", "Words". Left: one block, its head "Block 1: once", three rules each a number, an "off" outline pill and a picture card, then the dashed "+ new rule" slot, then "+ new block". Right: the help line and the program as code |
+ | `01b-test-running` | Top bar has "Test"; right: tabs "Code" and "Test" (filled), then Go and Step (greyed), Stop, Restart, New maze (greyed: the check's level is hand-made), a row "Test run: <id>" and "Copy" (or "Test run: no log", since this check keeps no logs), a row "Slower -", "Speed 1x", "+ Faster", and the maze she came from, drawn to fit, the test hero on it; on the left rule 2 carries the pointer frame and "yes"; "Done", "Programs" and the tabs greyed |
+ | `01c-test-done` | The test hero one tile on from the start; Go light again; "Done", "Programs" and the tabs light again; rule 2 still shows "yes" |
+-| `02-do-half-selected` | Rule 2's Do half carries the heavy frame with the filled corner tab; nothing else does. Right: only Do cards, under "Move", "Marks", "Chance", each heading with its sentence; the chalk card carries the "new" badge |
++| `01d-when-half-selected` | Rule 2's When half carries the heavy frame. Right: only When cards, under "Around me", "Facing" and "Memory", each heading with its sentence; Memory reads "Where I have been, and what my lamp has shown me." and holds "been here" and "exit known", a flag two tiles off round a corner (block 4.33) |
++| `02-do-half-selected` | Rule 2's Do half carries the heavy frame with the filled corner tab; nothing else does. Right: only Do cards, under "Move", "Marks", "Chance", each heading with its sentence; the chalk card carries the "new" badge; Move ends with "step to the exit" and "head for the exit", a route round a corner to a flag (block 4.33) |
+ | `03-explanation` | A box at the top of the right side: the turn-back card large, "turn back", its sentence, `hero.turn_back()`, and "Put it in"; the turn-back card among the choices has a dashed outline; rule 2 still shows its old Do half |
+ | `04-rule-dragged` | The "been here" rule is now rule 1 with the U-turn; the others moved down one: rule 2 is leads nowhere with chalk, rule 3 one way on with the U-turn |
+ | `05-rule-settings` | Rule 1's number has the heavy frame. Right: "Rule 1", the on/off pill and its sentence, "Otherwise" with "not joined (chosen)" filled and the first-rule sentence, up and down arrows with words, the bin with "remove" |
+diff --git a/game/tests/visual/play-check-maze.md b/game/tests/visual/play-check-maze.md
+index dc34edb..3ff5ff7 100644
+--- a/game/tests/visual/play-check-maze.md
++++ b/game/tests/visual/play-check-maze.md
+@@ -1,6 +1,6 @@
+ # Play check: the maze lab
+ 
+-The visual half of the maze tests (blocks 4.8 to 4.10, 4.13, 4.14, 4.18 and 4.19; `ADR-0036` to `ADR-0038`). The
++The visual half of the maze tests (blocks 4.8 to 4.10, 4.13, 4.14, 4.18, 4.19, 4.29b and 4.31; `ADR-0036` to `ADR-0038`, `ADR-0046`). The
+ automated tests prove what the generator, the lamp and the lab decide; this check proves
+ the screen shows it. Controls are mapped in `game-screen-map.md`.
+ 
+@@ -12,7 +12,7 @@ From the repository root. A game window opens for about 15 seconds.
+ ~/.local/bin/godot --path game --resolution 1600x900 --script res://tests/visual/play_check_maze_driver.gd -- /tmp/nili-maze-check
+ ```
+ 
+-The driver prints `LAB DIFFICULTY 80`, `LAB DIFFICULTY 20`, `STYLE Sketch`,
++The driver prints `START SIGHT lamp, remembered, 2`, `SIGHT full map`, `LAB DIFFICULTY 80`, `LAB DIFFICULTY 20`, `STYLE Sketch`,
+ `SIGHT lamp only, 3`, `LAB SIZE 35 x 20`, `NEW MAZE GREYED true SEED KEPT true`, `COMPASS SHOWN true`, `DIAMOND STYLE Hedge`, `PEEK WALLS 572 OF 572`, and ends with
+ `PLAY CHECK DONE at 1,3`. Any other value is a fail
+ before looking at the shots.
+@@ -21,9 +21,9 @@ before looking at the shots.
+ 
+ | Shot | Pass when |
+ |---|---|
+-| `m01-old-maze` | The 21 x 12 maze in blocks, the goal's flag in the bottom-right corner; only the "Maze lab ▲" button, bottom-left above the strip |
+-| `m01-old-maze-grey` | Walls and floor told apart at a glance; the hero and the flag show |
+-| `m02-lab-old-maze` | The panel opens upward from the button, which now reads "Maze lab ▼", and does not cover the hero. Rows: Difficulty "Easier none (old maze), level Harder Level's own"; Look with "▶ Blocks"; Sight with "▶ Full map"; Lamp size 1 2 3 5 greyed; the six measures; the shortcuts line |
++| `m01-old-maze` | The game opens in the remembered lamp (`ADR-0046`): black everywhere but a small lit patch round the hero in the top-left corner, following the corridor, not through walls; the flag not shown; only the "Maze lab ▲" button, bottom-left above the strip |
++| `m01-old-maze-grey` | The lit patch and the black read apart; the hero shows |
++| `m02-lab-old-maze` | The panel opens upward from the button, which now reads "Maze lab ▼", and does not cover the hero. Rows: Run (empty here: the check writes no run log) and Copy greyed; Last run "none yet" and Copy greyed (block 4.29b); Difficulty "Easier none (old maze), level Harder Level's own"; Look with "▶ Blocks"; Sight with "▶ Lamp, remembered"; Lamp size 1 2 3 5 not greyed, "▶ 2"; the six measures; the shortcuts line. Then one click on "Full map" shows the whole maze for the shots that follow |
+ | `m03-difficulty-80` | A different, branchier maze; the flag is no longer in the corner; the difficulty reads "80, lab", a score near 80 and a decoy depth, not "none" |
+ | `m04-difficulty-20` | Longer corridors and fewer branches than `m03`; the flag back in the far corner; "20, lab" |
+ | `m05-look-lines` | The same maze as `m03`, panel closed, walls drawn as thin straight strokes with closed corners, no grid |
+diff --git a/game/tests/visual/play_check_editor_driver.gd b/game/tests/visual/play_check_editor_driver.gd
+index 094d1d9..be40b67 100644
+--- a/game/tests/visual/play_check_editor_driver.gd
++++ b/game/tests/visual/play_check_editor_driver.gd
+@@ -101,6 +101,17 @@ func _run() -> void:
+ 	_game._rule_book.get_rules()[1].enabled = false
+ 	screen._refresh()
+ 	await _click(screen.get_settings_button("tab code"))
++	# Block 4.33: tap rule 2's When half: the When cards by section, "exit known" under
++	# Memory with its sentence.
++	await _click_half(screen.get_rule_cards()[1], RuleCard.HALF_WHEN)
++	var offered := screen.get_pieces().map(func(piece: RulePiece): return piece.key)
++	print(
++		(
++			"WHEN CARDS %s exit_known=%s"
++			% [_piece_kinds(screen), offered.has(Rule.CONDITION_EXIT_KNOWN)]
++		)
++	)
++	await _shot("01d-when-half-selected")
+ 	# Tap rule 2's Do half: only the Do cards show, by section; chalk carries "new".
+ 	await _click_half(screen.get_rule_cards()[1], RuleCard.HALF_DO)
+ 	print("DO CARDS %s new=%s" % [_piece_kinds(screen), screen.is_badged(Rule.ACTION_CHALK_HERE)])
+@@ -180,10 +191,10 @@ func _run() -> void:
+ 	await _key(KEY_SPACE)
+ 	# Wait for block 2's second round, not a fixed time: a block's start is a playback step
+ 	# of its own since the push review of 2026-12-20. At most 6 seconds.
+-	var waited := 0.0
+-	while not panel.get_repeat_text().ends_with("round 2") and waited < 6.0:
++	var round_waited := 0.0
++	while not panel.get_repeat_text().ends_with("round 2") and round_waited < 6.0:
+ 		await _settle(0.05)
+-		waited += 0.05
++		round_waited += 0.05
+ 	print("BLOCK 2 RUNNING '%s'" % panel.get_repeat_text())
+ 	await _shot("08d-two-blocks-running")
+ 	await _settle(6.0)
+diff --git a/game/tests/visual/play_check_maze_driver.gd b/game/tests/visual/play_check_maze_driver.gd
+index f6603f2..7cb2895 100644
+--- a/game/tests/visual/play_check_maze_driver.gd
++++ b/game/tests/visual/play_check_maze_driver.gd
+@@ -44,10 +44,15 @@ func _run() -> void:
+ 	_game.program_directory = ""
+ 	root.add_child(_game)
+ 	await _settle(0.3)
++	# Block 4.31 (`ADR-0046`): the game opens in the remembered lamp.
++	print("START SIGHT ", _game._world_view.get_sight().describe())
+ 	await _shot("m01-old-maze", true)
+ 	var lab: MazeLab = _game._maze_lab
+ 	await _click(lab.get_open_button())
+ 	await _shot("m02-lab-old-maze")
++	# The maze's shape needs the whole map: one click switches back to it.
++	await _click(lab.get_sight_buttons()[0])
++	print("SIGHT ", _game._world_view.get_sight().describe())
+ 
+ 	# Block 4.13: the panel's buttons, clicked as the owner would. From the old maze, the
+ 	# first "Harder" gives 10; eight clicks reach 80.
+diff --git a/game/tests/visual/records/2026-12-20-exit-known.md b/game/tests/visual/records/2026-12-20-exit-known.md
+new file mode 100644
+index 0000000..b0f2286
+--- /dev/null
++++ b/game/tests/visual/records/2026-12-20-exit-known.md
+@@ -0,0 +1,25 @@
++# Editor play check for the exit cards, 2026-12-20
++
++Block 4.33: "exit known" and "head for the exit". Godot 4.7.2, 1600x900, the window in
++front. The procedure gained one shot (01d) and one printed line.
++
++## Printed lines
++
++All matched the procedure, the new `WHEN CARDS condition exit_known=true` included, ending
++`EDITOR CHECK DONE overlay=false hero=0,2`.
++
++## Seen
++
++- 01d: pass. When cards only, under "Around me", "Facing" and "Memory". Memory reads
++  "Where I have been, and what my lamp has shown me." and holds "been here" and "exit
++  known": walls left and right of the hero, the way back dashed, the flag two tiles off,
++  top left, round a corner.
++- 02: pass. Move ends with "step to the exit" (a straight arrow to a flag) and "head for
++  the exit" (a route with one corner to a flag); the corner tells them apart without colour.
++- The rest as in the record `2026-12-20-hero-map.md`.
++
++## Found while building
++
++- The "new" badge depends on the progress file the automated tests also write, so the
++  printed line names whether the card is offered, not whether it is badged. In the owner's
++  game the badge shows, since the owner's progress file has not seen these cards.
+diff --git a/game/tests/visual/records/2026-12-20-hero-map.md b/game/tests/visual/records/2026-12-20-hero-map.md
+new file mode 100644
+index 0000000..5a11147
+--- /dev/null
++++ b/game/tests/visual/records/2026-12-20-hero-map.md
+@@ -0,0 +1,30 @@
++# Play checks for the hero's map, 2026-12-20
++
++Block 4.32 (`ADR-0047`): the remembered lamp now draws the core's map, tiles join it with
++the move that found them, and the lamp's size waits during a Go. Godot 4.7.2, 1600x900,
++the window in front. No procedure changed: the pass conditions already describe what the
++player should see.
++
++## Maze lab (`play-check-maze.md`)
++
++Printed lines: all matched, ending `PLAY CHECK DONE at 1,3`.
++
++- m01: pass. A lit patch round the hero top-left, the rest black.
++- m08: pass. The hero two tiles down; the tiles lit at the start stay, dimmed; black
++  beyond. The memory is now the core's, so it shows exactly what the hero knows.
++- m09: pass. Lamp size 3 (a reach change between Gos): the patch reaches one step further.
++- m10 to m17: as in the last record; the printed lines match.
++
++## Editor (`play-check-editor.md`)
++
++Printed lines: the same as the run earlier today, line for line, ending
++`EDITOR CHECK DONE overlay=false hero=0,2`.
++
++- 08d: pass. Two brackets, "Block 1: Repeat ×2 done", "Block 2: Repeat until stuck round
++  2"; the hero walking; the corridor ahead lit two steps, learned during the playback.
++
++## Found while building
++
++- A scene test first missed a planted break (the playback not learning tiles): the tiles a
++  one-step Go learns lie inside the lamp's current light, so they show either way. The test
++  now also compares what the board remembers with the core's map, and fails on that break.
+diff --git a/game/tests/visual/records/2026-12-20-lamp-default-and-editor.md b/game/tests/visual/records/2026-12-20-lamp-default-and-editor.md
+new file mode 100644
+index 0000000..24e2abb
+--- /dev/null
++++ b/game/tests/visual/records/2026-12-20-lamp-default-and-editor.md
+@@ -0,0 +1,46 @@
++# Maze lab and editor play checks, 2026-12-20
++
++Blocks 4.31 (the remembered lamp as the default, `ADR-0046`) and 4.29b (the Last run row),
++and the editor check's Test, Step and Switch steps, written in session 8 and not run until
++now. Godot 4.7.2, 1600x900, the window in front.
++
++## Maze lab (`play-check-maze.md`)
++
++Printed lines: all matched, `START SIGHT lamp, remembered, 2` and `SIGHT full map` included,
++ending `PLAY CHECK DONE at 1,3`.
++
++- m01: pass. Black everywhere but a lit patch round the hero, top-left; no flag shown; only
++  the "Maze lab ▲" button. The greyscale copy: lit patch and black read apart.
++- m02: pass after a fix. Run row empty (the check keeps no log), Last run "none yet" with
++  Copy greyed, Sight "▶ Lamp, remembered", Lamp size "▶ 2" and not greyed.
++- m03: pass. One click on "Full map" shows the whole maze; "▶ Full map", lamp sizes greyed.
++- m04 to m17: unchanged from the last record; the printed lines match.
++
++### Found and fixed
++
++- The Run row's "Copy" was light while there was no id to copy (here because the check keeps
++  no log; in the game the id arrives with the first run). It now starts greyed; a unit test
++  holds it (`test_the_last_run_row_keeps_the_run_before`). Rerun after the fix: all lines
++  matched.
++
++## Editor (`play-check-editor.md`)
++
++Printed lines: all matched the procedure, ending `EDITOR CHECK DONE overlay=false hero=0,2`.
++
++- 01b: pass. Test tab filled; Go and Step greyed, Stop and Restart light, New maze greyed;
++  "Test run: no log", Copy greyed; the speed row; the maze drawn to fit with the test hero;
++  rule 2 framed with "yes"; Done, Programs and the tabs greyed.
++- 01c: pass. The test hero one tile on; Go and Step light, Stop greyed; Done and the tabs
++  light again; rule 2 still "yes".
++- 08g: pass. "Program: Program 1", "Switch", and the list showing "Program 1". The list
++  covers the "Code" tab while open.
++- 08 to 12: the maze now opens in the lamp, so these shots show dark round the lit corridor;
++  each pass condition still holds. 12: the exit lit the whole maze; stars, counts, "Play
++  again (R)" and "Next maze (Enter)".
++- The Test tab keeps the full map (`ADR-0046`, taken on recommendation): it is for seeing
++  what a program does.
++
++### Seen, not changed
++
++- At exit Godot prints leaked-texture and ObjectDB warnings. Earlier records do not mention
++  them; whether they are new was not checked. The check's verdict lines come before them.

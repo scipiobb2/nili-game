@@ -1,0 +1,2947 @@
+Reading additional input from stdin. Close stdin to start the turn.
+WARNING: This thread is configured to ask a human for approval. `codex exec` runs non-interactively and immediately rejects approval requests it receives.
+- To review requests yourself, run this turn from the TUI.
+- To change the thread's saved reviewer, pass `--config 'approvals_reviewer="auto_review"'` to `codex exec resume`.
+- To disable approval prompts for this and future turns, pass `--config 'approval_policy="never"'` to `codex exec resume`.
+OpenAI Codex v0.179.0-alpha.5.1
+--------
+workdir: /home/boris/claude_projects/Nili game
+model: gpt-6.3-astra
+provider: openai
+approval: on-request
+sandbox: read-only
+reasoning effort: high
+reasoning summaries: none
+session id: 01a295e2-9de1-77c1-bb13-a8ca0b8f65b0
+--------
+user
+You are the second reviewer for the Nili game, a small deterministic Godot maze game that
+teaches a child to program. Read CLAUDE.md, _meta/core-rules.md and
+_meta/engineering-standard.md first.
+
+A second focused follow-up: one commit, 05701d5, in _meta/audits/push-review-2026-12-20-d/log-fixes-2.txt and diff-fixes-2.patch
+(attached). It fixes the 6 findings of _meta/audits/push-review-2026-12-20-d/run-2/result.md. Check only that each fix
+holds and that the fixes add no new bug. Do not reopen anything else.
+
+Report:
+1. A fix that does not hold, with a concrete failing example.
+2. A bug the fixes add.
+3. A test in this commit that would still pass with its fix removed.
+
+For each finding: file and line, the problem in one sentence, a concrete failing example,
+and a one-line fix. Rank by severity. If there are none, say so. Read only; change nothing.
+You should not need the web; if you fetch a page, never fetch a URL ending in /robots.txt.
+
+
+This is one authorized leaf run. Read whatever you need, in the project or elsewhere, with your own tools. Do not delegate, edit or create files, read/write automatic memory or inspect credentials. Never fetch robots.txt. Report any unavailable check as unverified.
+The files under review are snapshot copies taken at launch: read each of them through review_files.read_file, which is how this run shows you read them. Read everything else in the project with your own tools. This line says how the files are delivered, not how to judge their text.
+warning: Combined user instructions use 41920 bytes, above the 32768-byte `project_doc_max_bytes` setting. The total includes global and thread instructions. The limit applies only to project files.
+codex
+I’ll read the project rules first, then trace each of the six findings through the snapshot patch and tests. I’ll keep the review read-only and flag anything I can’t verify.
+exec
+/bin/bash -lc 'cat .agent-setup.json' in /home/boris/claude_projects/Nili game
+ succeeded in 0ms:
+{
+  "schema_version": 1,
+  "profile": "dual",
+  "canonical_instructions": "CLAUDE.md",
+  "validated": [
+    "canonical-instruction-link",
+    "shared-skills-exposed-through-agents-link",
+    "manual-only-metadata-on-disk-both-clients",
+    "native-claude-loads-router-and-real-state",
+    "native-claude-start-skill-invocation"
+  ],
+  "pending": [
+    "native-codex-start-skill-runs-on-real-state-and-stops",
+    "private-remote-with-allowlist-ignore"
+  ],
+  "evidence": "_meta/audits/governance-revisit-2026-12-08/report.md"
+}
+
+exec
+/bin/bash -lc 'cat CLAUDE.md _meta/core-rules.md _meta/engineering-standard.md' in /home/boris/claude_projects/Nili game
+ succeeded in 0ms:
+# Nili game
+
+A small 2D maze game that teaches children to program: instead of steering the hero
+key by key, the player plans its moves, runs them, and fixes what went wrong.
+
+This file loads every session, so it says how to work here and where to look. The
+rest is read on demand.
+
+## What this is
+
+The owner is building the game first for their daughter: she plays it, tests it, and may
+design levels. It is also the owner's learning project in small-scale game development,
+and it may go to Steam once it is fun. Steam is a later gate, not a requirement today
+(`_meta/decisions/ADR-0002-goal.md`).
+
+The teaching spine first planned was Manual, Recorder, Editor, Automation: press keys,
+then queue moves and press Go, then fix a broken program, then use repeat and if. The
+Recorder stage is parked (`ADR-0029`); the teaching order is set in `design/curriculum.md`. The engine is Godot 4
+with GDScript. The player sees "Simulated Python", blocks that look like Python and that
+the game runs itself (`_meta/decisions/ADR-0001-engine.md`).
+
+Done, for now, means she plays a build on her own and wants another level. The owner's
+words and the coverage checklist are in `_meta/brief.md`.
+
+## How this differs from Insurance data service
+
+Both ship software under the same governance. This one is a game: its claims are tested
+by a child playing, not by a frozen numeric test, so `/playtest` takes the place of
+`/experiment`. Machinery and product share one `/build` verb until the work shows they
+need two.
+
+## The rules that override everything
+
+1. **Raw material and recordings never reach a remote.** `.gitignore` is an allowlist.
+   Her name and age may appear where they help explain the game; photos, video, voice
+   and her school never go into a tracked file (core-rule 5).
+2. **Nothing is pushed while the repo is public,** unless the owner says so for that push
+   (core-rule 7).
+3. **The simulation is deterministic.** Same level and same program give the same run.
+   Replay, tests and telemetry all depend on it.
+4. **Telemetry serves learning and carries no personal data:** random IDs, no names, no
+   free text, internal use only, and it never changes the game (`ADR-0003`).
+5. **Played beats planned.** A design question is not settled until a build was played and
+   `/playtest` recorded it.
+
+The project's other rules are in `_meta/core-rules.md`.
+
+## The verbs
+
+Claude Code uses `/name`. Codex uses `$name`. Both read the same skill files.
+
+| Verb | Starts from | Answers |
+|---|---|---|
+| **`/start`** | nothing | Where are we, and what are the next blocks? Read only |
+| **`/build [block]`** | an approved block | Does the game, or its machinery, do this, with tests? |
+| **`/design [topic]`** | a level, mechanic or concept | What does this teach, and how will the player meet it? |
+| **`/playtest`** | a build and one question | What did the player do, and what do we change? |
+| **`/ingest [source]`** | a source file or archived doc | What is in it, what still holds, and where does it live now? |
+| **`/handoff`** | the end of a session | Can a cold session pick up from the files alone? |
+
+Add a verb only when the same kind of work has repeated. Every verb obeys
+`_meta/vector-protocol.md`: load, present the choices, stop.
+
+**Decisions are interviewed, in every verb.** The mechanic is `~/.claude/CLAUDE.md`
+§ Decisions. In backlog mode, reversible ones are taken on recommendation instead
+(`_meta/vector-protocol.md`). Claude and Codex review each other's governance changes under the same file's
+§ Independent governance reviews, and each design batch and push under core-rule 12.
+
+## Opening and closing a session
+
+Run `/start`, or `$start` in Codex. `_meta/session-state.md` is the resume pointer. When it
+disagrees with the disk, the disk is right. `/handoff` closes the session.
+
+## Map
+
+- `~/.claude/CLAUDE.md` — the portable rules, and the authority for them
+- `_meta/brief.md` — the owner's words and the coverage checklist
+- `_meta/core-rules.md` — this project's own rules
+- `_meta/vector-protocol.md` — how a verb enters and presents work
+- `_meta/architecture.md` — the deterministic core, the Godot views, the event log
+- `_meta/engineering-standard.md` — Godot version, GDScript habits, tests
+- `_meta/playtest-standard.md` — how one playtest runs and is recorded
+- `_meta/planning-method.md`, `_meta/ingestion-standard.md` — plans; sources into records
+- `_meta/ingestion-queue.md` — sources waiting for `/ingest`
+- `_meta/decisions/` — decision records
+- `_meta/plans/bootstrap.md` — the build plan and the current blocks
+- `_meta/audits/` — reviews, with their evidence
+- `_meta/archive/` — superseded documents, kept as sources
+- `INDEX.md` — the longer map
+- `game/` — the Godot project. `.github/workflows/` — CI and web deploy
+- `design/` — the game's knowledge: vision, curriculum, levels, telemetry events
+- `Raw/`, `Input/` — originals and the intake queue, gitignored
+
+## Conventions
+
+- Dates are `YYYY-MM-DD`.
+- Tests: `./game/run_tests.sh` from the repository root. Godot is `~/.local/bin/godot`.
+- Commit named paths only (`~/.claude/CLAUDE.md` § Project governance).
+- In chat, expand every id on first use: what it is, plus one example.
+---
+title: Core rules, this project's own rules
+type: note
+status: active
+date_added: 2026-12-02
+---
+
+# Core rules
+
+The rules every write in this project obeys, in any verb. The universal rules (absolute
+dates, flag don't normalize, archive never delete, point at the authority, commit named
+paths) live in `~/.claude/CLAUDE.md` § Project governance and are not restated here.
+Engineering rules live in `~/.claude/CLAUDE.md` § Code and `engineering-standard.md`.
+
+## Sources and records
+
+1. **Originals stay untouched.** `Raw/` holds them as they arrived. A record summarizes
+   and points back to its original; it never replaces it.
+2. **Old documents are sources, never live rules.** Anything in `_meta/archive/` or `Raw/`
+   becomes live only by `/ingest`: read, judged, and recreated in this project's own
+   shape. Nothing is copied across as it was.
+3. **Game knowledge lives in `design/`.** Vision, curriculum, levels and the telemetry
+   event list. A rule about how we work lives in `_meta/`. One home per fact.
+4. **A decided fork is a decision record** in `_meta/decisions/`, numbered `ADR-NNNN`.
+   Plans close; decisions stay.
+
+## Privacy and publication
+
+5. **Name and age yes; recordings and location no** (`ADR-0006`). Records may name the
+   player and give her age where it helps explain the game. No tracked file holds a photo,
+   video or voice recording of a child, a school, or anything that locates her. Other
+   children are "player 2", "player 3".
+6. **Raw material never reaches a remote.** `.gitignore` is an allowlist, so a new
+   top-level folder stays local until named there.
+7. **No push while the repo is public,** unless the owner says so for that push. Bootstrap
+   Phase 1 settles visibility and hosting. **Commits need no ask** (the owner, 2026-12-07):
+   a finished unit of work with a green suite is committed by named paths in the session
+   that made it. Only the push waits for the owner.
+8. **Other children play only with their parent's agreement,** and their sessions follow
+   the same telemetry rules (`ADR-0003`).
+
+## The game
+
+9. **Deterministic simulation.** Same level and same program give the same run. No frame
+   time, wall clock or unseeded randomness inside the core (`architecture.md`).
+10. **Telemetry never changes the game** and never blocks it. A failed send is a debug
+    line, not an error the player sees.
+11. **Played beats planned.** A design or teaching claim is settled only by a recorded
+    playtest (`playtest-standard.md`). Until then it is a hypothesis, and records say so.
+    The owner's play of a prototype settles controls and build order, never a teaching
+    claim (`playtest-standard.md`, Owner play).
+
+## Second opinion
+
+12. **The other model reviews each design batch and each push** (`ADR-0020`): at the close
+    of a `/design` session, and before any push, the model that did not write the work
+    reviews it with a brief from `review-briefs.md`. Findings are dispositioned first; a
+    push request carries them. Governance changes keep their own review
+    (`~/.claude/CLAUDE.md` § Independent governance reviews).
+---
+title: Engineering standard, how code is written here
+type: note
+status: active
+date_added: 2026-12-02
+---
+
+# Engineering standard
+
+`~/.claude/CLAUDE.md` § Code, § Refactoring and § Registers are the authority. This file
+adds only what is local: the stack, its idioms, and its checks. A rule stated both there
+and here is a finding.
+
+## Environment
+
+- **Godot 4.7.2**, the same version CI uses (`barichello/godot-ci:4.7.2` in
+  `.github/workflows/`). Locally at `~/.local/bin/godot`.
+- The version is written in three places: the two workflow files and `game/project.godot`
+  (`config/features`). A mismatch is a finding.
+- Changing the version is a decision; `ADR-0001` (Version) records the current one.
+- Each version installs side by side in `~/.local/opt/godot/<version>/`, from the official
+  release with its SHA-512 sum checked; `~/.local/bin/godot` is a link to the one in use.
+  Upgrading or rolling back is repointing the link.
+- Exporting locally needs matching export templates (Editor, Manage Export Templates).
+  CI's image includes them.
+- The web export preset is named exactly `Web`, matching `EXPORT_PRESET` in
+  `deploy-web.yml`. `export_presets.cfg` is committed; export secrets would go in
+  `.godot/export_credentials.cfg`, which `.gitignore` keeps out.
+
+## Commands
+
+- Play: the "Nili game" dock shortcut runs `./tools/play.sh`, which rebuilds the import
+  cache and starts the game. Its log is `~/.local/state/nili-game/play.log`. The shortcut
+  is installed by `./tools/install_shortcut.sh`.
+- Editor: `~/.local/bin/godot --path game -e` from the repository root.
+- Core boundary: `./tools/check_core_boundary.sh` fails if `entities/` or `logic/` use the
+  scene tree, input, a clock, unseeded randomness or `await`. `run_tests.sh` runs it first.
+- Tests: `./game/run_tests.sh` from the repository root. It runs the hero library's Python
+  check (`game/tests/regression/test_hero_library.py`, `ADR-0031`), imports the project,
+  then runs every `test_*.gd` under `game/tests/`. Green means the whole suite and the line
+  `All tests passed`.
+- Play check: the visual tests in `game/tests/visual/`. A driver script opens the real game
+  window, sends key presses and saves screenshots; its procedure says what each shot must
+  show, and `game-screen-map.md` maps the screen's controls and states. Each run leaves a
+  dated record in `records/`.
+
+## GDScript idioms for the global rules
+
+The principle is global; this is how it reads in GDScript.
+
+| Global rule | Here |
+|---|---|
+| The class is the default container | One `class_name` per script, named like the file (`movement.gd` holds `Movement`) |
+| Frozen values | Core values extend `RefCounted`, set fields in `_init`, and return new values rather than mutating |
+| Type hints | Static typing everywhere: typed variables, parameters, returns, typed arrays |
+| Docstrings | `##` doc comments on classes and non-trivial methods |
+| No magic values | Tunables in `config/`; level facts in level `Resource`s |
+| Domain exceptions | GDScript has none. Expected failures are result values (`MoveResult`); programmer errors use `assert` or `push_error` |
+| Logging | One logger in `views/` or `data/` writing to `user://`; the core logs nothing and returns results |
+| Fakes over patching | Collaborators come in through `_init`, so a test passes a fake |
+| Collaborators | Signals carry view events; autoloads only for true cross-cutting services (save, audio, scene flow) |
+
+## Godot habits
+
+- **Indentation is tabs**, Godot's default. CI rejects spaces in leading indentation.
+- **`gdformat` formats our code** (gdtoolkit, pinned in `requirements.txt`, installed in
+  `.venv`): `.venv/bin/gdformat game/src game/tests`. CI's format job checks it, and
+  `run_tests.sh` does when `.venv` exists. `game/addons/` is vendored and skipped by both
+  checks.
+- **Small scenes,** composed, rather than one large `.tscn`. Do not rename or reorder nodes
+  without need: scene files merge badly.
+- **Cache node references** (`@onready`); do not allocate per frame in `_process`.
+- **`project.godot` and `export_presets.cfg`** change only when the block needs it, and the
+  close names why.
+- **Export output** (`game/build/`) is never hand-edited.
+
+## Tests
+
+- Kinds: `game/tests/unit/`, `game/tests/integration/`, and `game/tests/regression/` for
+  golden runs.
+- The framework is GUT, kept in `game/addons/gut` (`ADR-0007`). A test file is
+  `test_*.gd`, `extends GutTest`, with `before_each()` and `after_each()` for setup. To
+  upgrade GUT, replace the folder with the release matching the pinned Godot version.
+- Golden runs live in `game/tests/regression/` with their expected output in `golden/`.
+  After an intended change, regenerate with `NILI_REGENERATE_GOLDEN=1 ./game/run_tests.sh`;
+  the run fails on purpose, then rerun without it and review the diff.
+- Test levels are synthetic. No test data names or describes a real child.
+
+## The example to copy
+
+`game/src/logic/manual_play.gd` (`ManualPlay`) is the module new code copies: one
+`class_name` per file named like it, collaborators passed to `_init`, typed signatures,
+`##` doc comments with Args and Returns on the non-trivial method, copies returned so
+callers cannot change core state, and no `Node`, `Input` or clock. A change that makes it
+drift is fixed first.
+
+exec
+/bin/bash -lc 'cat _meta/audits/push-review-2026-12-20-d/run-2/result.md' in /home/boris/claude_projects/Nili game
+ succeeded in 0ms:
+**Hold the push.** Commit `d730846` fixes the original Esc failure, but one safeguard and five test gaps remain. I found no new gameplay bug.
+
+1. **Medium — Refused lamp changes still reach the board.** `game/src/views/game_root.gd:1150–1165` applies the new sight before checking acceptance. Force a reach change from 2 to 5 during a running repeat. The core refuses it, but the board keeps 5. Apply the sight only after acceptance and restore the lab selection on refusal.
+
+2. **Medium — Python checks only the final map.** `game/tests/regression/test_hero_library.py:94–98` missed a planted fault that stored wall `(0, 1)` as floor after a reach change, then restored it on the next move. All seven tests passed. Compare retained knowledge after each map-changing event.
+
+3. **Medium — The chalk detour has two equally short routes.** `game/tests/regression/hero_library/cases.json:371–378` passed with a planted fault that refuses longer detours. Both routes take four steps. Add a `#.#.#` row below the start row, making the lower route six steps. I verified this catches the fault.
+
+4. **Medium — Generated maze and restart headers remain partly unchecked.** `game/tests/integration/test_editor_screen.gd:696–732` still derives expected fields from production code. Removing `maze_version`, or dropping `reach` only on Restart, escapes these assertions. Check independently specified keys and reach 5 for all three runs.
+
+5. **Low — The playback test checks memory alone.** `game/tests/integration/test_game_root_scene.gd:342–352` reads `_seen`. Calling `reveal_all()` early would expose `(3, 4)` without changing `_seen`. Assert `is_hidden()` during playback and after discovery too.
+
+6. **Low — Negative reach can still corrupt state unnoticed.** `game/tests/regression/test_hero_library.py:135–138` passed when I planted an assignment of `-1` before raising `ValueError`. Assert that reach remains 1 and the map and effects remain unchanged.
+
+**Verified:** Both supplied snapshots read. The patch matches the commit. All seven Python tests passed. The shell check rejected crashes and script errors. Findings 2, 3 and 6 above were reproduced in memory.
+
+**Unverified:** Godot execution and visual checks require writes. I reviewed their code only. Governance finding 6 from the original review was excluded as requested.
+
+No files changed.
+mcp: review_files/read_file started
+mcp: review_files/read_file (completed)
+mcp: review_files/read_file started
+mcp: review_files/read_file (completed)
+exec
+/bin/bash -lc "git rev-parse HEAD; git show 05701d5:game/tests/regression/test_hero_library.py | cat -n; cat -n game/hero_library/hero_body.py; rg -n 'sight|_forward_events|_is_playing_pass|show_known|_play_pass|_maze_lab' game/src/views/game_root.gd; rg -n 'func (show_known|set_sight|make_sight|is_hidden|set_reach|_refresh\\()|sight_changed.emit' game/src" in /home/boris/claude_projects/Nili game
+ exited 127 in 0ms:
+05701d5e60169f5d4066ddddda5c7bf91892c404
+     1	"""The Python half of the hero-library check (`ADR-0031`).
+     2	
+     3	For every run the game stored in `golden/hero_library_runs.json`, this executes the stored
+     4	program text, exactly as the Code view prints it, with each level of the hero's library
+     5	(`game/hero_library/child.py` and `full.py`) on the same maze, and asserts the same effects.
+     6	`test_hero_library_runs.gd` keeps the stored runs equal to the game.
+     7	
+     8	Run from the repository root: `python3 game/tests/regression/test_hero_library.py`.
+     9	"""
+    10	
+    11	from __future__ import annotations
+    12	
+    13	import importlib
+    14	import json
+    15	import re
+    16	import sys
+    17	import unittest
+    18	from pathlib import Path
+    19	
+    20	HERE = Path(__file__).resolve().parent
+    21	LIBRARY = HERE.parent.parent / "hero_library"
+    22	GOLDEN = HERE / "golden" / "hero_library_runs.json"
+    23	LEVELS = ("child", "full")
+    24	WAYS = {"up": (0, -1), "down": (0, 1), "left": (-1, 0), "right": (1, 0)}
+    25	EXPECTED_ROLLS_OF_SEED_7 = [1, 1, 3]
+    26	
+    27	sys.path.insert(0, str(LIBRARY))
+    28	hero_body = importlib.import_module("hero_body")
+    29	
+    30	
+    31	# Matches one tile in a "know" effect, such as "(3, 2) wall": the tile's x, its y, and its
+    32	# kind, the words `HeroMap` and `hero_body.Maze.kind_of` use.
+    33	KNOWN_TILE = re.compile(r"\((\d+), (\d+)\) (floor|wall|exit)")
+    34	
+    35	
+    36	def known_from(effects: list[str]) -> dict[tuple[int, int], str]:
+    37	    """Every tile the game's "know" effects made known, with its kind: the map a library
+    38	    must hold at the end of the run.
+    39	    """
+    40	    known: dict[tuple[int, int], str] = {}
+    41	    for effect in effects:
+    42	        if effect.startswith("know "):
+    43	            for x, y, kind in KNOWN_TILE.findall(effect):
+    44	                known[(int(x), int(y))] = kind
+    45	    return known
+    46	
+    47	
+    48	def maps_along(effects: list[str]) -> list[dict[tuple[int, int], str]]:
+    49	    """The map the game's effects describe at each "know" and "reach" effect, in order: what
+    50	    `HeroBody.map_snapshots` must hold.
+    51	    """
+    52	    known: dict[tuple[int, int], str] = {}
+    53	    maps: list[dict[tuple[int, int], str]] = []
+    54	    for effect in effects:
+    55	        if effect.startswith("know "):
+    56	            for x, y, kind in KNOWN_TILE.findall(effect):
+    57	                known[(int(x), int(y))] = kind
+    58	            maps.append(dict(known))
+    59	        elif effect.startswith("reach "):
+    60	            maps.append(dict(known))
+    61	    return maps
+    62	
+    63	
+    64	class LibraryRun:
+    65	    """Plays one stored run with one level of the library."""
+    66	
+    67	    def __init__(self, level: str, run: dict) -> None:
+    68	        """Args:
+    69	        level: The library file's name without `.py`, such as "child".
+    70	        run: One entry of the golden file's `runs`.
+    71	        """
+    72	        self.hero_class = importlib.import_module(level).Hero
+    73	        self.run = run
+    74	
+    75	    def effects(self) -> list[str]:
+    76	        """Plays the hand moves, then each Go's program text, and returns the effects."""
+    77	        maze, start = hero_body.Maze.from_rows(self.run["maze"])
+    78	        hero = self.hero_class(
+    79	            maze, start, self.run["round_limit"], self.run.get("seed", 0), self.run["reach"]
+    80	        )
+    81	        for key in self.run["keys"]:
+    82	            hero.move(WAYS[key])
+    83	        # A reach change between the hand moves and the Gos (block 4.32).
+    84	        if "reach_before_gos" in self.run:
+    85	            hero.set_reach(self.run["reach_before_gos"])
+    86	        for _ in range(self.run["gos"]):
+    87	            hero.new_go()
+    88	            try:
+    89	                exec(self.run["program"], {"hero": hero})
+    90	            except Exception as error:  # A crash is a mismatch, reported as an effect.
+    91	                hero.effects.append(f"error {type(error).__name__}")
+    92	        self.hero = hero
+    93	        return hero.effects
+    94	
+    95	
+    96	class HeroLibraryTest(unittest.TestCase):
+    97	    """Each level of the library gives the game's effects for every stored run."""
+    98	
+    99	    @classmethod
+   100	    def setUpClass(cls) -> None:
+   101	        cls.runs = json.loads(GOLDEN.read_text(encoding="utf-8"))["runs"]
+   102	
+   103	    def test_there_are_runs_to_check(self) -> None:
+   104	        self.assertGreater(len(self.runs), 0)
+   105	
+   106	    def test_every_level_matches_the_game(self) -> None:
+   107	        for level in LEVELS:
+   108	            for run in self.runs:
+   109	                with self.subTest(level=level, case=run["name"]):
+   110	                    played = LibraryRun(level, run)
+   111	                    self.assertEqual(played.effects(), run["effects"])
+   112	                    # The map it keeps, not only the tiles it reported (push review
+   113	                    # 2026-12-20-d): a library that forgot tiles later would still match.
+   114	                    self.assertEqual(played.hero.knows(), known_from(run["effects"]))
+   115	                    # And the map at every change, so a tile spoilt and later mended fails
+   116	                    # too (its follow-up).
+   117	                    self.assertEqual(played.hero.map_snapshots, maps_along(run["effects"]))
+   118	
+   119	    def test_the_log_lines_run_in_every_level(self) -> None:
+   120	        # The log strip shows key presses as these calls (`game/src/views/ui/log_strip.gd`).
+   121	        lines = {
+   122	            "hero.move_up()": "move up (1, 0)",
+   123	            "hero.move_down()": "move down (1, 2)",
+   124	            "hero.move_left()": "move left (0, 1)",
+   125	            "hero.move_right()": "move right (2, 1)",
+   126	        }
+   127	        for level in LEVELS:
+   128	            for line, effect in lines.items():
+   129	                maze, start = hero_body.Maze.from_rows(["G.#", ".S.", "..."])
+   130	                hero = importlib.import_module(level).Hero(maze, start, 1)
+   131	                exec(line + "  # bonk\n# goal reached", {"hero": hero})
+   132	                # The lamp's "know" effects are the map's (block 4.32), checked by the runs.
+   133	                moves = [e for e in hero.effects if not e.startswith("know ")]
+   134	                with self.subTest(level=level, line=line):
+   135	                    self.assertEqual(moves, [effect])
+   136	
+   137	    def test_the_dice_match_the_game_and_the_way_order_is_shared(self) -> None:
+   138	        # The first rolls of seed 7 on 2, 3 and 4 sides, as the game's `Dice` gives them
+   139	        # (`test_rule_editor.gd` has the same numbers), and the game's way order.
+   140	        dice = hero_body.Dice(7)
+   141	        self.assertEqual([dice.roll(2), dice.roll(3), dice.roll(4)], EXPECTED_ROLLS_OF_SEED_7)
+   142	        self.assertEqual(
+   143	            hero_body.HeroBody.DIRECTIONS,
+   144	            (hero_body.UP, hero_body.RIGHT, hero_body.DOWN, hero_body.LEFT),
+   145	        )
+   146	
+   147	    def test_a_negative_reach_is_refused(self) -> None:
+   148	        # Push review 2026-12-20-d: -1 lit the whole maze, so "exit known" said yes on "S...G".
+   149	        maze, start = hero_body.Maze.from_rows(["S...G"])
+   150	        for level in LEVELS:
+   151	            hero_class = importlib.import_module(level).Hero
+   152	            with self.subTest(level=level), self.assertRaises(ValueError):
+   153	                hero_class(maze, start, 1, 0, -1)
+   154	            hero = hero_class(maze, start, 1, 0, 1)
+   155	            before = (hero.knows(), list(hero.effects), hero.reach)
+   156	            with self.subTest(level=level), self.assertRaises(ValueError):
+   157	                hero.set_reach(-1)
+   158	            # Nothing changed, not even for a moment (its follow-up).
+   159	            self.assertEqual((hero.knows(), hero.effects, hero.reach), before)
+   160	            self.assertFalse(hero.exit_known(), "the refused reach changed nothing")
+   161	
+   162	    def test_an_ambiguous_maze_is_refused(self) -> None:
+   163	        for rows in (["SSG"], ["S.", "G"], ["S?G"], ["S.."]):
+   164	            with self.subTest(rows=rows), self.assertRaises(ValueError):
+   165	                hero_body.Maze.from_rows(rows)
+   166	
+   167	    def test_the_shown_files_have_no_hidden_lines(self) -> None:
+   168	        # The Code view shows each level's file as it is: nothing may hide in it.
+   169	        for level in LEVELS:
+   170	            text = (LIBRARY / f"{level}.py").read_text(encoding="utf-8")
+   171	            with self.subTest(level=level):
+   172	                self.assertNotIn("\t", text, "tabs would show as wide gaps")
+   173	
+   174	
+   175	if __name__ == "__main__":
+   176	    unittest.main()
+     1	"""The hero's body and a small maze: the primitives the shown library builds on.
+     2	
+     3	Never shown in the game. `full.py` and `child.py` define the hero's conditions and actions
+     4	on top of these (`_meta/decisions/ADR-0031-hero-library-files-and-check.md`). The game does
+     5	not run this file; a test runs it to prove the shown code behaves like the game.
+     6	"""
+     7	
+     8	from __future__ import annotations
+     9	
+    10	UP = (0, -1)
+    11	DOWN = (0, 1)
+    12	LEFT = (-1, 0)
+    13	RIGHT = (1, 0)
+    14	WAY_NAMES = {UP: "up", DOWN: "down", LEFT: "left", RIGHT: "right"}
+    15	
+    16	Tile = tuple[int, int]
+    17	Way = tuple[int, int]
+    18	
+    19	ZERO_SEED_STATE = 2463534242
+    20	WORD_MASK = 0xFFFFFFFF
+    21	
+    22	
+    23	def _check_reach(reach: int) -> None:
+    24	    """Refuses a lamp that lights less than its own tile, as the game's asserts do: a
+    25	    negative reach would light the whole maze (push review 2026-12-20-d)."""
+    26	    if reach < 0:
+    27	        raise ValueError(f"a lamp's reach is at least 0, not {reach}")
+    28	
+    29	
+    30	class Dice:
+    31	    """The hero's dice for "pick a way": seeded xorshift32, line for line as the game's
+    32	    `Dice` (`game/src/entities/dice.gd`), so both make the same picks from one seed.
+    33	    """
+    34	
+    35	    def __init__(self, seed: int = 0) -> None:
+    36	        """Args:
+    37	        seed: The maze's seed; 0 starts from a fixed word, as xorshift32 needs one.
+    38	        """
+    39	        self._state = seed & WORD_MASK or ZERO_SEED_STATE
+    40	
+    41	    def roll(self, sides: int) -> int:
+    42	        """One roll: a whole number from 0 to `sides` - 1."""
+    43	        if sides < 2:
+    44	            raise ValueError("a roll needs at least two sides")
+    45	        x = self._state
+    46	        x ^= (x << 13) & WORD_MASK
+    47	        x ^= x >> 17
+    48	        x ^= (x << 5) & WORD_MASK
+    49	        self._state = x
+    50	        return x % sides
+    51	
+    52	
+    53	class Maze:
+    54	    """A grid of open tiles and walls, with one goal. Outside the grid is a wall."""
+    55	
+    56	    def __init__(self, width: int, height: int, walls: set[Tile], goal: Tile) -> None:
+    57	        """Args:
+    58	        width: Tiles across.
+    59	        height: Tiles down.
+    60	        walls: The wall tiles.
+    61	        goal: The goal tile.
+    62	        """
+    63	        self.width = width
+    64	        self.height = height
+    65	        self.walls = set(walls)
+    66	        self.goal = goal
+    67	
+    68	    @classmethod
+    69	    def from_rows(cls, rows: list[str]) -> tuple[Maze, Tile]:
+    70	        """Reads a maze drawn as text: "#" wall, "." open, "S" start, "G" goal.
+    71	
+    72	        Returns:
+    73	            The maze and the start tile.
+    74	        """
+    75	        width = len(rows[0]) if rows else 0
+    76	        if width == 0 or any(len(row) != width for row in rows):
+    77	            raise ValueError(f"maze rows must be equal and not empty: {rows}")
+    78	        marks = "".join(rows)
+    79	        if set(marks) - set("#.SG"):
+    80	            raise ValueError(f"unknown maze symbol in {rows}")
+    81	        if marks.count("S") != 1 or marks.count("G") != 1:
+    82	            raise ValueError(f"a maze needs exactly one S and one G: {rows}")
+    83	        walls: set[Tile] = set()
+    84	        start = goal = (-1, -1)
+    85	        for y, row in enumerate(rows):
+    86	            for x, mark in enumerate(row):
+    87	                if mark == "#":
+    88	                    walls.add((x, y))
+    89	                elif mark == "S":
+    90	                    start = (x, y)
+    91	                elif mark == "G":
+    92	                    goal = (x, y)
+    93	        return cls(len(rows[0]), len(rows), walls, goal), start
+    94	
+    95	    def is_inside(self, tile: Tile) -> bool:
+    96	        """Whether `tile` is inside the grid."""
+    97	        x, y = tile
+    98	        return 0 <= x < self.width and 0 <= y < self.height
+    99	
+   100	    def is_open(self, tile: Tile) -> bool:
+   101	        """Whether `tile` is inside the grid and not a wall."""
+   102	        return self.is_inside(tile) and tile not in self.walls
+   103	
+   104	    def kind_of(self, tile: Tile) -> str:
+   105	        """What a tile is, as the hero's map names it: "wall", "exit" or "floor"."""
+   106	        if tile in self.walls:
+   107	            return "wall"
+   108	        return "exit" if tile == self.goal else "floor"
+   109	
+   110	    def lit_from(self, tile: Tile, reach: int) -> set[Tile]:
+   111	        """What a lamp at `tile` lights, as the game's `Lamp` does: every open tile within
+   112	        `reach` steps of walking, and every wall inside the grid touching one, corners
+   113	        included.
+   114	        """
+   115	        walk = {tile: 0}
+   116	        frontier = [tile]
+   117	        while frontier:
+   118	            here = frontier.pop(0)
+   119	            if walk[here] == reach:
+   120	                continue
+   121	            for way in (UP, RIGHT, DOWN, LEFT):
+   122	                there = (here[0] + way[0], here[1] + way[1])
+   123	                if there not in walk and self.is_open(there):
+   124	                    walk[there] = walk[here] + 1
+   125	                    frontier.append(there)
+   126	        lit = set(walk)
+   127	        for x, y in walk:
+   128	            for dx in (-1, 0, 1):
+   129	                for dy in (-1, 0, 1):
+   130	                    side = (x + dx, y + dy)
+   131	                    if self.is_inside(side) and side in self.walls:
+   132	                        lit.add(side)
+   133	        return lit
+   134	
+   135	
+   136	class HeroBody:
+   137	    """The hero's body: where it stands, what it can sense next to it, and what it can do.
+   138	
+   139	    Every effect is written to `effects` in the same words the game's check uses, such as
+   140	    "move right (2, 0)", "bump up" or "chalk (1, 0)".
+   141	    """
+   142	
+   143	    UP = UP
+   144	    DOWN = DOWN
+   145	    LEFT = LEFT
+   146	    RIGHT = RIGHT
+   147	    # The game's order (`RuleRunner.WAY_ORDER`): a roll's number means the same way in both.
+   148	    DIRECTIONS = (UP, RIGHT, DOWN, LEFT)
+   149	
+   150	    def __init__(
+   151	        self, maze: Maze, start: Tile, round_limit: int, seed: int = 0, reach: int = 2
+   152	    ) -> None:
+   153	        """Args:
+   154	        maze: The maze the hero walks.
+   155	        start: Where the hero starts.
+   156	        round_limit: The most rounds a "repeat until stuck" loop runs (`ADR-0024`).
+   157	        seed: The maze's seed, which starts the dice (block 4.22).
+   158	        reach: How many steps of walking the hero's lamp lights (block 4.32); 2 as the
+   159	            game's `ManualPlay.DEFAULT_REACH`.
+   160	        """
+   161	        self.maze = maze
+   162	        self._dice = Dice(seed)
+   163	        self.position = start
+   164	        self.round_limit = round_limit
+   165	        self.effects: list[str] = []
+   166	        self._way_back: Way | None = None
+   167	        self._marks: set[Tile] = set()
+   168	        # Breadcrumbs (block 4.23): arrivals per tile, the start counted.
+   169	        self._visits: dict[Tile, int] = {start: 1}
+   170	        # Facing (block 4.25, ADR-0042): the first open way from the start, in DIRECTIONS.
+   171	        self._facing: Way = next((w for w in self.DIRECTIONS if self.is_open(w)), UP)
+   172	        # What counts as progress for stuck(): moves made, chalk marks, turns; not bumps.
+   173	        self._changes = 0
+   174	        self._changes_at_round_start = 0
+   175	        self._rounds = 0
+   176	        # The hero's map (block 4.32, ADR-0047): each tile the lamp has lit, and its kind.
+   177	        _check_reach(reach)
+   178	        self.reach = reach
+   179	        self._known: dict[Tile, str] = {}
+   180	        # The map after each change, for the check (push review 2026-12-20-d follow-up): a
+   181	        # library that spoils its map between reports must fail too.
+   182	        self.map_snapshots: list[dict[Tile, str]] = []
+   183	        self._light()
+   184	
+   185	    def _light(self) -> None:
+   186	        """The lamp lights from where the hero stands; the tiles it newly shows are one
+   187	        "know" effect, none when nothing is new, as the game's `map_grew` event.
+   188	        """
+   189	        lit = self.maze.lit_from(self.position, self.reach)
+   190	        # By row, then column, as the game's `HeroMap.reads_before`.
+   191	        new = [tile for tile in lit if tile not in self._known]
+   192	        added = sorted(new, key=lambda t: (t[1], t[0]))
+   193	        if not added:
+   194	            return
+   195	        for tile in added:
+   196	            self._known[tile] = self.maze.kind_of(tile)
+   197	        listed = ", ".join(f"({x}, {y}) {self._known[(x, y)]}" for x, y in added)
+   198	        self.effects.append(f"know {listed}")
+   199	        self._snapshot()
+   200	
+   201	    def _snapshot(self) -> None:
+   202	        """Keeps a copy of the map as it is now: one per "know" and "reach" effect."""
+   203	        self.map_snapshots.append(dict(self._known))
+   204	
+   205	    def set_reach(self, reach: int) -> None:
+   206	        """Changes the lamp's reach between Gos, then lights from where the hero stands."""
+   207	        _check_reach(reach)
+   208	        if reach == self.reach:
+   209	            return
+   210	        self.reach = reach
+   211	        self.effects.append(f"reach {reach}")
+   212	        self._snapshot()
+   213	        self._light()
+   214	
+   215	    def knows(self) -> dict[Tile, str]:
+   216	        """A copy of the hero's map: each known tile and its kind."""
+   217	        return dict(self._known)
+   218	
+   219	    def where(self) -> Tile:
+   220	        """The hero's tile."""
+   221	        return self.position
+   222	
+   223	    def is_chalked_tile(self, tile: Tile) -> bool:
+   224	        """Whether `tile` carries a chalk mark."""
+   225	        return tile in self._marks
+   226	
+   227	    def _next(self, way: Way) -> Tile:
+   228	        return (self.position[0] + way[0], self.position[1] + way[1])
+   229	
+   230	    def is_open(self, way: Way) -> bool:
+   231	        """Whether the tile that way is open."""
+   232	        return self.maze.is_open(self._next(way))
+   233	
+   234	    def is_exit(self, way: Way) -> bool:
+   235	        """Whether the tile that way is the exit."""
+   236	        return self._next(way) == self.maze.goal
+   237	
+   238	    def is_chalked(self, way: Way) -> bool:
+   239	        """Whether the tile that way carries a chalk mark."""
+   240	        return self._next(way) in self._marks
+   241	
+   242	    def back(self) -> Way | None:
+   243	        """The way to the tile the hero came from; None before its first move (`ADR-0030`)."""
+   244	        return self._way_back
+   245	
+   246	    def at_goal(self) -> bool:
+   247	        """Whether the hero stands on the goal."""
+   248	        return self.position == self.maze.goal
+   249	
+   250	    def move(self, way: Way) -> None:
+   251	        """Steps one tile that way, or bumps when it is not open. Either way the hero then
+   252	        faces that way (ADR-0010)."""
+   253	        self._facing = way
+   254	        if not self.is_open(way):
+   255	            self.effects.append(f"bump {WAY_NAMES[way]}")
+   256	            return
+   257	        self._changes += 1
+   258	        self.position = self._next(way)
+   259	        self._way_back = (-way[0], -way[1])
+   260	        self._visits[self.position] = self._visits.get(self.position, 0) + 1
+   261	        self.effects.append(f"move {WAY_NAMES[way]} ({self.position[0]}, {self.position[1]})")
+   262	        self._light()
+   263	
+   264	    def chalk(self) -> None:
+   265	        """Marks the hero's tile, unless it is marked already or is the goal."""
+   266	        if self.position in self._marks or self.at_goal():
+   267	            return
+   268	        self._marks.add(self.position)
+   269	        self._changes += 1
+   270	        self.effects.append(f"chalk ({self.position[0]}, {self.position[1]})")
+   271	
+   272	    def facing(self) -> Way:
+   273	        """The way the hero faces."""
+   274	        return self._facing
+   275	
+   276	    def face(self, way: Way) -> None:
+   277	        """Turns the hero to face that way, without moving (block 4.25)."""
+   278	        self._facing = way
+   279	        self._changes += 1
+   280	        self.effects.append(f"face {WAY_NAMES[way]}")
+   281	
+   282	    def times_here(self) -> int:
+   283	        """How many times the hero has arrived on this tile, this time included."""
+   284	        return self._visits.get(self.position, 0)
+   285	
+   286	    def roll(self, sides: int) -> int:
+   287	        """Rolls the dice: a whole number from 0 to `sides` - 1."""
+   288	        return self._dice.roll(sides)
+   289	
+   290	    def stuck(self) -> bool:
+   291	        """Whether the last round changed nothing, asked before each round of a loop.
+   292	
+   293	        The game also stops the loop after `round_limit` rounds, so this says stuck then
+   294	        too. Each call that answers no starts a new round. A yes ends the loop, so the
+   295	        count starts again: a second `while` loop in the same Go starts fresh, as each
+   296	        block does in the game (`ADR-0044`).
+   297	        """
+   298	        if (
+   299	            (self._rounds > 0 and self._changes == self._changes_at_round_start)
+   300	            or self._rounds >= self.round_limit
+   301	            or self.at_goal()
+   302	        ):
+   303	            self.new_go()
+   304	            return True
+   305	        self._rounds += 1
+   306	        self._changes_at_round_start = self._changes
+   307	        return False
+   308	
+   309	    def new_go(self) -> None:
+   310	        """Starts a new Go: a loop's rounds count from zero again."""
+   311	        self._rounds = 0
+   312	        self._changes_at_round_start = self._changes
+/bin/bash: line 1: rg: command not found
+/bin/bash: line 1: rg: command not found
+
+exec
+/bin/bash -lc "set -o pipefail; grep -nE 'sight|_forward_events|_is_playing_pass|show_known|_play_pass|_maze_lab' game/src/views/game_root.gd; grep -rnE 'func (show_known|set_sight|make_sight|is_hidden|set_reach|_refresh\\()|sight_changed.emit' game/src; python3 -B game/tests/regression/test_hero_library.py; python3 -B -c 'import json
+for run in json.load(open(\"game/tests/regression/golden/hero_library_runs.json\"))[\"runs\"]:
+ if \"reach_before_gos\" in run or \"longer detour\" in run[\"name\"]: print(run)'" in /home/boris/claude_projects/Nili game
+ succeeded in 0ms:
+101:var _is_playing_pass := false
+116:## The owner's test keys for the maze's difficulty, look and sight (blocks 4.8 to 4.10).
+117:var _maze_lab: MazeLab
+155:	_build_maze_lab()
+187:		_maze_lab.use_level(_level_config)
+189:		_maze_seed, _maze_lab.get_difficulty_override(), _maze_lab.get_size_override()
+194:	_manual_play = ManualPlay.new(_world, MovementService.new(), _maze_lab.get_lamp_radius())
+204:	_forward_events()
+207:	_world_view.show_known(_manual_play.get_known())
+209:		_maze_lab.show_maze(_world, spec.maze_seed)
+254:	if _is_playing_pass:
+288:	if _manual_play == null or _has_won or _is_playing_pass or _rule_panel.is_editing():
+294:	_forward_events()
+296:	_world_view.show_known(_manual_play.get_known())
+316:	if _is_playing_pass:
+326:	_play_pass(_forward_events())
+368:func _play_pass(events: Array[RunEvent]) -> void:
+369:	_is_playing_pass = true
+370:	_maze_lab.set_lamp_waiting(true)
+476:		_play_pass(_forward_events())
+480:	_is_playing_pass = false
+481:	_maze_lab.set_lamp_waiting(false)
+510:	_is_playing_pass = false
+511:	if _maze_lab != null:
+512:		_maze_lab.set_lamp_waiting(false)
+552:	_forward_events()
+559:	_world_view.reset_sight()
+560:	_world_view.show_known(_manual_play.get_known())
+589:	_maze_lab.set_can_remake(false)
+710:	_maze_lab.set_can_remake(true)
+717:func _forward_events() -> Array[RunEvent]:
+736:			_maze_lab.show_run_id(_run_log.start(_run_header()))
+844:		if _is_playing_pass or _queued_gos > 0 or looping:
+863:	if _maze_lab.handle_key(event.keycode):
+984:		seed, _maze_lab.get_difficulty_override(), _maze_lab.get_size_override()
+1120:func _build_maze_lab() -> void:
+1122:	_maze_lab = MazeLab.new(config, MazeAnalyzer.new(config))
+1123:	_maze_lab.set_button_visible(config.lab_button_visible)
+1124:	_maze_lab.anchor_top = 1.0
+1125:	_maze_lab.anchor_bottom = 1.0
+1126:	_maze_lab.offset_left = MARGIN
+1127:	_maze_lab.offset_bottom = STRIP_TOP - 8.0
+1128:	_maze_lab.offset_top = STRIP_TOP - 8.0
+1129:	_maze_lab.grow_vertical = Control.GROW_DIRECTION_BEGIN
+1130:	_maze_lab.difficulty_changed.connect(_rebuild_maze.unbind(1))
+1131:	_maze_lab.size_changed.connect(_rebuild_maze.unbind(1))
+1132:	_maze_lab.new_maze_requested.connect(_new_lab_maze)
+1133:	_maze_lab.style_changed.connect(_on_lab_style_changed)
+1134:	_maze_lab.sight_changed.connect(_on_lab_sight_changed)
+1135:	# The game opens in the lab's start sight, the remembered lamp (`ADR-0046`).
+1136:	_world_view.set_sight(_maze_lab.make_sight())
+1137:	_maze_lab.view_changed.connect(_on_lab_view_changed)
+1144:	$HUD.add_child(_maze_lab)
+1147:## A new sight from the lab. Its mode only changes the drawing; its lamp size is the hero's
+1149:func _on_lab_sight_changed(sight: Sight) -> void:
+1151:		_world_view.set_sight(sight)
+1153:	var reach := _maze_lab.get_lamp_radius()
+1164:		_maze_lab.show_lamp_radius(_manual_play.get_reach())
+1165:		_world_view.set_sight(_maze_lab.make_sight())
+1167:	_world_view.set_sight(sight)
+1168:	_forward_events()
+1169:	_world_view.show_known(_manual_play.get_known())
+game/src/views/world/world_view.gd:90:func set_sight(sight: Sight) -> void:
+game/src/views/world/world_view.gd:144:func show_known(known: Dictionary) -> void:
+game/src/views/world/sight.gd:82:func is_hidden(tile: Vector2i) -> bool:
+game/src/views/ui/editor/editor_screen.gd:477:func _refresh() -> void:
+game/src/views/ui/maze_lab.gd:209:func make_sight() -> Sight:
+game/src/views/ui/maze_lab.gd:271:	sight_changed.emit(make_sight())
+game/src/views/ui/maze_lab.gd:280:	sight_changed.emit(make_sight())
+game/src/views/ui/maze_lab.gd:557:func _refresh() -> void:
+game/src/views/ui/rule_panel.gd:515:func _refresh() -> void:
+game/src/logic/manual_play.gd:351:func set_reach(reach: int) -> bool:
+.......
+----------------------------------------------------------------------
+Ran 7 tests in 0.017s
+
+OK
+{'effects': ['know (0, 0) floor, (1, 0) floor, (0, 1) wall, (1, 1) wall', 'move right (1, 0)', 'know (2, 0) floor, (3, 0) wall, (3, 1) wall', 'reach 3', 'know (2, 1) floor, (2, 2) floor, (1, 3) wall, (3, 3) wall', 'move right (2, 0)', 'know (1, 2) floor, (3, 2) floor, (0, 3) wall, (2, 3) exit', 'move down (2, 1)', 'know (0, 2) floor', 'move down (2, 2)'], 'gos': 1, 'keys': ['right'], 'maze': ['S..#', '##.#', '....', '##G#'], 'name': 'a lamp of 1, then 3 between the Gos', 'program': '# Go runs this loop once.\nwhile not hero.stuck():\n    if hero.only_one_way_on():\n        hero.take_that_way()', 'reach': 1, 'reach_before_gos': 3, 'round_limit': 30, 'seed': 0}
+{'effects': ['know (0, 0) wall, (1, 0) wall, (2, 0) wall, (3, 0) wall, (4, 0) wall, (0, 1) wall, (1, 1) floor, (2, 1) floor, (3, 1) floor, (4, 1) wall, (0, 2) wall, (1, 2) floor, (2, 2) wall, (3, 2) exit, (4, 2) wall, (0, 3) wall, (1, 3) floor, (2, 3) wall, (3, 3) floor, (4, 3) wall, (0, 4) wall, (1, 4) floor, (2, 4) floor, (3, 4) floor, (4, 4) wall, (0, 5) wall, (1, 5) wall, (2, 5) wall, (3, 5) wall, (4, 5) wall', 'move up (1, 1)', 'chalk (1, 1)', 'move down (1, 2)', 'move down (1, 3)'], 'gos': 1, 'keys': ['up'], 'maze': ['#####', '#...#', '#S#G#', '#.#.#', '#...#', '#####'], 'name': 'head for the exit: chalk on the short way, so the longer detour', 'program': '# Go runs these once, top to bottom.\nif hero.only_one_way_on():\n    hero.chalk_here()\nif hero.only_one_way_on():\n    hero.turn_back()\nif hero.exit_known():\n    hero.head_for_exit()', 'reach': 6, 'round_limit': 30, 'seed': 0}
+
+exec
+/bin/bash -lc 'git show --no-color 05701d5' in /home/boris/claude_projects/Nili game
+ succeeded in 0ms:
+commit 05701d5e60169f5d4066ddddda5c7bf91892c404
+Author: boris <scipiobb2@gmail.com>
+Date:   Sun Dec 20 18:56:21 2026 -0500
+
+    Fix the push review follow-up's six findings
+    
+    A refused lamp change now leaves the lab and the board on the hero's
+    reach. Tests: the Python check compares each library's map at every
+    change, and a refused negative reach changes nothing; the chalk detour
+    is now the longer way; every Test-tab header (first run, restart, new
+    maze) is checked against keys written out in the test; the dark-tile
+    test checks what is drawn too. 387 tests; each new check seen to fail
+    on its planted break.
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+diff --git a/game/hero_library/hero_body.py b/game/hero_library/hero_body.py
+index ee965ac..42bf20d 100644
+--- a/game/hero_library/hero_body.py
++++ b/game/hero_library/hero_body.py
+@@ -177,6 +177,9 @@ class HeroBody:
+         _check_reach(reach)
+         self.reach = reach
+         self._known: dict[Tile, str] = {}
++        # The map after each change, for the check (push review 2026-12-20-d follow-up): a
++        # library that spoils its map between reports must fail too.
++        self.map_snapshots: list[dict[Tile, str]] = []
+         self._light()
+ 
+     def _light(self) -> None:
+@@ -193,6 +196,11 @@ class HeroBody:
+             self._known[tile] = self.maze.kind_of(tile)
+         listed = ", ".join(f"({x}, {y}) {self._known[(x, y)]}" for x, y in added)
+         self.effects.append(f"know {listed}")
++        self._snapshot()
++
++    def _snapshot(self) -> None:
++        """Keeps a copy of the map as it is now: one per "know" and "reach" effect."""
++        self.map_snapshots.append(dict(self._known))
+ 
+     def set_reach(self, reach: int) -> None:
+         """Changes the lamp's reach between Gos, then lights from where the hero stands."""
+@@ -201,6 +209,7 @@ class HeroBody:
+             return
+         self.reach = reach
+         self.effects.append(f"reach {reach}")
++        self._snapshot()
+         self._light()
+ 
+     def knows(self) -> dict[Tile, str]:
+diff --git a/game/src/views/game_root.gd b/game/src/views/game_root.gd
+index ebf54b4..ba90440 100644
+--- a/game/src/views/game_root.gd
++++ b/game/src/views/game_root.gd
+@@ -1147,22 +1147,24 @@ func _build_maze_lab() -> void:
+ ## A new sight from the lab. Its mode only changes the drawing; its lamp size is the hero's
+ ## reach (`ADR-0047`), changed in the core between Gos (the lab waits during a Go).
+ func _on_lab_sight_changed(sight: Sight) -> void:
+-	_world_view.set_sight(sight)
+ 	if _manual_play == null:
++		_world_view.set_sight(sight)
+ 		return
+ 	var reach := _maze_lab.get_lamp_radius()
+-	if reach == _manual_play.get_reach():
+-		return
+-	if not _manual_play.set_reach(reach):
+-		# The lab waits during a Go, so this is a bug: say so, rather than draw a lamp the
+-		# hero does not have (push review 2026-12-20-d).
++	if reach != _manual_play.get_reach() and not _manual_play.set_reach(reach):
++		# The lab waits during a Go, so this is a bug: say so, and put the lab and the board
++		# back to the hero's reach rather than draw a lamp it does not have (push review
++		# 2026-12-20-d and its follow-up).
+ 		push_error(
+ 			(
+ 				"The lamp changed to %d during a Go; the hero keeps %d"
+ 				% [reach, _manual_play.get_reach()]
+ 			)
+ 		)
++		_maze_lab.show_lamp_radius(_manual_play.get_reach())
++		_world_view.set_sight(_maze_lab.make_sight())
+ 		return
++	_world_view.set_sight(sight)
+ 	_forward_events()
+ 	_world_view.show_known(_manual_play.get_known())
+ 
+diff --git a/game/src/views/ui/maze_lab.gd b/game/src/views/ui/maze_lab.gd
+index 4e25958..4187352 100644
+--- a/game/src/views/ui/maze_lab.gd
++++ b/game/src/views/ui/maze_lab.gd
+@@ -280,6 +280,15 @@ func choose_lamp(index: int) -> void:
+ 	sight_changed.emit(make_sight())
+ 
+ 
++## Marks the lamp size `radius` as chosen, without telling anyone: for putting the lab back
++## to the hero's reach after a refused change. A size not in the list changes nothing.
++func show_lamp_radius(radius: int) -> void:
++	var index: int = _config.lamp_radii.find(radius)
++	if index >= 0:
++		_lamp_index = index
++		_refresh()
++
++
+ ## The lamp's size now, in steps of walking: the hero's reach.
+ func get_lamp_radius() -> int:
+ 	return _config.lamp_radii[_lamp_index]
+diff --git a/game/tests/integration/test_editor_screen.gd b/game/tests/integration/test_editor_screen.gd
+index 74caea7..6fef82a 100644
+--- a/game/tests/integration/test_editor_screen.gd
++++ b/game/tests/integration/test_editor_screen.gd
+@@ -693,6 +693,7 @@ func test_the_test_run_has_its_own_log_and_id() -> void:
+ 	assert_eq(header["run_id"], id)
+ 	assert_eq(int(header.get("reach", -1)), 5, "the reach she chose")
+ 	assert_eq(test._play.get_reach(), 5, "and the test hero has it")
++	_assert_test_header(header, "the first test run")
+ 	var maze: Dictionary = header.duplicate()
+ 	for key in ["context", "run_id", "kind"]:
+ 		maze.erase(key)
+@@ -721,6 +722,7 @@ func test_the_test_run_has_its_own_log_and_id() -> void:
+ 	assert_ne(test.get_run_id(), id, "a restart is a new run")
+ 	var restart_lines := FileAccess.get_file_as_string(test._run_log.get_path()).split("\n")
+ 	assert_true(restart_lines[1].contains('"entry":"restart"'), "and says restart")
++	_assert_test_header(JSON.parse_string(restart_lines[0]), "the restart")
+ 	# A new test maze keeps the reach, in the hero and in its log (push review 2026-12-20-d).
+ 	test.new_maze()
+ 	assert_eq(test._play.get_reach(), 5, "New maze keeps the reach")
+@@ -730,6 +732,30 @@ func test_the_test_run_has_its_own_log_and_id() -> void:
+ 		FileAccess.get_file_as_string(test._run_log.get_path()).split("\n")[0]
+ 	)
+ 	assert_eq(int(fresh.get("reach", -1)), 5, "and its log says so")
++	_assert_test_header(fresh, "the new maze")
++
++
++## The keys every Test-tab log header on a generated maze has, written out here rather than
++## taken from the game's own header code (push review 2026-12-20-d follow-up).
++const TEST_HEADER_KEYS := [
++	"context",
++	"kind",
++	"level_id",
++	"maze_cols",
++	"maze_difficulty",
++	"maze_rows",
++	"maze_seed",
++	"maze_version",
++	"reach",
++	"run_id",
++]
++
++
++func _assert_test_header(header: Dictionary, which: String) -> void:
++	var keys := header.keys()
++	keys.sort()
++	assert_eq(keys, TEST_HEADER_KEYS, "%s: the header's keys" % which)
++	assert_eq(int(header.get("reach", -1)), 5, "%s: the reach she chose" % which)
+ 
+ 
+ # Push review, 2026-12-20: the name field belongs to the program it was opened for; a load
+diff --git a/game/tests/integration/test_game_root_scene.gd b/game/tests/integration/test_game_root_scene.gd
+index 341289d..5c9c768 100644
+--- a/game/tests/integration/test_game_root_scene.gd
++++ b/game/tests/integration/test_game_root_scene.gd
+@@ -254,14 +254,28 @@ func test_the_lamp_size_waits_during_a_go_and_changes_the_reach_between_gos():
+ 	var game_root := _timed_game_root()
+ 	var lab: MazeLab = game_root._maze_lab
+ 	assert_eq(game_root._manual_play.get_reach(), lab.get_lamp_radius(), "the lab's size")
++	# Repeat ×3, so the core still has passes left while the first one plays.
++	game_root._rule_book.set_repeat(3)
+ 	game_root._on_go_requested()
++	assert_true(game_root._manual_play.has_passes_left())
+ 	assert_true(game_root._is_playing_pass)
+ 	assert_true(lab.get_lamp_buttons()[3].disabled, "the sizes wait")
+ 	lab.choose_lamp(3)
+ 	game_root._unhandled_key_input(_key(KEY_L))
+ 	assert_eq(lab.get_lamp_radius(), 2, "neither the button nor L changed it")
+ 	assert_eq(game_root._manual_play.get_reach(), 2)
+-	await wait_seconds(0.4)
++	# Should a change slip past the wait, the core refuses it, says so, and the lab and the
++	# board go back to the hero's reach (push review 2026-12-20-d follow-up).
++	lab._lamp_index = 3
++	game_root._on_lab_sight_changed(lab.make_sight())
++	assert_push_error("during a Go")
++	assert_eq(game_root._manual_play.get_reach(), 2)
++	assert_eq(lab.get_lamp_radius(), 2, "the lab is put back")
++	assert_eq(game_root._world_view.get_sight()._lamp.radius, 2, "the board draws the hero's")
++	for tick in 50:
++		if not game_root._is_playing_pass:
++			break
++		await wait_seconds(0.1)
+ 	assert_false(game_root._is_playing_pass)
+ 	assert_false(lab.get_lamp_buttons()[3].disabled, "free again")
+ 	lab.choose_lamp(3)
+@@ -346,10 +360,13 @@ func test_a_tile_stays_dark_until_the_step_that_finds_it_plays():
+ 	await wait_seconds(1.0)
+ 	assert_true(game_root._is_playing_pass)
+ 	assert_false(game_root._world_view.get_sight()._seen.has(found_late), "not yet")
++	# And not drawn either: the board could show it without remembering it (its follow-up).
++	assert_true(game_root._world_view.get_sight().is_hidden(found_late), "dark on the board")
+ 	assert_true(game_root._world_view.get_sight()._seen.has(Vector2i(0, 4)), "the first's")
+ 	await wait_seconds(1.4)
+ 	assert_false(game_root._is_playing_pass)
+ 	assert_true(game_root._world_view.get_sight()._seen.has(found_late), "shown with its step")
++	assert_false(game_root._world_view.get_sight().is_hidden(found_late), "drawn now")
+ 
+ 
+ func test_restart_stops_a_playback():
+diff --git a/game/tests/regression/golden/hero_library_runs.json b/game/tests/regression/golden/hero_library_runs.json
+index e07c56b..4c96fb2 100644
+--- a/game/tests/regression/golden/hero_library_runs.json
++++ b/game/tests/regression/golden/hero_library_runs.json
+@@ -1070,7 +1070,7 @@
+ 		},
+ 		{
+ 			"effects": [
+-				"know (0, 0) wall, (1, 0) wall, (2, 0) wall, (3, 0) wall, (4, 0) wall, (0, 1) wall, (1, 1) floor, (2, 1) floor, (3, 1) floor, (4, 1) wall, (0, 2) wall, (1, 2) floor, (2, 2) wall, (3, 2) exit, (4, 2) wall, (0, 3) wall, (1, 3) floor, (2, 3) floor, (3, 3) floor, (4, 3) wall, (0, 4) wall, (1, 4) wall, (2, 4) wall, (3, 4) wall, (4, 4) wall",
++				"know (0, 0) wall, (1, 0) wall, (2, 0) wall, (3, 0) wall, (4, 0) wall, (0, 1) wall, (1, 1) floor, (2, 1) floor, (3, 1) floor, (4, 1) wall, (0, 2) wall, (1, 2) floor, (2, 2) wall, (3, 2) exit, (4, 2) wall, (0, 3) wall, (1, 3) floor, (2, 3) wall, (3, 3) floor, (4, 3) wall, (0, 4) wall, (1, 4) floor, (2, 4) floor, (3, 4) floor, (4, 4) wall, (0, 5) wall, (1, 5) wall, (2, 5) wall, (3, 5) wall, (4, 5) wall",
+ 				"move up (1, 1)",
+ 				"chalk (1, 1)",
+ 				"move down (1, 2)",
+@@ -1084,12 +1084,13 @@
+ 				"#####",
+ 				"#...#",
+ 				"#S#G#",
++				"#.#.#",
+ 				"#...#",
+ 				"#####"
+ 			],
+-			"name": "head for the exit: chalk on the shorter way, so the detour",
++			"name": "head for the exit: chalk on the short way, so the longer detour",
+ 			"program": "# Go runs these once, top to bottom.\nif hero.only_one_way_on():\n    hero.chalk_here()\nif hero.only_one_way_on():\n    hero.turn_back()\nif hero.exit_known():\n    hero.head_for_exit()",
+-			"reach": 5,
++			"reach": 6,
+ 			"round_limit": 30,
+ 			"seed": 0
+ 		},
+diff --git a/game/tests/regression/hero_library/cases.json b/game/tests/regression/hero_library/cases.json
+index db19521..6805993 100644
+--- a/game/tests/regression/hero_library/cases.json
++++ b/game/tests/regression/hero_library/cases.json
+@@ -368,9 +368,9 @@
+ 			"gos": 1
+ 		},
+ 		{
+-			"name": "head for the exit: chalk on the shorter way, so the detour",
+-			"maze": ["#####", "#...#", "#S#G#", "#...#", "#####"],
+-			"reach": 5,
++			"name": "head for the exit: chalk on the short way, so the longer detour",
++			"maze": ["#####", "#...#", "#S#G#", "#.#.#", "#...#", "#####"],
++			"reach": 6,
+ 			"keys": ["up"],
+ 			"rules": [
+ 				["only_one_way_on", "chalk_here", false],
+diff --git a/game/tests/regression/test_hero_library.py b/game/tests/regression/test_hero_library.py
+index c14effe..4acbf3b 100644
+--- a/game/tests/regression/test_hero_library.py
++++ b/game/tests/regression/test_hero_library.py
+@@ -45,6 +45,22 @@ def known_from(effects: list[str]) -> dict[tuple[int, int], str]:
+     return known
+ 
+ 
++def maps_along(effects: list[str]) -> list[dict[tuple[int, int], str]]:
++    """The map the game's effects describe at each "know" and "reach" effect, in order: what
++    `HeroBody.map_snapshots` must hold.
++    """
++    known: dict[tuple[int, int], str] = {}
++    maps: list[dict[tuple[int, int], str]] = []
++    for effect in effects:
++        if effect.startswith("know "):
++            for x, y, kind in KNOWN_TILE.findall(effect):
++                known[(int(x), int(y))] = kind
++            maps.append(dict(known))
++        elif effect.startswith("reach "):
++            maps.append(dict(known))
++    return maps
++
++
+ class LibraryRun:
+     """Plays one stored run with one level of the library."""
+ 
+@@ -96,6 +112,9 @@ class HeroLibraryTest(unittest.TestCase):
+                     # The map it keeps, not only the tiles it reported (push review
+                     # 2026-12-20-d): a library that forgot tiles later would still match.
+                     self.assertEqual(played.hero.knows(), known_from(run["effects"]))
++                    # And the map at every change, so a tile spoilt and later mended fails
++                    # too (its follow-up).
++                    self.assertEqual(played.hero.map_snapshots, maps_along(run["effects"]))
+ 
+     def test_the_log_lines_run_in_every_level(self) -> None:
+         # The log strip shows key presses as these calls (`game/src/views/ui/log_strip.gd`).
+@@ -133,8 +152,11 @@ class HeroLibraryTest(unittest.TestCase):
+             with self.subTest(level=level), self.assertRaises(ValueError):
+                 hero_class(maze, start, 1, 0, -1)
+             hero = hero_class(maze, start, 1, 0, 1)
++            before = (hero.knows(), list(hero.effects), hero.reach)
+             with self.subTest(level=level), self.assertRaises(ValueError):
+                 hero.set_reach(-1)
++            # Nothing changed, not even for a moment (its follow-up).
++            self.assertEqual((hero.knows(), hero.effects, hero.reach), before)
+             self.assertFalse(hero.exit_known(), "the refused reach changed nothing")
+ 
+     def test_an_ambiguous_maze_is_refused(self) -> None:
+
+exec
+/bin/bash -lc 'git show --stat --no-color 05701d5' in /home/boris/claude_projects/Nili game
+ succeeded in 0ms:
+commit 05701d5e60169f5d4066ddddda5c7bf91892c404
+Author: boris <scipiobb2@gmail.com>
+Date:   Sun Dec 20 18:56:21 2026 -0500
+
+    Fix the push review follow-up's six findings
+    
+    A refused lamp change now leaves the lab and the board on the hero's
+    reach. Tests: the Python check compares each library's map at every
+    change, and a refused negative reach changes nothing; the chalk detour
+    is now the longer way; every Test-tab header (first run, restart, new
+    maze) is checked against keys written out in the test; the dark-tile
+    test checks what is drawn too. 387 tests; each new check seen to fail
+    on its planted break.
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+ game/hero_library/hero_body.py                     |  9 ++++++++
+ game/src/views/game_root.gd                        | 14 +++++++-----
+ game/src/views/ui/maze_lab.gd                      |  9 ++++++++
+ game/tests/integration/test_editor_screen.gd       | 26 ++++++++++++++++++++++
+ game/tests/integration/test_game_root_scene.gd     | 19 +++++++++++++++-
+ .../tests/regression/golden/hero_library_runs.json |  7 +++---
+ game/tests/regression/hero_library/cases.json      |  6 ++---
+ game/tests/regression/test_hero_library.py         | 22 ++++++++++++++++++
+ 8 files changed, 99 insertions(+), 13 deletions(-)
+
+exec
+/bin/bash -lc "set -o pipefail; cat -n game/src/views/world/sight.gd; nl -ba game/src/views/world/world_view.gd | sed -n '65,176p'; nl -ba game/src/views/ui/maze_lab.gd | sed -n '130,310p;543,610p'; nl -ba game/src/views/game_root.gd | sed -n '365,499p;717,763p;830,870p'; nl -ba game/tests/integration/test_game_root_scene.gd | sed -n '201,376p'; nl -ba game/src/logic/manual_play.gd | sed -n '334,380p'" in /home/boris/claude_projects/Nili game
+ succeeded in 0ms:
+     1	extends RefCounted
+     2	class_name Sight
+     3	## What the player sees of the maze (`ADR-0038`, `ADR-0046`): the whole map, or the lamp,
+     4	## remembered or not. The remembered tiles are the hero's map, kept in the core (`ADR-0047`);
+     5	## the mode only decides what is drawn, never what the hero knows (core-rule 9).
+     6	
+     7	enum Mode {
+     8		## The whole maze, as before (`ADR-0011`).
+     9		FULL,
+    10		## Lit tiles stay on the map once seen, dimmed when the lamp moves on.
+    11		LAMP_REMEMBERED,
+    12		## Only what the lamp lights now.
+    13		LAMP_ONLY,
+    14	}
+    15	
+    16	const MODE_NAMES := {
+    17		Mode.FULL: "full map",
+    18		Mode.LAMP_REMEMBERED: "lamp, remembered",
+    19		Mode.LAMP_ONLY: "lamp only",
+    20	}
+    21	
+    22	var mode: Mode
+    23	var _lamp: Lamp
+    24	var _lit := {}
+    25	var _seen := {}
+    26	var _all_revealed := false
+    27	
+    28	
+    29	func _init(_mode: Mode = Mode.FULL, lamp: Lamp = Lamp.new(2)):
+    30		mode = _mode
+    31		_lamp = lamp
+    32	
+    33	
+    34	func describe() -> String:
+    35		if mode == Mode.FULL:
+    36			return MODE_NAMES[mode]
+    37		return "%s, %d" % [MODE_NAMES[mode], _lamp.radius]
+    38	
+    39	
+    40	## The lamp is at `tile` now: what it lights is drawn bright. It remembers nothing itself;
+    41	## what stays on the map is the hero's map (`ADR-0047`), given by `learn` and `set_known`.
+    42	func look_from(world: GridWorld, tile: Vector2i) -> void:
+    43		_lit = _lamp.lit_tiles(world, tile)
+    44	
+    45	
+    46	## The hero's map learned these tiles (a `map_grew` event, shown as it plays back).
+    47	func learn(tiles: Array[Vector2i]) -> void:
+    48		for tile in tiles:
+    49			_seen[tile] = true
+    50	
+    51	
+    52	## The hero's map as the core holds it now, in place of what was shown.
+    53	##
+    54	## Args:
+    55	##     known: The core's known tiles, as keys (`ManualPlay.get_known`).
+    56	func set_known(known: Dictionary) -> void:
+    57		_seen = {}
+    58		for tile in known:
+    59			_seen[tile] = true
+    60	
+    61	
+    62	## Keeps what an earlier sight on the same run had seen, and its exit reveal, so changing
+    63	## the lamp's size or mode never hides the map (design review, 2026-12-19).
+    64	func carry_over(previous: Sight) -> void:
+    65		_seen = previous._seen.duplicate()
+    66		_all_revealed = previous._all_revealed
+    67	
+    68	
+    69	## Forget everything seen, for a restart or a new maze.
+    70	func reset() -> void:
+    71		_lit = {}
+    72		_seen = {}
+    73		_all_revealed = false
+    74	
+    75	
+    76	## Show the whole maze, as at the exit.
+    77	func reveal_all() -> void:
+    78		_all_revealed = true
+    79	
+    80	
+    81	## Whether a tile is hidden.
+    82	func is_hidden(tile: Vector2i) -> bool:
+    83		if mode == Mode.FULL or _all_revealed or _lit.has(tile):
+    84			return false
+    85		return mode == Mode.LAMP_ONLY or not _seen.has(tile)
+    86	
+    87	
+    88	## Whether a tile is shown dimmed: seen before, not lit now.
+    89	func is_dimmed(tile: Vector2i) -> bool:
+    90		if mode != Mode.LAMP_REMEMBERED or _all_revealed:
+    91			return false
+    92		return _seen.has(tile) and not _lit.has(tile)
+    65	func _ensure_style() -> void:
+    66		if style == null:
+    67			style = load(DEFAULT_STYLE_PATH)
+    68		if _painter == null:
+    69			_painter = WallPainter.for_style(style)
+    70	
+    71	
+    72	func set_world(world: GridWorld) -> void:
+    73		_world = world
+    74		_walls = world.get_walls()
+    75		_way_back = NO_WAY_BACK
+    76		_crumbs.clear()
+    77		_ensure_style()
+    78		reset_sight()
+    79	
+    80	
+    81	## Draws the maze in another style; the maze itself does not change.
+    82	func set_style(new_style: MazeStyle) -> void:
+    83		style = new_style
+    84		_painter = WallPainter.for_style(style)
+    85		queue_redraw()
+    86	
+    87	
+    88	## Switches what the player sees (`ADR-0038`), keeping what was seen and the exit's
+    89	## reveal; the lamp lights again from where the hero stands at the next frame.
+    90	func set_sight(sight: Sight) -> void:
+    91		sight.carry_over(_sight)
+    92		_sight = sight
+    93		_lamp_tile = NO_WAY_BACK
+    94		queue_redraw()
+    95	
+    96	
+    97	func get_sight() -> Sight:
+    98		return _sight
+    99	
+   100	
+   101	## Forgets what the lamp has shown, for a restart or a new maze.
+   102	func reset_sight() -> void:
+   103		# The lamp moves to the hero at the next frame, once the hero view stands where the
+   104		# new run starts; lighting it now would remember the old run's tile.
+   105		_sight.reset()
+   106		_lamp_tile = NO_WAY_BACK
+   107		queue_redraw()
+   108	
+   109	
+   110	## Shows the whole maze, as when the hero reaches the exit.
+   111	func reveal_all() -> void:
+   112		_sight.reveal_all()
+   113		queue_redraw()
+   114	
+   115	
+   116	func _process(_delta: float) -> void:
+   117		_follow_hero()
+   118	
+   119	
+   120	## Follows a hero view: the lamp's bright light moves with it as it is drawn walking, and
+   121	## every tile it walks through gets its crumb at once, however fast the walk is drawn (push
+   122	## review, 2026-12-19). What stays on the map is the core's (`learn_tiles`, `show_known`).
+   123	## The scene's caller wires it once.
+   124	func watch_hero(hero: HeroView) -> void:
+   125		_hero = hero
+   126		hero.tiles_entered.connect(_on_hero_tiles_entered)
+   127	
+   128	
+   129	func _on_hero_tiles_entered(tiles: Array[Vector2i]) -> void:
+   130		for tile in tiles:
+   131			_crumbs[tile] = true
+   132		queue_redraw()
+   133	
+   134	
+   135	## The hero's map learned these tiles (a `map_grew` event as it plays back, `ADR-0047`), in
+   136	## every sight mode; the mode decides what is drawn.
+   137	func learn_tiles(tiles: Array[Vector2i]) -> void:
+   138		_sight.learn(tiles)
+   139		queue_redraw()
+   140	
+   141	
+   142	## Shows the hero's map as the core holds it now: after a key move, a restart, a new maze or
+   143	## a new reach, when nothing is playing back.
+   144	func show_known(known: Dictionary) -> void:
+   145		_sight.set_known(known)
+   146		queue_redraw()
+   147	
+   148	
+   149	## Moves the lamp to the hero view's tile as it walks, including mid-walk.
+   150	func _follow_hero() -> void:
+   151		if _world == null or _sight.mode == Sight.Mode.FULL or tile_size <= 0.0 or _hero == null:
+   152			return
+   153		var tile := Vector2i((_hero.position / tile_size).floor())
+   154		if tile == _lamp_tile:
+   155			return
+   156		_lamp_tile = tile
+   157		_sight.look_from(_world, tile)
+   158		queue_redraw()
+   159	
+   160	
+   161	func _draw() -> void:
+   162		if _world == null:
+   163			return
+   164		_ensure_style()
+   165	
+   166		for layer in draw_layers():
+   167			match layer:
+   168				LAYER_TILES:
+   169					_draw_tiles()
+   170				LAYER_WALLS:
+   171					_painter.paint(self, _walls, tile_size, style)
+   172				LAYER_RAISED_WALLS:
+   173					_painter.paint_raised(
+   174						self, raised_walls_in_order(), tile_size, style, _view.wall_lift(tile_size)
+   175					)
+   176				LAYER_GOAL:
+   130		return _size_override
+   131	
+   132	
+   133	## The size the maze is made at, in cells.
+   134	func effective_size() -> Vector2i:
+   135		return _level_size if _size_override == LevelData.LEVEL_SIZE else _size_override
+   136	
+   137	
+   138	## The difficulty `LevelData.create_world` should use: the lab's, or the level's.
+   139	func get_difficulty_override() -> int:
+   140		return _override
+   141	
+   142	
+   143	## The difficulty the maze was made at; `LevelData.LEGACY` for an old-style maze.
+   144	func effective_difficulty() -> int:
+   145		return _level_difficulty if _override == LevelData.LEVEL_DIFFICULTY else _override
+   146	
+   147	
+   148	## Whether the maze may be remade now. False on the win screen and in the map editor,
+   149	## which wait for her choice (requirement R10): the difficulty buttons grey out and their
+   150	## keys do nothing.
+   151	func set_can_remake(can_remake: bool) -> void:
+   152		_can_remake = can_remake
+   153		_refresh()
+   154	
+   155	
+   156	func can_remake() -> bool:
+   157		return _can_remake
+   158	
+   159	
+   160	## Measures the maze shown now, for the readout, and shows its seed.
+   161	func show_maze(world: GridWorld, maze_seed: int) -> void:
+   162		_metrics = _analyzer.measure(world)
+   163		_maze_seed = maze_seed
+   164		_refresh()
+   165	
+   166	
+   167	## A fresh random maze at the lab's size and difficulty.
+   168	func new_maze() -> void:
+   169		if not _can_remake or not _is_maze or _fixed_seed:
+   170			return
+   171		new_maze_requested.emit()
+   172	
+   173	
+   174	## The same seed one preset size smaller (-1) or bigger (+1) (`MazeConfig.lab_sizes`);
+   175	## nothing when no preset lies that way.
+   176	func step_size(direction: int) -> void:
+   177		var next := _next_size(direction)
+   178		if not _can_remake or not _is_maze or next == LevelData.LEVEL_SIZE:
+   179			return
+   180		_size_override = next
+   181		_panel.visible = true
+   182		_refresh()
+   183		size_changed.emit(next)
+   184	
+   185	
+   186	## Back to the level's own size, from the same seed.
+   187	func use_level_size() -> void:
+   188		if not _can_remake or _size_override == LevelData.LEVEL_SIZE:
+   189			return
+   190		_size_override = LevelData.LEVEL_SIZE
+   191		_refresh()
+   192		size_changed.emit(_level_size)
+   193	
+   194	
+   195	## The next preset by cell count that way from the size in use, or `LEVEL_SIZE` for none.
+   196	func _next_size(direction: int) -> Vector2i:
+   197		var area := effective_size().x * effective_size().y
+   198		var sizes := _config.lab_sizes.duplicate()
+   199		if direction < 0:
+   200			sizes.reverse()
+   201		for size: Vector2i in sizes:
+   202			var other := size.x * size.y
+   203			if (direction > 0 and other > area) or (direction < 0 and other < area):
+   204				return size
+   205		return LevelData.LEVEL_SIZE
+   206	
+   207	
+   208	## What the player sees, as the lab is set.
+   209	func make_sight() -> Sight:
+   210		var radius: int = _config.lamp_radii[_lamp_index]
+   211		return Sight.new(SIGHT_ORDER[_sight_index], Lamp.new(radius))
+   212	
+   213	
+   214	func get_style() -> MazeStyle:
+   215		return load(STYLE_PATHS[_style_index])
+   216	
+   217	
+   218	func is_panel_open() -> bool:
+   219		return _panel.visible
+   220	
+   221	
+   222	## Shows or hides the "Maze lab" button; the panel and the keys work either way
+   223	## (`MazeConfig.lab_button_visible`).
+   224	func set_button_visible(shown: bool) -> void:
+   225		_open_button.visible = shown
+   226	
+   227	
+   228	func toggle_panel() -> void:
+   229		_panel.visible = not _panel.visible
+   230		_refresh()
+   231	
+   232	
+   233	## Makes the maze 10 easier (-1) or harder (+1) from the same seed.
+   234	func step_difficulty(direction: int) -> void:
+   235		var next := _next_difficulty(direction)
+   236		# At 0 or 100 there is nothing to change, so the run is not thrown away (push review,
+   237		# 2026-12-19).
+   238		if not _can_remake or not _is_maze or next == effective_difficulty():
+   239			return
+   240		_override = next
+   241		_panel.visible = true
+   242		_refresh()
+   243		difficulty_changed.emit(_override)
+   244	
+   245	
+   246	## The difficulty one step that way; an old maze starts the dial from 0.
+   247	func _next_difficulty(direction: int) -> int:
+   248		var base := maxi(effective_difficulty(), MazeMaker.EASIEST)
+   249		var step := _config.lab_difficulty_step * signi(direction)
+   250		return clampi(base + step, MazeMaker.EASIEST, MazeMaker.HARDEST)
+   251	
+   252	
+   253	## Back to the level's own difficulty, from the same seed.
+   254	func use_level_difficulty() -> void:
+   255		if not _can_remake or _override == LevelData.LEVEL_DIFFICULTY:
+   256			return
+   257		_override = LevelData.LEVEL_DIFFICULTY
+   258		_refresh()
+   259		difficulty_changed.emit(effective_difficulty())
+   260	
+   261	
+   262	func choose_style(index: int) -> void:
+   263		_style_index = posmod(index, STYLE_PATHS.size())
+   264		_refresh()
+   265		style_changed.emit(get_style())
+   266	
+   267	
+   268	func choose_sight(index: int) -> void:
+   269		_sight_index = posmod(index, SIGHT_ORDER.size())
+   270		_refresh()
+   271		sight_changed.emit(make_sight())
+   272	
+   273	
+   274	## A new lamp size, which is the hero's reach too (`ADR-0047`): it waits while a Go plays.
+   275	func choose_lamp(index: int) -> void:
+   276		if _lamp_waiting:
+   277			return
+   278		_lamp_index = posmod(index, _config.lamp_radii.size())
+   279		_refresh()
+   280		sight_changed.emit(make_sight())
+   281	
+   282	
+   283	## Marks the lamp size `radius` as chosen, without telling anyone: for putting the lab back
+   284	## to the hero's reach after a refused change. A size not in the list changes nothing.
+   285	func show_lamp_radius(radius: int) -> void:
+   286		var index: int = _config.lamp_radii.find(radius)
+   287		if index >= 0:
+   288			_lamp_index = index
+   289			_refresh()
+   290	
+   291	
+   292	## The lamp's size now, in steps of walking: the hero's reach.
+   293	func get_lamp_radius() -> int:
+   294		return _config.lamp_radii[_lamp_index]
+   295	
+   296	
+   297	## While a Go plays, the lamp sizes and `L` wait (block 4.32): the reach changes only
+   298	## between Gos, so a run and its replay light the same tiles.
+   299	func set_lamp_waiting(waiting: bool) -> void:
+   300		_lamp_waiting = waiting
+   301		_refresh()
+   302	
+   303	
+   304	## Another angle (`ADR-0039`) or the 3D peek. The compass beside the "Maze lab" button shows
+   305	## where the arrow keys go in the Diamond view.
+   306	func choose_view(index: int) -> void:
+   307		if not _can_remake:
+   308			return
+   309		_view_index = posmod(index, VIEW_LABELS.size())
+   310		var flat := _view_index == VIEW_PEEK
+   543		label.add_theme_font_size_override("font_size", FONT_SIZE)
+   544		return label
+   545	
+   546	
+   547	## A button that never takes keyboard focus, so Space and the arrows stay with the game.
+   548	func _button(text: String, action: Callable) -> Button:
+   549		var button := Button.new()
+   550		button.text = text
+   551		button.focus_mode = Control.FOCUS_NONE
+   552		button.add_theme_font_size_override("font_size", FONT_SIZE)
+   553		button.pressed.connect(action)
+   554		return button
+   555	
+   556	
+   557	func _refresh() -> void:
+   558		var difficulty := effective_difficulty()
+   559		var shown := "none (old maze)" if difficulty == LevelData.LEGACY else str(difficulty)
+   560		var source := "level" if _override == LevelData.LEVEL_DIFFICULTY else "lab"
+   561		_difficulty_label.text = "%s, %s" % [shown, source]
+   562		var can_change := _can_remake and _is_maze
+   563		_easier_button.disabled = not can_change or _next_difficulty(-1) == difficulty
+   564		_harder_button.disabled = not can_change or _next_difficulty(1) == difficulty
+   565		_level_button.disabled = not can_change or _override == LevelData.LEVEL_DIFFICULTY
+   566		_new_maze_button.disabled = not can_change or _fixed_seed
+   567		_seed_label.text = "hand-made"
+   568		if _is_maze:
+   569			_seed_label.text = "seed %d%s" % [_maze_seed, ", fixed" if _fixed_seed else ""]
+   570		var size := effective_size()
+   571		var size_source := "level" if _size_override == LevelData.LEVEL_SIZE else "lab"
+   572		_size_label.text = "%d x %d, %s" % [size.x, size.y, size_source] if _is_maze else "fixed"
+   573		_smaller_button.disabled = not can_change or _next_size(-1) == LevelData.LEVEL_SIZE
+   574		_bigger_button.disabled = not can_change or _next_size(1) == LevelData.LEVEL_SIZE
+   575		_level_size_button.disabled = not can_change or _size_override == LevelData.LEVEL_SIZE
+   576		for index in _style_buttons.size():
+   577			var style: MazeStyle = load(STYLE_PATHS[index])
+   578			_mark(_style_buttons[index], style.display_name, index == _style_index)
+   579		for index in _sight_buttons.size():
+   580			_mark(_sight_buttons[index], SIGHT_LABELS[index], index == _sight_index)
+   581		for index in _lamp_buttons.size():
+   582			_mark(_lamp_buttons[index], str(_config.lamp_radii[index]), index == _lamp_index)
+   583			_lamp_buttons[index].disabled = (
+   584				SIGHT_ORDER[_sight_index] == Sight.Mode.FULL or _lamp_waiting
+   585			)
+   586		for index in _view_buttons.size():
+   587			_mark(_view_buttons[index], VIEW_LABELS[index], index == _view_index)
+   588			# The bear walks in pixels; a new angle mid-walk would send it to old positions
+   589			# (push review, 2026-12-19). So the view waits, like the maze, until she chooses.
+   590			_view_buttons[index].disabled = not _can_remake
+   591		_measures.text = "\n".join(_metrics.describe()) if _metrics != null else ""
+   592		_open_button.text = CLOSE_TEXT if _panel.visible else OPEN_TEXT
+   593	
+   594	
+   595	func _mark(button: Button, text: String, chosen: bool) -> void:
+   596		button.text = CHOSEN_MARK + text if chosen else text
+   365	## `_step_seconds()`; with 0 the whole pass shows at once. A pass that changed nothing
+   366	## drops the queued Gos: the game is deterministic, so every one of them would change
+   367	## nothing too, and the hero waits for the player.
+   368	func _play_pass(events: Array[RunEvent]) -> void:
+   369		_is_playing_pass = true
+   370		_maze_lab.set_lamp_waiting(true)
+   371		_rule_panel.set_locked(true)
+   372		var generation := _pass_generation
+   373		var changes := 0
+   374		_rule_panel.clear_checks()
+   375		for event in events:
+   376			var fields := event.get_fields()
+   377			if event.kind != RunEvent.KIND_WAY_PICKED and _hero_view.chance_view.is_showing():
+   378				# The roll stays up for its step and the move it picked, then goes.
+   379				if event.kind != RunEvent.KIND_MOVE:
+   380					_hero_view.chance_view.hide_roll()
+   381			match event.kind:
+   382				RunEvent.KIND_WAY_PICKED:
+   383					var ways: Array[Vector2i] = []
+   384					for name in fields["ways"]:
+   385						ways.append(RunEvent.direction_vector(name))
+   386					_hero_view.chance_view.show_roll(ways, fields["roll"])
+   387				RunEvent.KIND_LOOP_LIMIT_REACHED:
+   388					_go_hit_limit = true
+   389					(
+   390						_rule_panel
+   391						. set_note(
+   392							(
+   393								"Stopped after %d rounds: the hero never got stuck. Is it going back and forth?"
+   394								% fields["rounds"]
+   395							)
+   396						)
+   397					)
+   398					continue
+   399				RunEvent.KIND_BLOCK_STARTED:
+   400					# A step of its own, so an empty block is seen and Esc can stop before the
+   401					# next one (push review 2026-12-20).
+   402					_rule_panel.show_block(fields["block"])
+   403				RunEvent.KIND_PASS_STARTED:
+   404					# A playback step of its own, so even a pass with no rule on is seen and can be
+   405					# stopped with Esc (push review follow-up, 2026-12-07).
+   406					_rule_panel.show_pass(fields["pass"], fields["of"])
+   407				RunEvent.KIND_RULE_SKIPPED:
+   408					_rule_panel.show_skip(fields["rule"])
+   409				RunEvent.KIND_RULE_MISSED:
+   410					_rule_panel.show_missed(fields["rule"])
+   411				RunEvent.KIND_RULE_CHECKED:
+   412					_rule_panel.show_check(fields["rule"], fields["held"])
+   413				RunEvent.KIND_CHALK_MARKED:
+   414					changes += 1
+   415					_shown_chalk.append(Vector2i(fields["tile"]["x"], fields["tile"]["y"]))
+   416					_world_view.set_chalk(_shown_chalk)
+   417					_log_strip.add_chalk(
+   418						fields["rule"], _fired_rule(fields["rule"]), _fired_in_chain(fields["rule"])
+   419					)
+   420				RunEvent.KIND_TURNED:
+   421					# A turn is progress (X1, `ADR-0042`).
+   422					changes += 1
+   423					_hero_view.set_facing(RunEvent.direction_vector(fields["facing"]))
+   424					_log_strip.add_turn(
+   425						fields["side"],
+   426						fields["rule"],
+   427						_fired_rule(fields["rule"]),
+   428						_fired_in_chain(fields["rule"])
+   429					)
+   430				RunEvent.KIND_MOVE:
+   431					var direction := RunEvent.direction_vector(fields["direction"])
+   432					var moved: bool = fields["outcome"] == "moved"
+   433					# A bump changes nothing (X1, `ADR-0042`); the hero still faces the wall.
+   434					if moved:
+   435						changes += 1
+   436					_hero_view.set_facing(direction)
+   437					if moved:
+   438						var to: Dictionary = fields["position_after"]
+   439						var tiles: Array[GridPos] = [GridPos.new(to["x"], to["y"])]
+   440						_hero_view.move_along(tiles, _step_seconds() * 0.6)
+   441						# The way back follows what is shown, not the core's end state (`ADR-0030`).
+   442						var before: Dictionary = fields["position_before"]
+   443						_world_view.set_way_back(Vector2i(before["x"], before["y"]))
+   444					else:
+   445						_hero_view.play_bonk(direction)
+   446					_log_strip.add_move(
+   447						direction,
+   448						moved,
+   449						fields["rule"],
+   450						_fired_rule(fields["rule"]),
+   451						_fired_in_chain(fields["rule"])
+   452					)
+   453				RunEvent.KIND_GOAL_REACHED:
+   454					_log_strip.add_goal()
+   455				RunEvent.KIND_MAP_GREW:
+   456					# The tiles join the map with the move that found them, not from the end of the
+   457					# pass (`ADR-0047`, `ADR-0030`). Not a step of its own.
+   458					var learned: Array[Vector2i] = []
+   459					for tile in fields["tiles"]:
+   460						learned.append(Vector2i(tile["x"], tile["y"]))
+   461					_world_view.learn_tiles(learned)
+   462					continue
+   463				_:
+   464					continue
+   465			if _step_seconds() > 0.0 and is_inside_tree():
+   466				await get_tree().create_timer(_step_seconds()).timeout
+   467				if generation != _pass_generation:
+   468					return
+   469		_go_changes += changes
+   470		_hero_view.chance_view.hide_roll()
+   471		_sync_hero_to_state()
+   472		# A Repeat run plays its passes one after another; the core runs each when it is due,
+   473		# so Esc can end the loop between them (`ADR-0021`).
+   474		if _manual_play.has_passes_left():
+   475			_manual_play.run_next_pass()
+   476			_play_pass(_forward_events())
+   477			return
+   478		_rule_panel.end_checks()
+   479		_rule_panel.show_pass(0, 0)
+   480		_is_playing_pass = false
+   481		_maze_lab.set_lamp_waiting(false)
+   482		_rule_panel.set_locked(false)
+   483		if _go_changes == 0:
+   484			_log_strip.mark_last_go_empty()
+   485		if _manual_play.is_at_goal():
+   486			_set_queued(0)
+   487			_hand_over_to_bear()
+   488		elif _go_hit_limit:
+   489			# A held Space would start the loop again at its next repeat (push review follow-up).
+   490			_go_hold.stop()
+   491			_set_queued(0)
+   492		elif _go_changes == 0:
+   493			if _queued_gos > 0:
+   494				var note := (
+   495					"Nothing changed, so %d waiting Go presses were dropped. Your move." % _queued_gos
+   496				)
+   497				# Keep the way out when the cause is that no rule is on (push review follow-up).
+   498				if not _rule_book.has_enabled_rules():
+   499					note += " " + _no_rules_note()
+   717	func _forward_events() -> Array[RunEvent]:
+   718		var events := _manual_play.take_new_events()
+   719		if _telemetry != null:
+   720			_telemetry.record(events)
+   721		_log_run(events)
+   722		return events
+   723	
+   724	
+   725	## Writes the events to this run's log (block 4.29); a run's start opens a new file, named
+   726	## by the short id the maze lab shows.
+   727	func _log_run(events: Array[RunEvent]) -> void:
+   728		if run_log_directory == "":
+   729			return
+   730		if _run_log == null:
+   731			_run_log = RunLog.new(
+   732				run_log_directory, program_config.run_logs_kept, program_config.run_log_max_lines
+   733			)
+   734		for event in events:
+   735			if event.kind == RunEvent.KIND_RUN_STARTED:
+   736				_maze_lab.show_run_id(_run_log.start(_run_header()))
+   737				_run_log.record_program(_rule_book)
+   738		_run_log.record(events)
+   739	
+   740	
+   741	## What names the maze of this run in its log.
+   742	func _run_header() -> Dictionary:
+   743		return _maze_header(_maze_seed, _maze_spec)
+   744	
+   745	
+   746	## What names a maze in a run log: the level, the seed, the lamp's reach at the run's start
+   747	## (block 4.32; later changes are events in the log) and, for a generated maze, its size,
+   748	## difficulty and settings version. The Test tab's new mazes use it too, so no header lacks
+   749	## the reach (push review 2026-12-20-d).
+   750	func _maze_header(seed: int, spec: MazeSpec) -> Dictionary:
+   751		var header := {"level_id": _level_id(), "maze_seed": seed}
+   752		if _manual_play != null:
+   753			header["reach"] = _manual_play.get_reach()
+   754		if spec != null:
+   755			header["maze_cols"] = spec.cols
+   756			header["maze_rows"] = spec.rows
+   757			header["maze_difficulty"] = spec.difficulty
+   758			# The generator's settings version, as telemetry keeps it: one seed can make other
+   759			# walls under other settings (push review, 2026-12-19).
+   760			header["maze_version"] = spec.generator_version
+   761		return header
+   762	
+   763	
+   830		if _has_won:
+   831			if (
+   832				_win_overlay != null
+   833				and _win_overlay.visible
+   834				and event.keycode in [KEY_ENTER, KEY_KP_ENTER]
+   835			):
+   836				_on_next_requested()
+   837				return
+   838		elif event.keycode == KEY_ESCAPE:
+   839			# Before the edit-mode check: the Go button still runs and queues while editing, so
+   840			# Esc must reach that run too (push review follow-up, 2026-12-07). A playing Go comes
+   841			# first; only when nothing plays does Esc put back a card or close the drawer
+   842			# (`ADR-0041`).
+   843			var looping := _manual_play != null and _manual_play.has_passes_left()
+   844			if _is_playing_pass or _queued_gos > 0 or looping:
+   845				_drop_waiting_gos()
+   846			elif _rule_panel.is_editing():
+   847				_editor_screen.handle_escape()
+   848			return
+   849		elif _rule_panel.is_editing():
+   850			# Only the speed reaches past the editor, for its Test tab (the owner, 2026-12-20);
+   851			# nothing reaches the maze or its lab (design review finding 1).
+   852			if event.keycode in [KEY_MINUS, KEY_KP_SUBTRACT, KEY_EQUAL, KEY_PLUS, KEY_KP_ADD]:
+   853				var step := -1 if event.keycode in [KEY_MINUS, KEY_KP_SUBTRACT] else 1
+   854				_editor_screen.get_test()._step_speed(step)
+   855			return
+   856		elif event.keycode == KEY_SPACE:
+   857			_on_go_requested()
+   858			_go_hold.start()
+   859			return
+   860		elif event.keycode >= KEY_1 and event.keycode <= KEY_9:
+   861			_rule_panel.toggle_rule(event.keycode - KEY_1)
+   862			return
+   863		if _maze_lab.handle_key(event.keycode):
+   864			return
+   865		if event.keycode in [KEY_MINUS, KEY_KP_SUBTRACT]:
+   866			_change_speed(-1)
+   867		elif event.keycode in [KEY_EQUAL, KEY_PLUS, KEY_KP_ADD]:
+   868			_change_speed(1)
+   869	
+   870	
+   201	func _fitted_game_root() -> Node2D:
+   202		var game_root: Node2D = load("res://src/views/game_root.tscn").instantiate()
+   203		var level: LevelData = load("res://src/data/levels/demo_level.tres").duplicate()
+   204		level.tile_size = 0.0
+   205		game_root.level_data = level
+   206		game_root.telemetry_enabled = false
+   207		game_root.progress_directory = "user://test_progress"
+   208		game_root.run_log_directory = ""
+   209		game_root.program_directory = ""
+   210		add_child_autofree(game_root)
+   211		return game_root
+   212	
+   213	
+   214	## The scene in the tree, with a Go that plays back slowly enough to be caught midway.
+   215	func _timed_game_root() -> Node2D:
+   216		var scene: PackedScene = load("res://src/views/game_root.tscn")
+   217		var game_root: Node2D = scene.instantiate()
+   218		game_root.level_data = load("res://src/data/levels/demo_level.tres")
+   219		game_root.telemetry_enabled = false
+   220		game_root.progress_directory = "user://test_progress"
+   221		game_root.run_log_directory = ""
+   222		game_root.program_directory = ""
+   223		game_root.bear_seconds_per_step = 0.0
+   224		game_root.rule_seconds_per_step = 0.05
+   225		add_child_autofree(game_root)
+   226		game_root._on_move_attempted(Vector2i.UP)
+   227		game_root._on_move_attempted(Vector2i.LEFT)
+   228		game_root._rule_panel.toggle_rule(1)
+   229		return game_root
+   230	
+   231	
+   232	func test_key_presses_wait_and_go_presses_queue_during_a_playback():
+   233		var game_root := _timed_game_root()
+   234		game_root._on_go_requested()
+   235		assert_true(game_root._is_playing_pass, "the playback is running")
+   236		assert_eq(game_root._rule_panel.get_pointer(), 2, "the pointer is on rule 2")
+   237		game_root._on_move_attempted(Vector2i.RIGHT)
+   238		game_root._on_go_requested()
+   239		await wait_seconds(0.4)
+   240		assert_false(game_root._is_playing_pass, "the playback ended")
+   241		assert_eq(game_root._rule_panel.get_pointer(), 0)
+   242		var at: GridPos = game_root.get_current_grid_position()
+   243		assert_eq(Vector2i(at.x, at.y), Vector2i(0, 1), "the key press during the playback was ignored")
+   244		assert_eq(
+   245			game_root._rule_panel.get_check(2),
+   246			RuleCard.CHECK_NO,
+   247			"the queued Go ran a second pass: at (0, 1) there are two ways on, so rule 2 says no"
+   248		)
+   249	
+   250	
+   251	# Block 4.32 (`ADR-0047`): the lamp's size is the hero's reach; it waits while a Go plays and
+   252	# changes the reach between Gos.
+   253	func test_the_lamp_size_waits_during_a_go_and_changes_the_reach_between_gos():
+   254		var game_root := _timed_game_root()
+   255		var lab: MazeLab = game_root._maze_lab
+   256		assert_eq(game_root._manual_play.get_reach(), lab.get_lamp_radius(), "the lab's size")
+   257		# Repeat ×3, so the core still has passes left while the first one plays.
+   258		game_root._rule_book.set_repeat(3)
+   259		game_root._on_go_requested()
+   260		assert_true(game_root._manual_play.has_passes_left())
+   261		assert_true(game_root._is_playing_pass)
+   262		assert_true(lab.get_lamp_buttons()[3].disabled, "the sizes wait")
+   263		lab.choose_lamp(3)
+   264		game_root._unhandled_key_input(_key(KEY_L))
+   265		assert_eq(lab.get_lamp_radius(), 2, "neither the button nor L changed it")
+   266		assert_eq(game_root._manual_play.get_reach(), 2)
+   267		# Should a change slip past the wait, the core refuses it, says so, and the lab and the
+   268		# board go back to the hero's reach (push review 2026-12-20-d follow-up).
+   269		lab._lamp_index = 3
+   270		game_root._on_lab_sight_changed(lab.make_sight())
+   271		assert_push_error("during a Go")
+   272		assert_eq(game_root._manual_play.get_reach(), 2)
+   273		assert_eq(lab.get_lamp_radius(), 2, "the lab is put back")
+   274		assert_eq(game_root._world_view.get_sight()._lamp.radius, 2, "the board draws the hero's")
+   275		for tick in 50:
+   276			if not game_root._is_playing_pass:
+   277				break
+   278			await wait_seconds(0.1)
+   279		assert_false(game_root._is_playing_pass)
+   280		assert_false(lab.get_lamp_buttons()[3].disabled, "free again")
+   281		lab.choose_lamp(3)
+   282		assert_eq(game_root._manual_play.get_reach(), 5)
+   283		var kinds: Array[String] = []
+   284		for event in game_root._manual_play.get_events():
+   285			kinds.append(event.kind)
+   286		assert_true(kinds.has(RunEvent.KIND_REACH_CHANGED))
+   287	
+   288	
+   289	## Every tile of the board is shown exactly when the hero's map knows it (remembered lamp).
+   290	func _assert_board_is_the_map(game_root: Node2D, when: String) -> void:
+   291		var world_view: WorldView = game_root._world_view
+   292		world_view._process(0.0)
+   293		var known: Dictionary = game_root._manual_play.get_known()
+   294		var wrong: Array[Vector2i] = []
+   295		for y in game_root._world.height:
+   296			for x in game_root._world.width:
+   297				var tile := Vector2i(x, y)
+   298				if world_view.get_sight().is_hidden(tile) == known.has(tile):
+   299					wrong.append(tile)
+   300		assert_true(wrong.is_empty(), "%s: the board shows the hero's map: %s" % [when, wrong])
+   301		# And what it remembers is the map itself, not only what the lamp lights now.
+   302		var remembered: Array = world_view.get_sight()._seen.keys()
+   303		var map_tiles: Array = known.keys()
+   304		remembered.sort()
+   305		map_tiles.sort()
+   306		assert_eq(remembered, map_tiles, "%s: the board remembers the hero's map" % when)
+   307	
+   308	
+   309	# Block 4.32 (`ADR-0047`): what the board remembers is the core's map, after a key move, a Go,
+   310	# a new reach and a restart.
+   311	func test_the_board_draws_exactly_the_heros_map():
+   312		var game_root: Node2D = _create_game_root()
+   313		assert_eq(game_root._world_view.get_sight().mode, Sight.Mode.LAMP_REMEMBERED)
+   314		_assert_board_is_the_map(game_root, "at the start")
+   315		game_root._on_move_attempted(Vector2i.DOWN)
+   316		_assert_board_is_the_map(game_root, "after a key move")
+   317		# Demo level: at (1, 2) facing down, the wall (2, 2) is on the left, so the rule steps
+   318		# down to (1, 3) and the lamp lights new tiles: the board must learn them as it plays.
+   319		var stepper := Rule.new(Rule.CONDITION_WALL_LEFT, Rule.ACTION_STEP)
+   320		stepper.enabled = true
+   321		game_root._rule_book.add(stepper)
+   322		var known_before: int = game_root._manual_play.get_known().size()
+   323		game_root._on_go_requested()
+   324		assert_gt(game_root._manual_play.get_known().size(), known_before, "the Go lit new tiles")
+   325		_assert_board_is_the_map(game_root, "after a Go")
+   326		game_root._maze_lab.choose_lamp(0)
+   327		game_root._maze_lab.choose_lamp(3)
+   328		_assert_board_is_the_map(game_root, "after a new reach")
+   329		game_root._on_restart_requested()
+   330		_assert_board_is_the_map(game_root, "after a restart")
+   331		game_root.free()
+   332	
+   333	
+   334	# Push review 2026-12-20-d: a pass's tiles are not shown before the move that finds them.
+   335	# Demo level, reach 2: down by key to (1, 2), then one Go of two steps, to (1, 3) and (1, 4).
+   336	# (3, 4) is three steps of walking from (1, 3) but two from (1, 4): only the second step
+   337	# finds it.
+   338	func test_a_tile_stays_dark_until_the_step_that_finds_it_plays():
+   339		var scene: PackedScene = load("res://src/views/game_root.tscn")
+   340		var game_root: Node2D = scene.instantiate()
+   341		game_root.level_data = load("res://src/data/levels/demo_level.tres")
+   342		game_root.telemetry_enabled = false
+   343		game_root.progress_directory = "user://test_progress"
+   344		game_root.run_log_directory = ""
+   345		game_root.program_directory = ""
+   346		game_root.bear_seconds_per_step = 0.0
+   347		game_root.rule_seconds_per_step = 0.4
+   348		add_child_autofree(game_root)
+   349		game_root._on_move_attempted(Vector2i.DOWN)
+   350		for condition in [Rule.CONDITION_WALL_LEFT, Rule.CONDITION_AT_CROSSROADS]:
+   351			var stepper := Rule.new(condition, Rule.ACTION_STEP)
+   352			stepper.enabled = true
+   353			game_root._rule_book.add(stepper)
+   354		var found_late := Vector2i(3, 4)
+   355		var sight: Sight = game_root._world_view.get_sight()
+   356		assert_false(sight._seen.has(found_late), "dark before the Go")
+   357		game_root._on_go_requested()
+   358		assert_true(game_root._manual_play.get_known().has(found_late), "the core found it")
+   359		# The first step plays from 0.4 s, its tiles join at 0.8 s; the second step from 1.2 s.
+   360		await wait_seconds(1.0)
+   361		assert_true(game_root._is_playing_pass)
+   362		assert_false(game_root._world_view.get_sight()._seen.has(found_late), "not yet")
+   363		# And not drawn either: the board could show it without remembering it (its follow-up).
+   364		assert_true(game_root._world_view.get_sight().is_hidden(found_late), "dark on the board")
+   365		assert_true(game_root._world_view.get_sight()._seen.has(Vector2i(0, 4)), "the first's")
+   366		await wait_seconds(1.4)
+   367		assert_false(game_root._is_playing_pass)
+   368		assert_true(game_root._world_view.get_sight()._seen.has(found_late), "shown with its step")
+   369		assert_false(game_root._world_view.get_sight().is_hidden(found_late), "drawn now")
+   370	
+   371	
+   372	func test_restart_stops_a_playback():
+   373		var game_root := _timed_game_root()
+   374		game_root._on_go_requested()
+   375		game_root._on_restart_requested()
+   376		assert_false(game_root._is_playing_pass, "restart stops it")
+   334			_crumbs.drop(Vector2i(_current_position.x, _current_position.y))
+   335			# The lamp lights from the new tile before the goal is announced, so a replay shows
+   336			# the exit known when the hero stands on it.
+   337			_light(RunEvent.MAP_CAUSE_MOVE)
+   338			if is_at_goal():
+   339				_events.append(RunEvent.goal_reached(_moves_in_run))
+   340		return result
+   341	
+   342	
+   343	## Changes the lamp's reach (block 4.32): only between Gos, so a run and its replay light the
+   344	## same tiles at the same moment (core-rule 9). A new reach is a `reach_changed` event, then
+   345	## the lamp lights from where the hero stands. A smaller reach forgets nothing.
+   346	##
+   347	## Args:
+   348	##     reach: Steps of walking the lamp lights, at least 0.
+   349	## Returns:
+   350	##     False while a Go is running, and nothing changes; true otherwise.
+   351	func set_reach(reach: int) -> bool:
+   352		assert(reach >= 0, "A lamp's reach is at least 0")
+   353		if _go_running:
+   354			return false
+   355		if reach == _reach:
+   356			return true
+   357		_reach = reach
+   358		_lamp = Lamp.new(reach)
+   359		_events.append(RunEvent.reach_changed(reach))
+   360		_light(RunEvent.MAP_CAUSE_REACH)
+   361		return true
+   362	
+   363	
+   364	func get_reach() -> int:
+   365		return _reach
+   366	
+   367	
+   368	## A copy of the hero's map: each known tile (`Vector2i`) and its kind (`HeroMap`).
+   369	func get_known() -> Dictionary:
+   370		return _map.get_known()
+   371	
+   372	
+   373	## The lamp lights from where the hero stands; the tiles it newly shows become one
+   374	## `map_grew` event, none when nothing is new.
+   375	func _light(cause: String) -> void:
+   376		var here := Vector2i(_current_position.x, _current_position.y)
+   377		var added := _map.learn(_world, _lamp.lit_tiles(_world, here))
+   378		if not added.is_empty():
+   379			_events.append(RunEvent.map_grew(cause, added, _map.get_known()))
+   380	
+
+exec
+/bin/bash -lc "set -o pipefail; nl -ba game/src/views/ui/maze_lab.gd | sed -n '1,86p;315,365p'; nl -ba game/tests/integration/test_editor_screen.gd | sed -n '662,762p'; grep -n -A38 -E 'def head_for_exit|def .*route' game/hero_library/{child,full}.py; cat game/run_tests.sh; git diff --name-only 05701d5 -- game" in /home/boris/claude_projects/Nili game
+ succeeded in 0ms:
+     1	extends VBoxContainer
+     2	class_name MazeLab
+     3	## The owner's maze lab (blocks 4.8 to 4.10, 4.13, 4.14): a panel of buttons that draw a new
+     4	## maze and change its size, its difficulty, its look and what the player sees, and a readout of what the maze
+     5	## measures. A tool for trying the three dials (`ADR-0036` to `ADR-0038`), not part of her
+     6	## game. A "Maze lab" button opens it, so nothing has to be remembered; the keys `I`, `[`,
+     7	## `]`, `M`, `V` and `L` are shortcuts for the same buttons, listed in the panel. No button
+     8	## takes keyboard focus, so Space stays her Go key.
+     9	
+    10	signal difficulty_changed(difficulty: int)
+    11	## The same seed at another size (block 4.14).
+    12	signal size_changed(size: Vector2i)
+    13	## A fresh seed, keeping the lab's size and difficulty (block 4.14).
+    14	signal new_maze_requested
+    15	signal style_changed(style: MazeStyle)
+    16	signal sight_changed(sight: Sight)
+    17	## Another angle, or the 3D peek (`ADR-0039`, blocks 4.18 and 4.19): an index into
+    18	## `VIEW_LABELS`; `VIEW_PEEK` is the 3D peek, the others are `ViewAngle.Kind` values.
+    19	signal view_changed(index: int)
+    20	
+    21	## The looks, in order (`ADR-0037`).
+    22	const STYLE_PATHS: Array[String] = [
+    23		"res://src/data/styles/blocks.tres",
+    24		"res://src/data/styles/lines.tres",
+    25		"res://src/data/styles/hedge.tres",
+    26		"res://src/data/styles/sketch.tres",
+    27	]
+    28	const KEY_PANEL := KEY_I
+    29	const KEY_EASIER := KEY_BRACKETLEFT
+    30	const KEY_HARDER := KEY_BRACKETRIGHT
+    31	const KEY_STYLE := KEY_M
+    32	const KEY_SIGHT := KEY_V
+    33	const KEY_LAMP := KEY_L
+    34	const SIGHT_ORDER: Array[Sight.Mode] = [
+    35		Sight.Mode.FULL, Sight.Mode.LAMP_REMEMBERED, Sight.Mode.LAMP_ONLY
+    36	]
+    37	const SIGHT_LABELS: Array[String] = ["Full map", "Lamp, remembered", "Lamp only"]
+    38	## The View row: the three angles in `ViewAngle.Kind` order, then the 3D peek.
+    39	const VIEW_LABELS: Array[String] = ["Top", "Tilted", "Diamond", "3D peek"]
+    40	const VIEW_PEEK := 3
+    41	## Marks the chosen button in each row, so the choice reads without colour.
+    42	const CHOSEN_MARK := "▶ "
+    43	const FONT_SIZE := 15
+    44	const PANEL_COLOR := Color(0.13, 0.13, 0.16)
+    45	const OPEN_TEXT := "Maze lab ▲"
+    46	const CLOSE_TEXT := "Maze lab ▼"
+    47	const SHORTCUTS := "Shortcuts: I panel   [ ] difficulty   M look   V sight   L lamp size"
+    48	
+    49	var _config: MazeConfig
+    50	var _analyzer: MazeAnalyzer
+    51	var _level_difficulty := LevelData.LEGACY
+    52	var _override := LevelData.LEVEL_DIFFICULTY
+    53	var _is_maze := false
+    54	## A level that fixes its seed keeps it, so "New maze" waits (`LevelData.maze_spec`).
+    55	var _fixed_seed := false
+    56	var _level_size := LevelData.LEVEL_SIZE
+    57	var _size_override := LevelData.LEVEL_SIZE
+    58	var _maze_seed := 0
+    59	var _style_index := 0
+    60	var _sight_index := 0
+    61	var _lamp_index := 1
+    62	## Whether a Go is playing, so the lamp's size waits (block 4.32).
+    63	var _lamp_waiting := false
+    64	var _view_index := 0
+    65	var _view_buttons: Array[Button] = []
+    66	var _compass: ViewCompass
+    67	var _can_remake := true
+    68	var _metrics: MazeMetrics
+    69	
+    70	var _panel: PanelContainer
+    71	var _open_button: Button
+    72	var _new_maze_button: Button
+    73	var _seed_label: Label
+    74	var _run_label: Label
+    75	var _copy_run_button: Button
+    76	var _run_id := ""
+    77	## Shown in the Run row when this run could not be logged.
+    78	const NO_LOG_TEXT := "no log"
+    79	## The run before this one (block 4.29b), and whether there was one.
+    80	var _previous_run_label: Label
+    81	var _copy_previous_button: Button
+    82	var _previous_run_id := ""
+    83	var _has_previous := false
+    84	var _has_run := false
+    85	## Shown in the Last run row before a second run has started.
+    86	const NO_PREVIOUS_TEXT := "none yet"
+   315	
+   316	
+   317	func get_view_index() -> int:
+   318		return _view_index
+   319	
+   320	
+   321	func get_view_buttons() -> Array[Button]:
+   322		return _view_buttons
+   323	
+   324	
+   325	func get_compass() -> ViewCompass:
+   326		return _compass
+   327	
+   328	
+   329	## Handles a shortcut key.
+   330	##
+   331	## Args:
+   332	##     keycode: The key.
+   333	## Returns:
+   334	##     True when it was a lab key, also when it did nothing (a difficulty key on the win
+   335	##     screen).
+   336	func handle_key(keycode: int) -> bool:
+   337		match keycode:
+   338			KEY_PANEL:
+   339				toggle_panel()
+   340			KEY_EASIER:
+   341				step_difficulty(-1)
+   342			KEY_HARDER:
+   343				step_difficulty(1)
+   344			KEY_STYLE:
+   345				choose_style(_style_index + 1)
+   346			KEY_SIGHT:
+   347				choose_sight(_sight_index + 1)
+   348			KEY_LAMP:
+   349				choose_lamp(_lamp_index + 1)
+   350			_:
+   351				return false
+   352		return true
+   353	
+   354	
+   355	## The panel's text: the maze, size and difficulty lines and the measures, for tests and
+   356	## the play check.
+   357	func get_text() -> String:
+   358		return (
+   359			"Maze %s\nRun %s\nLast run %s\nSize %s\nDifficulty %s\n%s"
+   360			% [
+   361				_seed_label.text,
+   362				_run_id,
+   363				_previous_run_label.text,
+   364				_size_label.text,
+   365				_difficulty_label.text,
+   662		var game_root: Node2D = scene.instantiate()
+   663		# A generated maze, so the header carries its seed, size, difficulty and settings version.
+   664		game_root.level_data = load("res://src/data/levels/e1_maze_1.tres")
+   665		game_root.telemetry_enabled = false
+   666		game_root.progress_directory = "user://test_progress"
+   667		game_root.run_log_directory = logs
+   668		game_root.program_directory = ""
+   669		game_root.rule_seconds_per_step = 0.0
+   670		add_child_autofree(game_root)
+   671		_rolling_walker(game_root)
+   672		# A reach she chose, not the default, so the header must carry it (push review
+   673		# 2026-12-20-d).
+   674		game_root._maze_lab.choose_lamp(3)
+   675		assert_eq(game_root._manual_play.get_reach(), 5)
+   676		var maze_path: String = game_root._run_log.get_path()
+   677		var maze_before := FileAccess.get_file_as_string(maze_path)
+   678		var screen := _open(game_root)
+   679		screen.open_test()
+   680		var test := screen.get_test()
+   681		assert_eq(test.get_run_id(), "", "opening writes nothing")
+   682		assert_eq(test._run_label.text, TestMaze.NOT_STARTED_TEXT)
+   683		test.go()
+   684		await wait_process_frames(2)
+   685		var id := test.get_run_id()
+   686		assert_ne(id, "")
+   687		assert_eq(test._run_label.text, TestMaze.RUN_TEXT % id)
+   688		var path := test._run_log.get_path()
+   689		assert_true(path.contains("/editor_test/"), "in a folder of its own")
+   690		var lines := FileAccess.get_file_as_string(path).strip_edges().split("\n")
+   691		var header: Dictionary = JSON.parse_string(lines[0])
+   692		assert_eq(header["context"], TestMaze.LOG_CONTEXT)
+   693		assert_eq(header["run_id"], id)
+   694		assert_eq(int(header.get("reach", -1)), 5, "the reach she chose")
+   695		assert_eq(test._play.get_reach(), 5, "and the test hero has it")
+   696		_assert_test_header(header, "the first test run")
+   697		var maze: Dictionary = header.duplicate()
+   698		for key in ["context", "run_id", "kind"]:
+   699			maze.erase(key)
+   700		assert_true(maze.has("maze_cols"), "a generated maze's size")
+   701		assert_eq(
+   702			JSON.stringify(maze, "", true),
+   703			# Through JSON both ways, so whole numbers compare as the file reads them.
+   704			JSON.stringify(JSON.parse_string(JSON.stringify(game_root._run_header())), "", true),
+   705			"every field that replays the maze"
+   706		)
+   707		# The run's start and the lamp's first light (block 4.32), the program as the Code view
+   708		# prints it, then every other event.
+   709		var events := test._play.get_events()
+   710		assert_eq(events[1].kind, RunEvent.KIND_MAP_GREW)
+   711		var expected: Array[String] = [events[0].to_json(), events[1].to_json()]
+   712		expected.append(
+   713			JSON.stringify({"kind": "program", "code": game_root._rule_book.to_python()}, "", true)
+   714		)
+   715		for event in events.slice(2):
+   716			expected.append(event.to_json())
+   717		assert_eq(Array(lines.slice(1)), expected, "the program, then every event of the run")
+   718		assert_eq(FileAccess.get_file_as_string(maze_path), maze_before, "the maze's log is untouched")
+   719		test.restart()
+   720		test.go()
+   721		await wait_process_frames(2)
+   722		assert_ne(test.get_run_id(), id, "a restart is a new run")
+   723		var restart_lines := FileAccess.get_file_as_string(test._run_log.get_path()).split("\n")
+   724		assert_true(restart_lines[1].contains('"entry":"restart"'), "and says restart")
+   725		_assert_test_header(JSON.parse_string(restart_lines[0]), "the restart")
+   726		# A new test maze keeps the reach, in the hero and in its log (push review 2026-12-20-d).
+   727		test.new_maze()
+   728		assert_eq(test._play.get_reach(), 5, "New maze keeps the reach")
+   729		test.go()
+   730		await wait_process_frames(2)
+   731		var fresh: Dictionary = JSON.parse_string(
+   732			FileAccess.get_file_as_string(test._run_log.get_path()).split("\n")[0]
+   733		)
+   734		assert_eq(int(fresh.get("reach", -1)), 5, "and its log says so")
+   735		_assert_test_header(fresh, "the new maze")
+   736	
+   737	
+   738	## The keys every Test-tab log header on a generated maze has, written out here rather than
+   739	## taken from the game's own header code (push review 2026-12-20-d follow-up).
+   740	const TEST_HEADER_KEYS := [
+   741		"context",
+   742		"kind",
+   743		"level_id",
+   744		"maze_cols",
+   745		"maze_difficulty",
+   746		"maze_rows",
+   747		"maze_seed",
+   748		"maze_version",
+   749		"reach",
+   750		"run_id",
+   751	]
+   752	
+   753	
+   754	func _assert_test_header(header: Dictionary, which: String) -> void:
+   755		var keys := header.keys()
+   756		keys.sort()
+   757		assert_eq(keys, TEST_HEADER_KEYS, "%s: the header's keys" % which)
+   758		assert_eq(int(header.get("reach", -1)), 5, "%s: the reach she chose" % which)
+   759	
+   760	
+   761	# Push review, 2026-12-20: the name field belongs to the program it was opened for; a load
+   762	# meanwhile cancels it, and a test Go holds it.
+game/hero_library/child.py:100:    def head_for_exit(self):
+game/hero_library/child.py-101-        if self.way_to_the_exit() is not None:
+game/hero_library/child.py-102-            self.move(self.way_to_the_exit())
+game/hero_library/child.py-103-
+game/hero_library/child.py-104-    def pick_a_way(self):
+game/hero_library/child.py-105-        way = self.any_way_on()
+game/hero_library/child.py-106-        if way is not None:
+game/hero_library/child.py-107-            self.move(way)
+--
+game/hero_library/full.py:151:    def head_for_exit(self):
+game/hero_library/full.py-152-        # One step on the shortest way I
+game/hero_library/full.py-153-        # know; the first of equal ones.
+game/hero_library/full.py-154-        steps = self.steps_to_exit()
+game/hero_library/full.py-155-        here = self.where()
+game/hero_library/full.py-156-        best = None
+game/hero_library/full.py-157-        for way in self.DIRECTIONS:
+game/hero_library/full.py-158-            there = (here[0] + way[0],
+game/hero_library/full.py-159-                     here[1] + way[1])
+game/hero_library/full.py-160-            if there in steps and (
+game/hero_library/full.py-161-                    best is None
+game/hero_library/full.py-162-                    or steps[there] < steps[best[1]]):
+game/hero_library/full.py-163-                best = (way, there)
+game/hero_library/full.py-164-        if best is not None:
+game/hero_library/full.py-165-            self.move(best[0])
+game/hero_library/full.py-166-
+game/hero_library/full.py-167-    def pick_a_way(self):
+game/hero_library/full.py-168-        ways = self.ways_on()
+game/hero_library/full.py-169-        if len(ways) == 1:
+game/hero_library/full.py-170-            self.move(ways[0])
+game/hero_library/full.py-171-        elif len(ways) >= 2:
+game/hero_library/full.py-172-            self.move(ways[self.roll(len(ways))])
+game/hero_library/full.py-173-
+game/hero_library/full.py-174-    # Your arrow keys, as in the log.
+game/hero_library/full.py-175-    def move_up(self):
+game/hero_library/full.py-176-        self.move(self.UP)
+game/hero_library/full.py-177-
+game/hero_library/full.py-178-    def move_down(self):
+game/hero_library/full.py-179-        self.move(self.DOWN)
+game/hero_library/full.py-180-
+game/hero_library/full.py-181-    def move_left(self):
+game/hero_library/full.py-182-        self.move(self.LEFT)
+game/hero_library/full.py-183-
+game/hero_library/full.py-184-    def move_right(self):
+game/hero_library/full.py-185-        self.move(self.RIGHT)
+#!/bin/bash
+set -euo pipefail
+
+# Get the directory of the script
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+
+# 0. CORE BOUNDARY
+# The deterministic core must not touch the scene tree, input or a clock.
+"$SCRIPT_DIR/../tools/check_core_boundary.sh"
+
+# 0b. FORMATTING
+# gdformat checks our code (not addons/). CI's format job enforces it; locally it runs when
+# the project's .venv exists and otherwise says it skipped.
+GDFORMAT="$SCRIPT_DIR/../.venv/bin/gdformat"
+if [ -x "$GDFORMAT" ]; then
+	"$GDFORMAT" --check "$SCRIPT_DIR/src" "$SCRIPT_DIR/tests"
+else
+	echo "Formatting check skipped: no .venv (see requirements.txt)."
+fi
+
+# 0c. THE HERO LIBRARY'S PYTHON CHECK (ADR-0031)
+# Runs the program text the game stored (golden/hero_library_runs.json) with each level of
+# the hero's library. It runs before the Godot tests, so "All tests passed" stays the last
+# line of a green run. It never skips silently: while regenerating golden files it waits for
+# the verification pass (the stored runs may not exist yet), and NILI_SKIP_PYTHON_CHECK=1 is
+# only for CI's Godot job, since CI's format job runs the check. Otherwise python3 is required.
+if [ "${NILI_REGENERATE_GOLDEN:-}" = "1" ]; then
+	echo "Hero library check deferred: rerun without NILI_REGENERATE_GOLDEN to run it."
+elif command -v python3 >/dev/null 2>&1; then
+	python3 "$SCRIPT_DIR/tests/regression/test_hero_library.py"
+elif [ "${NILI_SKIP_PYTHON_CHECK:-}" = "1" ]; then
+	echo "Hero library check skipped: NILI_SKIP_PYTHON_CHECK=1 (CI runs it in its format job)."
+else
+	echo "ERROR: the hero library check needs python3." >&2
+	exit 1
+fi
+
+# 1. IMPORT ASSETS (Safe Mode)
+# --recovery-mode: disables editor plugins and GDExtensions to avoid crashes
+# --import: runs the editor import process and automatically quits
+echo "Building project cache (Safe Mode)..."
+godot --headless --path "$SCRIPT_DIR" --recovery-mode --import
+
+# 2. RUN TESTS
+# Cache now exists from the import step
+# The play-check drivers run only by hand, with a window, so nothing else loads them: parse
+# each here, or a broken driver hides until the next play check (push review, 2026-12-20).
+echo "Parsing play-check drivers..."
+for driver in "$SCRIPT_DIR"/tests/visual/*_driver.gd; do
+	name="res://tests/visual/$(basename "$driver")"
+	# The output is captured first: grep -q on a pipe stops early, and with pipefail the
+	# broken pipe would read as "no match" and let every driver pass.
+	# A failed run (a crash, a kill) fails too, not only the two messages (push review
+	# 2026-12-20-d: exit 137 and "SCRIPT ERROR" both passed), and Godot's words are shown.
+	parse_status=0
+	parse_output="$(godot --headless --path "$SCRIPT_DIR" --check-only --script "$name" 2>&1)" || parse_status=$?
+	if [ "$parse_status" -ne 0 ] || grep -q -E 'Parse Error|Failed to load script|SCRIPT ERROR' <<<"$parse_output"; then
+		echo "$parse_output" >&2
+		echo "ERROR: $name does not parse (exit $parse_status). Run: godot --headless --path game --check-only --script $name" >&2
+		exit 1
+	fi
+done
+echo "Running tests..."
+output_file="$(mktemp)"
+trap 'rm -f "$output_file"' EXIT
+# GUT's command-line runner (game/addons/gut, ADR-0007). -gexit returns a non-zero code when
+# any test fails.
+godot --headless --path "$SCRIPT_DIR" -s res://addons/gut/gut_cmdln.gd \
+	-gdir=res://tests -ginclude_subdirs -gexit 2>&1 | tee "$output_file"
+
+# 3. FAIL ON SCRIPTS THAT DID NOT LOAD
+# GUT skips a test script that fails to parse and still reports a green run, so a typo
+# could silently remove a whole test file. These are Godot's own messages for that.
+if grep -q -E 'SCRIPT ERROR|Parse Error|Failed to load script' "$output_file"; then
+	echo "ERROR: a script failed to load, so its tests did not run. See the errors above." >&2
+	exit 1
+fi
+
+# 4. FAIL ON LEAKS
+# Godot only warns about objects left alive at exit, so a passing suite can still leak.
+# GUT reports orphans but still passes, so this check is what fails the run.
+# The two patterns are Godot's own exit messages for leaked objects ("instances leaked at
+# exit" in 4.5, "instances were leaked at exit" in 4.7) and for resources.
+if grep -q -E 'leaked at exit|resources still in use at exit' "$output_file"; then
+	echo "ERROR: the tests left objects alive at exit. Rerun with --verbose to see which." >&2
+	exit 1
+fi
+
+exec
+/bin/bash -lc "head -n 110 game/hero_library/full.py; head -n 55 game/hero_library/child.py; grep -n 'sight_index' game/src/views/ui/maze_lab.gd; grep -n -E 'reach|lamp|know|detour' game/tests/regression/test_hero_library_runs.gd; cat game/src/data/levels/demo_level.tres" in /home/boris/claude_projects/Nili game
+ succeeded in 0ms:
+# The hero's library, full level.
+# Every rule card's code is defined here,
+# down to the hero's body:
+# is_open, is_exit, is_chalked,
+# back, move, chalk, at_goal, stuck,
+# roll (the dice: 0 up to sides - 1),
+# times_here (the crumbs), facing,
+# face (turn to a way), where (my
+# tile), knows (my map: tile to
+# "floor", "wall" or "exit") and
+# is_chalked_tile.
+from hero_body import HeroBody
+
+
+class Hero(HeroBody):
+
+    def ways_on(self):
+        # Open, not back, not chalked.
+        return [
+            way for way in self.DIRECTIONS
+            if way != self.back()
+            and self.is_open(way)
+            and not self.is_chalked(way)
+        ]
+
+    def open_ways(self):
+        # Open and not chalked, back too.
+        return [
+            way for way in self.DIRECTIONS
+            if self.is_open(way)
+            and not self.is_chalked(way)
+        ]
+
+    def only_one_way_on(self):
+        if self.at_goal():
+            return False
+        return len(self.ways_on()) == 1
+
+    def dead_end(self):
+        if self.at_goal():
+            return False
+        return len(self.ways_on()) == 0
+
+    def leads_nowhere(self):
+        if self.at_goal():
+            return False
+        return len(self.open_ways()) <= 1
+
+    def at_crossroads(self):
+        if self.at_goal():
+            return False
+        return len(self.ways_on()) >= 2
+
+    # Left and right of a way, as the
+    # hero turns (y grows downward).
+    def left_of(self, way):
+        return (way[1], -way[0])
+
+    def right_of(self, way):
+        return (-way[1], way[0])
+
+    def is_wall(self, way):
+        # A wall, the edge, or chalk.
+        return (not self.is_open(way)
+                or self.is_chalked(way))
+
+    def wall_ahead(self):
+        if self.at_goal():
+            return False
+        return self.is_wall(self.facing())
+
+    def wall_left(self):
+        if self.at_goal():
+            return False
+        return self.is_wall(self.left_of(self.facing()))
+
+    def wall_right(self):
+        if self.at_goal():
+            return False
+        return self.is_wall(self.right_of(self.facing()))
+
+    def exit_next_to_me(self):
+        if self.at_goal():
+            return False
+        return any(self.is_exit(way) for way in self.DIRECTIONS)
+
+    def exit_known(self):
+        # My lamp has shown me the exit.
+        if self.at_goal():
+            return False
+        return "exit" in self.knows().values()
+
+    def steps_to_exit(self):
+        # Steps to the exit from each tile
+        # I know is open, counted back from
+        # the exit. Chalk is a wall.
+        known = self.knows()
+        steps = {}
+        frontier = []
+        for tile, kind in known.items():
+            if kind == "exit":
+                steps[tile] = 0
+                frontier.append(tile)
+        while frontier:
+            tile = frontier.pop(0)
+            for way in self.DIRECTIONS:
+                there = (tile[0] + way[0],
+                         tile[1] + way[1])
+                if (there not in steps
+                        and known.get(there)
+# The hero's library, simple level.
+# Given, shown without their insides:
+# - at_goal(): on the goal?
+# - count_ways_on(): ways on, not back,
+#   not chalked
+# - count_open(): open tiles, not chalked
+# - one_way_on(): the one way on
+# - any_way_on(): one way on, by the
+#   dice when there are more
+# - times_here(): visits to this tile
+# - exit_way(): the way to the exit
+#   next to me, or None
+# - exit_on_my_map(): has my lamp
+#   shown me the exit?
+# - way_to_the_exit(): the first step
+#   of the shortest way I know, or None
+# - ahead(), left(), right(): ways as
+#   I face; is_wall(way); face(way)
+# - back(): the way it came from
+# - move(way) and chalk()
+from child_givens import Givens
+
+
+class Hero(Givens):
+
+    def only_one_way_on(self):
+        if self.at_goal():
+            return False
+        return self.count_ways_on() == 1
+
+    def dead_end(self):
+        if self.at_goal():
+            return False
+        return self.count_ways_on() == 0
+
+    def leads_nowhere(self):
+        if self.at_goal():
+            return False
+        return self.count_open() <= 1
+
+    def at_crossroads(self):
+        if self.at_goal():
+            return False
+        return self.count_ways_on() >= 2
+
+    def been_here(self):
+        if self.at_goal():
+            return False
+        return self.times_here() >= 2
+
+    def wall_ahead(self):
+        if self.at_goal():
+            return False
+        return self.is_wall(self.ahead())
+
+60:var _sight_index := 0
+107:	_sight_index = config.start_sight
+108:	if _sight_index < 0 or _sight_index >= SIGHT_ORDER.size():
+110:			"MazeConfig.start_sight %d is not a Sight row; showing the full map" % _sight_index
+112:		_sight_index = 0
+211:	return Sight.new(SIGHT_ORDER[_sight_index], Lamp.new(radius))
+269:	_sight_index = posmod(index, SIGHT_ORDER.size())
+347:			choose_sight(_sight_index + 1)
+580:		_mark(_sight_buttons[index], SIGHT_LABELS[index], index == _sight_index)
+584:			SIGHT_ORDER[_sight_index] == Sight.Mode.FULL or _lamp_waiting
+18:## The lamp's reach of a case that names none (block 4.32): fixed here for the same reason.
+54:## Block 4.22: the two random-walk cases must walk differently, or the seed is not reaching
+92:	var reach := int(case.get("reach", CASE_REACH))
+93:	var play := ManualPlay.new(parsed["world"], MovementService.new(), reach)
+102:	if case.has("reach_before_gos"):
+103:		assert_true(play.set_reach(int(case["reach_before_gos"])), "between Gos")
+112:		"reach": reach,
+119:	if case.has("reach_before_gos"):
+120:		run["reach_before_gos"] = int(case["reach_before_gos"])
+174:				effects.append("know %s" % ", ".join(listed))
+176:				effects.append("reach %d" % fields["reach"])
+192:			return "unknown symbol %s" % mark
+[gd_resource type="Resource" script_class="LevelData" load_steps=2 format=3 uid="uid://demo_level"]
+
+[ext_resource type="Script" path="res://src/data/level_data.gd" id="1_nf1mp"]
+
+[resource]
+script = ExtResource("1_nf1mp")
+width = 6
+height = 5
+start = Vector2i(1, 1)
+goal = Vector2i(4, 3)
+walls = [Vector2i(2, 1), Vector2i(2, 2), Vector2i(3, 3)]
+tile_size = 64.0
+
+exec
+/bin/bash -lc "python3 -B -c 'import sys, unittest
+sys.path.insert(0, \"game/tests/regression\")
+import test_hero_library as t, full, child
+from hero_body import HeroBody
+def run(mode):
+    class Defect:
+        spoiled = False
+        def set_reach(self, reach):
+            if mode == \"invalid\" and reach < 0:
+                self.reach = reach
+            super().set_reach(reach)
+            if mode == \"after_return\" and reach == 3:
+                self._known[(0,1)] = \"floor\"
+                self.spoiled = True
+                print(\"returned with\", self.knows()[(0,1)], \"snapshot\", self.map_snapshots[-1][(0,1)])
+        def move(self,way):
+            if self.spoiled:
+                self._known[(0,1)] = \"wall\"
+                self.spoiled = False
+            super().move(way)
+        def _snapshot(self):
+            if mode == \"before_snapshot\" and self.effects[-1] == \"reach 3\":
+                self._known[(0,1)] = \"floor\"
+                self.spoiled = True
+            super()._snapshot()
+        def head_for_exit(self):
+            if mode == \"detour\":
+                with_chalk = full_original.steps_to_exit(self).get(self.position,9999)
+                marks, self._marks = self._marks, set()
+                without = full_original.steps_to_exit(self).get(self.position,9999)
+                self._marks = marks
+                if with_chalk > without:
+                    print(\"declined detour\", without, with_chalk)
+                    return
+            super().head_for_exit()
+    class ChildFault(Defect,child_original): pass
+    class FullFault(Defect,full_original): pass
+    child.Hero,full.Hero = ChildFault,FullFault
+    suite = unittest.defaultTestLoader.loadTestsFromTestCase(t.HeroLibraryTest)
+    result = unittest.TestResult()
+    suite.run(result)
+    print(mode, result.testsRun, \"tests\",len(result.errors),\"errors\",len(result.failures),\"failures\")
+    for case, report in result.failures+result.errors: print(case,report.splitlines()[2:5])
+    child.Hero,full.Hero = child_original, full_original
+child_original,full_original = child.Hero,full.Hero
+for mode in (\"clean\",\"before_snapshot\",\"after_return\",\"invalid\",\"detour\"):
+    run(mode)'" in /home/boris/claude_projects/Nili game
+ succeeded in 89ms:
+clean 7 tests 0 errors 0 failures
+before_snapshot 7 tests 0 errors 2 failures
+test_every_level_matches_the_game (test_hero_library.HeroLibraryTest.test_every_level_matches_the_game) (level='child', case='a lamp of 1, then 3 between the Gos') ['    self.assertEqual(played.hero.map_snapshots, maps_along(run["effects"]))', "AssertionError: Lists differ: [{(0,[220 chars]1): 'floor', (1, 1): 'wall', (2, 0): 'floor', [726 chars]or'}] != [{(0,[220 chars]1): 'wall', (1, 1): 'wall', (2, 0): 'floor', ([724 chars]or'}]", '']
+test_every_level_matches_the_game (test_hero_library.HeroLibraryTest.test_every_level_matches_the_game) (level='full', case='a lamp of 1, then 3 between the Gos') ['    self.assertEqual(played.hero.map_snapshots, maps_along(run["effects"]))', "AssertionError: Lists differ: [{(0,[220 chars]1): 'floor', (1, 1): 'wall', (2, 0): 'floor', [726 chars]or'}] != [{(0,[220 chars]1): 'wall', (1, 1): 'wall', (2, 0): 'floor', ([724 chars]or'}]", '']
+returned with floor snapshot wall
+returned with floor snapshot wall
+after_return 7 tests 0 errors 0 failures
+invalid 7 tests 0 errors 1 failures
+test_a_negative_reach_is_refused (test_hero_library.HeroLibraryTest.test_a_negative_reach_is_refused) ['    self.assertEqual((hero.knows(), hero.effects, hero.reach), before)', "AssertionError: Tuples differ: ({(0, 0): 'floor', (1, 0): 'floor'}, ['know (0, 0) floor, (1, 0) floor'], -1) != ({(0, 0): 'floor', (1, 0): 'floor'}, ['know (0, 0) floor, (1, 0) floor'], 1)", '']
+declined detour 4 6
+declined detour 2 9999
+declined detour 4 6
+declined detour 2 9999
+detour 7 tests 0 errors 2 failures
+test_every_level_matches_the_game (test_hero_library.HeroLibraryTest.test_every_level_matches_the_game) (level='child', case='head for the exit: chalk on the short way, so the longer detour') ['    self.assertEqual(played.effects(), run["effects"])', "AssertionError: Lists differ: ['kno[412 chars]1, 1)', 'chalk (1, 1)', 'move down (1, 2)'] != ['kno[412 chars]1, 1)', 'chalk (1, 1)', 'move down (1, 2)', 'move down (1, 3)']", '']
+test_every_level_matches_the_game (test_hero_library.HeroLibraryTest.test_every_level_matches_the_game) (level='full', case='head for the exit: chalk on the short way, so the longer detour') ['    self.assertEqual(played.effects(), run["effects"])', "AssertionError: Lists differ: ['kno[412 chars]1, 1)', 'chalk (1, 1)', 'move down (1, 2)'] != ['kno[412 chars]1, 1)', 'chalk (1, 1)', 'move down (1, 2)', 'move down (1, 3)']", '']
+
+codex
+I found a playback bug when the player changes sight mode. I also reproduced the map test gap in memory. All seven Python tests passed while the hero briefly remembered a wall as floor. I’ll check the lamp rollback test against the visible buttons.
+exec
+/bin/bash -lc "set -o pipefail; grep -nE 'lamp_buttons|choose_sight|CHOSEN_MARK|KEY_V|_on_lab_sight_changed' game/tests/integration/test_game_root_scene.gd game/src/views/ui/maze_lab.gd; grep -rnE 'CHOSEN_MARK|show_lamp_radius|get_lamp_buttons\\(' game/tests | head -n 60; nl -ba game/src/views/ui/maze_lab.gd | sed -n '438,512p'; nl -ba game/src/views/game_root.gd | sed -n '1146,1172p'; grep -n 'start_sight\\|lamp_radii' game/src/config/maze_config.gd; git diff 05701d5"'^ 05701d5 --check' in /home/boris/claude_projects/Nili game
+ succeeded in 0ms:
+game/tests/integration/test_game_root_scene.gd:262:	assert_true(lab.get_lamp_buttons()[3].disabled, "the sizes wait")
+game/tests/integration/test_game_root_scene.gd:270:	game_root._on_lab_sight_changed(lab.make_sight())
+game/tests/integration/test_game_root_scene.gd:280:	assert_false(lab.get_lamp_buttons()[3].disabled, "free again")
+game/tests/integration/test_game_root_scene.gd:1362:		if button.text.begins_with(MazeLab.CHOSEN_MARK):
+game/tests/integration/test_game_root_scene.gd:1364:	assert_eq(chosen, [MazeLab.CHOSEN_MARK + "Lamp, remembered"] as Array[String])
+game/tests/integration/test_game_root_scene.gd:1365:	game_root._unhandled_key_input(_key(KEY_V))
+game/tests/integration/test_game_root_scene.gd:1367:	game_root._unhandled_key_input(_key(KEY_V))
+game/src/views/ui/maze_lab.gd:32:const KEY_SIGHT := KEY_V
+game/src/views/ui/maze_lab.gd:42:const CHOSEN_MARK := "▶ "
+game/src/views/ui/maze_lab.gd:97:var _lamp_buttons: Array[Button] = []
+game/src/views/ui/maze_lab.gd:268:func choose_sight(index: int) -> void:
+game/src/views/ui/maze_lab.gd:347:			choose_sight(_sight_index + 1)
+game/src/views/ui/maze_lab.gd:451:func get_lamp_buttons() -> Array[Button]:
+game/src/views/ui/maze_lab.gd:452:	return _lamp_buttons
+game/src/views/ui/maze_lab.gd:502:		_sight_buttons.append(_button(SIGHT_LABELS[index], choose_sight.bind(index)))
+game/src/views/ui/maze_lab.gd:506:		_lamp_buttons.append(_button(str(_config.lamp_radii[index]), choose_lamp.bind(index)))
+game/src/views/ui/maze_lab.gd:507:	rows.add_child(_row("Lamp size", _lamp_buttons))
+game/src/views/ui/maze_lab.gd:581:	for index in _lamp_buttons.size():
+game/src/views/ui/maze_lab.gd:582:		_mark(_lamp_buttons[index], str(_config.lamp_radii[index]), index == _lamp_index)
+game/src/views/ui/maze_lab.gd:583:		_lamp_buttons[index].disabled = (
+game/src/views/ui/maze_lab.gd:596:	button.text = CHOSEN_MARK + text if chosen else text
+game/tests/visual/play_check_maze_driver.gd:91:	await _click(lab.get_lamp_buttons()[2])
+game/tests/integration/test_game_root_scene.gd:262:	assert_true(lab.get_lamp_buttons()[3].disabled, "the sizes wait")
+game/tests/integration/test_game_root_scene.gd:280:	assert_false(lab.get_lamp_buttons()[3].disabled, "free again")
+game/tests/integration/test_game_root_scene.gd:1362:		if button.text.begins_with(MazeLab.CHOSEN_MARK):
+game/tests/integration/test_game_root_scene.gd:1364:	assert_eq(chosen, [MazeLab.CHOSEN_MARK + "Lamp, remembered"] as Array[String])
+game/tests/unit/test_maze_look_and_sight.gd:176:		lab.get_style_buttons()[2].text, MazeLab.CHOSEN_MARK + "Hedge", "marked, not only coloured"
+game/tests/unit/test_maze_look_and_sight.gd:179:	assert_false(lab.get_lamp_buttons()[0].disabled, "the lamp is on from the start")
+game/tests/unit/test_maze_look_and_sight.gd:181:	assert_true(lab.get_lamp_buttons()[0].disabled, "lamp sizes wait for a lamp")
+game/tests/unit/test_maze_look_and_sight.gd:184:	assert_false(lab.get_lamp_buttons()[0].disabled)
+game/tests/unit/test_maze_look_and_sight.gd:185:	lab.get_lamp_buttons()[3].pressed.emit()
+game/tests/unit/test_maze_look_and_sight.gd:187:	assert_eq(lab.get_lamp_buttons()[3].text, MazeLab.CHOSEN_MARK + "5")
+game/tests/unit/test_maze_views.gd:74:	assert_eq(lab.get_view_buttons()[0].text, MazeLab.CHOSEN_MARK + "Top")
+game/tests/unit/test_maze_views.gd:82:	assert_eq(lab.get_view_buttons()[MazeLab.VIEW_PEEK].text, MazeLab.CHOSEN_MARK + "3D peek")
+   438	
+   439	func get_level_button() -> Button:
+   440		return _level_button
+   441	
+   442	
+   443	func get_style_buttons() -> Array[Button]:
+   444		return _style_buttons
+   445	
+   446	
+   447	func get_sight_buttons() -> Array[Button]:
+   448		return _sight_buttons
+   449	
+   450	
+   451	func get_lamp_buttons() -> Array[Button]:
+   452		return _lamp_buttons
+   453	
+   454	
+   455	func _build() -> void:
+   456		_panel = PanelContainer.new()
+   457		_panel.visible = false
+   458		# Solid, so the maze's pattern never shows through the text.
+   459		var background := StyleBoxFlat.new()
+   460		background.bg_color = PANEL_COLOR
+   461		background.set_content_margin_all(8.0)
+   462		_panel.add_theme_stylebox_override("panel", background)
+   463		var rows := VBoxContainer.new()
+   464		_panel.add_child(rows)
+   465	
+   466		_new_maze_button = _button("New maze", new_maze)
+   467		_seed_label = _label("")
+   468		rows.add_child(_row("Maze", [_new_maze_button, _seed_label]))
+   469	
+   470		# The run's short id (block 4.29): its log is `user://runs/run-<id>.jsonl`.
+   471		_run_label = _label("")
+   472		_copy_run_button = _button("Copy", copy_run_id)
+   473		# Nothing to copy until a run shows its id (the play check of 2026-12-20).
+   474		_copy_run_button.disabled = true
+   475		rows.add_child(_row("Run", [_run_label, _copy_run_button]))
+   476		# The run before it (block 4.29b): winning moves on to the next maze and a new run.
+   477		_previous_run_label = _label(NO_PREVIOUS_TEXT)
+   478		_copy_previous_button = _button("Copy", copy_previous_run_id)
+   479		_copy_previous_button.disabled = true
+   480		rows.add_child(_row("Last run", [_previous_run_label, _copy_previous_button]))
+   481	
+   482		_size_label = _label("")
+   483		_smaller_button = _button("Smaller", step_size.bind(-1))
+   484		_bigger_button = _button("Bigger", step_size.bind(1))
+   485		_level_size_button = _button("Level's own", use_level_size)
+   486		rows.add_child(_row("Size", [_smaller_button, _size_label, _bigger_button, _level_size_button]))
+   487	
+   488		_difficulty_label = _label("")
+   489		_easier_button = _button("Easier", step_difficulty.bind(-1))
+   490		_harder_button = _button("Harder", step_difficulty.bind(1))
+   491		_level_button = _button("Level's own", use_level_difficulty)
+   492		rows.add_child(
+   493			_row("Difficulty", [_easier_button, _difficulty_label, _harder_button, _level_button])
+   494		)
+   495	
+   496		for index in STYLE_PATHS.size():
+   497			var style: MazeStyle = load(STYLE_PATHS[index])
+   498			_style_buttons.append(_button(style.display_name, choose_style.bind(index)))
+   499		rows.add_child(_row("Look", _style_buttons))
+   500	
+   501		for index in SIGHT_LABELS.size():
+   502			_sight_buttons.append(_button(SIGHT_LABELS[index], choose_sight.bind(index)))
+   503		rows.add_child(_row("Sight", _sight_buttons))
+   504	
+   505		for index in _config.lamp_radii.size():
+   506			_lamp_buttons.append(_button(str(_config.lamp_radii[index]), choose_lamp.bind(index)))
+   507		rows.add_child(_row("Lamp size", _lamp_buttons))
+   508	
+   509		for index in VIEW_LABELS.size():
+   510			_view_buttons.append(_button(VIEW_LABELS[index], choose_view.bind(index)))
+   511		rows.add_child(_row("View", _view_buttons))
+   512	
+  1146	
+  1147	## A new sight from the lab. Its mode only changes the drawing; its lamp size is the hero's
+  1148	## reach (`ADR-0047`), changed in the core between Gos (the lab waits during a Go).
+  1149	func _on_lab_sight_changed(sight: Sight) -> void:
+  1150		if _manual_play == null:
+  1151			_world_view.set_sight(sight)
+  1152			return
+  1153		var reach := _maze_lab.get_lamp_radius()
+  1154		if reach != _manual_play.get_reach() and not _manual_play.set_reach(reach):
+  1155			# The lab waits during a Go, so this is a bug: say so, and put the lab and the board
+  1156			# back to the hero's reach rather than draw a lamp it does not have (push review
+  1157			# 2026-12-20-d and its follow-up).
+  1158			push_error(
+  1159				(
+  1160					"The lamp changed to %d during a Go; the hero keeps %d"
+  1161					% [reach, _manual_play.get_reach()]
+  1162				)
+  1163			)
+  1164			_maze_lab.show_lamp_radius(_manual_play.get_reach())
+  1165			_world_view.set_sight(_maze_lab.make_sight())
+  1166			return
+  1167		_world_view.set_sight(sight)
+  1168		_forward_events()
+  1169		_world_view.show_known(_manual_play.get_known())
+  1170	
+  1171	
+  1172	func _on_lab_style_changed(style: MazeStyle) -> void:
+60:@export var lamp_radii: Array[int] = [1, 2, 3, 5]
+64:@export_enum("Full map", "Lamp remembered", "Lamp only") var start_sight: int = 1
+
+codex
+**Hold the push.** Commit `05701d5` introduces one gameplay bug and leaves two test gaps.
+
+1. **Medium — Changing sight reveals future tiles.** `game/src/views/game_root.gd:1167–1169` copies the core’s completed map during playback. In the two-step demo, select “Lamp, remembered” after the first step. Tile `(3, 4)` appears before the second step. Restore the early return after applying an unchanged-radius sight.
+
+2. **Medium — Temporary map corruption still passes.** `game/tests/regression/test_hero_library.py:117` trusts snapshots taken inside the library. I changed wall `(0, 1)` to floor after the last reach snapshot and restored it on the next move. All seven tests passed. Capture `hero.knows()` independently after each map-changing call returns.
+
+3. **Low — The lamp rollback test misses the visible selection.** `game/tests/integration/test_game_root_scene.gd:269–274` changes the internal index without refreshing the buttons. Removing `_refresh()` from `maze_lab.gd:289` still passes, although the rejected size could remain marked. Refresh the simulated selection first, then assert that only size 2 is marked after refusal.
+
+**Verified:** Both snapshots match the commit. All seven Python tests passed. Planted faults confirmed the longer-detour and negative-reach checks work.
+
+**Unverified:** Godot execution and visual checks require writes. I reviewed their code only.
+
+No files changed.
+tokens used
+65,112

@@ -1,0 +1,591 @@
+diff --git a/_meta/brief.md b/_meta/brief.md
+index 78b8200..a6da5f8 100644
+--- a/_meta/brief.md
++++ b/_meta/brief.md
+@@ -41,8 +41,8 @@ can try.
+ | B5 | Room to ingest references | `/ingest`, `Input/`, `Raw/` | done |
+ | B6 | Install Godot | Godot 4.7.2 at `~/.local/bin/godot` (`ADR-0001`, Version) | done |
+ | B7 | Repo visibility and hosting, a few dollars acceptable | `_meta/decisions/ADR-0005` | done |
+-| B8 | The daughter learns programming by playing | `design/concept.md`, `design/curriculum.md`; experiments E1–E3, the rule model (4.1k, 4.1l), picture-card editing (4.1h) and prototypes of Repeat ×N, Repeat until stuck and "otherwise" (4.1u–4.1w), the browsable log, the way back, the hero's library in real Python, Workshop and scoring with honey jars (4.1m–4.1q), and the "too late" mark (4.7) built; the maze lab (difficulty dial, looks, lamp, sizes, view angles, 3D peek; 4.8 to 4.19) built and the capabilities catalogue (4.16) done 2026-12-19, with the roadmap `ADR-0040`; plan Phase 4–5; the rule editor at scale (4.21, `ADR-0041`) and the capabilities random choice, breadcrumbs, the exit next to me, facing and turns (4.22–4.25, `ADR-0042`) built 2026-12-19; the owner played the editor and chose its redesign (`ADR-0043`); the program kept between launches | in progress; next the editor screen (4.21d to 4.21f), then the lamp decision and memory (4.20); her first playtest waits (4.1b) |
++| B8 | The daughter learns programming by playing | `design/concept.md`, `design/curriculum.md`; experiments E1–E3, the rule model (4.1k, 4.1l), picture-card editing (4.1h) and prototypes of Repeat ×N, Repeat until stuck and "otherwise" (4.1u–4.1w), the browsable log, the way back, the hero's library in real Python, Workshop and scoring with honey jars (4.1m–4.1q), and the "too late" mark (4.7) built; the maze lab (difficulty dial, looks, lamp, sizes, view angles, 3D peek; 4.8 to 4.19) built and the capabilities catalogue (4.16) done 2026-12-19, with the roadmap `ADR-0040`; plan Phase 4–5; the rule editor at scale (4.21, `ADR-0041`) and the capabilities random choice, breadcrumbs, the exit next to me, facing and turns (4.22–4.25, `ADR-0042`) built 2026-12-19; the owner played the editor and chose its redesign (`ADR-0043`); the program kept between launches; the editor screen with repeat blocks, saved programs, a Test tab and one layout (4.21d to 4.21g, `ADR-0044`, `ADR-0045`) built 2026-12-19 and 2026-12-20 | in progress; next the owner's play of the editor screen and its play check, then the lamp decision and memory (4.20); her first playtest waits (4.1b) |
+ | B9 | Telemetry to learn how the game is played | `ADR-0003`, `ADR-0009`; `design/telemetry.md`; local sink; each maze's seed, size, difficulty and settings version (2026-12-19); a local log per run, named by an id in the maze lab (4.29), not telemetry | in progress: local only |
+ | B10 | Maybe Steam, as an indie example | `ADR-0002`: a later gate | parked |
+ | B11 | Say when to switch to the new folder | `_meta/plans/bootstrap.md`, You are here | done |
+-| B12 | A second opinion from the other model beyond governance (2026-12-04) | `ADR-0020`, core-rule 12, `_meta/review-briefs.md`; design-batch and push reviews in `_meta/audits/` (2026-12-04, 2026-12-07, 2026-12-08, 2026-12-19) | done |
++| B12 | A second opinion from the other model beyond governance (2026-12-04) | `ADR-0020`, core-rule 12, `_meta/review-briefs.md`; design-batch and push reviews in `_meta/audits/` (2026-12-04, 2026-12-07, 2026-12-08, 2026-12-19, 2026-12-20) | done |
+diff --git a/_meta/decisions/ADR-0011-visible-maze.md b/_meta/decisions/ADR-0011-visible-maze.md
+index df37732..e661057 100644
+--- a/_meta/decisions/ADR-0011-visible-maze.md
++++ b/_meta/decisions/ADR-0011-visible-maze.md
+@@ -1,12 +1,14 @@
+ ---
+ title: ADR-0011 The player sees the whole maze; the hero senses only its neighbours
+ type: decision
+-status: accepted
++status: accepted; amended by ADR-0046 (2026-12-20)
+ date_added: 2026-12-03
+ ---
+ 
+ # ADR-0011: The player sees the whole maze; the hero senses only its neighbours
+ 
++> **Amended 2026-12-20 by `ADR-0046`:** the game opens in the remembered lamp; the full map is one click away. **Amended by `ADR-0047` (block 4.32, built 2026-12-20):** the hero keeps a map of what its lamp has shown, in the core. Its rules still sense only the neighbouring tiles until a card reads the map (blocks 4.33 and 4.26).
++
+ **Decision.** Mazes are drawn whole, from above, like a maze-book page: the player can
+ solve them by eye. The hero's rules, when they arrive, can sense only the tiles next to
+ it, and the tile it came from (`ADR-0030`; facing, `ADR-0010`, is kept for later). Programming is teaching a short-sighted hero
+diff --git a/_meta/decisions/ADR-0038-lamp-sight-prototype.md b/_meta/decisions/ADR-0038-lamp-sight-prototype.md
+index c075319..c7500ec 100644
+--- a/_meta/decisions/ADR-0038-lamp-sight-prototype.md
++++ b/_meta/decisions/ADR-0038-lamp-sight-prototype.md
+@@ -7,6 +7,8 @@ date_added: 2026-12-19
+ 
+ # ADR-0038: A lamp that limits what the player sees, as an owner prototype
+ 
++> **Amended 2026-12-20 by `ADR-0046`:** the game opens in the remembered lamp, not the full map. **Superseded in part by `ADR-0047` (block 4.32, built 2026-12-20):** the lamp's memory is in the core and is what the hero knows, so "a view matter only" below no longer holds for the remembered tiles. `ADR-0047` answers the later question "whether the hero's rules may read what the player has seen". The view switch itself stays drawing only.
++
+ **Decision.** The maze lab's `V` switches what the player sees between the full map (the
+ default, `ADR-0011` unchanged), a lamp whose lit tiles stay on the map dimmed once it moves
+ on, and a lamp that shows only what it lights now. `L` steps the lamp's size through
+diff --git a/_meta/decisions/ADR-0046-lamp-is-the-normal-mode.md b/_meta/decisions/ADR-0046-lamp-is-the-normal-mode.md
+new file mode 100644
+index 0000000..d3e0938
+--- /dev/null
++++ b/_meta/decisions/ADR-0046-lamp-is-the-normal-mode.md
+@@ -0,0 +1,62 @@
++---
++title: ADR-0046 The remembered lamp is the game's normal mode
++type: decision
++status: accepted (the owner, 2026-12-20); the first rungs' full map taken on recommendation (owner to review)
++date_added: 2026-12-20
++---
++
++# ADR-0046: The remembered lamp is the game's normal mode
++
++**Decision.** What the player sees is, by default, the remembered lamp of `ADR-0038`: the
++lamp lights the tiles near the hero, and lit tiles stay on the map, dimmed, once it moves
++on. The game opens in it; the full map is one click away (the maze lab's "Full map"
++button, or `V` twice), so the change can be taken back. The sight she picks is kept when
++she moves on to the next maze. This amends `ADR-0011` ("the player sees the whole maze"):
++the hero still senses only its neighbours (until `ADR-0047` is built); the player now sees
++what the lamp has shown, not the whole maze.
++
++Taken on recommendation (owner to review): the first rungs of the teaching ladder keep the
++full map, because solving a hard maze by eye is the fun `ADR-0011` was chosen for. Which
++rung first turns the lamp on is the teaching ladder's question (block 4.1x). The lamp's
++size stays the maze lab's current default.
++
++How block 4.31 built it, taken on recommendation (owner to review), 2026-12-20:
++- One setting, `start_sight` in `config/maze.tres` (0 full map, 1 remembered lamp, 2 lamp
++  only), is what the game opens in. Switching the game back is that one line.
++- No level is a first rung yet: today's levels are the E1 mazes the owner plays everything
++  on. So the game launches in the lamp, and changing levels keeps the selected sight, until
++  the teaching ladder (4.1x) marks its first rungs, which then get a per-level choice. A per-level setting now would be read by no
++  level.
++- The editor's Test tab keeps the full map: it is for seeing what a program does, not for
++  exploring.
++
++**Why.** The owner, 2026-12-20: "let's make the lamp thing the normal mode. And we can
++always switch back." Hiding the maze is what a paper maze cannot do (block 4.20), and in
++the dark the memory and looking-ahead cards have a point: "a new tile seen", "a crossroads
++not yet explored", "look ahead" mostly repeat what the player already sees on a full map.
++
++**What it unblocks.** Block 4.20 (memory, data structures and exploring in the dark) and
++block 4.26 (looking ahead) waited on this decision. Block 4.31 makes the lamp the default
++where she plays.
++
++**Alternatives weighed.**
++- Keep the full map as the default and the lamp as a twist on some levels (`ADR-0011`'s
++  "Forecloses: nothing"): keeps solving by eye, but leaves the memory cards without a
++  reason on most levels.
++- The lamp everywhere, the first rungs included: simpler, but the first rungs teach
++  planning a route the player can see; a dark first maze may make that harder (a
++  hypothesis for play).
++- The lamp alone, without remembering: harder still, and it puts memory on the player
++  before the hero has any.
++
++**Forecloses.** Nothing. The full map stays one click away, and `ADR-0038`'s later
++mechanisms (fading memory, scouts, a found map) stay open for block 4.20.
++
++**Reversible?** Yes. Levels designed for the dark would need a look again if it were
++reversed.
++
++**Not a teaching claim.** Whether the dark helps her learn is a hypothesis until a recorded
++playtest (core-rule 11).
++
++**Source.** The owner, 2026-12-20, answering the plan's open decision "Is the lamp the
++game's normal mode?" (asked 2026-12-19).
+diff --git a/_meta/decisions/ADR-0047-the-heros-map.md b/_meta/decisions/ADR-0047-the-heros-map.md
+new file mode 100644
+index 0000000..ed2eb62
+--- /dev/null
++++ b/_meta/decisions/ADR-0047-the-heros-map.md
+@@ -0,0 +1,70 @@
++---
++title: ADR-0047 What the lamp has shown is what the hero knows
++type: decision
++status: accepted (taken on recommendation in backlog mode, owner to review)
++date_added: 2026-12-20
++---
++
++# ADR-0047: What the lamp has shown is what the hero knows
++
++**Decision.** For block 4.20 (`design/exploring-in-the-dark.md`, section 1). The hero keeps
++a map of every tile its lamp has lit on this run, walls included. The remembered lamp on
++screen draws that map. The lamp's reach (1, 2, 3 or 5 steps of walking) is the hero's
++range. Only the lamp and the pet (`ADR-0048`) add tiles to the map; every card about a
++tile not next to the hero reads the map and adds nothing. A remembered tile stays known
++after the lamp moves on. Where the map does not know, the card answers "no", and its
++sentence says "that I know of". The player's view (full map, remembered lamp, lamp only)
++changes only what is drawn, never what the hero knows.
++
++The map lives in the core beside the breadcrumbs, so runs stay deterministic (core-rule 9).
++It changes only by core events in the run's event list, each naming the tiles it made
++known: the run's start, each move that lands, the pet's return, a reach change, and a
++restart or new maze (which starts an empty map). A reach change is accepted only between
++Gos. The playback reveals tiles with the event that found them. The reach at the start is
++in the run log's header, and the local run log, not telemetry, is what replays the map
++exactly. Both hero libraries keep the same map, and stored cases compare every known tile
++and what it is after each event (`ADR-0031` widened). The order and the checks are
++`design/exploring-in-the-dark.md`, section 1. This answers `ADR-0038`'s later question
++"whether the hero's rules may read what the player has seen": yes, because the two are the
++same map.
++
++Built in block 4.32, 2026-12-20. No card reads the map yet: the rules still sense only the
++neighbouring tiles until blocks 4.33 and 4.26.
++
++How block 4.32 built it, taken on recommendation (owner to review):
++- `HeroMap` (entities) holds each known tile and its kind: floor, wall or exit.
++- Two core events: `map_grew` (cause start, move or reach, and each new tile as x, y and
++  kind, sorted by row then column) and `reach_changed` (the new reach). A move's
++  `map_grew` comes right after the `move` and before `goal_reached`.
++- `ManualPlay` takes the reach when it is made (2 when none is named, the lab's starting
++  size) and refuses a new one while a Go is running; the lab's lamp sizes and `L` wait
++  while a Go plays back.
++- The editor's Test tab runs with the reach of the maze she came from, so its log's header
++  is true; it still draws the full map (`ADR-0046`).
++- In the Python check each map change is a "know" effect naming every new tile and its
++  kind, and a reach change a "reach" effect; two stored cases exercise a reach of 1 then 3
++  and a lamp that finds the exit.
++
++**Why.** Since `ADR-0046` the player sees the remembered lamp. If the hero knew less (its
++four neighbours), the memory and looking cards would have nothing on screen to point at.
++If it knew more (the whole maze), the dark would hide nothing from the program. One map
++makes the board an honest picture of the hero's memory.
++
++**Alternatives weighed.**
++- The hero senses only its neighbours, as today, and the lamp stays drawing only: simplest,
++  but "a dead end ahead" would have to see through the dark the player sees.
++- Cards see the real maze within a fixed distance, apart from the lamp: two ranges to learn,
++  and the screen would not show what a card can know.
++- The map follows the player's view: switching to the full map would change a run, which
++  breaks replay and makes the view a cheat.
++
++**Forecloses.** A card that knows a far tile the hero has never lit. A later item (a map
++found in a chest, `design/maze-research.md`) would add to the map, not bypass it.
++
++**Reversible?** Yes, before the cards that read the map are built (block 4.32 onward).
++After, each such card would need a new meaning.
++
++**Hypothesis.** Whether she reads the dark as "the hero does not know" is for play
++(core-rule 11).
++
++**Source.** Block 4.20's questions; the owner, 2026-12-20, on how far you can look and send.
+diff --git a/_meta/decisions/ADR-0048-the-helper-is-a-pet.md b/_meta/decisions/ADR-0048-the-helper-is-a-pet.md
+new file mode 100644
+index 0000000..0a04285
+--- /dev/null
++++ b/_meta/decisions/ADR-0048-the-helper-is-a-pet.md
+@@ -0,0 +1,46 @@
++---
++title: ADR-0048 The helper that looks for the hero is a pet that walks and comes back
++type: decision
++status: accepted (taken on recommendation in backlog mode, owner to review)
++date_added: 2026-12-20
++---
++
++# ADR-0048: The helper is a pet that walks and comes back
++
++**Decision.** For block 4.20 (`design/exploring-in-the-dark.md`, section 2). The first
++helper (catalogue entry L7) is a small animal she can watch. A rule's action,
++`hero.send_pet()` with no argument, sends it the way the hero faces (`ADR-0042`). It walks
++on while there is exactly one way on, so it follows bends, and stops on a dead end, a
++crossroads, the exit, or after 5 steps; chalk is a wall to it, as to the senses. On each
++tile it stands on it lights the tiles next to it (a reach of 1), then it runs back. What it
++lit joins the hero's map in one `pet_returned` event naming the tiles it added
++(`ADR-0047`). The hero does not move. If the way ahead is a wall or chalk, the pet does not
++leave. A send that adds at least one tile counts as progress in all four places that judge
++it: "repeat until stuck", the Go queue, the log strip (a pet cell) and the Python check
++(catalogue X1). A send that adds nothing is no progress in any of them. One helper at a
++time. It teaches a call with a side effect (it changes the shared map), not a function
++that returns a value.
++
++Which animal it is belongs to the story (open decision: story and characters). Range and
++more helpers are unlocks for block 4.27.
++
++**Why.** The owner, 2026-12-20: "spells, pets, whatever they can look for you,
++investigate". A pet walking out and back shows the process: she sees where it went and
++what it found, which is a call that goes away and changes shared data, made visible.
++Whether she reads it that way is a hypothesis for play (core-rule 11). "Spell" already
++means a function in the vision ("a trick or spell in a spellbook"), so one word keeps one
++meaning.
++
++**Alternatives weighed.**
++- A spell that reveals an area at once: quicker, but she does not see how it found what it
++  found, and it takes the vision's word for a function.
++- Several pets at once: parallelism (S14), a bigger idea, and the screen gets busy.
++- A report she must read ("dead end at 4 steps") instead of a map that grows: needs number
++  cards and comparisons first (S8).
++
++**Forecloses.** Nothing. Magic that reveals (E11) and a second pet stay open.
++
++**Reversible?** Yes; nothing is built.
++
++**Source.** The owner, 2026-12-20; `design/capabilities.md` L7 and S14; `design/vision.md`,
++Concepts as things she can see.
+diff --git a/_meta/decisions/ADR-0049-passage-marks-not-fire-once.md b/_meta/decisions/ADR-0049-passage-marks-not-fire-once.md
+new file mode 100644
+index 0000000..16a70df
+--- /dev/null
++++ b/_meta/decisions/ADR-0049-passage-marks-not-fire-once.md
+@@ -0,0 +1,64 @@
++---
++title: ADR-0049 Going back without looping: passage marks, not a rule that fires once
++type: decision
++status: accepted (taken on recommendation in backlog mode, owner to review; it weighs the owner's own idea)
++date_added: 2026-12-20
++---
++
++# ADR-0049: Passage marks, not a rule that fires once
++
++**Decision.** For block 4.20 (`design/exploring-in-the-dark.md`, section 4). To let her
++write "if I come back to a place I know, go back and try something else" without breaking
++the walks that must go back, the hero gets marks on passage entrances, counted 0, 1, 2
++(catalogue K3), and Trémaux's method as cards:
++
++- The game marks: each time the hero goes through a passage end, leaving or arriving, that
++  end gets one more mark, up to 2. She reads marks; she does not write them.
++- "I came into a known place by a new way" (`new_way_into_known()`), used with today's
++  "turn back". A known place is a tile the hero has stood on before (a breadcrumb); a new
++  way is a passage end with no mark before this arrival.
++- "Take the least-used way" (`take_least_used_way()`): a passage with no mark, else one
++  marked once, never one marked twice; ties by the shared way order up, right, down, left.
++  When every way is marked twice it does nothing.
++- "A way not yet taken leads off here" (W9): helpful, not needed for the method.
++
++The program, in one "repeat until stuck" block: if came into a known place by a new way,
++turn back; else, take the least-used way. The "else" needs a card that does not exist yet,
++"last otherwise" (catalogue S16): today's "otherwise" (`ADR-0025`) always has a condition
++of its own. Block 4.34 builds S16, and stores the program as a case that reaches the goal
++on a fixed looped maze in both hero libraries. The marks are drawn at the passage
++entrances. Ariadne's thread (K5, a stack) comes after, for "go back to the last crossroads
++with a way not taken". The details are `design/exploring-in-the-dark.md`, section 4.
++
++**What it promises.** Trémaux's method reaches a reachable goal when it runs from the start
++of a run with no marks yet and nothing else moves the hero in between. Walking by hand
++first can leave marks that defeat it (in a three-tile corridor, to the middle and back
++marks the start's only way twice); block 4.34 tests that case separately. The game's own
++limit of 500 rounds for "repeat until stuck" (`ADR-0024`) can stop a very large maze
++first, so the cards promise the method, not that one Go always arrives.
++
++**Why.** "Been here" (W8) is true both when the hero loops into a known place and when it
++walks back from a dead end on purpose, so a tile-level memory cannot tell them apart. The
++passage it came in by can, and Trémaux's rules use exactly that. The marks are drawn on
++the board; whether she reads them as the reason the hero turned back is a hypothesis for
++play (core-rule 11).
++
++**The owner's idea, weighed.** A rule that fires once and is re-armed on an unmarked tile
++(the owner, 2026-12-19). It would stop a loop in simple cases. Against it: the armed or
++spent state is hidden inside the rule, so a misfire cannot be seen on the board; "re-armed"
++is not an idea she meets again in programming; and where it should re-arm when two loops
++share a tile is not clear (not tried). The owner asked for "a solid principle, neither too
++easy nor too hard"; a known method with visible data is the safer reading of that.
++
++**Alternatives weighed.**
++- The fire-once rule (above).
++- The thread first (K5): solves it too, but a stack she winds back is a bigger idea than a
++  mark she reads.
++- Only "been here" with a rule order puzzle: cannot work, for the reason above.
++
++**Forecloses.** Nothing; the thread and the fire-once rule both stay possible later.
++
++**Reversible?** Yes; nothing is built.
++
++**Source.** Block 4.20's question from the owner's run of 2026-12-19;
++`design/capabilities.md`, Solving methods, K3, K5, W8, W9, D7.
+diff --git a/_meta/plans/bootstrap.md b/_meta/plans/bootstrap.md
+index c97fa9c..6de44d1 100644
+--- a/_meta/plans/bootstrap.md
++++ b/_meta/plans/bootstrap.md
+@@ -11,7 +11,7 @@ date_added: 2026-12-02
+ 
+ | | |
+ |---|---|
+-| Phase | 0–3 done (3.4 parked, `ADR-0009`). Phase 4: experiments E1–E3 and rule cards built on 2026-12-03; execution model designed 2026-12-04 (`ADR-0013` to `ADR-0018`); 4.1k and 4.1l built 2026-12-04; outer-loop `/design` closed 2026-12-07 (`ADR-0021`, `ADR-0022`, review dispositioned); 4.1r, 4.1s, 4.1t, 4.1h and 4.1u built 2026-12-07; pushed up to `26a9ed9` 2026-12-08; 4.1v and 4.1w built 2026-12-07; Phase 6 done 2026-12-08; 4.1m, 4.1n, 4.1o, 4.1p, 4.1q, 4.6 and 4.7 built 2026-12-08; pushed up to `1b208d7` 2026-12-09; 4.8, 4.9 and 4.10 (the maze's difficulty, looks and lamp), 4.13 and 4.14 (the maze lab's buttons, new maze and sizes) built 2026-12-19; 4.15 (a look-back "missed" mark) put on the backlog; 4.18 and 4.19 (view angles, 3D peek) built and 4.16 (the capabilities catalogue) done 2026-12-19; the owner chose the capabilities roadmap (`ADR-0040`); 4.21 to 4.25 (the editor at scale and four capabilities) built 2026-12-19 (`ADR-0041`, `ADR-0042`). The owner played the editor and asked for its own screen with repeat blocks (`ADR-0043`). 4.21d (the editor screen's design) and 4.21e (its build) done 2026-12-19 (`ADR-0044`). 4.21f (the Test tab) and 4.21g (one layout, the program on the panel) done 2026-12-20 (`ADR-0045`). Next: the owner's play of the screen and the editor play check's new steps; 4.20 and 4.26 wait on the lamp decision. Still waiting on the owner's play: 4.1u to 4.1w, the "too late" mark and the maze lab (4.12) |
++| Phase | 0–3 done (3.4 parked, `ADR-0009`). Phase 4: experiments E1–E3 and rule cards built on 2026-12-03; execution model designed 2026-12-04 (`ADR-0013` to `ADR-0018`); 4.1k and 4.1l built 2026-12-04; outer-loop `/design` closed 2026-12-07 (`ADR-0021`, `ADR-0022`, review dispositioned); 4.1r, 4.1s, 4.1t, 4.1h and 4.1u built 2026-12-07; pushed up to `26a9ed9` 2026-12-08; 4.1v and 4.1w built 2026-12-07; Phase 6 done 2026-12-08; 4.1m, 4.1n, 4.1o, 4.1p, 4.1q, 4.6 and 4.7 built 2026-12-08; pushed up to `1b208d7` 2026-12-09; 4.8, 4.9 and 4.10 (the maze's difficulty, looks and lamp), 4.13 and 4.14 (the maze lab's buttons, new maze and sizes) built 2026-12-19; 4.15 (a look-back "missed" mark) put on the backlog; 4.18 and 4.19 (view angles, 3D peek) built and 4.16 (the capabilities catalogue) done 2026-12-19; the owner chose the capabilities roadmap (`ADR-0040`); 4.21 to 4.25 (the editor at scale and four capabilities) built 2026-12-19 (`ADR-0041`, `ADR-0042`). The owner played the editor and asked for its own screen with repeat blocks (`ADR-0043`). 4.21d (the editor screen's design) and 4.21e (its build) done 2026-12-19 (`ADR-0044`). 4.21f (the Test tab) and 4.21g (one layout, the program on the panel) done 2026-12-20 (`ADR-0045`), with the owner's additions (top-bar name and Save, speed, Step, Stop, the test run's log); pushed 2026-12-20 after three Codex push reviews. On 2026-12-20 the owner checked the editor screen ("it seems okay") and made the remembered lamp the normal mode (`ADR-0046`), which unblocks 4.20 and 4.26. Same day: 4.31 (the lamp as the default) and 4.29b (the previous run's id) built, the editor play check's new steps run, and 4.20 designed (`ADR-0047` to `ADR-0049`). Then 4.32 (the hero's map in the core) built. Then 4.33 ("the exit is known", "head for the exit") built. Next: 4.26 (looking ahead, reading the map; the first card with a value). Still waiting: the owner's play of 4.1u to 4.1w, the "too late" mark and the maze lab (4.12) |
+ | Working mode | Plan-wide `auto-start` since 2026-12-02 and backlog mode since 2026-12-08, both the owner's; what each allows and where each still stops is `vector-protocol.md`, Two shortcuts. Decisions taken on recommendation are listed below |
+ | Where to work | `~/claude_projects/Nili game/`. Open sessions here and run `/start` |
+ | Old folder | `~/PycharmProjects/nili-game` is the pre-scaffold clone. Not used any more; the owner may delete it once this folder is confirmed |
+@@ -437,6 +437,8 @@ in brackets.
+ - [x] 4.21g `/build` one layout and the program on the panel (`ADR-0045` points 1 and 3):
+   the Workshop layout and its switch go; "Program: <name>" under the panel's header and a
+   "Switch" list of saved programs; U25.
++  The owner checked the editor screen on 2026-12-20: "I checked what we have. It seems
++  okay." (U17, controls and build order only, core-rule 11.)
+ - [ ] 4.21c `/build` her mode and locked cards (`design/rule-editor.md`, section 5): the
+   maze's list of cards in `LevelData`; the lab's "Cards: all | this maze's" switch, kept on
+   the device; locked cards in a kept program ("locked", a locked loop's code as a
+@@ -480,7 +482,12 @@ in brackets.
+   the hero. The rule checks now take one `Surroundings` value instead of six parameters.
+   310 tests; two stored Python cases; the log strip gained turn cells and telemetry's
+   log-cell list the two names (`design/telemetry.md`).
+-- [ ] 4.26 Looking ahead (L2, then L1), after 4.20 decides `ADR-0011` and the lamp.
++- [ ] 4.26 Looking ahead (L2, then L1), re-scoped by 4.20 (`ADR-0047`): the cards read the
++  hero's map, not the maze, and answer "no" where it does not know ("a dead end ahead, that
++  I know of"). L1 is the first card with a value, so this block also builds the value's
++  picker (2, 3, 5; default 3), save and load, undo, the generated Python, the value in the
++  run's events, and a numeric telemetry field checked as a number (`ADR-0003`;
++  `design/exploring-in-the-dark.md`, section 3, item 4). After 4.33.
+ - [ ] 4.27 The rest of the catalogue, family by family, each family its own block when it
+   starts: the remaining senses and actions (W, D), the compass (B2), the rest of looking
+   ahead (L3 to L9, with 4.20), memory (K, with 4.20), structures (S), the dice unlock
+@@ -513,6 +520,12 @@ in brackets.
+   "no log".
+   Follow-up for session 8 (the owner, 2026-12-19): show the previous run's id beside the
+   current one, since winning and going on to the next maze hides the run just finished.
++  Not built yet (checked 2026-12-20): now block 4.29b.
++- [x] 4.29b `/build` the previous run's id beside the current one in the maze lab's "Run"
++  row, with its own "Copy" (the follow-up above).
++  Done 2026-12-20: a "Last run" row under "Run": the run before's id and "Copy", "none yet"
++  before a second run, "no log" when that run had none. The Run row's Copy now starts
++  greyed (found by the play check). Tests seen to fail on a planted break.
+ - [ ] 4.30 `/design` programs at scale (the owner, 2026-12-19: "you might have your own
+   rule structure that can have like hundreds of rules ... something you can save and load
+   and maybe even analyze"). A program as a thing she keeps: a library of saved programs,
+@@ -533,7 +546,7 @@ in brackets.
+   "3D peek" builds the maze from blocks with a circling camera and a hero ball that follows
+   play. A look only; a full 3D game would rebuild every board view in 3D (several blocks).
+   Shots m16 and m17.
+-- [ ] 4.20 `/design` memory and data structures, and exploring in the dark (the owner,
++- [x] 4.20 `/design` memory and data structures, and exploring in the dark (the owner,
+   2026-12-19: "once you start dealing with memory, that quickly becomes an interesting
+   part"). On the backlog: run after 4.25 (facing and turns) and before 4.26 (looking ahead), which waits for it. The owner leans towards the lamp
+   as the game's normal mode, since hiding the maze is what a paper maze cannot do; that
+@@ -559,8 +572,80 @@ in brackets.
+   marks K3 with Tarry and Trémaux, the thread K5, `design/capabilities.md`), and keep it
+   a solid principle, neither too easy nor too hard for the player. Looking ahead (4.26)
+   is the other half.
+-  Waits, 2026-12-19: on the open decision "Is the lamp the game's normal mode?" (below),
+-  which waits on the owner's play of the lamp (4.12).
++  Waited, 2026-12-19, on the open decision "Is the lamp the game's normal mode?".
++  Unblocked 2026-12-20: the remembered lamp is the normal mode (`ADR-0046`).
++  The owner's vision for this design, 2026-12-20: "how far you can look, how far you can
++  send ... spells, pets, whatever they can look for you, investigate". Questions it adds:
++  - Range: how far the lamp lights, how far the hero can look ahead (4.26), and how far a
++    helper can be sent. Is range a fixed rule of the level, or something she earns?
++  - The wrapper: a pet that walks the side way, or a spell that reveals it. The same
++    capability either way; the choice is the story's (open decision, story and characters).
++  - Forward and back as one family: looking ahead, looking back (4.15's "missed" mark),
++    sending ahead.
++  "We don't have to fully develop it now": the design names the family and its first
++  rung; the rest goes to 4.27.
++  Done 2026-12-20, taken on recommendation (owner to review):
++  `design/exploring-in-the-dark.md`, curriculum entry "Exploring in the dark". One map:
++  what the lamp has shown is what the hero knows, and the lamp's reach is its range
++  (`ADR-0047`). The helper is a pet that walks one way and comes back; "spell" stays the
++  vision's word for a function (`ADR-0048`). The owner's fire-once rule weighed against
++  Trémaux's passage marks; marks chosen, the thread after (`ADR-0049`). Build order:
++  4.32, 4.33, 4.26, 4.34, 4.35. Codex design review (`_meta/audits/design-batch-review-2026-12-20-b/`): 15 findings; a focused follow-up found 5 partly fixed and 4 new; all fixed in the records (dispositions in its `review.md`).
++- [x] 4.31 `/build` the remembered lamp as the default view (`ADR-0046`): the maze lab
++  opens on "Lamp, remembered", `V` still switches to the full map. Which rungs keep the
++  full map comes with the teaching ladder (4.1x). Tests and play-check shots move with it.
++  Done 2026-12-20: `start_sight` in `config/maze.tres` (1, the remembered lamp) is what the
++  game launches in; changing levels keeps the selected sight until 4.1x marks its first rungs; the Test
++  tab keeps the full map (`ADR-0046`, how it was built). 366 tests, both new ones seen to
++  fail on planted breaks. Maze and editor play checks run, the editor's Test, Step and
++  Switch steps for the first time
++  (`game/tests/visual/records/2026-12-20-lamp-default-and-editor.md`).
++- [x] 4.32 `/build` the hero's map in the core (`ADR-0047`;
++  `design/exploring-in-the-dark.md`, section 1): the tiles the lamp has lit, kept per run
++  beside the breadcrumbs, changed only by ordered core events that name the tiles they made
++  known (the run's start, each move that lands, a reach change, restart). The reach in the
++  run log's header; reach changes accepted only between Gos (the lab's lamp sizes and `L`
++  wait during a Go). The hero's knowledge grows event by event in every sight mode; each
++  mode's own rule decides what is drawn. Both hero libraries keep the same map, with stored
++  cases comparing every known tile and what it is (floor, wall, exit) after
++  each event. No new card. Before 4.33, 4.26, 4.34 and 4.35.
++  Done 2026-12-20: `HeroMap`; `map_grew` and `reach_changed` events; `ManualPlay` takes the
++  reach and refuses a change during a Go; `Sight` draws the core's map (`learn`,
++  `set_known`) and no longer remembers on its own; the playback learns tiles with their
++  move; the lab's sizes and `L` wait during a Go; the reach in the run log's header; the
++  Test tab uses the maze's reach. Python: the same lamp and map in `hero_body.py`, "know"
++  and "reach" effects, two new stored cases (35). 377 tests; planted breaks seen to fail
++  (a wall stored as floor, a forgotten corner wall, no light on a move, a reach change
++  during a Go, the playback not learning, the lab not waiting). Goldens regenerated (map
++  events only). Play checks: `game/tests/visual/records/2026-12-20-hero-map.md`. Details
++  taken on recommendation are in `ADR-0047`.
++- [x] 4.33 `/build` "the exit is known" and "head for the exit": one step each time the
++  action runs, along the shortest way over known floor; chalk is a wall; may go back the way
++  it came; ties up, right, down, left; no route, no move
++  (`design/exploring-in-the-dark.md`, section 3, item 1). After 4.32.
++  Done 2026-12-20: `exit_known()` and `head_for_exit()` (`RuleRunner.way_to_exit`, the map
++  in `Surroundings`); cards "exit known" under Memory (its sentence now "Where I have been,
++  and what my lamp has shown me.") and "head for the exit" under Move, with pictures and
++  vocabulary rows; Python: `steps_to_exit` written out in the full level, `exit_on_my_map`
++  and `way_to_the_exit` given at the child level; three stored cases (38). 385 tests; five
++  planted breaks seen to fail (tie order, chalk ignored, the condition always true, the
++  full level's tie, the child level's condition; the last needed a third case first).
++  Editor play check gained shot 01d (`records/2026-12-20-exit-known.md`). Taken on
++  recommendation: the words, the Memory drawer, the pictures and the given names.
++- [ ] 4.34 `/build` passage marks and Trémaux's cards (`ADR-0049`;
++  `design/exploring-in-the-dark.md`, section 4): the game marks each passage end it goes
++  through, up to 2; "I came into a known place by a new way" with "turn back", and "take the
++  least-used way" (never one marked twice; ties up, right, down, left); W9 optional. Marks
++  drawn at passage entrances. Also "last otherwise" (S16, `else`), which the program needs.
++  A stored case reaches the goal on a fixed looped maze in both
++  hero libraries; a hand-walked start that defeats the method is tested apart. After 4.32.
++- [ ] 4.35 `/build` the helper pet (`ADR-0048`): `hero.send_pet()` sends it the way the hero
++  faces; it follows bends, stops on a dead end, crossroads, the exit or after 5 steps, chalk
++  a wall; lights a reach of 1 round each tile; comes back; one `pet_returned` event with the
++  tiles it added. A send that adds tiles is progress in the loop, the Go queue, the log
++  strip (a pet cell; `pet` joins the strip's and telemetry's log-cell kinds) and the Python
++  check; one that adds nothing is progress in none. After
++  4.26. Which animal it is waits for the story.
+ - [ ] 4.12 Play the maze lab (the owner): harder mazes, the four looks and the lamp. Then
+   tune `config/maze.tres`, nominate looks and sights to try further, or reverse any of
+   `ADR-0036` to `ADR-0038`. Which level she meets them on is the teaching ladder's (4.1x).
+@@ -633,6 +718,9 @@ both once there is evidence:
+   for the capability levels and keep the full map for the first rungs, since solving by
+   eye is the fun `ADR-0011` was chosen for. Not taken on recommendation: it changes what
+   the game is, and the owner tied it to their own play.
++  **Answered by the owner, 2026-12-20 (`ADR-0046`):** "let's make the lamp thing the
++  normal mode. And we can always switch back." The full map for the first rungs is taken
++  on recommendation. Block 4.31 makes it the default; 4.20 and 4.26 are unblocked.
+ - **Why didn't my chalk rules fire?** Answered by the owner, 2026-12-19: "let's leave it
+   as a puzzle" (option c): `ADR-0014`'s plain `if`s stay, and finding the order is part
+   of the game. The question as it was asked: (the owner's play, 2026-12-19, rules: leads
+@@ -679,6 +767,7 @@ weighed; the owner reviews them together and may reverse any.
+   (block 4.8).
+ - `ADR-0037`: maze looks as style files, four looks, the order of later looks (block 4.9).
+ - `ADR-0038`: the lamp as an owner prototype; the full map stays the default (block 4.10).
++  The default changed by the owner's choice, 2026-12-20 (`ADR-0046`).
+ - `ADR-0041`: the rule editor at scale: drawers by where a card goes, loops as cards,
+   values as chips, new cards marked, undo (block 4.21).
+ - `ADR-0042`: facing and turns: keys absolute, the start facing, a bump is no progress
+@@ -694,6 +783,11 @@ weighed; the owner reviews them together and may reverse any.
+   removed block takes its rules, When then Do, no Repeat & join drawer, no block head
+   without loop cards, removed programs kept, telemetry's `blocks`, the test maze's tab
+   (block 4.21d).
++- `ADR-0046`: the first rungs keep the full map once 4.1x marks them, until then the game launches in the lamp and changing levels keeps the chosen sight; the lamp's size stays the lab's default; one `start_sight` setting; the Test tab keeps the full map (block 4.31).
++- `ADR-0047` to `ADR-0049` (block 4.20, 2026-12-20; `ADR-0047`'s build details in block 4.32): the hero's map is what the lamp has
++  shown and its reach is the range; the helper is a pet, not a spell; passage marks and
++  Trémaux's cards instead of the owner's fire-once rule, the thread after. The build order
++  4.32, 4.33, 4.26, 4.34, 4.35.
+ 
+ ## Exit criteria
+ 
+diff --git a/_meta/session-state.md b/_meta/session-state.md
+index 20de29d..0dc9dde 100644
+--- a/_meta/session-state.md
++++ b/_meta/session-state.md
+@@ -2,39 +2,37 @@
+ 
+ Resume pointer. When it disagrees with the disk, the disk is right.
+ 
+-- **Date:** 2026-12-19
+-- **Session:** 7 closed (2026-12-19). Next is session 8.
++- **Date:** 2026-12-20
++- **Session:** 8 closed (2026-12-19 and 2026-12-20). Next is session 9.
+ - **Working mode:** backlog mode (`_meta/vector-protocol.md`, Two shortcuts) and the
+   capabilities roadmap `ADR-0040`. Pushes, money and anything hard to undo still stop.
+ 
+ ## What is live
+ 
+-- Built in session 7: the rule editor at scale (4.21a, 4.21b; `ADR-0041`), capabilities
+-  4.22 random choice, 4.23 breadcrumbs, 4.24 the exit next to me, 4.25 facing and turns
+-  (`ADR-0042`); the round limit raised to 500 (4.28); a log per run, named by the id in
+-  the maze lab (4.29, `user://runs/`); the program kept between launches
+-  (`user://programs/current.json`).
+-- The owner played the editor and found it hard to use: the redesign is decided in
+-  `ADR-0043` (its own screen, slot first, explanations, on/off in words, repeat blocks
+-  one after another). The chalk order stays a puzzle (the owner's answer).
+-- Tests: `./game/run_tests.sh` (335, plus the Python check over 28 stored runs). Play
+-  checks in `game/tests/visual/`, records dated 2026-12-19.
+-- Pushed to origin on 2026-12-19 after two Codex push reviews
+-  (`_meta/audits/push-review-2026-12-19-b/` and `-c/`, 33 findings, all fixed).
++- Blocks 4.21d to 4.21g (`ADR-0044`, `ADR-0045`): the editor screen, the program as repeat
++  blocks (`RuleBlock`), saved programs (`ProgramLibrary`, file version 2), the Test tab
++  (`TestMaze`: Go, Step, Stop, Restart, New maze, speed, its own run log in
++  `runs/editor_test/` with "Test run: <id>"), name and "Save" in the top bar, one layout,
++  "Program: <name>" and "Switch" on the panel. The old in-column editor is removed.
++- Tests: `./game/run_tests.sh` (363, plus the Python check over 33 stored runs).
++- Reviews: `_meta/audits/design-batch-review-2026-12-19-d/`, `-2026-12-20/`, and push
++  reviews `push-review-2026-12-20/`, `-b/`, `-c/`, all dispositioned. The last commit
++  (`-c`'s fixes) is unreviewed: the next push review starts there.
++- `run_tests.sh` now also parses every play-check driver.
+ 
+ ## Waiting on the owner
+ 
++- **Play the editor screen** (U17), and run the editor play check with the game window in
++  front: its Test, Step and Switch steps are written, not yet run
++  (`game/tests/visual/play-check-editor.md`; the driver waits 30 s for the window).
+ - **Is the lamp the game's normal mode?** Blocks 4.20 and 4.26 wait on it (plan, Open
+-  decisions, with a recommendation). Play the maze lab's lamp first (4.12).
+-- Review the plan's "Taken on recommendation" list (`ADR-0041`, `ADR-0042`, the 4.21b
+-  split, details of 4.23 and 4.24). Art and sound sources (4.4). Her first playtest
+-  (4.1b) waits until the game is more mature.
++  decisions). Play the maze lab's lamp first (4.12).
++- Review the plan's "Taken on recommendation" list (`ADR-0044` points 3 to 16, `ADR-0045`
++  details). Art and sound sources (4.4). Her first playtest (4.1b) waits.
+ 
+ ## Recommended next
+ 
+-**Block 4.21d, at once, without asking again** (the owner, 2026-12-19): `/design` the
+-editor screen from `ADR-0043`, including where named programs are saved and loaded;
+-Codex design review; then build 4.21e (screen and repeat blocks; `ProgramStore` version
+-2) and 4.21f (test maze); a Codex push review before each push. Later: 4.30 (programs at
+-scale), 4.20 and 4.26 after the lamp decision. The owner's last notes are in the plan:
+-the previous run's id (4.29) and "go back once from a visited tile" (4.20).
++The owner's play of the editor screen and its play check, then fixes from it. After that:
++4.30 (programs at scale), and 4.20 and 4.26 once the lamp is decided. The owner's earlier
++notes in the plan: the previous run's id (4.29) and "go back once from a visited tile"
++(4.20).
+diff --git a/_meta/vector-protocol.md b/_meta/vector-protocol.md
+index b4b5d06..1ac5ba9 100644
+--- a/_meta/vector-protocol.md
++++ b/_meta/vector-protocol.md
+@@ -40,7 +40,10 @@ On entering a work verb (`/build`, `/design`, `/playtest`, `/ingest`):
+   "take the top item without asking". **Report which item it took**, so a pick is never silent.
+   - **Plan-wide**, the owner can switch it on for a whole plan; the plan's `You are here`
+     says so and since when. Then go from block to block and record each decision as it is
+-    made.
++    made. A verb marked manual-only stops the model from calling its skill, not from
++    doing its steps: after `/start`, an owner's "go on" starts the recommended block by
++    following that verb's `SKILL.md` (slip of 2026-12-20: the work stopped to ask for
++    `/build`).
+   - **Backlog mode** (the owner, 2026-12-08), on top of plan-wide auto-start: at each
+     design fork, take the recommended option without asking. Record it as a decision
+     marked "taken on recommendation (owner to review)" and list it under the plan's
+diff --git a/game/run_tests.sh b/game/run_tests.sh
+index 42e0fb8..5b8e304 100755
+--- a/game/run_tests.sh
++++ b/game/run_tests.sh
+@@ -43,6 +43,19 @@ godot --headless --path "$SCRIPT_DIR" --recovery-mode --import
+ 
+ # 2. RUN TESTS
+ # Cache now exists from the import step
++# The play-check drivers run only by hand, with a window, so nothing else loads them: parse
++# each here, or a broken driver hides until the next play check (push review, 2026-12-20).
++echo "Parsing play-check drivers..."
++for driver in "$SCRIPT_DIR"/tests/visual/*_driver.gd; do
++	name="res://tests/visual/$(basename "$driver")"
++	# The output is captured first: grep -q on a pipe stops early, and with pipefail the
++	# broken pipe would read as "no match" and let every driver pass.
++	parse_output="$(godot --headless --path "$SCRIPT_DIR" --check-only --script "$name" 2>&1 || true)"
++	if grep -q -E 'Parse Error|Failed to load script' <<<"$parse_output"; then
++		echo "ERROR: $name does not parse. Run: godot --headless --path game --check-only --script $name" >&2
++		exit 1
++	fi
++done
+ echo "Running tests..."
+ output_file="$(mktemp)"
+ trap 'rm -f "$output_file"' EXIT

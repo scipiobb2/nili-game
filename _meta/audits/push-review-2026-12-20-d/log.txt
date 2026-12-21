@@ -1,0 +1,243 @@
+commit 55cab5208c071edd7c50b63ccef50001e8b08eb3
+Author: boris <scipiobb2@gmail.com>
+Date:   Sun Dec 20 18:36:40 2026 -0500
+
+    The exit is known, and head for the exit (4.33)
+    
+    Two cards that read the hero's map (ADR-0047): "exit known" under
+    Memory, and "head for the exit": one step each time it runs along the
+    shortest way over known open tiles, chalk a wall, the way back allowed,
+    ties up, right, down, left, no route no move. Pictures, sentences and
+    vocabulary rows; both Python levels, the full one writing the route
+    out; three stored cases (38).
+    
+    385 tests; five planted breaks seen to fail. Editor play check gained
+    the When drawer shot; record in game/tests/visual/records/.
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+ _meta/plans/bootstrap.md                           |  13 +-
+ design/visual-language.md                          |   2 +
+ game/hero_library/child.py                         |  13 ++
+ game/hero_library/child_givens.py                  |  18 +++
+ game/hero_library/full.py                          |  54 +++++++-
+ game/hero_library/hero_body.py                     |  11 +-
+ game/src/entities/card_catalogue.gd                |   7 +-
+ game/src/entities/hero_map.gd                      |  21 +++
+ game/src/entities/rule.gd                          |  16 ++-
+ game/src/entities/surroundings.gd                  |  11 +-
+ game/src/logic/manual_play.gd                      |   2 +-
+ game/src/logic/rule_runner.gd                      |  41 ++++++
+ game/src/views/ui/rule_card.gd                     |  19 +++
+ .../tests/regression/golden/hero_library_runs.json |  80 +++++++++++
+ game/tests/regression/hero_library/cases.json      |  30 +++++
+ game/tests/unit/test_exit_known.gd                 | 148 +++++++++++++++++++++
+ game/tests/unit/test_exit_known.gd.uid             |   1 +
+ game/tests/visual/play-check-editor.md             |   4 +-
+ game/tests/visual/play_check_editor_driver.gd      |  11 ++
+ game/tests/visual/records/2026-12-20-exit-known.md |  25 ++++
+ 20 files changed, 514 insertions(+), 13 deletions(-)
+
+commit 28582b3d5ceed486ce0366be99409139c9169b3a
+Author: boris <scipiobb2@gmail.com>
+Date:   Sun Dec 20 18:27:29 2026 -0500
+
+    The hero's map in the core (4.32)
+    
+    What the lamp has lit is what the hero knows (ADR-0047). HeroMap keeps
+    each known tile and its kind; ManualPlay lights at the run's start, on
+    each move and on a reach change, as map_grew and reach_changed events,
+    and refuses a reach change during a Go. The remembered lamp draws the
+    core's map, learning tiles with the move that found them; the lab's
+    lamp sizes wait during a Go; the run log's header carries the reach.
+    
+    The Python hero libraries keep the same map: hero_body.py lights the
+    same tiles, and the stored runs compare every known tile and its kind.
+    377 tests; six planted breaks seen to fail; goldens regenerated (map
+    events only); maze and editor play checks recorded.
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+ _meta/decisions/ADR-0011-visible-maze.md           |   2 +-
+ _meta/decisions/ADR-0038-lamp-sight-prototype.md   |   2 +-
+ _meta/decisions/ADR-0047-the-heros-map.md          |  18 +-
+ _meta/plans/bootstrap.md                           |  16 +-
+ design/telemetry.md                                |   4 +-
+ game/hero_library/hero_body.py                     |  77 ++++++-
+ game/src/entities/hero_map.gd                      |  68 ++++++
+ game/src/entities/hero_map.gd.uid                  |   1 +
+ game/src/entities/run_event.gd                     |  31 +++
+ game/src/logic/manual_play.gd                      |  58 +++++-
+ game/src/views/game_root.gd                        |  36 +++-
+ game/src/views/ui/editor/test_maze.gd              |   5 +-
+ game/src/views/ui/maze_lab.gd                      |  21 +-
+ game/src/views/world/sight.gd                      |  30 ++-
+ game/src/views/world/world_view.gd                 |  24 ++-
+ game/tests/integration/test_editor_screen.gd       |   8 +-
+ game/tests/integration/test_game_root_scene.gd     |  69 +++++++
+ .../tests/regression/golden/hero_library_runs.json | 228 ++++++++++++++++++++-
+ .../regression/golden/manual_play_events.jsonl     |   8 +
+ game/tests/regression/hero_library/cases.json      |  23 ++-
+ game/tests/regression/test_hero_library.py         |  11 +-
+ game/tests/regression/test_hero_library_runs.gd    |  22 +-
+ game/tests/unit/test_hero_map.gd                   | 184 +++++++++++++++++
+ game/tests/unit/test_hero_map.gd.uid               |   1 +
+ game/tests/unit/test_maze_look_and_sight.gd        |  10 +
+ game/tests/unit/test_maze_views.gd                 |  23 ++-
+ game/tests/unit/test_rule_blocks.gd                |   5 +-
+ game/tests/unit/test_rules.gd                      |   9 +-
+ game/tests/unit/test_run_events.gd                 |  46 +++--
+ game/tests/visual/records/2026-12-20-hero-map.md   |  30 +++
+ 30 files changed, 995 insertions(+), 75 deletions(-)
+
+commit 6cb424466a9e4605fb945081688789aa4ee5d6f7
+Author: boris <scipiobb2@gmail.com>
+Date:   Sun Dec 20 16:47:07 2026 -0500
+
+    Design exploring in the dark (4.20): the hero's map, the pet, passage marks
+    
+    design/exploring-in-the-dark.md and ADR-0047 to ADR-0049, taken on
+    recommendation in backlog mode (owner to review): what the lamp has
+    shown is what the hero knows, changed only by ordered core events; the
+    helper is a pet that walks one way and comes back; Trémaux's passage
+    marks with a last-otherwise card instead of a fire-once rule. Build
+    blocks 4.32 to 4.35, 4.26 re-scoped; curriculum entry; catalogue and
+    the lamp records brought in line.
+    
+    Codex design review: 15 findings, a focused follow-up with 9 more, all
+    fixed (_meta/audits/design-batch-review-2026-12-20-b/review.md).
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+ _meta/decisions/ADR-0011-visible-maze.md           |   2 +-
+ _meta/decisions/ADR-0038-lamp-sight-prototype.md   |   2 +-
+ .../decisions/ADR-0046-lamp-is-the-normal-mode.md  |  17 +-
+ _meta/decisions/ADR-0047-the-heros-map.md          |  56 +++++
+ _meta/decisions/ADR-0048-the-helper-is-a-pet.md    |  46 ++++
+ .../ADR-0049-passage-marks-not-fire-once.md        |  64 ++++++
+ _meta/plans/bootstrap.md                           |  55 ++++-
+ design/capabilities.md                             |  21 +-
+ design/curriculum.md                               |  20 ++
+ design/exploring-in-the-dark.md                    | 233 +++++++++++++++++++++
+ 10 files changed, 494 insertions(+), 22 deletions(-)
+
+commit 154c26ccd277ead91c226f978993ca45ae47432a
+Author: boris <scipiobb2@gmail.com>
+Date:   Sun Dec 20 16:38:26 2026 -0500
+
+    Go on after /start under auto-start; a manual-only verb is followed
+    
+    vector-protocol.md, plan-wide auto-start: a verb marked manual-only stops
+    the model from calling its skill, not from doing its steps. Fixes the
+    slip of 2026-12-20, when the work stopped to ask for /build. Codex scope
+    review: clean (_meta/audits/auto-start-rule-review-2026-12-20/).
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+ _meta/vector-protocol.md | 5 ++++-
+ 1 file changed, 4 insertions(+), 1 deletion(-)
+
+commit 752529d2ea93e3dc0addfcbd9170a6d17725b9e7
+Author: boris <scipiobb2@gmail.com>
+Date:   Sun Dec 20 16:33:31 2026 -0500
+
+    Open in the remembered lamp; a Last run row (4.31, 4.29b)
+    
+    Block 4.31 (ADR-0046): start_sight in config/maze.tres sets what the game
+    opens in, the remembered lamp; V and the Full map button still switch
+    back. Block 4.29b: the maze lab's Last run row keeps the run before's
+    id with its own Copy. The play check found the Run row's Copy light with
+    no id; it now starts greyed.
+    
+    366 tests; the new ones seen to fail on planted breaks. Maze and editor
+    play checks run, the editor's Test, Step and Switch steps for the first
+    time; record in game/tests/visual/records/.
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+ .../decisions/ADR-0046-lamp-is-the-normal-mode.md  | 10 ++++
+ _meta/plans/bootstrap.md                           | 15 ++++--
+ game/src/config/maze.tres                          |  1 +
+ game/src/config/maze_config.gd                     |  4 ++
+ game/src/views/game_root.gd                        |  2 +
+ game/src/views/ui/maze_lab.gd                      | 56 ++++++++++++++++++++--
+ game/tests/integration/test_game_root_scene.gd     | 28 +++++++++--
+ game/tests/unit/test_maze_look_and_sight.gd        | 55 +++++++++++++++++++--
+ game/tests/visual/game-screen-map.md               |  2 +-
+ game/tests/visual/play-check-maze.md               | 10 ++--
+ game/tests/visual/play_check_maze_driver.gd        |  5 ++
+ .../records/2026-12-20-lamp-default-and-editor.md  | 46 ++++++++++++++++++
+ 12 files changed, 215 insertions(+), 19 deletions(-)
+
+commit aed8a4bfb5359dd05ac06c7edd3d7c707dfb2a5e
+Author: boris <scipiobb2@gmail.com>
+Date:   Sun Dec 20 16:18:07 2026 -0500
+
+    Make the remembered lamp the normal mode (ADR-0046)
+    
+    The owner, 2026-12-20: "let's make the lamp thing the normal mode. And we
+    can always switch back." ADR-0046 records it and amends ADR-0011 and
+    ADR-0038; the first rungs keep the full map, taken on recommendation.
+    
+    Plan: the lamp question answered, 4.20 and 4.26 unblocked, the owner's
+    vision for 4.20 (how far to look and send, spells and pets), new blocks
+    4.31 (the lamp as the default) and 4.29b (the previous run's id), and
+    the owner's check of the editor screen.
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+ _meta/decisions/ADR-0011-visible-maze.md           |  4 +-
+ _meta/decisions/ADR-0038-lamp-sight-prototype.md   |  2 +
+ .../decisions/ADR-0046-lamp-is-the-normal-mode.md  | 49 ++++++++++++++++++++++
+ _meta/plans/bootstrap.md                           | 31 ++++++++++++--
+ design/maze-research.md                            |  2 +-
+ 5 files changed, 82 insertions(+), 6 deletions(-)
+
+commit f280c24512bfbcf86f33862a030c53450d6b602c
+Author: boris <scipiobb2@gmail.com>
+Date:   Sun Dec 20 12:09:38 2026 -0500
+
+    Hand off session 8: resume pointer, plan and brief
+    
+    Blocks 4.21d to 4.21g are done: the editor screen with repeat blocks,
+    saved programs, the Test tab (Go, Step, Stop, speed, its own run log),
+    name and Save in the top bar, one layout, the program's name and Switch
+    on the panel. Next session: the owner's play of the screen and the
+    editor play check's new steps. The last fix commit awaits the next push
+    review.
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+ _meta/brief.md           |  4 ++--
+ _meta/plans/bootstrap.md |  2 +-
+ _meta/session-state.md   | 46 ++++++++++++++++++++++------------------------
+ 3 files changed, 25 insertions(+), 27 deletions(-)
+
+commit ace0a220c46c03b34465be3a623396fb65effcc4
+Author: boris <scipiobb2@gmail.com>
+Date:   Sun Dec 20 12:09:25 2026 -0500
+
+    Fix the focused review's nine findings
+    
+    - The editor play-check driver parses again, and run_tests.sh now parses
+      every play-check driver (a dead first version of that check, hidden
+      by grep -q on a pipe under pipefail, was caught by a planted break).
+    - Any load or undo cancels a pending name in the top bar.
+    - Restart before a Go drops the run's events, so a log opens once.
+    - Tests: a generated maze's full header; a sink shown recording before
+      the isolation check; Step with enabled buttons and exact checks per
+      round; Done closing a pending name. Typed arrays; the two New maze
+      buttons told apart in the screen map.
+    
+    363 tests; three fixes seen to fail on planted breaks.
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+ game/run_tests.sh                             | 13 ++++++
+ game/src/logic/program_editor.gd              |  4 ++
+ game/src/views/ui/editor/editor_screen.gd     | 14 +++++--
+ game/src/views/ui/editor/test_maze.gd         |  3 ++
+ game/tests/integration/test_editor_screen.gd  | 60 ++++++++++++++++++++++++---
+ game/tests/visual/game-screen-map.md          |  3 +-
+ game/tests/visual/play_check_editor_driver.gd |  6 +--
+ 7 files changed, 90 insertions(+), 13 deletions(-)

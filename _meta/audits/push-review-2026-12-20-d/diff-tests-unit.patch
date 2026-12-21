@@ -1,0 +1,690 @@
+diff --git a/game/tests/unit/test_exit_known.gd b/game/tests/unit/test_exit_known.gd
+new file mode 100644
+index 0000000..774567d
+--- /dev/null
++++ b/game/tests/unit/test_exit_known.gd
+@@ -0,0 +1,148 @@
++extends GutTest
++## "The exit is known" and "head for the exit" (block 4.33; `design/exploring-in-the-dark.md`,
++## section 3, item 1; `ADR-0047`): the exit is on the hero's map, and one step along the
++## shortest way over known tiles. Chalk is a wall; the way back is allowed; ties go up,
++## right, down, left; with no known route there is no move.
++
++## Two equal routes round a wall, over the top and under the bottom:
++##   # # # # #
++##   # . . . #
++##   # S # G #
++##   # . . . #
++##   # # # # #
++const TWO_ROUTES := ["#####", "#...#", "#S#G#", "#...#", "#####"]
++## The 7 x 5 maze of `test_hero_map.gd`: S (1, 1), G (5, 1), eight steps apart.
++const LONG := ["#######", "#S..#G#", "#.#.#.#", "#.#...#", "#######"]
++
++
++func _world(rows: Array) -> GridWorld:
++	var walls: Array[Vector2i] = []
++	var start := GridPos.new(0, 0)
++	var goal := GridPos.new(0, 0)
++	for y in rows.size():
++		for x in str(rows[y]).length():
++			match str(rows[y])[x]:
++				"#":
++					walls.append(Vector2i(x, y))
++				"S":
++					start = GridPos.new(x, y)
++				"G":
++					goal = GridPos.new(x, y)
++	return GridWorld.new(str(rows[0]).length(), rows.size(), start, goal, walls)
++
++
++## A map that knows everything a lamp of `reach` lights from `from`.
++func _map(world: GridWorld, from: Vector2i, reach: int) -> HeroMap:
++	var hero_map := HeroMap.new()
++	hero_map.learn(world, Lamp.new(reach).lit_tiles(world, from))
++	return hero_map
++
++
++func _here(
++	world: GridWorld, at: Vector2i, hero_map: HeroMap, chalk := Chalk.new(), back := Vector2i.ZERO
++) -> Surroundings:
++	return Surroundings.new(
++		world, chalk, GridPos.new(at.x, at.y), back, null, Vector2i.UP, hero_map
++	)
++
++
++func _rule() -> Rule:
++	var rule := Rule.new(Rule.CONDITION_EXIT_KNOWN, Rule.ACTION_HEAD_FOR_EXIT)
++	rule.enabled = true
++	return rule
++
++
++func test_the_exit_is_known_only_once_the_lamp_has_shown_it():
++	var world := _world(LONG)
++	var runner := RuleRunner.new()
++	var start := Vector2i(1, 1)
++	assert_false(runner.holds(_rule(), _here(world, start, _map(world, start, 5))), "8 away")
++	assert_true(runner.holds(_rule(), _here(world, start, _map(world, start, 8))))
++	assert_false(runner.holds(_rule(), _here(world, start, null)), "no map, no exit")
++
++
++func test_ties_go_up_first_and_chalk_is_a_wall():
++	var world := _world(TWO_ROUTES)
++	var runner := RuleRunner.new()
++	var start := Vector2i(1, 2)
++	var known := _map(world, start, 5)
++	assert_eq(runner.way_to_exit(_here(world, start, known)), Vector2i.UP, "two of 4: up first")
++	var chalk := Chalk.new()
++	chalk.mark(Vector2i(1, 1))
++	assert_eq(runner.way_to_exit(_here(world, start, known, chalk)), Vector2i.DOWN, "chalked")
++	chalk.mark(Vector2i(1, 3))
++	assert_eq(runner.way_to_exit(_here(world, start, known, chalk)), Vector2i.ZERO, "no route")
++
++
++func test_the_route_may_go_back_the_way_it_came():
++	var world := _world(TWO_ROUTES)
++	var known := _map(world, Vector2i(1, 2), 5)
++	var here := _here(world, Vector2i(1, 2), known, Chalk.new(), Vector2i.UP)
++	assert_eq(RuleRunner.new().way_to_exit(here), Vector2i.UP, "back is allowed")
++
++
++func test_the_route_uses_known_tiles_only():
++	var world := _world(LONG)
++	# Reach 3 from (3, 2) lights the floor up to (5, 3), but the exit at (5, 1) is 5 away.
++	var known := _map(world, Vector2i(3, 2), 3)
++	assert_false(known.knows(Vector2i(5, 1)))
++	assert_eq(RuleRunner.new().way_to_exit(_here(world, Vector2i(3, 2), known)), Vector2i.ZERO)
++
++
++func test_one_rule_until_stuck_walks_the_shortest_known_way_out():
++	var play := ManualPlay.new(_world(LONG), MovementService.new(), 5)
++	play.try_move(Vector2i.RIGHT)
++	play.try_move(Vector2i.RIGHT)
++	play.try_move(Vector2i.DOWN)
++	assert_true(play.get_known().has(Vector2i(5, 1)), "the lamp found the exit from (3, 2)")
++	var book := RuleBook.new()
++	book.add(_rule())
++	book.set_until_stuck(true)
++	play.set_round_limit(30)
++	play.set_rules(book)
++	play.run_rules()
++	while play.has_passes_left():
++		play.run_next_pass()
++	assert_true(play.is_at_goal())
++	var moves := []
++	for event in play.get_events():
++		if event.kind == RunEvent.KIND_MOVE and event.get_fields()["source"] == "auto":
++			moves.append(event.get_fields()["direction"])
++	assert_eq(moves, ["down", "right", "right", "up", "up"], "one step each round")
++
++
++func test_two_such_rules_in_one_pass_make_two_steps():
++	var play := ManualPlay.new(_world(LONG), MovementService.new(), 8)
++	var book := RuleBook.new()
++	book.add(_rule())
++	book.add(_rule())
++	play.set_rules(book)
++	play.run_rules()
++	assert_eq(play.get_current_position().x, 3, "two rules acted: two steps right")
++
++
++func test_with_no_known_route_nothing_moves_and_nothing_changes():
++	var play := ManualPlay.new(_world(LONG), MovementService.new(), 1)
++	var book := RuleBook.new()
++	var rule := Rule.new(Rule.CONDITION_ONE_WAY_ON, Rule.ACTION_HEAD_FOR_EXIT)
++	rule.enabled = true
++	book.add(rule)
++	play.set_rules(book)
++	play.try_move(Vector2i.RIGHT)
++	var before := play.get_current_position()
++	play.run_rules()
++	assert_eq(play.get_current_position().x, before.x)
++	assert_true(play.is_stuck(), "no move is no progress")
++
++
++func test_the_cards_have_words_a_sentence_and_a_drawer():
++	var catalogue := CardCatalogue.new()
++	var known := catalogue.card(Rule.CONDITION_EXIT_KNOWN)
++	var head := catalogue.card(Rule.ACTION_HEAD_FOR_EXIT)
++	assert_eq(known.words, "exit known")
++	assert_eq(known.section, CardCatalogue.SECTION_MEMORY)
++	assert_eq(head.words, "head for the exit")
++	assert_eq(head.section, CardCatalogue.SECTION_MOVE)
++	assert_true(CardCatalogue.SENTENCES.has(Rule.CONDITION_EXIT_KNOWN))
++	assert_true(CardCatalogue.SENTENCES.has(Rule.ACTION_HEAD_FOR_EXIT))
++	assert_true(Rule.MOVING_ACTIONS.has(Rule.ACTION_HEAD_FOR_EXIT))
+diff --git a/game/tests/unit/test_exit_known.gd.uid b/game/tests/unit/test_exit_known.gd.uid
+new file mode 100644
+index 0000000..c58d5ff
+--- /dev/null
++++ b/game/tests/unit/test_exit_known.gd.uid
+@@ -0,0 +1 @@
++uid://mw4cr5uaykbm
+diff --git a/game/tests/unit/test_hero_map.gd b/game/tests/unit/test_hero_map.gd
+new file mode 100644
+index 0000000..f17bda6
+--- /dev/null
++++ b/game/tests/unit/test_hero_map.gd
+@@ -0,0 +1,184 @@
++extends GutTest
++## The hero's map in the core (block 4.32, `ADR-0047`; `design/exploring-in-the-dark.md`,
++## section 1): what the lamp has lit is what the hero knows, and it changes only by ordered
++## core events that name each tile they made known and what it is.
++
++## The test maze, 7 x 5; S starts at (1, 1), G is the exit at (5, 1):
++##   # # # # # # #
++##   # S . . # G #
++##   # . # . # . #
++##   # . # . . . #
++##   # # # # # # #
++const ROWS := ["#######", "#S..#G#", "#.#.#.#", "#.#...#", "#######"]
++
++## Worked by hand: what a lamp of reach 1 lights from (1, 1). Floor within one step of
++## walking, (1, 1), (2, 1), (1, 2), and every wall touching one of them, corners included.
++## Sorted by row, then column.
++const START_REACH_1 := [
++	[0, 0, "wall"],
++	[1, 0, "wall"],
++	[2, 0, "wall"],
++	[3, 0, "wall"],
++	[0, 1, "wall"],
++	[1, 1, "floor"],
++	[2, 1, "floor"],
++	[0, 2, "wall"],
++	[1, 2, "floor"],
++	[2, 2, "wall"],
++	[0, 3, "wall"],
++	[2, 3, "wall"],
++]
++## What one step right to (2, 1) adds with reach 1: the floor (3, 1) and the walls touching
++## it that were not known yet.
++const STEP_RIGHT_REACH_1 := [[4, 0, "wall"], [3, 1, "floor"], [4, 1, "wall"], [4, 2, "wall"]]
++
++
++func _world(rows: Array = ROWS) -> GridWorld:
++	var walls: Array[Vector2i] = []
++	var start := GridPos.new(0, 0)
++	var goal := GridPos.new(0, 0)
++	for y in rows.size():
++		for x in str(rows[y]).length():
++			match str(rows[y])[x]:
++				"#":
++					walls.append(Vector2i(x, y))
++				"S":
++					start = GridPos.new(x, y)
++				"G":
++					goal = GridPos.new(x, y)
++	return GridWorld.new(str(rows[0]).length(), rows.size(), start, goal, walls)
++
++
++func _tiles(spec: Array) -> Array:
++	var tiles := []
++	for entry in spec:
++		tiles.append({"x": entry[0], "y": entry[1], "kind": entry[2]})
++	return tiles
++
++
++func _map_events(play: ManualPlay) -> Array[RunEvent]:
++	var found: Array[RunEvent] = []
++	for event in play.get_events():
++		if event.kind == RunEvent.KIND_MAP_GREW:
++			found.append(event)
++	return found
++
++
++func _kinds(play: ManualPlay) -> Array:
++	var kinds := []
++	for event in play.get_events():
++		kinds.append(event.kind)
++	return kinds
++
++
++func test_the_run_starts_by_lighting_the_start():
++	var play := ManualPlay.new(_world(), MovementService.new(), 1)
++	assert_eq(_kinds(play), [RunEvent.KIND_RUN_STARTED, RunEvent.KIND_MAP_GREW])
++	var fields := _map_events(play)[0].get_fields()
++	assert_eq(fields["cause"], RunEvent.MAP_CAUSE_START)
++	assert_eq(fields["tiles"], _tiles(START_REACH_1))
++	assert_eq(play.get_reach(), 1)
++	assert_eq(play.get_known().size(), START_REACH_1.size())
++	assert_eq(play.get_known()[Vector2i(1, 1)], HeroMap.KIND_FLOOR)
++	assert_false(play.get_known().has(Vector2i(3, 1)), "two steps away is dark")
++
++
++func test_a_move_lights_from_the_new_tile_and_names_only_new_tiles():
++	var play := ManualPlay.new(_world(), MovementService.new(), 1)
++	play.try_move(Vector2i.RIGHT)
++	var kinds := _kinds(play)
++	assert_eq(kinds.slice(2), [RunEvent.KIND_MOVE, RunEvent.KIND_MAP_GREW], "after the move")
++	var fields := _map_events(play)[1].get_fields()
++	assert_eq(fields["cause"], RunEvent.MAP_CAUSE_MOVE)
++	assert_eq(fields["tiles"], _tiles(STEP_RIGHT_REACH_1))
++	# Back left lights nothing new: no event.
++	play.try_move(Vector2i.LEFT)
++	assert_eq(_map_events(play).size(), 2)
++	assert_true(play.get_known().has(Vector2i(3, 1)), "a remembered tile stays known")
++
++
++func test_a_bump_lights_nothing():
++	var play := ManualPlay.new(_world(), MovementService.new(), 1)
++	play.try_move(Vector2i.UP)
++	assert_eq(_kinds(play).back(), RunEvent.KIND_MOVE)
++	assert_eq(_map_events(play).size(), 1)
++
++
++func test_the_exit_is_known_as_the_exit_and_lit_before_the_goal_event():
++	var corridor := ["#####", "#S.G#", "#####"]
++	var play := ManualPlay.new(_world(corridor), MovementService.new(), 2)
++	assert_eq(play.get_known()[Vector2i(3, 1)], HeroMap.KIND_EXIT)
++	var near := ManualPlay.new(_world(corridor), MovementService.new(), 1)
++	assert_false(near.get_known().has(Vector2i(3, 1)))
++	near.try_move(Vector2i.RIGHT)
++	near.try_move(Vector2i.RIGHT)
++	var kinds := _kinds(near)
++	assert_eq(kinds.back(), RunEvent.KIND_GOAL_REACHED)
++	assert_eq(kinds[kinds.size() - 2], RunEvent.KIND_MOVE, "the last step lit nothing new")
++	assert_eq(near.get_known()[Vector2i(3, 1)], HeroMap.KIND_EXIT)
++
++
++func test_a_restart_starts_an_empty_map_with_the_reach_in_use():
++	var play := ManualPlay.new(_world(), MovementService.new(), 1)
++	play.try_move(Vector2i.RIGHT)
++	play.reset()
++	assert_eq(play.get_known().size(), START_REACH_1.size(), "only the start's light")
++	var events := _map_events(play)
++	assert_eq(events.back().get_fields()["tiles"], _tiles(START_REACH_1))
++	assert_eq(play.get_reach(), 1)
++
++
++func test_a_reach_change_between_gos_is_an_event_and_lights_more():
++	var play := ManualPlay.new(_world(), MovementService.new(), 1)
++	assert_true(play.set_reach(2))
++	var kinds := _kinds(play)
++	assert_eq(kinds.slice(2), [RunEvent.KIND_REACH_CHANGED, RunEvent.KIND_MAP_GREW])
++	assert_eq(play.get_events()[2].get_fields(), {"reach": 2})
++	assert_eq(_map_events(play)[1].get_fields()["cause"], RunEvent.MAP_CAUSE_REACH)
++	assert_true(play.get_known().has(Vector2i(3, 1)), "two steps away is lit now")
++	assert_true(play.set_reach(2), "the same reach again is no change")
++	assert_eq(play.get_events().size(), kinds.size(), "and makes no event")
++	assert_true(play.set_reach(1))
++	assert_true(play.get_known().has(Vector2i(3, 1)), "a smaller lamp forgets nothing")
++
++
++func test_a_reach_change_during_a_go_is_refused():
++	# A corridor, so "only one way on" holds at the start and the Go keeps walking.
++	var play := ManualPlay.new(
++		_world(["########", "#S....G#", "########"]), MovementService.new(), 1
++	)
++	var book := RuleBook.new()
++	book.add(Rule.new(Rule.CONDITION_ONE_WAY_ON, Rule.ACTION_TAKE_THAT_WAY))
++	book.set_until_stuck(true)
++	play.set_round_limit(30)
++	play.set_rules(book)
++	play.run_rules()
++	assert_true(play.has_passes_left(), "the Go is still running")
++	var before := play.get_events().size()
++	assert_false(play.set_reach(3))
++	assert_eq(play.get_reach(), 1)
++	assert_eq(play.get_events().size(), before, "no event")
++
++
++func test_the_map_returns_copies():
++	var play := ManualPlay.new(_world(), MovementService.new(), 1)
++	var known := play.get_known()
++	known[Vector2i(5, 1)] = HeroMap.KIND_EXIT
++	assert_false(play.get_known().has(Vector2i(5, 1)))
++
++
++func test_hero_map_learns_only_new_tiles_and_sorts_them():
++	var world := _world()
++	var hero_map := HeroMap.new()
++	var lit := {Vector2i(2, 1): true, Vector2i(1, 1): true, Vector2i(0, 0): true}
++	var added := hero_map.learn(world, lit)
++	assert_eq(
++		added,
++		[Vector2i(0, 0), Vector2i(1, 1), Vector2i(2, 1)] as Array[Vector2i],
++		"row, then column"
++	)
++	assert_eq(hero_map.kind_of(Vector2i(0, 0)), HeroMap.KIND_WALL)
++	assert_eq(hero_map.kind_of(Vector2i(3, 3)), "", "unknown")
++	assert_eq(hero_map.learn(world, {Vector2i(1, 1): true}), [] as Array[Vector2i])
++	hero_map.clear()
++	assert_false(hero_map.knows(Vector2i(1, 1)))
+diff --git a/game/tests/unit/test_hero_map.gd.uid b/game/tests/unit/test_hero_map.gd.uid
+new file mode 100644
+index 0000000..54e9267
+--- /dev/null
++++ b/game/tests/unit/test_hero_map.gd.uid
+@@ -0,0 +1 @@
++uid://msj5fkjukf7q
+diff --git a/game/tests/unit/test_maze_look_and_sight.gd b/game/tests/unit/test_maze_look_and_sight.gd
+index 5b60d7f..5f123f8 100644
+--- a/game/tests/unit/test_maze_look_and_sight.gd
++++ b/game/tests/unit/test_maze_look_and_sight.gd
+@@ -45,6 +45,8 @@ func test_remembered_sight_dims_what_was_seen_and_reset_forgets_it() -> void:
+ 	var world := world_from(BRANCH_ROWS)
+ 	var sight := Sight.new(Sight.Mode.LAMP_REMEMBERED, Lamp.new(1))
+ 	sight.look_from(world, Vector2i(1, 1))
++	# What stays is the hero's map, from the core (`ADR-0047`).
++	sight.learn(_lit(world, Vector2i(1, 1)))
+ 	sight.look_from(world, Vector2i(5, 1))
+ 	assert_false(sight.is_hidden(Vector2i(1, 1)), "seen before stays on the map")
+ 	assert_true(sight.is_dimmed(Vector2i(1, 1)), "dimmed while unlit")
+@@ -61,6 +63,7 @@ func test_a_new_sight_keeps_what_the_old_one_had_seen() -> void:
+ 	var world := world_from(BRANCH_ROWS)
+ 	var old := Sight.new(Sight.Mode.LAMP_REMEMBERED, Lamp.new(1))
+ 	old.look_from(world, Vector2i(1, 1))
++	old.learn(_lit(world, Vector2i(1, 1)))
+ 	var bigger := Sight.new(Sight.Mode.LAMP_REMEMBERED, Lamp.new(3))
+ 	bigger.carry_over(old)
+ 	bigger.look_from(world, Vector2i(5, 1))
+@@ -127,17 +130,18 @@ func test_lab_cycles_looks_and_sight() -> void:
+ 	lab.handle_key(KEY_M)
+ 	assert_eq(lab.get_style().display_name, "Lines")
+ 	assert_signal_emitted(lab, "style_changed")
+-	assert_eq(lab.make_sight().mode, Sight.Mode.FULL)
+-	lab.handle_key(KEY_V)
++	# The remembered lamp is the start (`ADR-0046`); V steps on and wraps round to it.
+ 	assert_eq(lab.make_sight().mode, Sight.Mode.LAMP_REMEMBERED)
+ 	assert_eq(lab.make_sight().describe(), "lamp, remembered, 2")
+ 	lab.handle_key(KEY_L)
+ 	assert_eq(lab.make_sight().describe(), "lamp, remembered, 3")
+-	assert_signal_emit_count(lab, "sight_changed", 2)
+ 	lab.handle_key(KEY_V)
+ 	assert_eq(lab.make_sight().mode, Sight.Mode.LAMP_ONLY)
++	assert_signal_emit_count(lab, "sight_changed", 2)
++	lab.handle_key(KEY_V)
++	assert_eq(lab.make_sight().mode, Sight.Mode.FULL)
+ 	lab.handle_key(KEY_V)
+-	assert_eq(lab.make_sight().mode, Sight.Mode.FULL, "wraps round")
++	assert_eq(lab.make_sight().mode, Sight.Mode.LAMP_REMEMBERED, "wraps round")
+ 	assert_false(lab.handle_key(KEY_Q), "not a lab key")
+ 	assert_false(lab.is_panel_open(), "the panel stays closed until opened")
+ 	lab.handle_key(KEY_I)
+@@ -172,6 +176,8 @@ func test_lab_buttons_do_what_the_keys_do_and_show_the_choice() -> void:
+ 		lab.get_style_buttons()[2].text, MazeLab.CHOSEN_MARK + "Hedge", "marked, not only coloured"
+ 	)
+ 	assert_eq(lab.get_style_buttons()[0].text, "Blocks")
++	assert_false(lab.get_lamp_buttons()[0].disabled, "the lamp is on from the start")
++	lab.get_sight_buttons()[0].pressed.emit()
+ 	assert_true(lab.get_lamp_buttons()[0].disabled, "lamp sizes wait for a lamp")
+ 	lab.get_sight_buttons()[2].pressed.emit()
+ 	assert_eq(lab.make_sight().mode, Sight.Mode.LAMP_ONLY)
+@@ -277,6 +283,57 @@ func test_lab_maze_buttons_wait_while_she_must_choose_and_on_hand_made_levels()
+ 	lab.free()
+ 
+ 
++# Block 4.29b: the run before this one keeps its id in the "Last run" row, so winning and
++# going on to the next maze does not hide it; a run without a log passes on "no log".
++func test_the_last_run_row_keeps_the_run_before() -> void:
++	var lab := _lab()
++	assert_true(lab._copy_run_button.disabled, "no run id yet, nothing to copy")
++	lab.show_run_id("aaaaaaaa")
++	assert_false(lab._copy_run_button.disabled)
++	assert_eq(lab.get_previous_run_id(), "")
++	assert_eq(lab._previous_run_label.text, MazeLab.NO_PREVIOUS_TEXT)
++	assert_true(lab._copy_previous_button.disabled, "nothing to copy yet")
++	lab.show_run_id("bbbbbbbb")
++	assert_eq(lab.get_run_id(), "bbbbbbbb")
++	assert_eq(lab.get_previous_run_id(), "aaaaaaaa")
++	assert_eq(lab._previous_run_label.text, "aaaaaaaa")
++	assert_false(lab._copy_previous_button.disabled)
++	lab.show_run_id("")
++	assert_eq(lab._run_label.text, MazeLab.NO_LOG_TEXT)
++	assert_eq(lab._previous_run_label.text, "bbbbbbbb")
++	lab.show_run_id("cccccccc")
++	assert_eq(lab._previous_run_label.text, MazeLab.NO_LOG_TEXT, "the last run had no log")
++	assert_true(lab._copy_previous_button.disabled)
++	assert_string_contains(lab.get_text(), "Last run no log")
++	lab.free()
++
++
++# Block 4.31 (`ADR-0046`): the start sight is a setting, so the full map is one line away,
++# and a value that names no Sight row says so and shows the full map.
++func test_the_start_sight_comes_from_the_config() -> void:
++	var config: MazeConfig = load("res://src/config/maze.tres").duplicate()
++	config.start_sight = 0
++	var full := MazeLab.new(config, MazeAnalyzer.new(config))
++	assert_eq(full.make_sight().mode, Sight.Mode.FULL)
++	full.free()
++	config.start_sight = 2
++	var lamp_only := MazeLab.new(config, MazeAnalyzer.new(config))
++	assert_eq(lamp_only.make_sight().mode, Sight.Mode.LAMP_ONLY)
++	lamp_only.free()
++	config.start_sight = 3
++	var unknown := MazeLab.new(config, MazeAnalyzer.new(config))
++	assert_push_error("start_sight 3 is not a Sight row")
++	assert_eq(unknown.make_sight().mode, Sight.Mode.FULL)
++	unknown.free()
++
++
++## What a lamp of reach 1 lights from `tile`, as the hero's map would learn it.
++func _lit(world: GridWorld, tile: Vector2i) -> Array[Vector2i]:
++	var tiles: Array[Vector2i] = []
++	tiles.assign(Lamp.new(1).lit_tiles(world, tile).keys())
++	return tiles
++
++
+ func _lab() -> MazeLab:
+ 	var config: MazeConfig = load("res://src/config/maze.tres")
+ 	return MazeLab.new(config, MazeAnalyzer.new(config))
+diff --git a/game/tests/unit/test_maze_views.gd b/game/tests/unit/test_maze_views.gd
+index ee98117..5aed84b 100644
+--- a/game/tests/unit/test_maze_views.gd
++++ b/game/tests/unit/test_maze_views.gd
+@@ -124,9 +124,9 @@ func test_standing_walls_never_hide_chalk_or_the_route() -> void:
+ 	view.free()
+ 
+ 
+-# Push review, 2026-12-19: every tile walked is remembered, however fast the walk is drawn,
+-# and the lamp follows a hero that is not a child of the board.
+-func test_the_lamp_remembers_every_tile_walked_and_follows_a_watched_hero() -> void:
++# Push review, 2026-12-19: the lamp follows a hero that is not a child of the board. Block
++# 4.32 (`ADR-0047`): what stays on the map is the core's, never the view's own memory.
++func test_the_lamp_follows_a_watched_hero_and_only_the_heros_map_stays() -> void:
+ 	var world := world_from(BRANCH_ROWS)
+ 	var board := WorldView.new()
+ 	board.tile_size = 10.0
+@@ -137,10 +137,19 @@ func test_the_lamp_remembers_every_tile_walked_and_follows_a_watched_hero() -> v
+ 	board.watch_hero(hero)
+ 	var walk: Array[GridPos] = [GridPos.new(2, 1), GridPos.new(3, 1), GridPos.new(4, 1)]
+ 	hero.move_along(walk, 0.0)
+-	assert_false(board.get_sight().is_hidden(Vector2i(3, 2)), "the branch passed at (3, 1)")
+-	assert_true(board.get_sight().is_hidden(Vector2i(4, 3)), "never in reach")
+ 	board._process(0.0)
+-	assert_false(board.get_sight().is_dimmed(Vector2i(5, 1)), "lit now: the lamp is at (4, 1)")
+-	assert_true(board.get_sight().is_dimmed(Vector2i(2, 1)), "passed: remembered, dimmed")
++	assert_false(board.get_sight().is_hidden(Vector2i(5, 1)), "lit now: the lamp is at (4, 1)")
++	assert_true(board.get_sight().is_hidden(Vector2i(2, 1)), "the view remembers nothing")
++	board.learn_tiles([Vector2i(2, 1), Vector2i(3, 2)] as Array[Vector2i])
++	assert_true(board.get_sight().is_dimmed(Vector2i(2, 1)), "the map's tile: dimmed")
++	assert_true(board.get_sight().is_dimmed(Vector2i(3, 2)))
++	board.show_known({Vector2i(3, 2): HeroMap.KIND_FLOOR})
++	assert_true(board.get_sight().is_hidden(Vector2i(2, 1)), "the core's map replaces it")
++	assert_true(board.get_sight().is_dimmed(Vector2i(3, 2)))
++	# In the full map the map still grows, and shows once the lamp is back.
++	board.set_sight(Sight.new(Sight.Mode.FULL, Lamp.new(1)))
++	board.learn_tiles([Vector2i(6, 1)] as Array[Vector2i])
++	board.set_sight(Sight.new(Sight.Mode.LAMP_REMEMBERED, Lamp.new(1)))
++	assert_false(board.get_sight().is_hidden(Vector2i(6, 1)))
+ 	hero.free()
+ 	board.free()
+diff --git a/game/tests/unit/test_rule_blocks.gd b/game/tests/unit/test_rule_blocks.gd
+index 2b0bbe0..5e5b2ba 100644
+--- a/game/tests/unit/test_rule_blocks.gd
++++ b/game/tests/unit/test_rule_blocks.gd
+@@ -30,10 +30,13 @@ func _conditions(book: RuleBook) -> Array:
+ 	return names
+ 
+ 
++## The kinds of the events, leaving out the hero's map events (block 4.32), which
++## `test_hero_map.gd` covers: these tests are about blocks.
+ func _kinds(events: Array[RunEvent]) -> Array:
+ 	var kinds := []
+ 	for event in events:
+-		kinds.append(event.kind)
++		if event.kind != RunEvent.KIND_MAP_GREW:
++			kinds.append(event.kind)
+ 	return kinds
+ 
+ 
+diff --git a/game/tests/unit/test_rules.gd b/game/tests/unit/test_rules.gd
+index dde0bf4..3003b9f 100644
+--- a/game/tests/unit/test_rules.gd
++++ b/game/tests/unit/test_rules.gd
+@@ -61,6 +61,11 @@ func _kinds(events: Array[RunEvent]) -> Array:
+ 	return kinds
+ 
+ 
++## The stream without the hero's map events (block 4.32); `test_hero_map.gd` covers those.
++func _without_map(events: Array[RunEvent]) -> Array[RunEvent]:
++	return events.filter(func(event: RunEvent): return event.kind != RunEvent.KIND_MAP_GREW)
++
++
+ func test_facing_follows_every_attempt_even_a_bump():
+ 	var play := _play(false)
+ 	# ADR-0042: the start faces its first open way in up, right, down, left: right here.
+@@ -764,7 +769,7 @@ func test_otherwise_skips_the_rest_of_a_chain_once_a_rule_holds():
+ 		)
+ 	)
+ 	play.run_rules()
+-	var events := play.get_events().slice(1)
++	var events := _without_map(play.get_events()).slice(1)
+ 	assert_eq(
+ 		_kinds(events),
+ 		[
+@@ -849,7 +854,7 @@ func test_a_chain_skips_every_later_elif_then_the_next_if_is_checked():
+ 		)
+ 	)
+ 	play.run_rules()
+-	var events := play.get_events().slice(1)
++	var events := _without_map(play.get_events()).slice(1)
+ 	var trace := []
+ 	for event in events:
+ 		trace.append([event.kind, event.get_fields().get("rule", 0)])
+diff --git a/game/tests/unit/test_run_events.gd b/game/tests/unit/test_run_events.gd
+index 81caa21..df9fe9c 100644
+--- a/game/tests/unit/test_run_events.gd
++++ b/game/tests/unit/test_run_events.gd
+@@ -9,6 +9,12 @@ func _play() -> ManualPlay:
+ 	return ManualPlay.new(world, MovementService.new())
+ 
+ 
++## The stream without the hero's map events (block 4.32), which `test_hero_map.gd` covers;
++## these tests are about everything else.
++func _core(events: Array[RunEvent]) -> Array[RunEvent]:
++	return events.filter(func(event: RunEvent): return event.kind != RunEvent.KIND_MAP_GREW)
++
++
+ func _sorted_keys(event: RunEvent) -> Array:
+ 	var keys := event.get_fields().keys()
+ 	keys.sort()
+@@ -16,7 +22,7 @@ func _sorted_keys(event: RunEvent) -> Array:
+ 
+ 
+ func test_a_new_play_opens_a_run():
+-	var events := _play().get_events()
++	var events := _core(_play().get_events())
+ 	assert_eq(events.size(), 1, "one event at the start")
+ 	assert_eq(events[0].kind, RunEvent.KIND_RUN_STARTED)
+ 	assert_eq(events[0].get_fields()["entry"], RunEvent.ENTRY_START)
+@@ -28,7 +34,7 @@ func test_moves_record_both_positions_and_the_outcome():
+ 	var play := _play()
+ 	play.try_move(Vector2i.RIGHT)
+ 	play.try_move(Vector2i.DOWN)
+-	var events := play.get_events()
++	var events := _core(play.get_events())
+ 
+ 	var moved: Dictionary = events[1].get_fields()
+ 	assert_eq(moved["sequence_index"], 0)
+@@ -50,7 +56,7 @@ func test_reaching_the_goal_adds_goal_reached_with_steps():
+ 	play.try_move(Vector2i.UP)
+ 	play.try_move(Vector2i.RIGHT)
+ 	play.try_move(Vector2i.RIGHT)
+-	var events := play.get_events()
++	var events := _core(play.get_events())
+ 	assert_eq(events.size(), 5, "start, three moves, goal")
+ 	assert_eq(events[1].get_fields()["blocked_reason"], "bounds")
+ 	assert_eq(events[4].kind, RunEvent.KIND_GOAL_REACHED)
+@@ -62,7 +68,7 @@ func test_reset_starts_a_new_run_and_restarts_the_count():
+ 	play.try_move(Vector2i.RIGHT)
+ 	play.reset()
+ 	play.try_move(Vector2i.DOWN)
+-	var events := play.get_events()
++	var events := _core(play.get_events())
+ 	assert_eq(events[2].kind, RunEvent.KIND_RUN_STARTED)
+ 	assert_eq(events[2].get_fields()["entry"], RunEvent.ENTRY_RESTART)
+ 	assert_eq(events[3].get_fields()["sequence_index"], 0, "count restarts with the run")
+@@ -71,11 +77,11 @@ func test_reset_starts_a_new_run_and_restarts_the_count():
+ 
+ func test_take_new_events_delivers_each_event_once():
+ 	var play := _play()
+-	assert_eq(play.take_new_events().size(), 1, "the opening event")
++	assert_eq(_core(play.take_new_events()).size(), 1, "the opening event")
+ 	play.try_move(Vector2i.RIGHT)
+-	assert_eq(play.take_new_events().size(), 1, "only the new move")
+-	assert_eq(play.take_new_events().size(), 0, "nothing twice")
+-	assert_eq(play.get_events().size(), 2, "the full stream is kept")
++	assert_eq(_core(play.take_new_events()).size(), 1, "only the new move")
++	assert_eq(_core(play.take_new_events()).size(), 0, "nothing twice")
++	assert_eq(_core(play.get_events()).size(), 2, "the full stream is kept")
+ 
+ 
+ func test_the_same_moves_give_the_same_stream():
+@@ -96,7 +102,7 @@ func test_field_names_are_fixed():
+ 	play.try_move(Vector2i.UP)
+ 	play.try_move(Vector2i.RIGHT)
+ 	play.try_move(Vector2i.RIGHT)
+-	var events := play.get_events()
++	var events := _core(play.get_events())
+ 	assert_eq(_sorted_keys(events[0]), ["entry", "goal", "level_height", "level_width", "start"])
+ 	assert_eq(
+ 		_sorted_keys(events[1]),
+@@ -111,12 +117,26 @@ func test_field_names_are_fixed():
+ 		]
+ 	)
+ 	assert_eq(_sorted_keys(events[4]), ["steps_taken"])
++	# Block 4.32: the map's events.
++	var map_event: RunEvent = play.get_events()[1]
++	assert_eq(map_event.kind, RunEvent.KIND_MAP_GREW)
++	assert_eq(_sorted_keys(map_event), ["cause", "tiles"])
++	var tile: Dictionary = map_event.get_fields()["tiles"][0]
++	var tile_keys := tile.keys()
++	tile_keys.sort()
++	assert_eq(tile_keys, ["kind", "x", "y"])
++	play.set_reach(3)
++	var reach_events := play.get_events().filter(
++		func(event: RunEvent): return event.kind == RunEvent.KIND_REACH_CHANGED
++	)
++	assert_eq(reach_events.size(), 1)
++	assert_eq(_sorted_keys(reach_events[0]), ["reach"])
+ 
+ 
+ func test_invalid_offsets_are_named_invalid():
+ 	var play := _play()
+ 	play.try_move(Vector2i(1, 1))
+-	var fields: Dictionary = play.get_events()[1].get_fields()
++	var fields: Dictionary = _core(play.get_events())[1].get_fields()
+ 	assert_eq(fields["direction"], "invalid")
+ 	assert_eq(fields["blocked_reason"], "unknown")
+ 
+@@ -124,7 +144,7 @@ func test_invalid_offsets_are_named_invalid():
+ func test_moves_record_their_source():
+ 	var play := _play()
+ 	play.try_move(Vector2i.RIGHT)
+-	assert_eq(play.get_events()[1].get_fields()["source"], RunEvent.SOURCE_MANUAL)
++	assert_eq(_core(play.get_events())[1].get_fields()["source"], RunEvent.SOURCE_MANUAL)
+ 
+ 
+ func test_rule_events_name_the_rule_that_caused_them():
+@@ -136,9 +156,9 @@ func test_rule_events_name_the_rule_that_caused_them():
+ 	play.set_rules(book)
+ 	play.try_move(Vector2i.DOWN)
+ 	play.try_move(Vector2i.DOWN)
+-	play.take_new_events()
++	_core(play.take_new_events())
+ 	play.run_rules()
+-	var events := play.take_new_events()
++	var events := _core(play.take_new_events())
+ 	var kinds := []
+ 	for event in events:
+ 		kinds.append(event.kind)
